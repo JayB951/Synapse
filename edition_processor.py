@@ -1254,7 +1254,7 @@ def battlefield_content_passes(verdict, generated=None):
         return False
     if generated is not None:
         body = generated.get("body", "") if isinstance(generated, dict) else ""
-        paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n", body) if part.strip()]
+        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
         if not 5 <= len(paragraphs) <= 7:
             return False
     return True
