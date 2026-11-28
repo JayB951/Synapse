@@ -16,6 +16,8 @@ on:
       - "music_collector.py"
       - "edition_builder.py"
       - "edition_processor.py"
+      - "frontend/app.js"
+      - "frontend/index.html"
       - "tests/test_research_frontier.py"
       - "tests/test_content_quality_regressions.py"
       - "tests/test_research_frontier_selection.py"
