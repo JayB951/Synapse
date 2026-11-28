@@ -1475,7 +1475,7 @@ def fundamentals_content_passes(verdict, generated=None):
         if not isinstance(generated, dict):
             return False
         body = generated.get("body", "")
-        paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n", body) if part.strip()]
+        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
         if not 5 <= len(paragraphs) <= 7 or len(body.strip()) < 1400:
             return False
     return True
