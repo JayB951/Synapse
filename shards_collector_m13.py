@@ -347,7 +347,7 @@ def is_valid_fundamentals_article(page):
     definition = re.search(
         r"\b(is|are|refers to|describes|defined as|the process by which|"
         r"the principle that|states that|is the tendency|is a measure of|"
-        r"is the study of|is a quantity that)\\b",
+        r"is the study of|is a quantity that)\b",
         extract[:1600], re.I,
     )
     return bool(concept and definition)
