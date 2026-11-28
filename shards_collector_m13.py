@@ -60,12 +60,12 @@ SECTION_CONFIG = {
         "queries": [
             '"Battle of the Bulge" OR "Normandy landings" OR "D-Day"',
             '"Operation Overlord" OR "Operation Market Garden" OR "Operation Bagration"',
-            'intitle:"Battle of" World War II',
-            'intitle:"Battle of" ancient OR medieval OR Napoleonic',
-            'intitle:"Siege of" historical siege',
-            'specific naval battles and amphibious landings',
-            'major battles of the American Civil War and World War I',
-            'named historical battles and military campaigns',
+            'intitle:"Battle of" named historical battle',
+            'intitle:"Siege of" named historical siege',
+            'named naval battles with dates and belligerents',
+            'named battles of the American Civil War',
+            'named battles of World War I',
+            'named ancient and medieval battles';
         ],
     },
     "fundamentals": {
@@ -267,23 +267,49 @@ def is_valid_thinker_article(page):
 
 
 def is_valid_battle_article(page):
-    """Accept specific battles, sieges, landings and named military operations."""
+    """Accept a substantial article about one identifiable historical military event."""
     title = clean_text(page.get("title", ""))
     extract = clean_text(page.get("extract", ""))
-    if not title or not extract:
+    if not title or len(extract) < 220:
         return False
-    if re.search(r"\b(book|film|novel|video game|board game|album|song|documentary)\b", title, re.I):
+
+    normalized_title = re.sub(r"\s+", " ", title.casefold()).strip()
+    if normalized_title.startswith((
+        "list of ", "military history of ", "history of warfare",
+        "campaigns of ", "battles of ", "wars involving ",
+    )):
         return False
+    if re.search(
+        r"\b(book|film|novel|video game|board game|album|song|documentary)\b",
+        title, re.I,
+    ):
+        return False
+
+    # A generic mention of "campaign" or "operation" is not enough:
+    # the title itself must identify a named battle, siege, landing,
+    # invasion, or named operation.
     named_event = re.search(
-        r"\b(battle|siege|landings?|invasion|campaign|operation)\b|^D-Day$|^Normandy$",
+        r"^(?:battle of |siege of |operation [A-Z0-9]|"
+        r".{2,80} (?:landings?|invasion)|d-day$|normandy landings?$)",
         title, re.I,
     )
+    if not named_event:
+        return False
+
+    evidence = extract[:2500]
     military_context = re.search(
         r"\b(battle|siege|military campaign|military operation|amphibious landing|"
-        r"invasion|offensive|fought|forces landed|allied landings|German counteroffensive)\b",
-        extract[:1800], re.I,
+        r"invasion|offensive|fought|forces landed|allied landings|"
+        r"counteroffensive|attacked|defended|captured|retreated|"
+        r"troops|arm(?:y|ies)|naval forces)\b",
+        evidence, re.I,
     )
-    return bool(named_event and military_context)
+    event_context = re.search(
+        r"\b(during|between|against|in [A-Z][a-z]+|on [0-9]{1,2} "
+        r"[A-Z][a-z]+|[0-9]{4})\b",
+        evidence,
+    )
+    return bool(military_context and event_context)
 
 
 def is_valid_fundamentals_article(page):
