@@ -433,10 +433,16 @@ SECTION_STYLES = {
     "unsolved": {
         "name": "Unsolved",
         "description": (
-            "Megoldatlan rejtély vagy nyitott kérdés bemutatása. "
-            "Válaszd külön a bizonyított tényeket, "
-            "az elméleteket és a spekulációkat. "
-            "Ne állítsd bizonyított tényként azt, ami nem az."
+            "Egyetlen konkrét, jelenleg is megoldatlan rejtélyt vagy nyitott kérdést "
+            "mutass be. Az első bekezdés nevezze meg pontosan az esetet és a központi "
+            "kérdést. Válaszd külön a dokumentált tényeket, a tudományos vagy történeti "
+            "hipotéziseket és a spekulációkat. Mutasd be, mit tudunk biztosan, milyen "
+            "bizonyítékok maradtak fenn, milyen magyarázatok versengenek, és miért nem "
+            "zárult le az ügy. Ne kelts hamis rejtélyt: ha az esetet időközben megoldották, "
+            "vagy a forrás csak vitatott legendát ismertet, ne állítsd máig megoldatlannak. "
+            "Ne találj ki bizonyítékot, szakértői álláspontot, dátumot vagy idézetet. "
+            "A cikk 5–7 tartalmas magyar bekezdés legyen, egyetlen világos, elgondolkodtató "
+            "kérdés köré szervezve."
         )
     },
 
@@ -1373,6 +1379,8 @@ Szigorú WORLD SHARDS-szerkesztő vagy. Minősítsd az elkészült Unsolved cikk
 A rovat célja: NAPONTA EGYETLEN KONKRÉT, MÁIG MEGOLDATLAN REJTÉLY bemutatása.
 Nem a rejtélyek általános jelenségéről, nem rejtélylistáról és nem egy korszak áttekintéséről kell írni.
 Csak akkor fogadd el, ha egy konkrét esetet vizsgál, egyetlen világos és lényegi megválaszolatlan kérdést nevez meg, az eset ma is megoldatlan, a tényeket elkülöníti a hipotézisektől, és a kérdés elgondolkodtató.
+A forrás kivonata nem bizonyítja önmagában, hogy egy ügy ma is megoldatlan: a modell tudását is használd a státusz ellenőrzésére, de ne találj ki új bizonyítékot vagy szakértői konszenzust.
+Ha az ügyet később megoldották, vagy csak legenda/spekuláció áll mögötte, utasítsd el.
 Ha bármelyik feltétel nem teljesül, utasítsd el. Kétség esetén is utasítsd el. Ne a cím alapján dönts.
 Forráscím: {source.get("title", "")}
 Forrásszöveg: {build_source_text(source)}
@@ -1383,14 +1391,39 @@ A question mezőben add meg a pontos megválaszolatlan kérdést; elutasításko
 """
     raw = call_gemini(prompt, response_schema=schema)
     try:
-        verdict = json.loads(raw)
+        return json.loads(raw)
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"Az Unsolved AI-bírálat nem értelmezhető: {error}")
-    checks = ("specific_case", "one_clear_open_question", "still_unresolved", "thought_provoking")
-    if not all(verdict.get(key) is True for key in checks) or not verdict.get("question", "").strip():
-        raise RuntimeError("Az Unsolved AI-szerkesztő elutasította a cikket: " + str(verdict.get("reason", "Nem konkrét, elgondolkodtató megoldatlan rejtély.")))
-    logger.info("Unsolved AI-szerkesztő elfogadta: %s", verdict["question"])
-    return verdict
+
+
+def unsolved_content_passes(verdict, generated=None):
+    if not isinstance(verdict, dict):
+        return False
+    checks = (
+        "specific_case",
+        "one_clear_open_question",
+        "still_unresolved",
+        "thought_provoking",
+    )
+    question = verdict.get("question")
+    if not all(verdict.get(key) is True for key in checks):
+        return False
+    if not isinstance(question, str) or not question.strip():
+        return False
+    if generated is not None:
+        body = generated.get("body", "") if isinstance(generated, dict) else ""
+        paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n", body) if part.strip()]
+        if not 5 <= len(paragraphs) <= 7:
+            return False
+    return True
+
+
+def unsolved_rejection_reason(verdict):
+    if isinstance(verdict, dict):
+        reason = verdict.get("reason")
+        if isinstance(reason, str) and reason.strip():
+            return reason.strip()
+    return "A cikk nem egyetlen, bizonyíthatóan máig megoldatlan esetet mutat be."
 
 
 def review_art_content(source, generated):
@@ -2007,7 +2040,42 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         logger.info("Art of the Day magyar cikk minőségi ellenőrzése sikeres.")
 
     if item["section_code"] == "unsolved":
-        review_unsolved_content(source, generated_content)
+        try:
+            verdict = review_unsolved_content(source, generated_content)
+        except RuntimeError as error:
+            verdict = {"reason": str(error)}
+
+        if not unsolved_content_passes(verdict, generated_content):
+            reason = unsolved_rejection_reason(verdict)
+            logger.warning("Unsolved minőségellenőrzése javítást kért: %s", reason)
+            repair_prompt = build_prompt(item["section_code"], source) + f"""
+
+UNSOLVED SZERKESZTŐI JAVÍTÁS:
+Az előző cikket a második szerkesztő elutasította: {reason}
+Dolgozd át egyetlen konkrét, jelenleg is megoldatlan eset elemzésévé.
+Ne állíts megoldatlanságot, ha az ügyet később megoldották. Különítsd el a
+dokumentált tényeket, a hipotéziseket és a spekulációt. Ne találj ki
+bizonyítékot, dátumot, szakértői álláspontot vagy idézetet.
+A cikk 5–7 tartalmas magyar bekezdés legyen, egyetlen világos kérdés köré építve.
+"""
+            repaired_text = call_gemini(repair_prompt)
+            generated_content = parse_generated_content(
+                repaired_text,
+                section_code=item["section_code"]
+            )
+            try:
+                verdict = review_unsolved_content(source, generated_content)
+            except RuntimeError as error:
+                verdict = {"reason": str(error)}
+            if not unsolved_content_passes(verdict, generated_content):
+                raise RuntimeError(
+                    "Az Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen: "
+                    + unsolved_rejection_reason(verdict)
+                )
+        logger.info(
+            "Unsolved AI-szerkesztő elfogadta: %s",
+            verdict["question"],
+        )
 
     save_processed_content(
         supabase,
