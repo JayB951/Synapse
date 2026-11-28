@@ -165,6 +165,7 @@ def test_world_explorer_prompt_requires_specific_grounded_geography():
         "title": "Lake Baikal",
         "summary": "A rift lake in southern Siberia.",
         "body": "Lake Baikal is the world's deepest lake and a major freshwater ecosystem.",
+        "section_code": "world_explorer",
         "source_name": "Wikipedia",
         "source_language": "en",
         "metadata": {"coordinates": {"latitude": 53.5, "longitude": 108.0}},
