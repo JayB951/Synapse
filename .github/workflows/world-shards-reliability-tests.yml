@@ -49,6 +49,7 @@ on:
       - "edition_builder.py"
       - "edition_processor.py"
       - "frontend/app.js"
+      - "frontend/index.html"
       - "tests/test_research_frontier.py"
       - "tests/test_content_quality_regressions.py"
       - "agora_automation.py"
@@ -126,6 +127,9 @@ jobs:
 
       - name: Research Frontier selection tests
         run: python -m unittest discover -s tests -p "test_research_frontier_selection.py" -v
+
+      - name: AGORA automation regression tests
+        run: python -m unittest test_agora_automation.py -v
 
       - name: Existing Music of the Day regression tests
         run: python -m unittest test_music_collector.py -v
