@@ -311,6 +311,36 @@ def is_valid_fundamentals_article(page):
     return bool(concept and definition)
 
 
+def is_valid_world_explorer_article(page):
+    """Accept a specific, mappable geographic place rather than a broad topic."""
+    title = clean_text(page.get("title", ""))
+    extract = clean_text(page.get("extract", ""))
+    if not title or len(extract) < 250:
+        return False
+    normalized_title = re.sub(r"\s+", " ", title.casefold()).strip()
+    if normalized_title.startswith(("list of ", "category:", "outline of ")) or normalized_title in {
+        "geography", "physical geography", "natural environment", "natural wonder",
+        "natural wonders", "national parks", "mountains", "rivers", "lakes", "islands", "deserts",
+    }:
+        return False
+    coordinates = page.get("coordinates") or []
+    if not isinstance(coordinates, list) or not coordinates or not isinstance(coordinates[0], dict):
+        return False
+    try:
+        latitude = float(coordinates[0].get("lat"))
+        longitude = float(coordinates[0].get("lon"))
+    except (TypeError, ValueError):
+        return False
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        return False
+    features = r"\b(mountain|mount|peak|range|volcano|island|archipelago|lake|river|waterfall|falls|canyon|gorge|cave|cavern|glacier|fjord|reef|desert|dune|valley|plateau|basin|peninsula|bay|coast|forest|national park|reserve|geyser|hot spring|crater|rock formation|cliff|wetland)\b"
+    if not (re.search(features, title, re.I) or re.search(features, extract[:2500], re.I)):
+        return False
+    if re.search(r"\b(list of|overview of|geography of|tourism in)\b", title, re.I):
+        return False
+    return True
+
+
 def get_coordinates(page):
     coordinates = page.get("coordinates", [])
 
@@ -592,6 +622,14 @@ def collect_section(supabase, section_code):
 
         if not is_valid_article(page):
             skipped += 1
+            continue
+
+        if section_code == "world_explorer" and not is_valid_world_explorer_article(page):
+            skipped += 1
+            logging.info(
+                "World Explorer: '%s' skipped; not a specific, mappable geographic place.",
+                page.get("title", ""),
+            )
             continue
 
         if section_code == "the_thinker" and not is_valid_thinker_article(page):
