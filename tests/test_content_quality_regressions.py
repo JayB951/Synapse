@@ -85,6 +85,28 @@ def test_unsolved_requires_a_specific_case_not_a_general_mystery_topic():
     ))
 
 
+def test_unsolved_specificity_regex_accepts_question_form_and_excludes_generic_titles():
+    question_extract = (
+        "Who was responsible for the disappearance of the expedition? "
+        "The available records do not establish the identity of the people involved. "
+        "Several explanations have been proposed, but the surviving evidence is "
+        "incomplete and no account has been confirmed. "
+    ) * 2
+    assert m14.is_unsolved_candidate(page(
+        "Unsolved expedition identity",
+        question_extract,
+    ))
+
+    generic_extract = (
+        "The cause remains unknown, and researchers continue to debate the evidence. "
+        "Several interpretations have been proposed, but none has been confirmed. "
+    ) * 3
+    assert not m14.is_unsolved_candidate(page(
+        "Historical: Mysteries",
+        generic_extract,
+    ))
+
+
 def test_joke_record_has_a_valid_id_range_source_and_full_two_part_body():
     record = m14.build_joke_record({
         "id": 42,
