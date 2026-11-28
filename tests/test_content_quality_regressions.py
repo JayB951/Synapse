@@ -160,6 +160,21 @@ def test_joke_record_has_a_valid_id_range_source_and_full_two_part_body():
     assert "Because they didn't get arrays." in record["body"]
 
 
+def test_world_explorer_prompt_requires_specific_grounded_geography():
+    prompt = processor.build_prompt("world_explorer", {
+        "title": "Lake Baikal",
+        "summary": "A rift lake in southern Siberia.",
+        "body": "Lake Baikal is the world's deepest lake and a major freshwater ecosystem.",
+        "source_name": "Wikipedia",
+        "source_language": "en",
+        "metadata": {"coordinates": {"latitude": 53.5, "longitude": 108.0}},
+    })
+    assert "ország, régió" in prompt
+    assert "Ne találj ki koordinátát" in prompt
+    assert "Koordináták (forrásmetaadat)" in prompt
+    assert "53.5" in prompt and "108.0" in prompt
+
+
 def test_joke_prompt_explicitly_preserves_the_punchline():
     prompt = processor.build_prompt("closing", {
         "title": "Why did the programmer quit?",
