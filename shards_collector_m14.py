@@ -68,12 +68,12 @@ UNSOLVED_GENERIC_TITLES = {
 }
 
 UNSOLVED_SPECIFICITY_PATTERNS = (
-    r"\\b(?:the )?(?:origin|cause|identity|location|fate|whereabouts) of .{3,100} (?:unknown|unexplained|unresolved)\\b",
-    r"\\b(?:who|what|where|why|how) (?:was|were|is|are|did|does) .{3,120}\\?",
-    r"\\bremains? unexplained\\b",
-    r"\\bhas not been (?:solved|explained|identified|located)\\b",
-    r"\\bremain(?:s)? unsolved\\b",
-    r"\\bno accepted explanation\\b",
+    r"\b(?:the )?(?:origin|cause|identity|location|fate|whereabouts) of .{3,100} (?:unknown|unexplained|unresolved)\b",
+    r"\b(?:who|what|where|why|how) (?:was|were|is|are|did|does) .{3,120}\?",
+    r"\bremains? unexplained\b",
+    r"\bhas not been (?:solved|explained|identified|located)\b",
+    r"\bremain(?:s)? unsolved\b",
+    r"\bno accepted explanation\b",
 )
 
 UNSOLVED_EVIDENCE_PATTERNS = (
@@ -210,7 +210,7 @@ def is_unsolved_candidate(page):
         return False
 
     normalized_title = re.sub(r"[^a-z0-9 ]+", " ", title.casefold())
-    normalized_title = re.sub(r"\\s+", " ", normalized_title).strip()
+    normalized_title = re.sub(r"\s+", " ", normalized_title).strip()
     if normalized_title in UNSOLVED_GENERIC_TITLES:
         return False
 
