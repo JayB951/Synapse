@@ -416,10 +416,17 @@ SECTION_STYLES = {
     "world_explorer": {
         "name": "World Explorer",
         "description": (
-            "Különleges földrajzi hely, természeti csoda "
-            "vagy érdekes helyszín bemutatása. "
-            "Mutasd be az elhelyezkedést, a természeti "
-            "vagy földrajzi sajátosságokat és a különlegességét."
+            "Egyetlen konkrét, földrajzilag azonosítható helyszínt mutass be. "
+            "A cikk elején helyezd el pontosan: ország, régió és – ha ismert – "
+            "közelebbi földrajzi környezet. Magyarázd el, milyen földtani, "
+            "természeti vagy ökológiai folyamat hozta létre, mitől különleges, "
+            "és milyen mérhető vagy dokumentált jellemzői vannak. Térj ki a "
+            "helyszín élővilágára, éghajlatára vagy emberi kapcsolatára csak "
+            "akkor, ha a forrás ezt alátámasztja. Ne találj ki koordinátát, "
+            "magasságot, mélységet, méretet, rekordot, védettségi státuszt vagy "
+            "látogatási adatot. Különítsd el a forrásban szereplő tényt az "
+            "általános földrajzi háttértudástól; ne írj útikalauzt és ne "
+            "általánosíts egy teljes országra vagy földrajzi térségre."
         )
     },
 
@@ -595,6 +602,16 @@ def build_source_text(source):
 
                 parts.append(
                     f"{key}: {cleaned}"
+                )
+
+    if source.get("section_code") == "world_explorer":
+        coordinates = metadata.get("coordinates")
+        if isinstance(coordinates, dict):
+            latitude = coordinates.get("latitude")
+            longitude = coordinates.get("longitude")
+            if latitude is not None and longitude is not None:
+                parts.append(
+                    f"Koordináták (forrásmetaadat): szélesség {latitude}, hosszúság {longitude}"
                 )
 
     if source.get("section_code") == "research_frontier":
