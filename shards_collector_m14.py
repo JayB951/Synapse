@@ -161,9 +161,18 @@ def save_record(supabase, record):
 # UNSOLVED - WIKIPEDIA
 # --------------------------------------------------
 
-def get_daily_unsolved_query():
+def get_daily_unsolved_queries():
+    """Return all discovery queries in a deterministic daily rotation."""
     index = date.today().toordinal() % len(UNSOLVED_QUERIES)
-    return UNSOLVED_QUERIES[index]
+    return [
+        UNSOLVED_QUERIES[(index + offset) % len(UNSOLVED_QUERIES)]
+        for offset in range(len(UNSOLVED_QUERIES))
+    ]
+
+
+def get_daily_unsolved_query():
+    """Backward-compatible accessor for the primary daily query."""
+    return get_daily_unsolved_queries()[0]
 
 
 def fetch_wikipedia_pages(search_query):
@@ -275,50 +284,81 @@ def build_unsolved_record(page, search_query):
 
 
 def collect_unsolved(supabase):
-    search_query = get_daily_unsolved_query()
-
-    logging.info(
-        "UNSOLVED: searching Wikipedia for '%s'",
-        search_query,
-    )
-
-    pages = fetch_wikipedia_pages(search_query)
-
+    queries = get_daily_unsolved_queries()
     saved = 0
     skipped = 0
+    fetched = 0
+    successful_queries = 0
+    failed_queries = []
+    seen_urls = set()
 
-    for page in pages:
+    for search_query in queries:
         if saved >= UNSOLVED_LIMIT:
             break
 
-        if not is_unsolved_candidate(page):
-            skipped += 1
-            continue
-
-        record = build_unsolved_record(page, search_query)
-
-        if content_exists_by_url(supabase, record["source_url"]):
-            skipped += 1
-            continue
-
-        save_record(supabase, record)
-        saved += 1
-
         logging.info(
-            "UNSOLVED: saved '%s'",
-            record["title"],
+            "UNSOLVED: searching Wikipedia for '%s'",
+            search_query,
+        )
+        try:
+            pages = fetch_wikipedia_pages(search_query)
+            successful_queries += 1
+        except Exception as error:
+            failed_queries.append(search_query)
+            logging.exception(
+                "UNSOLVED: query failed for '%s': %s",
+                search_query,
+                error,
+            )
+            continue
+
+        for page in pages:
+            if saved >= UNSOLVED_LIMIT:
+                break
+            fetched += 1
+
+            if not is_unsolved_candidate(page):
+                skipped += 1
+                continue
+
+            record = build_unsolved_record(page, search_query)
+            source_url = record["source_url"]
+            if source_url in seen_urls:
+                skipped += 1
+                continue
+            seen_urls.add(source_url)
+
+            if content_exists_by_url(supabase, source_url):
+                skipped += 1
+                continue
+
+            save_record(supabase, record)
+            saved += 1
+            logging.info("UNSOLVED: saved '%s'", record["title"])
+
+    if successful_queries == 0:
+        raise RuntimeError(
+            "Unsolved discovery failed: all %s Wikipedia queries failed."
+            % len(queries)
         )
 
     logging.info(
-        "UNSOLVED finished: %s saved, %s skipped",
+        "UNSOLVED finished: %s saved, %s skipped, %s pages scanned, "
+        "%s/%s queries successful.",
         saved,
         skipped,
+        fetched,
+        successful_queries,
+        len(queries),
     )
 
     return {
         "section": "unsolved",
         "saved": saved,
         "skipped": skipped,
+        "fetched": fetched,
+        "queries_checked": successful_queries,
+        "queries_failed": len(failed_queries),
     }
 
 
