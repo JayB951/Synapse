@@ -199,6 +199,75 @@ def test_unsolved_specificity_regex_accepts_question_form_and_excludes_generic_t
     ))
 
 
+def test_unsolved_collection_searches_fallback_queries_until_daily_quota(monkeypatch):
+    queries = ["primary query", "fallback query", "last query"]
+    monkeypatch.setattr(m14, "get_daily_unsolved_queries", lambda: queries)
+    page_text = (
+        "The Wow! signal is a strong narrowband radio signal detected in 1977. "
+        "Its origin remains unexplained and it has not been observed again. "
+        "Researchers have considered several possible explanations, but none has "
+        "been confirmed by later observations or independent evidence."
+    )
+    calls = []
+    saved = []
+
+    def fake_fetch(query):
+        calls.append(query)
+        if query == "primary query":
+            return [page("The Wow! signal", page_text)]
+        if query == "fallback query":
+            return [
+                page("The Wow! signal", page_text),
+                page("The Somerton Man", (
+                    "The Somerton Man was an unidentified man found dead in 1948. "
+                    "His identity remained unknown for decades and the case raised "
+                    "questions about his origins and circumstances. "
+                ) * 2),
+            ]
+        return []
+
+    monkeypatch.setattr(m14, "fetch_wikipedia_pages", fake_fetch)
+    monkeypatch.setattr(m14, "content_exists_by_url", lambda db, url: False)
+    monkeypatch.setattr(m14, "save_record", lambda db, record: saved.append(record))
+    monkeypatch.setattr(m14, "UNSOLVED_LIMIT", 2)
+
+    result = m14.collect_unsolved(object())
+
+    assert calls == ["primary query", "fallback query"]
+    assert result["saved"] == 2
+    assert result["queries_checked"] == 2
+    assert len({record["source_url"] for record in saved}) == 2
+
+
+def test_unsolved_collector_raises_only_when_every_query_fails(monkeypatch):
+    monkeypatch.setattr(m14, "get_daily_unsolved_queries", lambda: ["one", "two"])
+    monkeypatch.setattr(
+        m14, "fetch_wikipedia_pages",
+        lambda query: (_ for _ in ()).throw(RuntimeError("network unavailable")),
+    )
+    import pytest
+    with pytest.raises(RuntimeError, match="all 2 Wikipedia queries failed"):
+        m14.collect_unsolved(object())
+
+
+def test_unsolved_ai_verdict_requires_well_typed_complete_decision():
+    valid = {
+        "specific_case": True,
+        "one_clear_open_question": True,
+        "still_unresolved": True,
+        "thought_provoking": True,
+        "question": "What caused the signal?",
+        "reason": "A specific unresolved case.",
+    }
+    article = {"body": "\\n\\n".join(f"Bekezdés {i}." for i in range(5))}
+    assert processor.unsolved_content_passes(valid, article)
+    assert not processor.unsolved_content_passes([], article)
+    assert not processor.unsolved_content_passes({**valid, "question": None}, article)
+    assert not processor.unsolved_content_passes({**valid, "still_unresolved": False}, article)
+    assert not processor.unsolved_content_passes(valid, {"body": "Egy bekezdés."})
+    assert processor.unsolved_rejection_reason([]).startswith("A cikk nem")
+
+
 def test_joke_record_has_a_valid_id_range_source_and_full_two_part_body():
     record = m14.build_joke_record({
         "id": 42,
