@@ -473,3 +473,87 @@ def test_the_thinker_editorial_gate_requires_every_quality_dimension():
     assert not processor.thinker_content_passes(accepted)
     assert not processor.thinker_content_passes(None)
 
+
+
+
+def test_fundamentals_validator_accepts_named_concepts_beyond_old_keyword_list():
+    assert m13.is_valid_fundamentals_article(page(
+        "Bayes' theorem",
+        "Bayes' theorem is a mathematical rule for updating the probability of a hypothesis "
+        "when new evidence becomes available. It relates prior probability, the likelihood "
+        "of evidence under the hypothesis, and posterior probability. The theorem is widely "
+        "used in statistics, medicine, machine learning and scientific reasoning."
+    ))
+    assert m13.is_valid_fundamentals_article(page(
+        "Mitosis",
+        "Mitosis is the process by which a eukaryotic cell divides its nucleus into two "
+        "genetically identical nuclei. It is part of the cell cycle and supports growth, "
+        "tissue repair and asexual reproduction in many organisms."
+    ))
+    assert not m13.is_valid_fundamentals_article(page(
+        "History of Physics",
+        "The history of physics is the study of the development of ideas about nature. " * 8
+    ))
+
+
+def test_fundamentals_collector_uses_fallback_queries_until_quota(monkeypatch):
+    queries = ["first", "fallback", "last"]
+    monkeypatch.setattr(m13, "ITEMS_PER_SECTION", 2)
+    monkeypatch.setattr(m13, "fetch_wikipedia_pages", lambda query: (
+        [page("Conservation of energy", (
+            "Conservation of energy is the principle that the total energy of an isolated "
+            "system remains constant. It constrains physical processes and transformations "
+            "between forms of energy, including motion and heat transfer."
+        ))] if query == "first" else
+        [page("Conservation of energy", (
+            "Conservation of energy is the principle that the total energy of an isolated "
+            "system remains constant. It constrains physical processes and transformations "
+            "between forms of energy, including motion and heat transfer."
+        )), page("Bayes' theorem", (
+            "Bayes' theorem is a mathematical rule for updating the probability of a "
+            "hypothesis when new evidence becomes available. It relates prior probability, "
+            "the likelihood of evidence under the hypothesis, and posterior probability."
+        ))]
+    ))
+    monkeypatch.setattr(m13, "get_existing_content", lambda db, url: None)
+    saved = []
+    class FakeTable:
+        def insert(self, record):
+            saved.append(record)
+            return self
+        def execute(self):
+            return type("Response", (), {"data": []})()
+    class FakeDB:
+        def table(self, name):
+            return FakeTable()
+    monkeypatch.setattr(m13, "build_record", lambda section, candidate, query: {
+        "source_url": "https://example.org/" + candidate["title"].replace(" ", "-"),
+        "title": candidate["title"],
+    })
+    monkeypatch.setattr(m13, "date", type("FakeDate", (), {"today": staticmethod(lambda: type("D", (), {"toordinal": lambda self: 0})())}))
+    monkeypatch.setattr(m13, "SECTION_CONFIG", {
+        **m13.SECTION_CONFIG,
+        "fundamentals": {"name": "Fundamentals", "queries": queries},
+    })
+    result = m13.collect_fundamentals(FakeDB())
+    assert result["saved"] == 2
+    assert result["queries_checked"] == 2
+    assert [row["title"] for row in saved] == ["Conservation of energy", "Bayes' theorem"]
+
+
+def test_fundamentals_editorial_gate_requires_teaching_dimensions():
+    verdict = {
+        "one_specific_concept": True,
+        "definition_accurate": True,
+        "mechanism_explained": True,
+        "worked_example_present": True,
+        "misconception_addressed": True,
+        "limits_and_applications_explained": True,
+        "no_unsupported_specifics": True,
+        "reason": "",
+    }
+    article = {"body": "\n\n".join(("A" * 300 for _ in range(5)))}
+    assert processor.fundamentals_content_passes(verdict, article)
+    assert not processor.fundamentals_content_passes({**verdict, "worked_example_present": False}, article)
+    assert not processor.fundamentals_content_passes(verdict, {"body": "Rövid."})
+    assert not processor.fundamentals_content_passes([], article)
