@@ -23,26 +23,77 @@ def page(title, extract):
     return {"title": title, "extract": extract}
 
 
-def test_battlefield_accepts_bulge_and_d_day_but_rejects_general_topics():
-    assert m13.is_valid_battle_article(page(
-        "Battle of the Bulge",
+def test_battlefield_requires_one_specific_historical_military_event():
+    valid_extract = (
         "The Battle of the Bulge was a major German offensive campaign fought "
-        "on the Western Front during World War II."
-    ))
+        "on the Western Front during World War II in December 1944. German forces "
+        "attacked Allied positions in the Ardennes, seeking to split the Allied "
+        "front and capture key road junctions. The fighting involved several "
+        "armies and continued until the German offensive was halted in January 1945."
+    )
+    assert m13.is_valid_battle_article(page("Battle of the Bulge", valid_extract))
     assert m13.is_valid_battle_article(page(
         "D-Day",
         "The Normandy landings were the Allied amphibious landing operations "
-        "during the invasion of Normandy in World War II."
+        "on 6 June 1944 during the invasion of Normandy in World War II. "
+        "Allied forces landed on five beaches in German-occupied France, "
+        "establishing a foothold for the campaign in Western Europe."
     ))
     assert m13.is_valid_battle_article(page(
         "Normandy landings",
         "The Normandy landings were the Allied amphibious landing operations "
-        "during the invasion of Normandy."
+        "on 6 June 1944 during the invasion of Normandy. Allied troops landed "
+        "on five beaches in German-occupied France and opened a new front."
     ))
     assert not m13.is_valid_battle_article(page(
-        "History of World War II",
-        "This article surveys the military history and major events of the war."
+        "Military campaigns of World War II",
+        "This article surveys military campaigns, battles and operations "
+        "across the world during World War II from 1939 to 1945."
     ))
+    assert not m13.is_valid_battle_article(page(
+        "Operation",
+        "A military operation is a coordinated action by armed forces during "
+        "war. Operations may include battles, sieges and other military activity "
+        "over time and across different locations."
+    ))
+    assert not m13.is_valid_battle_article(page(
+        "The Battle of the Bulge film",
+        valid_extract,
+    ))
+    assert not m13.is_valid_battle_article(page(
+        "Battle of the Bulge",
+        "A very short military event extract with no usable historical detail."
+    ))
+
+
+def test_battlefield_editorial_prompt_and_gate_require_grounded_analysis():
+    prompt = processor.build_prompt("battlefield", {
+        "title": "Battle of the Bulge",
+        "summary": "A major German offensive in the Ardennes.",
+        "body": "The battle took place in December 1944 on the Western Front.",
+        "source_name": "Wikipedia",
+        "source_language": "en",
+        "metadata": {},
+    })
+    assert "taktikai, hadműveleti és stratégiai szintet" in prompt
+    assert "ne adj hamis pontosságot" in prompt.lower()
+    accepted = {
+        "specific_historical_event": True,
+        "date_and_location_grounded": True,
+        "belligerents_and_objectives_clear": True,
+        "military_analysis_substantive": True,
+        "chronology_and_turning_point_clear": True,
+        "outcome_and_consequences_accurate": True,
+        "uncertainty_and_source_limits_respected": True,
+        "no_invented_facts": True,
+        "substantive_hungarian_article": True,
+    }
+    valid_article = {"body": "\\n\\n".join(f"Bekezdés {i}." for i in range(5))}
+    assert processor.battlefield_content_passes(accepted, valid_article)
+    assert not processor.battlefield_content_passes(accepted, {"body": "Túl rövid."})
+    accepted["no_invented_facts"] = False
+    assert not processor.battlefield_content_passes(accepted)
+    assert not processor.battlefield_content_passes(None)
 
 
 def test_fundamentals_requires_a_concrete_concept():
