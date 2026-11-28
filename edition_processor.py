@@ -760,6 +760,59 @@ Kizárólag ezt a JSON-struktúrát add vissza:
 Ne használj Markdown kódblokkot.
 """
 
+    if section_code == "fundamentals":
+        return f"""
+A WORLD SHARDS Fundamentals rovatának vezető ismeretterjesztő szerkesztője vagy.
+Egyetlen konkrét alapfogalmat taníts meg úgy, hogy az olvasó a cikk végére
+ne csak a definíciót tudja felidézni, hanem értse a működését és a használhatóságát.
+Ne írj lexikonszócikket, tantárgyi áttekintést vagy általános bevezetőt.
+
+FOGALOM: {original_title}
+FORRÁSLINK: {source_url}
+FORRÁSANYAG:
+{source_text}
+
+KÖTELEZŐ TANÍTÁSI ÍV:
+1. Indíts egy hétköznapi, konkrét jelenséggel vagy kérdéssel, amelyből természetesen
+   következik a fogalom; ne üres definícióval kezdj.
+2. Add meg a fogalom pontos, egyszerű definícióját, majd bontsd részekre:
+   mi történik, milyen feltételek mellett, és miért úgy működik.
+3. Mutass be legalább egy végigvezetett, konkrét példát. Ha számítás vagy képlet
+   tartozik hozzá, magyarázd el a változókat és a lépéseket; ne találj ki
+   tudományos adatot vagy hamis pontosságot.
+4. Nevezz meg legalább egy gyakori félreértést, és magyarázd el, miért téves.
+5. Mutasd be, hol használható a fogalom, és hol vannak a magyarázó erejének
+   határai. Ne állítsd, hogy egy modell minden helyzetet lefed.
+6. Zárd azzal, milyen új összefüggést lát meg az olvasó, ha megérti ezt az elvet.
+
+TÉNYBELI FEGYELEM:
+- A forrásban szereplő definíciót és tényeket őrizd meg.
+- Általános tudományos háttértudást használhatsz a magyarázathoz, de a konkrét
+  fogalomra vonatkozó számokat, kísérleteket, kutatókat és történeti részleteket
+  ne találd ki.
+- Különítsd el az egyszerűsítő analógiát a szó szerinti működéstől.
+- Ha a forrás nem elég részletes egy pontos példához, válassz minőségi,
+  számszerű adatot nem igénylő példát.
+- Ne halmozz szakkifejezéseket magyarázat nélkül; minden szükséges új fogalmat
+  röviden definiálj.
+- A cikk minden bekezdése ugyanazt az egy fogalmat bontsa ki, ne kalandozz
+  át a teljes tudományterület bemutatásába.
+
+TERJEDELEM ÉS STÍLUS:
+- A body 5–7 tartalmas magyar bekezdés legyen.
+- Legyen tanító jellegű, világos és mély, de ne tankönyvszerű vagy leereszkedő.
+- A summary 1–2 mondatban nevezze meg, mit fog megérteni az olvasó.
+- A title természetes, pontos magyar cím legyen.
+
+Kizárólag érvényes JSON objektumot adj vissza:
+{{
+  "title": "Magyar cím",
+  "summary": "Rövid tanulási ígéret",
+  "body": "Az 5–7 bekezdéses magyarázat"
+}}
+Ne használj Markdown kódblokkot.
+"""
+
     if section_code == "the_thinker":
         return f"""
 A WORLD SHARDS magyar filozófiai magazinjának vezető szerkesztője vagy.
@@ -1359,6 +1412,83 @@ def thinker_content_passes(verdict, generated=None):
     return True
 
 
+def review_fundamentals_content(source, generated):
+    """Second-pass reviewer for conceptual accuracy and actual teaching value."""
+    schema = {
+        "type": "OBJECT",
+        "properties": {
+            "one_specific_concept": {"type": "BOOLEAN"},
+            "definition_accurate": {"type": "BOOLEAN"},
+            "mechanism_explained": {"type": "BOOLEAN"},
+            "worked_example_present": {"type": "BOOLEAN"},
+            "misconception_addressed": {"type": "BOOLEAN"},
+            "limits_and_applications_explained": {"type": "BOOLEAN"},
+            "no_unsupported_specifics": {"type": "BOOLEAN"},
+            "reason": {"type": "STRING"},
+        },
+        "required": [
+            "one_specific_concept", "definition_accurate", "mechanism_explained",
+            "worked_example_present", "misconception_addressed",
+            "limits_and_applications_explained", "no_unsupported_specifics", "reason",
+        ],
+        "propertyOrdering": [
+            "one_specific_concept", "definition_accurate", "mechanism_explained",
+            "worked_example_present", "misconception_addressed",
+            "limits_and_applications_explained", "no_unsupported_specifics", "reason",
+        ],
+    }
+    prompt = f"""
+Szigorú, de tárgyszerű WORLD SHARDS szerkesztő vagy. Bíráld el a Fundamentals cikket.
+A rovat célja egyetlen alapfogalom valódi megtanítása, nem lexikonszócikk készítése.
+Akkor fogadd el, ha a definíció pontos, a működés érthetően kibontott, van konkrét
+végigvezetett példa, egy gyakori félreértést helyretesz, az alkalmazási területet
+és a korlátokat is bemutatja, és nem tartalmaz forrás nélküli konkrét adatot.
+Az analógia ne legyen összetéveszthető a szó szerinti működéssel. A cikk 5–7
+tartalmas bekezdésből álljon. Kétség esetén utasítsd el, de ne követelj
+felesleges matematikai példát olyan fogalomtól, amelyhez az nem illik.
+Forráscím: {source.get("title", "")}
+Forrásanyag: {build_source_text(source)}
+Generált cím: {generated.get("title", "")}
+Összefoglaló: {generated.get("summary", "")}
+Cikk: {generated.get("body", "")}
+A reason mezőben röviden indokold az esetleges elutasítást.
+"""
+    raw = call_gemini(prompt, response_schema=schema)
+    try:
+        verdict = json.loads(raw)
+    except (TypeError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"A Fundamentals AI-bírálat nem értelmezhető: {error}")
+    return verdict
+
+
+def fundamentals_content_passes(verdict, generated=None):
+    if not isinstance(verdict, dict):
+        return False
+    checks = (
+        "one_specific_concept", "definition_accurate", "mechanism_explained",
+        "worked_example_present", "misconception_addressed",
+        "limits_and_applications_explained", "no_unsupported_specifics",
+    )
+    if not all(verdict.get(key) is True for key in checks):
+        return False
+    if generated is not None:
+        if not isinstance(generated, dict):
+            return False
+        body = generated.get("body", "")
+        paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n", body) if part.strip()]
+        if not 5 <= len(paragraphs) <= 7 or len(body.strip()) < 1400:
+            return False
+    return True
+
+
+def fundamentals_rejection_reason(verdict):
+    if isinstance(verdict, dict):
+        reason = verdict.get("reason")
+        if isinstance(reason, str) and reason.strip():
+            return reason.strip()
+    return "A cikk nem tanít meg kellő mélységben egyetlen konkrét alapfogalmat."
+
+
 def review_unsolved_content(source, generated):
     """Second-pass AI editorial gate for the daily unresolved mystery."""
     schema = {
@@ -1951,6 +2081,39 @@ Készíts új fordítást. Őrizd meg a teljes jelentést és a csattanó logik�
                     + str(verdict.get("reason", "Nem megfelelő magyarítás vagy elveszett csattanó."))
                 )
         logger.info("JokeAPI magyar fordítás minőségi ellenőrzése sikeres.")
+
+    if item["section_code"] == "fundamentals":
+        try:
+            verdict = review_fundamentals_content(source, generated_content)
+        except RuntimeError as error:
+            verdict = {"reason": str(error)}
+        if not fundamentals_content_passes(verdict, generated_content):
+            reason = fundamentals_rejection_reason(verdict)
+            logger.warning("Fundamentals minőségellenőrzése javítást kért: %s", reason)
+            repair_prompt = build_prompt(item["section_code"], source) + f"""
+
+FUNDAMENTALS SZERKESZTŐI JAVÍTÁS:
+Az előző változatot a második szerkesztő elutasította: {reason}
+Írd újra úgy, hogy valóban megtanítson egyetlen konkrét fogalmat.
+Pontosítsd a definíciót és a működés magyarázatát, adj végigvezetett konkrét
+példát, tisztázz egy gyakori félreértést, és mutasd be az alkalmazás határait.
+Ne találj ki adatot, kísérletet, kutatót vagy történeti részletet.
+Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
+"""
+            repaired_text = call_gemini(repair_prompt)
+            generated_content = parse_generated_content(
+                repaired_text, section_code=item["section_code"]
+            )
+            try:
+                verdict = review_fundamentals_content(source, generated_content)
+            except RuntimeError as error:
+                verdict = {"reason": str(error)}
+            if not fundamentals_content_passes(verdict, generated_content):
+                raise RuntimeError(
+                    "A Fundamentals cikk a javítás után sem ment át a minőségi ellenőrzésen: "
+                    + fundamentals_rejection_reason(verdict)
+                )
+        logger.info("Fundamentals fogalmi és szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "battlefield":
         verdict = review_battlefield_content(source, generated_content)
