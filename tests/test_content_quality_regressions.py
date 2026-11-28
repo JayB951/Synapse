@@ -488,7 +488,8 @@ def test_fundamentals_validator_accepts_named_concepts_beyond_old_keyword_list()
         "Mitosis",
         "Mitosis is the process by which a eukaryotic cell divides its nucleus into two "
         "genetically identical nuclei. It is part of the cell cycle and supports growth, "
-        "tissue repair and asexual reproduction in many organisms."
+        "tissue repair and asexual reproduction in many organisms. "
+        "The process is carefully regulated so that the genetic material is distributed reliably."
     ))
     assert not m13.is_valid_fundamentals_article(page(
         "History of Physics",
