@@ -384,22 +384,22 @@ SECTION_STYLES = {
     "battlefield": {
         "name": "Battlefield",
         "description": (
-            "Kizárólag egy konkrét, valós történelmi csatát vagy ostromot "
-            "mutass be hadtörténeti elemzésként. A cikk ne legyen könyv-, "
-            "film- vagy játékajánló, és ne általános hadtörténeti áttekintés. "
-            "Építsd fel az elemzést a következő szempontok mentén: "
-            "1. történelmi háttér és a hadjárat célja; "
-            "2. a szemben álló felek, vezetők és erőviszonyok; "
-            "3. a hadműveleti terv, a terep és a stratégiai helyzet; "
-            "4. a csata fő szakaszai időrendben; "
-            "5. a fordulópont és annak katonai oka; "
-            "6. az eredmény, a veszteségek csak akkor, ha a forrás közli, "
-            "valamint a közvetlen és hosszabb távú következmények; "
-            "7. a csata hadtörténeti jelentősége és levonható stratégiai tanulsága. "
-            "Ne találj ki csapatlétszámot, veszteséget, idézetet vagy taktikai részletet. "
-            "Ha a forrás valamelyik szempontról nem ad megbízható adatot, "
-            "hagyd ki vagy jelezd a bizonytalanságot. "
-            "A szöveg legyen elemző, közérthető és konkrét, ne puszta eseményfelsorolás."
+            "Kizárólag egy konkrét, valós és pontosan azonosítható történelmi csatát, "
+            "ostromot, partraszállást vagy hadműveletet dolgozz fel. Ne írj általános "
+            "háborútörténetet, hadvezér-életrajzot, fegyverbemutatót vagy film-/játékismertetőt. "
+            "Az első bekezdés nevezze meg az esemény időpontját, helyszínét, a szemben álló "
+            "feleket és a tágabb hadjárati célt – csak olyan részletességgel, amennyire a "
+            "forrás és megbízható háttértudás ezt alátámasztja. Elemezd a parancsnoki döntéseket, "
+            "az erőviszonyokat, a terep és az utánpótlás szerepét, a hadműveleti tervet, "
+            "a fő eseményeket időrendben, a fordulópontot, az eredményt és a következményeket. "
+            "Ne keverd össze a taktikai, hadműveleti és stratégiai szintet. "
+            "A veszteség- és létszámadatoknál jelezd, ha a történészi becslések eltérnek; "
+            "ne adj hamis pontosságot. Ne találj ki dátumot, csapatlétszámot, veszteséget, "
+            "idézetet, parancsot vagy taktikai részletet. Különítsd el a dokumentált tényt, "
+            "a vitatott történészi értelmezést és a saját elemző következtetést. "
+            "A cikk 5–7 tartalmas magyar bekezdés legyen, valódi hadtörténeti elemzéssel, "
+            "ne puszta eseményfelsorolással. Ha a forrás nem támaszt alá egy részletet, "
+            "hagyd ki vagy jelezd a bizonytalanságot."
         )
     },
 
@@ -1167,6 +1167,99 @@ def parse_generated_content(generated_text, section_code=None):
     return data
 
 
+def review_battlefield_content(source, generated):
+    """Second-pass historical editor: verify event specificity and military analysis."""
+    schema = {
+        "type": "OBJECT",
+        "properties": {
+            "specific_historical_event": {"type": "BOOLEAN"},
+            "date_and_location_grounded": {"type": "BOOLEAN"},
+            "belligerents_and_objectives_clear": {"type": "BOOLEAN"},
+            "military_analysis_substantive": {"type": "BOOLEAN"},
+            "chronology_and_turning_point_clear": {"type": "BOOLEAN"},
+            "outcome_and_consequences_accurate": {"type": "BOOLEAN"},
+            "uncertainty_and_source_limits_respected": {"type": "BOOLEAN"},
+            "no_invented_facts": {"type": "BOOLEAN"},
+            "substantive_hungarian_article": {"type": "BOOLEAN"},
+            "reason": {"type": "STRING"}
+        },
+        "required": [
+            "specific_historical_event", "date_and_location_grounded",
+            "belligerents_and_objectives_clear", "military_analysis_substantive",
+            "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+            "uncertainty_and_source_limits_respected", "no_invented_facts",
+            "substantive_hungarian_article", "reason"
+        ],
+        "propertyOrdering": [
+            "specific_historical_event", "date_and_location_grounded",
+            "belligerents_and_objectives_clear", "military_analysis_substantive",
+            "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+            "uncertainty_and_source_limits_respected", "no_invented_facts",
+            "substantive_hungarian_article", "reason"
+        ]
+    }
+    prompt = f"""
+Szigorú hadtörténeti magazinszerkesztő vagy. Bíráld el a WORLD SHARDS
+Battlefield rovatának magyar cikkét. A tárgy egyetlen konkrét történelmi
+csata, ostrom, partraszállás vagy hadművelet lehet; általános háborútörténet
+vagy hadvezér-életrajz nem fogadható el.
+
+Ellenőrizd:
+- specific_historical_event: egyetlen pontosan azonosítható eseményt dolgoz fel;
+- date_and_location_grounded: az időpont és a helyszín pontos, nem kitalált;
+- belligerents_and_objectives_clear: a felek és céljaik érthetően elkülönülnek;
+- military_analysis_substantive: elemzi a döntéseket, erőviszonyokat, terepet,
+  utánpótlást vagy hadműveleti tervet, nem csak elmeséli az eseményeket;
+- chronology_and_turning_point_clear: az események időrendje és a fordulópont
+  katonai oka világos;
+- outcome_and_consequences_accurate: az eredmény és következmények nem torzítottak;
+- uncertainty_and_source_limits_respected: a vitatott veszteség- és létszámadatokat
+  bizonytalanként kezeli, nem állít hamis konszenzust;
+- no_invented_facts: nem talál ki dátumot, parancsot, idézetet, adatot vagy részletet;
+- substantive_hungarian_article: természetes magyar nyelvű, 5–7 tartalmas bekezdés,
+  elemző és ismétlésektől mentes.
+
+A forrás rövid kivonata nem jogosít fel nem közölt részletek tényként kezelésére.
+A történelmi háttértudás használható az esemény értelmezésére, de konkrét
+számadatot, idézetet és vitatott állítást csak biztos alapon fogadj el.
+Bármely lényegi hiba esetén utasítsd el; kétség esetén is utasítsd el.
+
+FORRÁSCÍM: {source.get("title", "")}
+FORRÁSANYAG:
+{build_source_text(source)}
+GENERÁLT CÍM: {generated.get("title", "")}
+ÖSSZEFOGLALÓ: {generated.get("summary", "")}
+CIKK:
+{generated.get("body", "")}
+A reason mezőben nevezd meg konkrétan a hibát, vagy röviden indokold az elfogadást.
+"""
+    raw = call_gemini(prompt, response_schema=schema)
+    try:
+        return json.loads(raw)
+    except (TypeError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"A Battlefield AI-szerkesztői bírálata nem értelmezhető: {error}")
+
+
+def battlefield_content_passes(verdict, generated=None):
+    if not isinstance(verdict, dict):
+        return False
+    checks = (
+        "specific_historical_event", "date_and_location_grounded",
+        "belligerents_and_objectives_clear", "military_analysis_substantive",
+        "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+        "uncertainty_and_source_limits_respected", "no_invented_facts",
+        "substantive_hungarian_article",
+    )
+    if not all(verdict.get(key) is True for key in checks):
+        return False
+    if generated is not None:
+        body = generated.get("body", "") if isinstance(generated, dict) else ""
+        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
+        if not 5 <= len(paragraphs) <= 7:
+            return False
+    return True
+
+
 def review_thinker_content(source, generated):
     """Second-pass AI editorial gate for specific, balanced philosophical writing."""
     schema = {
@@ -1825,6 +1918,32 @@ Készíts új fordítást. Őrizd meg a teljes jelentést és a csattanó logik�
                     + str(verdict.get("reason", "Nem megfelelő magyarítás vagy elveszett csattanó."))
                 )
         logger.info("JokeAPI magyar fordítás minőségi ellenőrzése sikeres.")
+
+    if item["section_code"] == "battlefield":
+        verdict = review_battlefield_content(source, generated_content)
+        if not battlefield_content_passes(verdict, generated_content):
+            reason = verdict.get("reason", "A cikk nem felelt meg a hadtörténeti szerkesztési feltételeknek.") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat."
+            logger.warning("Battlefield minőségellenőrzése javítást kért: %s", reason)
+            repair_prompt = build_prompt(item["section_code"], source) + f"""
+
+HADTÖRTÉNETI SZERKESZTŐI JAVÍTÁS:
+Az előző cikket a második szerkesztő elutasította: {reason}
+Írd újra egyetlen konkrét történelmi esemény hadtörténeti elemzéseként.
+Tedd világossá az időpontot, helyszínt, a feleket, a célokat, a hadműveleti
+helyzetet, a fő szakaszokat, a fordulópontot és a következményeket.
+Ne találj ki számadatot, idézetet, parancsot vagy taktikai részletet.
+Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
+"""
+            repaired_text = call_gemini(repair_prompt)
+            generated_content = parse_generated_content(
+                repaired_text,
+                section_code=item["section_code"]
+            )
+            verdict = review_battlefield_content(source, generated_content)
+            if not battlefield_content_passes(verdict, generated_content):
+                reason = verdict.get("reason", "Nem megfelelő hadtörténeti cikk.") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat."
+                raise RuntimeError("A Battlefield cikk a javítás után sem ment át a hadtörténeti ellenőrzésen: " + str(reason))
+        logger.info("Battlefield hadtörténeti szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "the_thinker":
         verdict = review_thinker_content(source, generated_content)
