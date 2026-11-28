@@ -65,7 +65,7 @@ SECTION_CONFIG = {
             'named naval battles with dates and belligerents',
             'named battles of the American Civil War',
             'named battles of World War I',
-            'named ancient and medieval battles';
+            'named ancient and medieval battles',
         ],
     },
     "fundamentals": {
