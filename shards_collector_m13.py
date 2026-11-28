@@ -71,14 +71,18 @@ SECTION_CONFIG = {
     "fundamentals": {
         "name": "Fundamentals",
         "queries": [
-            "Newton's laws of motion OR conservation of energy OR entropy",
-            "DNA replication OR natural selection OR cell division",
-            "prime number OR probability theory OR Pythagorean theorem",
-            "chemical bond OR pH OR oxidation and reduction",
-            "gravity OR electromagnetic spectrum OR plate tectonics",
-            "evolution OR photosynthesis OR immune system",
-            "memory psychology OR classical conditioning OR perception",
-            "supply and demand OR inflation OR opportunity cost",
+            '"Newton\'s laws of motion" OR "conservation of energy" OR entropy',
+            '"DNA replication" OR "natural selection" OR "cell division"',
+            '"Bayes\' theorem" OR "Pythagorean theorem" OR "prime number"',
+            '"chemical bond" OR pH OR oxidation OR reduction',
+            'gravity OR "electromagnetic spectrum" OR "plate tectonics"',
+            'evolution OR photosynthesis OR "immune system"',
+            '"classical conditioning" OR "working memory" OR perception',
+            '"supply and demand" OR inflation OR "opportunity cost"',
+            '"black hole" OR "natural selection" OR "greenhouse effect"',
+            '"mitosis" OR "meiosis" OR "protein synthesis"',
+            '"kinetic energy" OR "potential energy" OR "momentum"',
+            '"probability distribution" OR "statistical significance" OR correlation',
         ],
     },
     "world_explorer": {
@@ -313,28 +317,108 @@ def is_valid_battle_article(page):
 
 
 def is_valid_fundamentals_article(page):
-    """Accept a specific teachable concept, not broad subject overviews."""
+    """Accept one teachable concept with a definitional source extract."""
     title = clean_text(page.get("title", ""))
     extract = clean_text(page.get("extract", ""))
     if not title or len(extract) < 250:
         return False
-    if title.casefold() in {
+
+    normalized_title = re.sub(r"\s+", " ", title.casefold()).strip()
+    if normalized_title.startswith(("list of ", "outline of ", "history of ", "introduction to ")):
+        return False
+    if normalized_title in {
         "physics", "biology", "chemistry", "mathematics", "economics",
         "psychology", "astronomy", "science", "natural science",
+        "social science", "engineering",
     }:
         return False
+
+    # A specific named concept is accepted even when its title does not
+    # literally contain generic words such as "theory" or "principle".
     concept = re.search(
-        r"\b(law|theory|principle|effect|equation|theorem|force|energy|entropy|prime|ph|oxidation|natural selection|cell division|pythagorean|"
-        r"gravity|evolution|photosynthesis|replication|probability|number|bond|"
-        r"inflation|supply|demand|memory|conditioning|tectonics|spectrum)\b",
+        r"\b(law|theory|principle|effect|equation|theorem|force|energy|entropy|"
+        r"prime number|pH|oxidation|reduction|natural selection|cell division|"
+        r"pythagorean|gravity|evolution|photosynthesis|replication|probability|"
+        r"number|bond|inflation|supply|demand|memory|conditioning|tectonics|"
+        r"spectrum|mitosis|meiosis|momentum|correlation|black hole|greenhouse effect|"
+        r"protein synthesis|working memory|opportunity cost|classical conditioning)\b",
         title, re.I,
     )
     definition = re.search(
         r"\b(is|are|refers to|describes|defined as|the process by which|"
-        r"the principle that|states that|is the tendency|is a measure of)\b",
-        extract[:1200], re.I,
+        r"the principle that|states that|is the tendency|is a measure of|"
+        r"is the study of|is a quantity that)\b",
+        extract[:1600], re.I,
     )
     return bool(concept and definition)
+
+
+def collect_fundamentals(supabase):
+    """Search the rotating concept pool until the daily candidate quota is met."""
+    config = SECTION_CONFIG["fundamentals"]
+    queries = config["queries"]
+    day_number = date.today().toordinal()
+    ordered_queries = queries[day_number % len(queries):] + queries[:day_number % len(queries)]
+    collected = 0
+    skipped = 0
+    checked_queries = 0
+    successful_queries = 0
+    seen_urls = set()
+    errors = []
+
+    for search_query in ordered_queries:
+        if collected >= ITEMS_PER_SECTION:
+            break
+        checked_queries += 1
+        try:
+            pages = fetch_wikipedia_pages(search_query)
+            successful_queries += 1
+        except WikimediaPolicyBlock:
+            raise
+        except Exception as error:
+            errors.append(f"{search_query}: {error}")
+            logging.warning("Fundamentals query failed; trying fallback: %s", error)
+            continue
+
+        for page in pages:
+            if collected >= ITEMS_PER_SECTION:
+                break
+            if not is_valid_article(page) or not is_valid_fundamentals_article(page):
+                skipped += 1
+                continue
+
+            record = build_record("fundamentals", page, search_query)
+            source_url = record["source_url"]
+            if source_url in seen_urls:
+                skipped += 1
+                continue
+            seen_urls.add(source_url)
+
+            if get_existing_content(supabase, source_url):
+                skipped += 1
+                continue
+
+            supabase.table("shard_content_items").insert(record).execute()
+            collected += 1
+            logging.info("Fundamentals: saved '%s' via query '%s'", record["title"], search_query)
+
+    if successful_queries == 0:
+        raise RuntimeError(
+            "All %s Fundamentals Wikipedia queries failed: %s"
+            % (checked_queries, "; ".join(errors))
+        )
+
+    logging.info(
+        "Fundamentals finished: %s saved, %s skipped, %s queries checked.",
+        collected, skipped, checked_queries,
+    )
+    return {
+        "section": "fundamentals",
+        "saved": collected,
+        "skipped": skipped,
+        "queries_checked": checked_queries,
+        "successful_queries": successful_queries,
+    }
 
 
 def is_valid_world_explorer_article(page):
@@ -628,6 +712,9 @@ def build_record(section_code, page, search_query):
 
 
 def collect_section(supabase, section_code):
+    if section_code == "fundamentals":
+        return collect_fundamentals(supabase)
+
     config = SECTION_CONFIG[section_code]
     search_query = get_daily_query(section_code)
 
