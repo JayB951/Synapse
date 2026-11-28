@@ -323,7 +323,7 @@ def is_valid_fundamentals_article(page):
     if not title or len(extract) < 250:
         return False
 
-    normalized_title = re.sub(r"\\s+", " ", title.casefold()).strip()
+    normalized_title = re.sub(r"\s+", " ", title.casefold()).strip()
     if normalized_title.startswith(("list of ", "outline of ", "history of ", "introduction to ")):
         return False
     if normalized_title in {
@@ -336,16 +336,16 @@ def is_valid_fundamentals_article(page):
     # A specific named concept is accepted even when its title does not
     # literally contain generic words such as "theory" or "principle".
     concept = re.search(
-        r"\\b(law|theory|principle|effect|equation|theorem|force|energy|entropy|"
+        r"\b(law|theory|principle|effect|equation|theorem|force|energy|entropy|"
         r"prime number|pH|oxidation|reduction|natural selection|cell division|"
         r"pythagorean|gravity|evolution|photosynthesis|replication|probability|"
         r"number|bond|inflation|supply|demand|memory|conditioning|tectonics|"
         r"spectrum|mitosis|meiosis|momentum|correlation|black hole|greenhouse effect|"
-        r"protein synthesis|working memory|opportunity cost|classical conditioning)\\b",
+        r"protein synthesis|working memory|opportunity cost|classical conditioning)\b",
         title, re.I,
     )
     definition = re.search(
-        r"\\b(is|are|refers to|describes|defined as|the process by which|"
+        r"\b(is|are|refers to|describes|defined as|the process by which|"
         r"the principle that|states that|is the tendency|is a measure of|"
         r"is the study of|is a quantity that)\\b",
         extract[:1600], re.I,
