@@ -43,7 +43,8 @@ def test_battlefield_requires_one_specific_historical_military_event():
         "Normandy landings",
         "The Normandy landings were the Allied amphibious landing operations "
         "on 6 June 1944 during the invasion of Normandy. Allied troops landed "
-        "on five beaches in German-occupied France and opened a new front."
+        "on five beaches in German-occupied France and opened a new front. "
+        "It established an Allied foothold for the campaign in Western Europe."
     ))
     assert not m13.is_valid_battle_article(page(
         "Military campaigns of World War II",
