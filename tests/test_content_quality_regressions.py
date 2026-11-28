@@ -512,7 +512,8 @@ def test_fundamentals_collector_uses_fallback_queries_until_quota(monkeypatch):
         )), page("Bayes' theorem", (
             "Bayes' theorem is a mathematical rule for updating the probability of a "
             "hypothesis when new evidence becomes available. It relates prior probability, "
-            "the likelihood of evidence under the hypothesis, and posterior probability."
+            "the likelihood of evidence under the hypothesis, and posterior probability. "
+            "The rule is used to update an initial estimate when new observations are available."
         ))]
     ))
     monkeypatch.setattr(m13, "get_existing_content", lambda db, url: None)
