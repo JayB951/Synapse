@@ -220,8 +220,8 @@ def test_unsolved_collection_searches_fallback_queries_until_daily_quota(monkeyp
                 page("The Wow! signal", page_text),
                 page("The Somerton Man", (
                     "The Somerton Man was an unidentified man found dead in 1948. "
-                    "His identity remained unknown for decades and the case raised "
-                    "questions about his origins and circumstances. "
+                    "The Somerton Man case remains unsolved and has prompted questions about "
+                    "his identity and the circumstances of his death. "
                 ) * 2),
             ]
         return []
