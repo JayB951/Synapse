@@ -504,12 +504,14 @@ def test_fundamentals_collector_uses_fallback_queries_until_quota(monkeypatch):
         [page("Conservation of energy", (
             "Conservation of energy is the principle that the total energy of an isolated "
             "system remains constant. It constrains physical processes and transformations "
-            "between forms of energy, including motion and heat transfer."
+            "between forms of energy, including motion and heat transfer. "
+            "The principle is used to test whether an explanation of a physical process is consistent."
         ))] if query == "first" else
         [page("Conservation of energy", (
             "Conservation of energy is the principle that the total energy of an isolated "
             "system remains constant. It constrains physical processes and transformations "
-            "between forms of energy, including motion and heat transfer."
+            "between forms of energy, including motion and heat transfer. "
+            "The principle is used to test whether an explanation of a physical process is consistent."
         )), page("Bayes' theorem", (
             "Bayes' theorem is a mathematical rule for updating the probability of a "
             "hypothesis when new evidence becomes available. It relates prior probability, "
