@@ -61,6 +61,46 @@ def test_fundamentals_requires_a_concrete_concept():
     ))
 
 
+def test_world_explorer_requires_a_specific_mappable_geographic_place():
+    valid_place = page(
+        "Lake Baikal",
+        "Lake Baikal is a rift lake in southern Siberia, Russia. It is the "
+        "deepest lake in the world and contains a remarkable volume of fresh water. "
+        "The lake is surrounded by mountain ranges and has a unique ecosystem. "
+        "Its age, depth and biodiversity make it an important natural landmark.",
+    )
+    valid_place["coordinates"] = [{"lat": 53.5, "lon": 108.0}]
+    assert m13.is_valid_world_explorer_article(valid_place)
+
+    no_coordinates = dict(valid_place)
+    no_coordinates.pop("coordinates")
+    assert not m13.is_valid_world_explorer_article(no_coordinates)
+
+    broad_topic = page(
+        "National parks",
+        "National parks are protected areas established to conserve landscapes, "
+        "wildlife and natural resources. They exist in many countries and vary "
+        "greatly in size, ecology and management. Some contain mountains, rivers "
+        "and forests, while others protect deserts or coastal environments.",
+    )
+    broad_topic["coordinates"] = [{"lat": 0, "lon": 0}]
+    assert not m13.is_valid_world_explorer_article(broad_topic)
+
+    non_geographic = page(
+        "World Heritage",
+        "World Heritage is a designation for places of outstanding cultural or "
+        "natural importance. The programme identifies sites around the world and "
+        "supports their preservation for future generations. It includes many "
+        "different categories of cultural and natural significance.",
+    )
+    non_geographic["coordinates"] = [{"lat": 10, "lon": 10}]
+    assert not m13.is_valid_world_explorer_article(non_geographic)
+
+    invalid_coordinates = dict(valid_place)
+    invalid_coordinates["coordinates"] = [{"lat": 120, "lon": 108}]
+    assert not m13.is_valid_world_explorer_article(invalid_coordinates)
+
+
 def test_unsolved_requires_a_specific_case_not_a_general_mystery_topic():
     assert m14.is_unsolved_candidate(page(
         "The Wow! signal",
@@ -118,6 +158,22 @@ def test_joke_record_has_a_valid_id_range_source_and_full_two_part_body():
     assert "idRange=42-42" in record["source_url"]
     assert "Why did the programmer quit?" in record["body"]
     assert "Because they didn't get arrays." in record["body"]
+
+
+def test_world_explorer_prompt_requires_specific_grounded_geography():
+    prompt = processor.build_prompt("world_explorer", {
+        "title": "Lake Baikal",
+        "summary": "A rift lake in southern Siberia.",
+        "body": "Lake Baikal is the world's deepest lake and a major freshwater ecosystem.",
+        "section_code": "world_explorer",
+        "source_name": "Wikipedia",
+        "source_language": "en",
+        "metadata": {"coordinates": {"latitude": 53.5, "longitude": 108.0}},
+    })
+    assert "ország, régió" in prompt
+    assert "Ne találj ki koordinátát" in prompt
+    assert "Koordináták (forrásmetaadat)" in prompt
+    assert "53.5" in prompt and "108.0" in prompt
 
 
 def test_joke_prompt_explicitly_preserves_the_punchline():
