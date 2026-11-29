@@ -5,7 +5,8 @@ from difflib import SequenceMatcher
 from urllib.parse import urlsplit, urlunsplit
 
 HISTORY_DAYS = 365
-HISTORY_LIMIT = 5000
+HISTORY_PAGE_SIZE = 1000
+HISTORY_LIMIT = 10000
 TRACKING_PARAMS = {"fbclid", "gclid", "mc_cid", "mc_eid", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"}
 
 
@@ -87,20 +88,27 @@ def is_duplicate(candidate, history):
 
 
 def load_recently_published(supabase, now=None):
-    """Load selected/published records from the previous 365 days, across every section."""
+    """Page through all selected/published records from the previous 365 days."""
     now = now or datetime.now(timezone.utc)
     cutoff = (now - timedelta(days=HISTORY_DAYS)).isoformat()
-    response = (
-        supabase.table("shard_content_items")
-        .select("id,section_code,title,summary,source_name,source_url,collected_at,status,metadata")
-        .in_("status", ["selected", "published"])
-        .gte("collected_at", cutoff)
-        .order("collected_at", desc=True)
-        .limit(HISTORY_LIMIT)
-        .execute()
-    )
-    return response.data or []
-
+    history = []
+    offset = 0
+    while offset < HISTORY_LIMIT:
+        response = (
+            supabase.table("shard_content_items")
+            .select("id,section_code,title,summary,source_name,source_url,collected_at,status,metadata")
+            .in_("status", ["selected", "published"])
+            .gte("collected_at", cutoff)
+            .order("collected_at", desc=True)
+            .range(offset, offset + HISTORY_PAGE_SIZE - 1)
+            .execute()
+        )
+        page = response.data or []
+        history.extend(page)
+        if len(page) < HISTORY_PAGE_SIZE:
+            break
+        offset += HISTORY_PAGE_SIZE
+    return history
 
 def filter_recent_duplicates(candidates, history):
     """Return fresh candidates and the records excluded as cross-edition repeats."""
