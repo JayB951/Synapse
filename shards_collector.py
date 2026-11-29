@@ -441,29 +441,80 @@ def collect_art(client):
     skipped = 0
     seen_ids = set()
     total_returned = 0
+    successful_queries = 0
+    failed_queries = []
 
     for term_index, search_term in enumerate(search_terms):
         if term_index:
-            # The museum asks API consumers to self-throttle requests.
             time.sleep(1)
 
-        params = {
-            "q": search_term,
-            "from": page_offset,
-            "size": ART_LIMIT,
-            "fields": fields,
-            "query": json.dumps(public_domain_with_image, separators=(",", ":")),
-        }
-        response = requests.get(
-            ART_API_URL,
-            params=params,
-            headers={"AIC-User-Agent": "WORLD-SHARDS/1.0"},
-            timeout=REQUEST_TIMEOUT,
-        )
-        response.raise_for_status()
-        artworks = response.json().get("data", [])
-        total_returned += len(artworks)
+        # AIC sometimes rejects a deep offset or a complex filter with HTTP 400.
+        # Retry with a fresh first page, then without the server-side filter;
+        # public-domain and image requirements are always enforced locally.
+        strategies = [
+            {"from": page_offset, "query": json.dumps(public_domain_with_image, separators=(",", ":"))},
+            {"from": 0, "query": json.dumps(public_domain_with_image, separators=(",", ":"))},
+            {"from": 0},
+        ]
+        artworks = None
+        last_error = None
 
+        for strategy_index, strategy in enumerate(strategies):
+            params = {
+                "q": search_term,
+                "size": ART_LIMIT,
+                "fields": fields,
+                **strategy,
+            }
+            for attempt in range(3):
+                try:
+                    response = requests.get(
+                        ART_API_URL,
+                        params=params,
+                        headers={"AIC-User-Agent": "WORLD-SHARDS/1.0"},
+                        timeout=REQUEST_TIMEOUT,
+                    )
+                    if response.status_code == 400:
+                        last_error = RuntimeError(
+                            f"Art Institute API HTTP 400 for '{search_term}' "
+                            f"(fallback {strategy_index + 1}/{len(strategies)})."
+                        )
+                        break
+                    if response.status_code == 429 or response.status_code in (408, 425, 500, 502, 503, 504):
+                        if attempt == 2:
+                            response.raise_for_status()
+                        retry_after = response.headers.get("Retry-After")
+                        try:
+                            delay = min(30, max(2, int(retry_after))) if retry_after else 2 ** attempt
+                        except (TypeError, ValueError):
+                            delay = 2 ** attempt
+                        print(f"AIC átmeneti HTTP {response.status_code}; újrapróbálás {delay} mp múlva.")
+                        time.sleep(delay)
+                        continue
+                    response.raise_for_status()
+                    payload = response.json()
+                    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                        raise RuntimeError("Érvénytelen Art Institute API-válasz.")
+                    artworks = payload["data"]
+                    break
+                except (requests.Timeout, requests.ConnectionError) as error:
+                    last_error = error
+                    if attempt == 2:
+                        break
+                    time.sleep(2 ** attempt)
+                except requests.HTTPError as error:
+                    last_error = error
+                    break
+            if artworks is not None:
+                break
+
+        if artworks is None:
+            failed_queries.append(f"{search_term}: {last_error}")
+            print("AIC keresés sikertelen, következő témára váltás:", search_term, last_error)
+            continue
+
+        successful_queries += 1
+        total_returned += len(artworks)
         for artwork in artworks:
             item = build_artwork_record(artwork, search_term)
             if not item:
@@ -474,7 +525,6 @@ def collect_art(client):
                 skipped += 1
                 continue
             seen_ids.add(artwork_id)
-
             result = save_content(client, item)
             if result == "inserted":
                 inserted += 1
@@ -482,10 +532,18 @@ def collect_art(client):
             else:
                 skipped += 1
 
+    if successful_queries == 0:
+        raise RuntimeError(
+            "Art of the Day: minden AIC keresés sikertelen: " + "; ".join(failed_queries)
+        )
+
+    if failed_queries:
+        print("AIC részleges siker; sikertelen keresések:", " | ".join(failed_queries))
+    print("Sikeres AIC keresések:", successful_queries, "/", len(search_terms))
     print("API által visszaadott művek:", total_returned)
     print("Új, képpel rendelkező közkincs művek:", inserted)
     print("Már létezett / hiányos / kihagyva:", skipped)
-    return {"inserted": inserted, "skipped": skipped}
+    return {"inserted": inserted, "skipped": skipped, "successful_queries": successful_queries}
 
 
 # ============================================================
