@@ -28,12 +28,18 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           SCHEDULE_CRON: ${{ github.event.schedule }}
         run: |
-          python - <<'PY' >> "$GITHUB_OUTPUT"
+          python - <<'PY'
           import json
           import os
           import urllib.request
           from datetime import datetime
           from zoneinfo import ZoneInfo
+
+          def set_output(name, value):
+              # GitHub Actions output fájlba kizárólag érvényes key=value sor kerülhet.
+              value = str(value).replace("\r", " ").replace("\n", " ").strip()
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                  output.write(f"{name}={value}\n")
 
           tz = ZoneInfo("Europe/Budapest")
           now = datetime.now(tz)
@@ -45,7 +51,7 @@ jobs:
               scheduled_hour = int(scheduled.split()[1])
               expected_utc_hour = 6 - int(now.utcoffset().total_seconds() // 3600)
               if scheduled_hour != expected_utc_hour:
-                  print("alert=false")
+                  set_output("alert", "false")
                   print("A másik UTC-időzóna cronja futott; kihagyva.")
                   raise SystemExit(0)
 
@@ -119,7 +125,7 @@ jobs:
                   break
 
           if delivered_run:
-              print("alert=false")
+              set_output("alert", "false")
               print(
                   "A mai kiadás publikációja és teljes e-mailes küldése sikeres: "
                   + delivered_run.get("html_url", "")
