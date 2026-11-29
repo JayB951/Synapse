@@ -141,7 +141,19 @@ def wikimedia_get_json(url, params):
         if elapsed < MIN_REQUEST_INTERVAL:
             time.sleep(MIN_REQUEST_INTERVAL - elapsed)
 
-        response = requests.get(url, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+        try:
+            response = requests.get(url, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+        except (requests.Timeout, requests.ConnectionError) as error:
+            LAST_WIKIMEDIA_REQUEST = time.monotonic()
+            if attempt == MAX_REQUEST_ATTEMPTS - 1:
+                raise
+            delay = 10.0 * (2 ** attempt)
+            logging.warning(
+                "Temporary Wikimedia network error; retrying in %.0f seconds (%s/%s): %s",
+                delay, attempt + 1, MAX_REQUEST_ATTEMPTS, error,
+            )
+            time.sleep(delay)
+            continue
         LAST_WIKIMEDIA_REQUEST = time.monotonic()
 
         # Wikimedia's 429 response may indicate an automated-access block,
