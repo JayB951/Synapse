@@ -63,20 +63,30 @@ class RecentAgoraRotationTests(unittest.TestCase):
             {
                 "status": "published",
                 "metadata": {
-                    "edition_date": "2026-11-28",
-                    "content_type": "agora_world",
+                    "edition_date": "2026-11-27",
+                    "content_type": "agora_hungary",
                     "historical_figures": [
-                        {"name": "Niccolò Machiavelli", "figure_id": "machiavelli"},
+                        {"name": "Marcus Tullius Cicero", "figure_id": None},
                     ],
                 },
             },
             {
                 "status": "published",
                 "metadata": {
-                    "edition_date": "2026-11-27",
-                    "content_type": "agora_hungary",
+                    "edition_date": "2026-11-26",
+                    "content_type": "agora_world",
                     "historical_figures": [
-                        {"name": "Marcus Tullius Cicero", "figure_id": None},
+                        {"name": "Szun-ce", "figure_id": "sun_tzu"},
+                    ],
+                },
+            },
+            {
+                "status": "published",
+                "metadata": {
+                    "edition_date": "2026-11-28",
+                    "content_type": "agora_world",
+                    "historical_figures": [
+                        {"name": "Niccolò Machiavelli", "figure_id": "machiavelli"},
                     ],
                 },
             },
@@ -92,6 +102,7 @@ class RecentAgoraRotationTests(unittest.TestCase):
             "machiavelli", "cicero",
         }.issubset(set(result["figure_ids"])))
         self.assertNotIn("status", db.last_query.filters)
+        self.assertNotIn("sun_tzu", result["figure_ids"])
 
 
     def test_event_history_reads_three_actual_agora_editions_not_only_latest_rows(self):
@@ -112,13 +123,6 @@ class RecentAgoraRotationTests(unittest.TestCase):
             },
             {
                 "metadata": {
-                    "edition_date": "2026-11-28",
-                    "content_type": "agora_hungary",
-                    "news_items": [{"scope": "hungary", "event_id": "event-28"}],
-                },
-            },
-            {
-                "metadata": {
                     "edition_date": "2026-11-27",
                     "content_type": "agora_world",
                     "news_items": [{"scope": "international", "event_id": "event-world-27"}],
@@ -129,6 +133,13 @@ class RecentAgoraRotationTests(unittest.TestCase):
                     "edition_date": "2026-11-26",
                     "content_type": "agora_hungary",
                     "news_items": [{"scope": "hungary", "event_id": "event-26"}],
+                },
+            },
+            {
+                "metadata": {
+                    "edition_date": "2026-11-28",
+                    "content_type": "agora_hungary",
+                    "news_items": [{"scope": "hungary", "event_id": "event-28"}],
                 },
             },
             {
