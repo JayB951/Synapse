@@ -145,7 +145,7 @@ def test_collect_art_retries_http_400_with_first_page_fallback(monkeypatch):
         calls.append(dict(params))
         if len(calls) == 1:
             return Response(400)
-        return Response(200, [artwork(id=321, title="Fallback Artwork")])
+        return Response(200, [artwork(id=320 + len(calls), title=f"Fallback Artwork {len(calls)}")])
 
     monkeypatch.setattr(collector, "get_art_search_terms", lambda: ["daily life", "seascape"])
     monkeypatch.setattr(collector, "now_utc", lambda: __import__("datetime").datetime(
