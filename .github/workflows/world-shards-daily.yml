@@ -6,9 +6,6 @@ on:
     # 02:00 Budapest körül indul, a későbbi próbák a reggeli 06:00-s határidő előtt segítenek helyreállni.
     - cron: "0 0,1,2,3 * * *"
   workflow_dispatch:
-  push:
-    paths:
-      - ".one-time-live-edition-test"
 
 permissions:
   contents: read
@@ -40,7 +37,7 @@ jobs:
 
   daily-edition:
     needs: schedule-gate
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || needs.schedule-gate.outputs.run == 'true'
+    if: github.event_name == 'workflow_dispatch' || needs.schedule-gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
