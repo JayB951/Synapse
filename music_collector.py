@@ -224,8 +224,8 @@ def score_track(track, topic=None):
     blocked = ("instrumental", "karaoke", "backing track", "minus one", "no vocals", "orchestral version", "piano version", "8d audio", "sped up", "slowed")
     if any(term in name for term in blocked): return 0
     if any(term in genre for term in ("electronic", "trance", "techno", "edm", "dance")): return 0
-    if re.fullmatch(r"flag\\d+", str(track.get("trackName") or "").strip(), re.IGNORECASE): return 0
-    if re.fullmatch(r"flag\\d+", str(track.get("artistName") or "").strip(), re.IGNORECASE): return 0
+    if re.fullmatch(r"flag\d+", str(track.get("trackName") or "").strip(), re.IGNORECASE): return 0
+    if re.fullmatch(r"flag\d+", str(track.get("artistName") or "").strip(), re.IGNORECASE): return 0
     classical = any(term in genre for term in ("classical", "opera"))
     if not classical and any(term in genre for term in ("instrumental", "soundtrack", "spoken word")): return 0
     score = 5
