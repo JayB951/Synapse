@@ -71,12 +71,22 @@
       "status": "candidate"
     },
     {
+      "code": "origo",
+      "name": "Origo",
+      "scope": "hungary",
+      "language": "hu",
+      "feed_url": "https://www.origo.hu/publicapi/hu/rss/origo/articles",
+      "status": "candidate",
+      "editorial_weight": 1
+    },
+    {
       "code": "konfront",
       "name": "Konfront",
       "scope": "hungary",
       "language": "hu",
       "feed_url": "https://konfront.hu/rss.xml",
-      "status": "candidate"
+      "status": "candidate",
+      "editorial_weight": 1
     },
     {
       "code": "ot",
@@ -84,7 +94,8 @@
       "scope": "hungary",
       "language": "hu",
       "feed_url": "https://ot.hu/feed/",
-      "status": "candidate"
+      "status": "candidate",
+      "editorial_weight": 1
     },
     {
       "code": "bbc_world",
@@ -147,6 +158,7 @@
     "Validate feeds from the GitHub Actions runtime before enabling them.",
     "Do not infer political orientation from this registry or use it in scoring.",
     "Do not store full article text unless the publisher's terms explicitly permit it; retain title, excerpt, article URL, publication date, publisher, and permitted metadata.",
-    "Konfront (konfront.hu/rss.xml), HírTV, and ÖT (ot.hu/feed/) are candidate sources. Their RSS endpoints must be validated in the GitHub Actions runtime before treating them as stable production feeds."
+    "Konfront, ÖT and Origo receive a +1 editorial discovery bonus. This is a small ranking preference only; it does not establish factual reliability or editorial importance.",
+    "Origo uses its distinct public RSS endpoint; HírTV remains a separate publisher/source."
   ]
 }
