@@ -6,28 +6,6 @@ on:
     # 02:00 Budapest körül indul, a későbbi próbák a reggeli 06:00-s határidő előtt segítenek helyreállni.
     - cron: "0 0,1,2,3 * * *"
   workflow_dispatch:
-  # Recovery trigger: a change to this workflow automatically starts today's edition.
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/world-shards-daily.yml"
-      - "music_collector.py"
-      - "test_music_collector.py"
-      - "shards_collector_m14.py"
-      - "edition_builder.py"
-      - "edition_processor.py"
-      - "publish_edition.py"
-      - "skip_published_edition.py"
-      - "send_edition_email.py"
-      - "resilient_storage.py"
-      - "restore_edition_archive.py"
-      - "sync_fallback_store.py"
-      - "encrypt_fallback_artifacts.py"
-      - "artifact_crypto.py"
-      - "shards_collector.py"
-      - "shards_collector_m13.py"
-      - "agora_automation.py"
 
 permissions:
   contents: read
@@ -62,6 +40,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || needs.schedule-gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      publication_confirmed: ${{ steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' }}
 
     steps:
       - name: Repository letoltese
@@ -205,3 +185,96 @@ jobs:
             world-shards-fallback.sqlite3.gpg
           if-no-files-found: ignore
           retention-days: 90
+
+  failure-alert:
+    name: WORLD SHARDS – Vészjelző e-mail
+    needs:
+      - schedule-gate
+      - daily-edition
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.schedule-gate.outputs.run == 'true') && needs.daily-edition.outputs.publication_confirmed != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: HIBA A MÁTRIXBAN – megbízható e-mail-riasztás
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          DAILY_RESULT: ${{ needs.daily-edition.result }}
+        run: |
+          python - <<'PY'
+          import os
+          import smtplib
+          import time
+          from datetime import datetime
+          from email.message import EmailMessage
+          from zoneinfo import ZoneInfo
+
+          sender = os.environ.get("MAIL_USERNAME", "").strip()
+          password = os.environ.get("MAIL_PASSWORD", "")
+          recipient = os.environ.get("NOTIFY_EMAIL", "").strip()
+          missing = [
+              name for name, value in (
+                  ("MAIL_USERNAME", sender),
+                  ("MAIL_PASSWORD", password),
+                  ("WORLD_SHARDS_NOTIFY_EMAIL", recipient),
+              ) if not value
+          ]
+          if missing:
+              raise RuntimeError("Hiányzó SMTP-beállítás: " + ", ".join(missing))
+
+          now = datetime.now(ZoneInfo("Europe/Budapest"))
+          message = EmailMessage()
+          message["Subject"] = f"HIBA A MÁTRIXBAN! – WORLD SHARDS – {now:%Y-%m-%d}"
+          message["From"] = sender
+          message["To"] = recipient
+          message["Message-ID"] = (
+              f"<world-shards-failure-{os.environ['RUN_ID']}@github-actions>"
+          )
+          message.set_content(
+              "HIBA A MÁTRIXBAN!\n\n"
+              "A WORLD SHARDS napi kiadása nem jutott el igazolt publikációig.\n\n"
+              f"Napi folyamat állapota: {os.environ.get('DAILY_RESULT', 'unknown')}\n"
+              f"Futás azonosító: {os.environ.get('RUN_ID', '')}\n"
+              f"Futás sorszáma: {os.environ.get('RUN_NUMBER', '')}\n"
+              f"Ág: {os.environ.get('BRANCH', '')}\n"
+              f"Commit: {os.environ.get('COMMIT_SHA', '')}\n\n"
+              f"GitHub Actions napló: {os.environ.get('RUN_URL', '')}\n\n"
+              "A riasztás csak akkor marad el, ha a kiadás publikációját a folyamat "
+              "kifejezetten visszaigazolta.\n"
+          )
+
+          errors = []
+          delays = (0, 5, 15, 30, 60, 90)
+          for attempt, delay in enumerate(delays, start=1):
+              if delay:
+                  time.sleep(delay)
+              transports = ("ssl", "starttls") if attempt % 2 else ("starttls", "ssl")
+              for transport in transports:
+                  try:
+                      if transport == "ssl":
+                          with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as smtp:
+                              smtp.login(sender, password)
+                              smtp.send_message(message)
+                      else:
+                          with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+                              smtp.ehlo()
+                              smtp.starttls()
+                              smtp.ehlo()
+                              smtp.login(sender, password)
+                              smtp.send_message(message)
+                      print(f"Vészjelző e-mail sikeresen átadva az SMTP-szervernek ({transport}, {attempt}. próbálkozás).")
+                      raise SystemExit(0)
+                  except Exception as error:
+                      errors.append(f"{transport}/{attempt}: {type(error).__name__}: {error}")
+                      print("SMTP-küldési hiba:", errors[-1])
+          raise RuntimeError(
+              "A vészjelző e-mail 12 SMTP-kísérlet után sem küldhető el: "
+              + " | ".join(errors[-6:])
+          )
+          PY
