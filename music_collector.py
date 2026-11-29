@@ -223,7 +223,7 @@ def score_track(track, topic=None):
     genre = str(track.get("primaryGenreName") or "").casefold()
     blocked = ("instrumental", "karaoke", "backing track", "minus one", "no vocals", "orchestral version", "piano version", "8d audio", "sped up", "slowed")
     if any(term in name for term in blocked): return 0
-    if any(term in genre for term in ("electronic", "trance", "techno", "edm", "dance")): return 0
+    if any(term in genre for term in ("electronic", "trance", "techno", "edm", "dance", "house", "dubstep", "drum and bass", "drum & bass", "hardstyle", "electro")): return 0
     if re.fullmatch(r"flag\d+", str(track.get("trackName") or "").strip(), re.IGNORECASE): return 0
     if re.fullmatch(r"flag\d+", str(track.get("artistName") or "").strip(), re.IGNORECASE): return 0
     classical = any(term in genre for term in ("classical", "opera"))
@@ -243,7 +243,7 @@ def score_track(track, topic=None):
     # and vocal-friendly genre/title checks remain mandatory.
     if track.get("collectionType") == "Album": score += 2
     if int(track.get("trackCount") or 0) >= 8: score += 2
-    if any(term in genre for term in ("pop", "rock", "soul", "r&b", "country", "folk")): score += 4
+    if any(term in genre for term in ("pop", "rock", "soul", "r&b", "country", "folk", "hip-hop", "rap", "alternative", "blues", "reggae", "latin")): score += 4
     if classical: score += 3
     target = (topic or {}).get("target_decade")
     try: year = int(str(track.get("releaseDate") or "")[:4])
@@ -479,9 +479,6 @@ def collect_music(supabase, http_get=requests.get, edition_date=None):
         fallback_artists = (
             "Queen",
             "The Beatles",
-            "Miles Davis",
-            "Hans Zimmer",
-            "Ludovico Einaudi",
             "Wolfgang Amadeus Mozart",
         )
         for fallback_query in fallback_artists:
