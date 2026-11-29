@@ -83,6 +83,37 @@ def save_backup(backup, path):
     )
 
 
+def restore_source_statuses(db, backup):
+    """Undo the candidate-pool reset if a later destructive step was blocked."""
+    restored = []
+    for source in backup.get("content_items", []):
+        source_id = source.get("id")
+        original_status = source.get("status")
+        if not source_id or not original_status:
+            raise RuntimeError("Backup is missing a source ID or original status.")
+        (
+            db.table("shard_content_items")
+            .update({"status": original_status})
+            .eq("id", source_id)
+            .execute()
+        )
+        restored.append((source_id, original_status))
+
+    verified = (
+        db.table("shard_content_items")
+        .select("id,status")
+        .in_("id", [item[0] for item in restored])
+        .execute()
+        .data or []
+    )
+    actual = {str(row["id"]): row.get("status") for row in verified}
+    if len(actual) != len(restored) or any(
+        actual.get(str(source_id)) != status for source_id, status in restored
+    ):
+        raise RuntimeError("Could not verify restoration of original content statuses.")
+    print(f"Restored {len(restored)} source records to their backed-up statuses.")
+
+
 def execute_reissue(db, backup):
     edition = backup["edition"]
     edition_date = backup["edition_date"]
@@ -176,13 +207,14 @@ def main():
     parser.add_argument("--edition-date", required=True)
     parser.add_argument("--backup", required=True)
     parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--restore-source-statuses", action="store_true")
     args = parser.parse_args()
 
     if args.edition_date != "2026-11-29":
         raise RuntimeError("This one-time reissue tool is locked to edition 2026-11-29.")
 
     db = get_client()
-    if not args.execute:
+    if not args.execute and not args.restore_source_statuses:
         backup = fetch_backup(db, args.edition_date)
         save_backup(backup, args.backup)
         return
@@ -196,6 +228,9 @@ def main():
         or backup.get("edition_date") != args.edition_date
     ):
         raise RuntimeError("Backup file does not match the locked target edition.")
+    if args.restore_source_statuses:
+        restore_source_statuses(db, backup)
+        return
     execute_reissue(db, backup)
 
 
