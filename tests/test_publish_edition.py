@@ -65,6 +65,28 @@ class PublishEditionSafetyTests(unittest.TestCase):
             "Example source",
         )
 
+    def test_linked_source_records_are_marked_published_and_verified(self):
+        supabase = MagicMock()
+        content_ids = [f"content-{index}" for index in range(publish_edition.EXPECTED_TOTAL)]
+        items = [{"content_item_id": content_id} for content_id in content_ids]
+        (
+            supabase.table.return_value
+            .select.return_value
+            .in_.return_value
+            .execute.return_value.data
+        ) = [{"id": content_id, "status": "published"} for content_id in content_ids]
+
+        publish_edition.mark_linked_content_published(supabase, items)
+
+        supabase.table.return_value.update.assert_called_once_with({"status": "published"})
+        supabase.table.return_value.update.return_value.in_.assert_called_once_with("id", content_ids)
+
+    def test_linked_source_status_sync_rejects_missing_content_ids(self):
+        with self.assertRaisesRegex(RuntimeError, "17"):
+            publish_edition.mark_linked_content_published(
+                MagicMock(), [{"content_item_id": "only-one"}]
+            )
+
     def test_no_draft_for_today_fails_closed_without_publishing(self):
         supabase = MagicMock()
         (
