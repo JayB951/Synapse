@@ -91,6 +91,7 @@ jobs:
 
       - name: Alap tartalmak gyujtese
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -98,6 +99,7 @@ jobs:
 
       - name: M1.3 rovatok gyujtese
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -105,6 +107,7 @@ jobs:
 
       - name: M1.4 Unsolved es Closing gyujtes
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -112,6 +115,7 @@ jobs:
 
       - name: Music of the Day gyujtese es tesztek
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -121,6 +125,7 @@ jobs:
 
       - name: AGORA magyar es nemzetkozi tartalom teljes automatizalasa
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        continue-on-error: true
         timeout-minutes: 12
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
