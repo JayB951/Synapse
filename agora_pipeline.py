@@ -24,7 +24,22 @@ SCORE_WEIGHTS = {
     "independent_sources": 30,
     "coverage": 15,
     "metadata_completeness": 15,
+    "publisher_editorial_bonus": 3,
 }
+
+
+def load_publisher_weights(path=None):
+    """Read small publisher discovery bonuses from the source registry."""
+    registry_path = Path(path) if path else Path(__file__).with_name("agora_sources.json")
+    try:
+        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return {
+        str(source.get("code")): max(0, int(source.get("editorial_weight") or 0))
+        for source in registry.get("sources", [])
+        if source.get("code") and source.get("editorial_weight")
+    }
 
 
 def parse_datetime(value):
@@ -55,15 +70,19 @@ def freshness_points(latest_published_at, now):
     return 15
 
 
-def score_event(event, now=None):
-    """Score observable evidence only; never infer political or social importance."""
+def score_event(event, now=None, source_weights=None):
+    """Score evidence/recency, plus a deliberately small source-registry bonus."""
     now = now or datetime.now(timezone.utc)
-    sources = int(event.get("independent_source_count") or 0)
+    source_weights = source_weights or {}
     articles = event.get("articles") or []
+    source_codes = set(event.get("source_codes") or [])
+    source_codes.update(str(article.get("source_code")) for article in articles if article.get("source_code"))
+    sources = int(event.get("independent_source_count") or len(source_codes))
 
     freshness = freshness_points(event.get("latest_published_at"), now)
     source_points = min(sources, 3) * 10
     coverage_points = min(len(articles), 3) * 5
+    publisher_bonus = min(3, sum(max(0, int(source_weights.get(code, 0))) for code in source_codes))
 
     has_date = any(parse_datetime(item.get("published_at")) for item in articles)
     has_url = any(str(item.get("url") or "").startswith(("http://", "https://")) for item in articles)
@@ -75,6 +94,7 @@ def score_event(event, now=None):
         "independent_sources": source_points,
         "coverage": coverage_points,
         "metadata_completeness": metadata_points,
+        "publisher_editorial_bonus": publisher_bonus,
     }
     score = sum(components.values())
     age = None
@@ -100,12 +120,12 @@ def score_event(event, now=None):
     }
 
 
-def rank_events(groups, now=None, shortlist_limit=10):
+def rank_events(groups, now=None, shortlist_limit=10, source_weights=None):
     now = now or datetime.now(timezone.utc)
     ranked = []
     for group in groups:
         item = dict(group)
-        item.update(score_event(group, now=now))
+        item.update(score_event(group, now=now, source_weights=source_weights))
         item["eligible_for_daily_proposal"] = (
             item.get("scope") in {"hungary", "international"}
             and item["score"] >= MINIMUM_PROPOSAL_SCORE
@@ -170,8 +190,10 @@ def build_pipeline_result(collection, time_window_hours=72,
         time_window_hours=time_window_hours,
         similarity_threshold=similarity_threshold,
     )
+    publisher_weights = load_publisher_weights()
     shortlists = rank_events(clustered["groups"], now=now,
-                             shortlist_limit=shortlist_limit)
+                             shortlist_limit=shortlist_limit,
+                             source_weights=publisher_weights)
     return {
         "pipeline": PIPELINE_VERSION,
         "generated_at": now.astimezone(timezone.utc).isoformat(),
@@ -192,6 +214,8 @@ def build_pipeline_result(collection, time_window_hours=72,
             "minimum_proposal_score": MINIMUM_PROPOSAL_SCORE,
             "political_orientation_used": False,
             "editorial_importance_automated": False,
+            "publisher_weights": publisher_weights,
+            "publisher_bonus_is_not_reliability_score": True,
         },
         "shortlists": shortlists,
         "daily_selection": build_daily_selection(shortlists),
