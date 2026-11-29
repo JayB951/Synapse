@@ -57,6 +57,15 @@ def fetch_backup(db, edition_date):
     )
     if {str(row["id"]) for row in sources} != {str(value) for value in content_ids}:
         raise RuntimeError("Could not back up every linked content item; refusing deletion.")
+    item_ids = [row["id"] for row in items]
+    ratings = (
+        db.table("shard_article_ratings").select("*")
+        .in_("edition_item_id", item_ids).execute().data or []
+    )
+    feedback = (
+        db.table("shard_article_feedback").select("*")
+        .in_("edition_item_id", item_ids).execute().data or []
+    )
     return {
         "backup_schema": "world-shards-reissue-backup-v1",
         "backed_up_at": datetime.now(timezone.utc).isoformat(),
@@ -64,6 +73,8 @@ def fetch_backup(db, edition_date):
         "edition": edition,
         "edition_items": items,
         "content_items": sources,
+        "ratings": ratings,
+        "feedback": feedback,
     }
 
 
@@ -142,6 +153,12 @@ def execute_reissue(db, backup):
     if current_ids != expected_ids:
         raise RuntimeError("Edition items changed after backup; refusing destructive operation.")
 
+    if backup.get("ratings") or backup.get("feedback"):
+        raise RuntimeError(
+            "The old edition has ratings or feedback attached. "
+            "They must be exported and migrated before deleting edition items."
+        )
+
     source_ids = [row["id"] for row in backup["content_items"]]
     # Return every source used by the old issue to the candidate pool so the
     # standard builder can assemble and process a fresh 17-item edition.
@@ -202,19 +219,79 @@ def execute_reissue(db, backup):
     )
 
 
+def restore_edition(db, backup):
+    """Restore the exact backed-up edition if a rebuild fails before publication."""
+    edition = backup["edition"]
+    edition_id = edition["id"]
+    edition_date = backup["edition_date"]
+    existing = (
+        db.table("shard_editions").select("id,status")
+        .eq("edition_date", edition_date).execute().data or []
+    )
+    if len(existing) > 1:
+        raise RuntimeError("Rollback found multiple editions for the target date.")
+    if existing and existing[0]["id"] != edition_id:
+        replacement_id = existing[0]["id"]
+        replacement_items = (
+            db.table("shard_edition_items").select("content_item_id")
+            .eq("edition_id", replacement_id).execute().data or []
+        )
+        replacement_content_ids = [
+            row["content_item_id"] for row in replacement_items if row.get("content_item_id")
+        ]
+        db.table("shard_editions").delete().eq("id", replacement_id).execute()
+        if replacement_content_ids:
+            db.table("shard_content_items").update({"status": "candidate"}).in_(
+                "id", replacement_content_ids
+            ).execute()
+        existing = []
+
+    if not existing:
+        db.table("shard_editions").insert(edition).execute()
+    else:
+        db.table("shard_editions").update(edition).eq("id", edition_id).execute()
+
+    current_items = (
+        db.table("shard_edition_items").select("id")
+        .eq("edition_id", edition_id).execute().data or []
+    )
+    if current_items:
+        db.table("shard_edition_items").delete().eq("edition_id", edition_id).execute()
+    db.table("shard_edition_items").insert(backup["edition_items"]).execute()
+
+    for source in backup["content_items"]:
+        db.table("shard_content_items").update(
+            {"status": source["status"]}
+        ).eq("id", source["id"]).execute()
+
+    verified = (
+        db.table("shard_edition_items").select("id")
+        .eq("edition_id", edition_id).execute().data or []
+    )
+    if {row["id"] for row in verified} != {
+        row["id"] for row in backup["edition_items"]
+    }:
+        raise RuntimeError("Rollback verification failed: edition items differ from backup.")
+    print(
+        f"Original published edition restored: {edition_date}; "
+        f"{len(verified)} edition items."
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--edition-date", required=True)
     parser.add_argument("--backup", required=True)
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--restore-source-statuses", action="store_true")
+    parser.add_argument("--restore-edition", action="store_true")
     args = parser.parse_args()
 
     if args.edition_date != "2026-11-29":
         raise RuntimeError("This one-time reissue tool is locked to edition 2026-11-29.")
 
     db = get_client()
-    if not args.execute and not args.restore_source_statuses:
+    if not args.execute and not args.restore_source_statuses and not args.restore_edition:
         backup = fetch_backup(db, args.edition_date)
         save_backup(backup, args.backup)
         return
@@ -230,6 +307,9 @@ def main():
         raise RuntimeError("Backup file does not match the locked target edition.")
     if args.restore_source_statuses:
         restore_source_statuses(db, backup)
+        return
+    if args.restore_edition:
+        restore_edition(db, backup)
         return
     execute_reissue(db, backup)
 
