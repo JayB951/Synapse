@@ -95,6 +95,32 @@ def save_local_archive(edition, items, supabase):
     return str(archive_path)
 
 
+def mark_linked_content_published(supabase, items):
+    """Mark the source records as published once their edition is published."""
+    content_ids = [
+        item.get("content_item_id") for item in items if item.get("content_item_id")
+    ]
+    if len(content_ids) != EXPECTED_TOTAL or len(set(content_ids)) != EXPECTED_TOTAL:
+        raise RuntimeError("Nem mind a 17 publikált kiadástételhez tartozik egyedi forrásrekord.")
+
+    supabase.table("shard_content_items").update(
+        {"status": "published"}
+    ).in_("id", content_ids).execute()
+
+    verified = (
+        supabase.table("shard_content_items")
+        .select("id,status")
+        .in_("id", content_ids)
+        .execute().data or []
+    )
+    actual = {str(row["id"]): row.get("status") for row in verified}
+    if len(actual) != EXPECTED_TOTAL or any(
+        actual.get(str(content_id)) != "published" for content_id in content_ids
+    ):
+        raise RuntimeError("A kiadás forrásrekordjainak publikált státusza nem igazolható.")
+    logger.info("Mind a %s kiadástétel forrásrekordja published státuszt kapott.", EXPECTED_TOTAL)
+
+
 def main():
     supabase = get_client()
 
@@ -120,7 +146,7 @@ def main():
     items_response = (
         supabase.table("shard_edition_items")
         .select(
-            "id,section_code,position,processing_status,editor_note,"
+            "id,content_item_id,section_code,position,processing_status,editor_note,"
             "display_title,display_summary,display_body"
         )
         .eq("edition_id", edition_id)
@@ -198,6 +224,8 @@ def main():
         )
         if not verify_response.data or verify_response.data[0].get("status") != "published":
             raise RuntimeError("A publikálás utáni visszaellenőrzés sikertelen.")
+
+        mark_linked_content_published(supabase, items)
     except Exception as exc:
         logger.exception(
             "A Supabase publikációs státuszváltása nem sikerült; "
