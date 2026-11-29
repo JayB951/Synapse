@@ -159,6 +159,8 @@
     "Do not infer political orientation from this registry or use it in scoring.",
     "Do not store full article text unless the publisher's terms explicitly permit it; retain title, excerpt, article URL, publication date, publisher, and permitted metadata.",
     "Konfront, ÖT and Origo receive a +1 editorial discovery bonus. This is a small ranking preference only; it does not establish factual reliability or editorial importance.",
+    "Origo uses its distinct public RSS endpoint; HírTV remains a separate publisher/source.",
+    "Konfront, ÖT and Origo receive a +1 editorial discovery bonus. This is a small ranking preference only; it does not establish factual reliability or editorial importance.",
     "Origo uses its distinct public RSS endpoint; HírTV remains a separate publisher/source."
   ]
 }
