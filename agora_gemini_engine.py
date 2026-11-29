@@ -7,6 +7,7 @@ Uses one configurable Gemini model for two isolated roles:
 The module never publishes. All generated historical claims remain subject to editorial source verification.
 """
 import json
+import logging
 import os
 import re
 import time
@@ -19,6 +20,7 @@ API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 TIMEOUT_SECONDS = 90
 MAX_ATTEMPTS = 5
 DIMENSIONS = ("interpretation", "consequences", "response")
+LOGGER = logging.getLogger(__name__)
 
 
 class GeminiError(RuntimeError):
@@ -30,16 +32,25 @@ def _safe_json(value):
 
 
 class GeminiClient:
-    def __init__(self, api_key=None, model=None, session=None, sleep=time.sleep):
+    def __init__(
+        self, api_key=None, model=None, session=None, sleep=time.sleep,
+        fallback_model=None,
+    ):
         self.api_key = api_key or os.getenv("GEMINI_API_KEY")
         self.model = model or os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
+        self.fallback_model = (
+            fallback_model or os.getenv("GEMINI_FALLBACK_MODEL") or ""
+        ).strip()
         self.session = session or requests.Session()
         self.sleep = sleep
+        self.last_used_model = None
         if not self.api_key:
             raise GeminiError("Hiányzó GEMINI_API_KEY környezeti változó.")
 
     def generate_json(self, system_instruction, payload, response_schema):
-        url = f"{API_ROOT}/{self.model}:generateContent"
+        models = [self.model]
+        if self.fallback_model and self.fallback_model not in models:
+            models.append(self.fallback_model)
         body = {
             "systemInstruction": {"parts": [{"text": system_instruction}]},
             "contents": [{"role": "user", "parts": [{"text": _safe_json(payload)}]}],
@@ -50,45 +61,71 @@ class GeminiClient:
             },
         }
         last_error = None
-        for attempt in range(MAX_ATTEMPTS):
-            try:
-                response = self.session.post(
-                    url,
-                    params={"key": self.api_key},
-                    json=body,
-                    timeout=TIMEOUT_SECONDS,
-                )
-                if response.status_code in (429, 500, 502, 503, 504):
-                    last_error = f"Gemini átmeneti HTTP-hiba: {response.status_code}"
+        for model_index, model in enumerate(models):
+            url = f"{API_ROOT}/{model}:generateContent"
+            for attempt in range(MAX_ATTEMPTS):
+                try:
+                    response = self.session.post(
+                        url,
+                        params={"key": self.api_key},
+                        json=body,
+                        timeout=TIMEOUT_SECONDS,
+                    )
+                    status = response.status_code
+                    if status in (429, 500, 502, 503, 504):
+                        last_error = f"Gemini átmeneti HTTP-hiba: {status}"
+                        if model_index == 0 and len(models) > 1 and status in (429, 503, 504):
+                            LOGGER.warning(
+                                "Gemini primary model %s unavailable (HTTP %s); switching to %s.",
+                                model, status, models[1],
+                            )
+                            break
+                        if attempt < MAX_ATTEMPTS - 1:
+                            self.sleep(2 ** attempt)
+                            continue
+                        break
+                    response.raise_for_status()
+                    data = response.json()
+                    candidates = data.get("candidates") or []
+                    if not candidates:
+                        raise GeminiError("A Gemini nem adott vissza használható jelöltet.")
+                    parts = candidates[0].get("content", {}).get("parts", [])
+                    raw = "".join(part.get("text", "") for part in parts if part.get("text"))
+                    if not raw:
+                        raise GeminiError("A Gemini válasza üres.")
+                    try:
+                        parsed = json.loads(raw)
+                    except json.JSONDecodeError as exc:
+                        raise GeminiError(f"A Gemini nem érvényes JSON-t adott: {exc}") from exc
+                    if not isinstance(parsed, dict):
+                        raise GeminiError("A Gemini JSON-válaszának objektumnak kell lennie.")
+                    self.last_used_model = model
+                    if model != self.model:
+                        LOGGER.warning("Gemini fallback model used successfully: %s", model)
+                    return parsed
+                except requests.HTTPError as exc:
+                    status = exc.response.status_code if exc.response is not None else "unknown"
+                    detail = (exc.response.text[:500] if exc.response is not None else str(exc))
+                    if model_index == 0 and len(models) > 1 and status in (429, 503, 504):
+                        last_error = f"Gemini primary model HTTP-hiba ({status}): {detail}"
+                        LOGGER.warning(
+                            "Gemini primary model %s unavailable; switching to %s.",
+                            model, models[1],
+                        )
+                        break
+                    raise GeminiError(f"Gemini HTTP-hiba ({status}): {detail}") from exc
+                except requests.RequestException as exc:
+                    last_error = f"Gemini hálózati/API-hiba: {exc}"
+                    if model_index == 0 and len(models) > 1:
+                        LOGGER.warning(
+                            "Gemini primary model %s network error; switching to %s: %s",
+                            model, models[1], exc,
+                        )
+                        break
                     if attempt < MAX_ATTEMPTS - 1:
                         self.sleep(2 ** attempt)
                         continue
-                response.raise_for_status()
-                data = response.json()
-                candidates = data.get("candidates") or []
-                if not candidates:
-                    raise GeminiError("A Gemini nem adott vissza használható jelöltet.")
-                parts = candidates[0].get("content", {}).get("parts", [])
-                raw = "".join(part.get("text", "") for part in parts if part.get("text"))
-                if not raw:
-                    raise GeminiError("A Gemini válasza üres.")
-                try:
-                    parsed = json.loads(raw)
-                except json.JSONDecodeError as exc:
-                    raise GeminiError(f"A Gemini nem érvényes JSON-t adott: {exc}") from exc
-                if not isinstance(parsed, dict):
-                    raise GeminiError("A Gemini JSON-válaszának objektumnak kell lennie.")
-                return parsed
-            except requests.HTTPError as exc:
-                status = exc.response.status_code if exc.response is not None else "unknown"
-                detail = (exc.response.text[:500] if exc.response is not None else str(exc))
-                raise GeminiError(f"Gemini HTTP-hiba ({status}): {detail}") from exc
-            except requests.RequestException as exc:
-                last_error = f"Gemini hálózati/API-hiba: {exc}"
-                if attempt < MAX_ATTEMPTS - 1:
-                    self.sleep(2 ** attempt)
-                    continue
-                break
+                    break
         raise GeminiError(last_error or "Ismeretlen Gemini-hiba.")
 
 
