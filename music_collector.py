@@ -119,30 +119,31 @@ def build_topic_query(topic):
     return " ".join(selected)
 
 
-def choose_search_topics(topics=None, max_topics=MAX_SEARCH_TOPICS, edition_date=None):
-    """Napi témáktól független, rotáló műfaji keresés."""
-    genres = [
-        ("jazz classics", "Jazz"), ("classic rock", "Rock"),
-        ("classical music", "Klasszikus zene"), ("soul music", "Soul"),
-        ("film score soundtrack", "Filmzene"), ("electronic music", "Elektronikus zene"),
-        ("blues classics", "Blues"), ("world music", "Világzene"),
-        ("indie alternative", "Alternatív zene"), ("folk music", "Folk"),
-        ("funk classics", "Funk"), ("piano instrumental", "Instrumentális"),
-    ]
+def choose_search_topics(topics=None, max_topics=3, edition_date=None):
+    """Prioritize popular vocal songs across eras, with recurring evergreen classical."""
     date_value = edition_date or datetime.now(TIMEZONE).date().isoformat()
     try:
-        index = datetime.strptime(date_value, "%Y-%m-%d").date().toordinal() % len(genres)
+        ordinal = datetime.strptime(date_value, "%Y-%m-%d").date().toordinal()
     except ValueError:
-        index = datetime.now(TIMEZONE).date().toordinal() % len(genres)
-    return [
-        (genres[(index + offset) % len(genres)][0], {
-            "title": "Önálló zenei válogatás",
-            "section_code": "music_of_the_day",
-            "genre_focus": genres[(index + offset) % len(genres)][1],
-        })
-        for offset in range(min(max_topics, len(genres)))
+        ordinal = datetime.now(TIMEZONE).date().toordinal()
+    eras = [
+        ("popular songs 1970s", "1970-es évek", 1970),
+        ("popular songs 1980s", "1980-as évek", 1980),
+        ("popular songs 1990s", "1990-es évek", 1990),
+        ("popular songs 2000s", "2000-es évek", 2000),
+        ("popular songs 2010s", "2010-es évek", 2010),
+        ("popular songs 2020s", "2020-as évek", 2020),
+        ("popular hit songs 2026", "2026", 2026),
     ]
-
+    index = ordinal % len(eras)
+    selected = [
+        (eras[index][0], {"title": "Populáris dalválogatás", "section_code": "music_of_the_day", "genre_focus": eras[index][1], "target_decade": eras[index][2]}),
+        (eras[(index + 1) % len(eras)][0], {"title": "Populáris dalválogatás", "section_code": "music_of_the_day", "genre_focus": eras[(index + 1) % len(eras)][1], "target_decade": eras[(index + 1) % len(eras)][2]}),
+        ("popular pop rock soul r&b songs", {"title": "Népszerű vokális dalok", "section_code": "music_of_the_day", "genre_focus": "Pop / rock / soul / R&B"}),
+    ]
+    if ordinal % 7 == 0:
+        selected[-1] = ("evergreen classical masterpieces", {"title": "Örökzöld komolyzene", "section_code": "music_of_the_day", "genre_focus": "Örökzöld komolyzene", "classical_only": True})
+    return selected[:max_topics]
 
 def fetch_itunes_tracks(query, http_get=requests.get):
     params = {
