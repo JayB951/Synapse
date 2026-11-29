@@ -194,12 +194,7 @@ class GeminiEngineTests(unittest.TestCase):
         invalid_first = simulation_response()
         invalid_first["sections"][0]["draft_text"] = "Ez egy túl rövid mondat."
         invalid_second = simulation_response()
-        invalid_second["sections"][1]["draft_text"] = (
-            "A következményeket azért vizsgálja, mert a döntések hatással vannak az intézményekre. "
-            "A közösség biztonsága az együttműködéstől is függ. "
-            "A felelősségi körök akkor világosak, ha minden szereplő elszámoltatható. "
-            "Ezért a bizalom helyreállítása hosszú folyamat."
-        )
+        invalid_second["sections"][1]["draft_text"] = "Ez még mindig túl rövid. Nincs elég tartalom."
         client = FakeClient([invalid_first, invalid_second, simulation_response()])
         result = simulate_historical_figure(EVENT, PROFILE, client)
         self.assertEqual(len(client.calls), 3)
@@ -261,11 +256,18 @@ class GeminiEngineTests(unittest.TestCase):
 
     def test_package_runs_one_separate_call_per_figure(self):
         selection = {"figures": [PROFILE, {**PROFILE, "id": "figure2"}, {**PROFILE, "id": "figure3"}]}
-        client = FakeClient([simulation_response(), simulation_response(), simulation_response()])
+        debate = {"replies": [
+            {"figure_id": "machiavelli", "reply_to_figure_id": "figure2", "reply_text": "A másik álláspont alábecsüli a hatalom megszerzésének ösztönzőit, mert a formális szabályok önmagukban nem akadályozzák meg a politikai befolyás koncentrációját."},
+            {"figure_id": "figure2", "reply_to_figure_id": "figure3", "reply_text": "Ez az érvelés túl sokat vár az intézményi önkorlátozástól, miközben a közösségi célok és a tényleges erőviszonyok is számítanak."},
+            {"figure_id": "figure3", "reply_to_figure_id": "machiavelli", "reply_text": "A puszta hatalmi racionalitás nem igazolja a közjó feláldozását, hiszen a köztársaság tartósságát a tisztségviselők kötelessége is meghatározza."},
+        ]}
+        client = FakeClient([simulation_response(), simulation_response(), simulation_response(), debate])
         package = build_gemini_commentary_package(EVENT, selection, client)
         self.assertEqual(package["figure_count"], 3)
         self.assertEqual(package["commentary_count"], 9)
-        self.assertEqual(len(client.calls), 3)
+        self.assertEqual(package["debate_count"], 3)
+        self.assertTrue(all(item.get("debate_reply") for item in package["briefs"]))
+        self.assertEqual(len(client.calls), 4)
 
 
 if __name__ == "__main__":
