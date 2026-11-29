@@ -211,7 +211,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
-          python - <<'PY' >> "$GITHUB_OUTPUT"
+          python - <<'PY'
           import json
           import os
           import urllib.parse
@@ -219,10 +219,15 @@ jobs:
           from datetime import datetime
           from zoneinfo import ZoneInfo
 
+          def set_output(name, value):
+              value = str(value).replace("\r", " ").replace("\n", " ").strip()
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                  output.write(f"{name}={value}\n")
+
           base = os.environ.get("SUPABASE_URL", "").rstrip("/")
           key = os.environ.get("SUPABASE_SECRET_KEY", "")
           if not base or not key:
-              print("published=false")
+              set_output("published", "false")
               print("A publikáció Supabase-visszaellenőrzése nem konfigurált.")
               raise SystemExit(0)
 
@@ -246,7 +251,7 @@ jobs:
               str(row.get("status", "")).lower() == "published"
               for row in rows
           )
-          print("published=" + str(published).lower())
+          set_output("published", str(published).lower())
           print("A mai publikáció ellenőrzése: " + ("megerősítve" if published else "nem igazolt"))
           PY
 
