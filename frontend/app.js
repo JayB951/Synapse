@@ -929,7 +929,7 @@ async function startManualEdition() {
   if (!confirmed) return;
 
   const config = window.WORLD_SHARDS_CONFIG || {};
-  const supabaseUrl = (config.supabaseUrl || "").replace(/\\/$/, "");
+  const supabaseUrl = (config.supabaseUrl || "").replace(/\/$/, "");
   const anonKey = config.supabaseAnonKey || "";
   if (!supabaseUrl || !anonKey) {
     showStatus("A kézi indítás nem érhető el", "A nyilvános Supabase-kapcsolat nincs konfigurálva.", "MANUAL RUN · CONFIG ERROR");
