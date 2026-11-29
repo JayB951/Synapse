@@ -156,17 +156,52 @@ jobs:
           if len(set(figure_ids)) != 6:
               raise RuntimeError("AGORA audit: the two sections must use six different historical figures.")
 
-          recent_figures = get_recent_agora_figures(
-              db, edition_limit=3, exclude_edition_date=edition_date
+          import json
+          import re
+          from pathlib import Path
+
+          backup = json.loads(
+              Path("reissue-backup/edition-2026-11-29.json").read_text(encoding="utf-8")
           )
-          overlap = set(figure_ids) & set(recent_figures["figure_ids"])
+          catalogue = json.loads(
+              Path("agora_historical_figures.json").read_text(encoding="utf-8")
+          )
+          id_by_name = {
+              re.sub(r"\\s+", " ", str(item.get("name") or "").strip().casefold()): item.get("id")
+              for item in catalogue.get("figures", [])
+              if item.get("id") and item.get("name")
+          }
+
+          replaced_edition_figure_ids = set()
+          replaced_edition_event_ids = set()
+          for source in backup.get("content_items", []):
+              metadata = source.get("metadata") or {}
+              if metadata.get("content_type") not in {"agora_hungary", "agora_world"}:
+                  continue
+              for figure in metadata.get("historical_figures") or []:
+                  figure_id = figure.get("figure_id") or id_by_name.get(
+                      re.sub(r"\\s+", " ", str(figure.get("name") or "").strip().casefold())
+                  )
+                  if figure_id:
+                      replaced_edition_figure_ids.add(figure_id)
+              for event in metadata.get("news_items") or []:
+                  if event.get("event_id"):
+                      replaced_edition_event_ids.add(event["event_id"])
+
+          recent_figures = get_recent_agora_figures(
+              db, edition_limit=2, exclude_edition_date=edition_date
+          )
+          recent_figure_ids = replaced_edition_figure_ids | set(recent_figures["figure_ids"])
+          overlap = set(figure_ids) & recent_figure_ids
           if overlap:
               raise RuntimeError("AGORA audit: recent historical figures repeated: " + ", ".join(sorted(overlap)))
 
           recent_events = get_recent_agora_events(
-              db, limit=1000, edition_limit=3, exclude_edition_date=edition_date
+              db, limit=1000, edition_limit=2, exclude_edition_date=edition_date
           )
-          recent_event_ids = {item["event_id"] for item in recent_events}
+          recent_event_ids = replaced_edition_event_ids | {
+              item["event_id"] for item in recent_events
+          }
           repeated_events = set(event_ids) & recent_event_ids
           if repeated_events:
               raise RuntimeError("AGORA audit: recent news events repeated: " + ", ".join(sorted(repeated_events)))
