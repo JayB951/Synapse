@@ -114,33 +114,45 @@ def execute_reissue(db, backup):
     source_ids = [row["id"] for row in backup["content_items"]]
     # Return every source used by the old issue to the candidate pool so the
     # standard builder can assemble and process a fresh 17-item edition.
-    reset = (
+    (
         db.table("shard_content_items")
         .update({"status": "candidate"})
         .in_("id", source_ids)
         .execute()
     )
-    if len(reset.data or []) != len(source_ids):
-        raise RuntimeError("Could not reset all source items to candidate status.")
+    reset_rows = (
+        db.table("shard_content_items")
+        .select("id,status")
+        .in_("id", source_ids)
+        .execute()
+        .data or []
+    )
+    if len(reset_rows) != len(source_ids) or any(row.get("status") != "candidate" for row in reset_rows):
+        raise RuntimeError("Could not verify that all source items returned to candidate status.")
 
-    deleted_items = (
+    (
         db.table("shard_edition_items")
         .delete()
         .eq("edition_id", edition_id)
         .execute()
     )
-    if len(deleted_items.data or []) != len(backup["edition_items"]):
+    remaining_items = (
+        db.table("shard_edition_items")
+        .select("id")
+        .eq("edition_id", edition_id)
+        .execute()
+        .data or []
+    )
+    if remaining_items:
         raise RuntimeError("Could not verify deletion of all old edition-item rows.")
 
-    deleted_edition = (
+    (
         db.table("shard_editions")
         .delete()
         .eq("id", edition_id)
         .eq("edition_date", edition_date)
         .execute()
     )
-    if len(deleted_edition.data or []) != 1:
-        raise RuntimeError("Could not verify deletion of the old edition record.")
 
     remaining = (
         db.table("shard_editions")
