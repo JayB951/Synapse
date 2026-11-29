@@ -123,6 +123,49 @@ def test_collect_art_queries_public_domain_image_records_and_saves_unique_items(
     assert calls[0][2]["AIC-User-Agent"]
 
 
+def test_collect_art_retries_http_400_with_first_page_fallback(monkeypatch):
+    calls = []
+    saved = []
+
+    class Response:
+        def __init__(self, status_code, data=None):
+            self.status_code = status_code
+            self.data = data or []
+            self.headers = {}
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                import requests
+                raise requests.HTTPError(f"HTTP {self.status_code}")
+
+        def json(self):
+            return {"data": self.data}
+
+    def fake_get(url, params, headers, timeout):
+        calls.append(dict(params))
+        if len(calls) == 1:
+            return Response(400)
+        return Response(200, [artwork(id=321, title="Fallback Artwork")])
+
+    monkeypatch.setattr(collector, "get_art_search_terms", lambda: ["daily life", "seascape"])
+    monkeypatch.setattr(collector, "now_utc", lambda: __import__("datetime").datetime(
+        2026, 11, 28, tzinfo=__import__("datetime").timezone.utc
+    ))
+    monkeypatch.setattr(collector.requests, "get", fake_get)
+    monkeypatch.setattr(collector.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(
+        collector, "save_content",
+        lambda client, item: saved.append(item) or "inserted"
+    )
+
+    result = collector.collect_art(object())
+
+    assert calls[0]["from"] > 0
+    assert calls[1]["from"] == 0
+    assert len(saved) == 2
+    assert result == {"inserted": 2, "skipped": 0}
+
+
 def test_art_candidate_selection_balances_quality_with_recent_artist_and_style():
     candidates = [
         {
