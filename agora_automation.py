@@ -7,6 +7,7 @@ import argparse
 import json
 import logging
 import os
+import time
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -157,6 +158,27 @@ def get_supabase_client():
     key = os.getenv("SUPABASE_SECRET_KEY")
     return create_resilient_client(url, key)
 
+def retry_stage(stage_name, operation, attempts=3):
+    """Retry a complete external-data/AI stage before declaring it unavailable."""
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            return operation()
+        except Exception as error:
+            last_error = error
+            if attempt == attempts - 1:
+                break
+            delay = 3 * (2 ** attempt)
+            LOGGER.warning(
+                "%s hiba (%s/%s): %s. Újrapróbálkozás %s mp múlva.",
+                stage_name, attempt + 1, attempts, error, delay,
+            )
+            time.sleep(delay)
+    raise RuntimeError(
+        f"{stage_name} három próbálkozás után sikertelen: {last_error}"
+    ) from last_error
+
+
 def get_recent_agora_events(supabase, limit=12, exclude_edition_date=None):
     """Load recent published/candidate AGORA event identities to prevent repeat topics."""
     response = (
@@ -233,17 +255,24 @@ def run(edition_date=None):
     edition_date = edition_date or datetime.now(TIMEZONE).date().isoformat()
     LOGGER.info("AGORA teljes automatizálás indul: %s", edition_date)
 
-    collection = collect_all()
+    collection = retry_stage('AGORA RSS-gyűjtés', collect_all)
     if not collection.get("candidates"):
         raise RuntimeError("Az AGORA RSS-gyűjtés egyetlen jelöltet sem adott.")
-    pipeline = build_pipeline_result(collection, shortlist_limit=30)
+    pipeline = retry_stage('AGORA eseményfeldolgozás', lambda: build_pipeline_result(collection, shortlist_limit=30))
     client = GeminiClient()
     supabase = get_supabase_client()
     recent_events = get_recent_agora_events(supabase, exclude_edition_date=edition_date)
     LOGGER.info("Korábbi AGORA-események ellenőrizve: %s", len(recent_events))
-    editorial = build_editorial_output(pipeline, json.loads(
+    historical_figures = json.loads(
         Path("agora_historical_figures.json").read_text(encoding="utf-8")
-    ), gemini_client=client, recent_events=recent_events)
+    )
+    editorial = retry_stage(
+        "AGORA AI-szerkesztés",
+        lambda: build_editorial_output(
+            pipeline, historical_figures,
+            gemini_client=client, recent_events=recent_events
+        ),
+    )
     for scope in REQUIRED_SCOPES:
         decision = (editorial.get("daily_editorial", {}).get(scope) or {}).get("news_selection") or {}
         LOGGER.info(
@@ -259,8 +288,9 @@ def run(edition_date=None):
     )
     if international_event is None:
         raise RuntimeError("A nemzetközi hír magyar fordítása nem készíthető el: nincs kiválasztott esemény.")
-    international_event["hungarian_translation"] = translate_event_to_hungarian(
-        international_event, client
+    international_event["hungarian_translation"] = retry_stage(
+        "AGORA magyar fordítás",
+        lambda: translate_event_to_hungarian(international_event, client),
     )
     LOGGER.info("A nemzetközi AGORA-hír magyar fordítása elkészült.")
 
