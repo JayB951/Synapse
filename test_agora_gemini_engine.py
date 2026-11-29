@@ -259,7 +259,7 @@ class GeminiEngineTests(unittest.TestCase):
         debate = {"replies": [
             {"figure_id": "machiavelli", "reply_to_figure_id": "figure2", "reply_text": "A másik álláspont alábecsüli a hatalom megszerzésének ösztönzőit, mert a formális szabályok önmagukban nem akadályozzák meg a politikai befolyás koncentrációját."},
             {"figure_id": "figure2", "reply_to_figure_id": "figure3", "reply_text": "Ez az érvelés túl sokat vár az intézményi önkorlátozástól, miközben a közösségi célok és a tényleges erőviszonyok is számítanak. A döntés konkrét költségeit sem hagyhatjuk figyelmen kívül."},
-            {"figure_id": "figure3", "reply_to_figure_id": "machiavelli", "reply_text": "A puszta hatalmi racionalitás nem igazolja a közjó feláldozását, hiszen a köztársaság tartósságát a tisztségviselők kötelessége is meghatározza."},
+            {"figure_id": "figure3", "reply_to_figure_id": "machiavelli", "reply_text": "A puszta hatalmi racionalitás nem igazolja a közjó feláldozását, hiszen a köztársaság tartósságát a tisztségviselők kötelessége is meghatározza, és a politikai felelősség mércéjét is kijelöli."},
         ]}
         client = FakeClient([simulation_response(), simulation_response(), simulation_response(), debate])
         package = build_gemini_commentary_package(EVENT, selection, client)
