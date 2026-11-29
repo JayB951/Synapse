@@ -283,25 +283,32 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
             ],
             "excluded_figure_ids": sorted(excluded_figure_ids | recent_figure_ids),
         }
-        rotated = client.generate_json(
-            system + " KÖTELEZŐ ROTÁCIÓ: legalább három friss, releváns alternatíva áll rendelkezésre; "
-            "ezért az előző három lapszámban szereplő személyeket most ne válaszd. "
-            "A kimenet egyetlen ismétlődő azonosítót sem tartalmazhat.",
-            rotation_payload,
-            SELECTION_SCHEMA,
-        )
-        rotated_ids = rotated.get("selected_figure_ids")
-        if (
-            not isinstance(rotated_ids, list)
-            or len(rotated_ids) != 3
-            or len(set(rotated_ids)) != 3
-            or set(rotated_ids) & recent_figure_ids
-            or any(item_id not in by_id for item_id in rotated_ids)
-        ):
-            raise GeminiError(
-                "A történelmi személyrotáció nem teljesült: az új választás ismétlődő vagy érvénytelen."
+        rotation_succeeded = False
+        for rotation_attempt in range(2):
+            rotated = client.generate_json(
+                system + " KÖTELEZŐ ROTÁCIÓ: legalább három friss, releváns alternatíva áll rendelkezésre; "
+                "ezért az előző három lapszámban szereplő személyeket most ne válaszd. "
+                "A kimenet egyetlen ismétlődő azonosítót sem tartalmazhat. "
+                f"Ez a {rotation_attempt + 1}. javító kísérlet; kizárólag a megadott friss katalógusból válassz.",
+                rotation_payload,
+                SELECTION_SCHEMA,
             )
-        result, ids = rotated, rotated_ids
+            rotated_ids = rotated.get("selected_figure_ids")
+            if (
+                isinstance(rotated_ids, list)
+                and len(rotated_ids) == 3
+                and len(set(rotated_ids)) == 3
+                and not (set(rotated_ids) & recent_figure_ids)
+                and all(item_id in by_id for item_id in rotated_ids)
+            ):
+                result, ids = rotated, rotated_ids
+                rotation_succeeded = True
+                break
+            rotation_payload["previous_invalid_selection"] = rotated_ids
+        if not rotation_succeeded:
+            raise GeminiError(
+                "A történelmi személyrotáció két javító kísérlet után sem teljesült."
+            )
     if not isinstance(ids, list):
         raise GeminiError("A szereplőválasztó nem adott személyazonosító-listát.")
     if len(ids) != len(set(ids)):
