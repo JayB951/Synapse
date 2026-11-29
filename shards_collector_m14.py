@@ -20,6 +20,7 @@ import os
 import re
 import html
 import logging
+import time
 from datetime import date
 from urllib.parse import quote, urlparse
 
@@ -102,6 +103,40 @@ def get_supabase_client():
     url = os.environ.get("SUPABASE_URL")
     key = os.environ.get("SUPABASE_SECRET_KEY")
     return create_resilient_client(url, key)
+
+def get_json_with_retry(url, params=None):
+    """Retry transient network/API failures without retrying permanent client errors."""
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = requests.get(
+                url, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT
+            )
+            if response.status_code == 429 or response.status_code in (408, 425, 500, 502, 503, 504):
+                if attempt == 2:
+                    response.raise_for_status()
+                retry_after = response.headers.get("Retry-After")
+                try:
+                    delay = min(60, max(2, int(retry_after))) if retry_after else 2 ** (attempt + 1)
+                except (TypeError, ValueError):
+                    delay = 2 ** (attempt + 1)
+                logging.warning("Átmeneti API HTTP %s; újrapróbálás %s mp múlva.", response.status_code, delay)
+                time.sleep(delay)
+                continue
+            response.raise_for_status()
+            payload = response.json()
+            if not isinstance(payload, dict):
+                raise RuntimeError("Az API nem JSON objektumot adott vissza.")
+            return payload
+        except (requests.Timeout, requests.ConnectionError) as error:
+            last_error = error
+            if attempt == 2:
+                break
+            delay = 2 ** (attempt + 1)
+            logging.warning("Átmeneti hálózati hiba; újrapróbálás %s mp múlva: %s", delay, error)
+            time.sleep(delay)
+    raise RuntimeError("API-lekérés három próbálkozás után sikertelen: " + str(last_error))
+
 
 def clean_text(value):
     if not value:
@@ -190,16 +225,7 @@ def fetch_wikipedia_pages(search_query):
         "formatversion": 2,
     }
 
-    response = requests.get(
-        WIKIPEDIA_API,
-        params=params,
-        headers=HEADERS,
-        timeout=REQUEST_TIMEOUT,
-    )
-
-    response.raise_for_status()
-
-    data = response.json()
+    data = get_json_with_retry(WIKIPEDIA_API, params=params)
 
     if "error" in data:
         raise RuntimeError(
@@ -372,15 +398,7 @@ def fetch_xkcd_comic(comic_number=None):
         if comic_number is not None
         else XKCD_API
     )
-    response = requests.get(
-        url,
-        headers=HEADERS,
-        timeout=REQUEST_TIMEOUT,
-    )
-
-    response.raise_for_status()
-
-    data = response.json()
+    data = get_json_with_retry(url)
 
     if not data.get("num") or not data.get("img"):
         raise RuntimeError("Invalid xkcd API response.")
@@ -563,16 +581,7 @@ def fetch_jokes():
     # Intentionally no blacklistFlags or safe-mode.
     # All JokeAPI categories and content flags are allowed.
 
-    response = requests.get(
-        JOKE_API,
-        params=params,
-        headers=HEADERS,
-        timeout=REQUEST_TIMEOUT,
-    )
-
-    response.raise_for_status()
-
-    data = response.json()
+    data = get_json_with_retry(JOKE_API, params=params)
 
     if data.get("error"):
         raise RuntimeError(
