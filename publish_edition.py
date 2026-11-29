@@ -11,6 +11,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from resilient_storage import create_resilient_client
+from content_deduplication import load_recently_published, is_duplicate
 EXPECTED_COUNTS = {
     "research_frontier": 8,
     "art_of_the_day": 1,
@@ -93,6 +94,35 @@ def save_local_archive(edition, items, supabase):
     temporary_path.replace(archive_path)
     logger.info("A teljes, ellenőrzött kiadás helyi archívumba mentve: %s", archive_path)
     return str(archive_path)
+
+
+def validate_global_deduplication(supabase, items):
+    """Fail closed if any current edition item repeats a prior 365-day publication."""
+    content_ids = [item.get("content_item_id") for item in items if item.get("content_item_id")]
+    current_response = (
+        supabase.table("shard_content_items")
+        .select("id,section_code,title,summary,source_name,source_url,collected_at,status,metadata")
+        .in_("id", content_ids)
+        .execute()
+    )
+    current_records = current_response.data or []
+    if len(current_records) != len(set(content_ids)):
+        raise RuntimeError("A kiadás forrásrekordjai nem kérdezhetők le hiánytalanul; duplikációs kapu leállt.")
+    current_ids = {str(item.get("id")) for item in current_records}
+    history = [
+        item for item in load_recently_published(supabase)
+        if str(item.get("id")) not in current_ids
+    ]
+    duplicates = []
+    for item in current_records:
+        if is_duplicate(item, history):
+            duplicates.append(item.get("title") or item.get("source_url") or item.get("id"))
+    if duplicates:
+        raise RuntimeError(
+            "Globális 365 napos duplikáció: " + "; ".join(duplicates[:10])
+            + ". A kiadás draft marad."
+        )
+    logger.info("Globális 365 napos duplikációs kapu sikeres (%s tétel).", len(current_records))
 
 
 def mark_linked_content_published(supabase, items):
@@ -198,6 +228,8 @@ def main():
             "Nem minden tartalom teljes: " + "; ".join(incomplete)
             + ". A kiadás draft marad."
         )
+
+    validate_global_deduplication(supabase, items)
 
     # A teljes, ellenőrzött kiadás előbb helyi archívumba kerül.
     # Így a DB-státuszváltás hibája nem semmisíti meg a kész magazint.
