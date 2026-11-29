@@ -11,6 +11,7 @@ Nem tölt le és nem tárol hangfájlt.
 import logging
 import os
 import re
+import time
 from collections import Counter
 from datetime import datetime, timedelta
 from urllib.parse import quote
@@ -151,14 +152,38 @@ def fetch_itunes_tracks(query, http_get=requests.get):
         "country": ITUNES_COUNTRY,
         "limit": SEARCH_LIMIT,
     }
-    response = http_get(
-        ITUNES_SEARCH_URL,
-        params=params,
-        headers=HEADERS,
-        timeout=REQUEST_TIMEOUT,
-    )
-    response.raise_for_status()
-    payload = response.json()
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = http_get(
+                ITUNES_SEARCH_URL,
+                params=params,
+                headers=HEADERS,
+                timeout=REQUEST_TIMEOUT,
+            )
+            if response.status_code == 429 or response.status_code in (408, 425, 500, 502, 503, 504):
+                if attempt == 2:
+                    response.raise_for_status()
+                retry_after = response.headers.get("Retry-After")
+                try:
+                    delay = min(30, max(2, int(retry_after))) if retry_after else 2 ** attempt
+                except (TypeError, ValueError):
+                    delay = 2 ** attempt
+                logger.warning("iTunes átmeneti HTTP %s; újrapróbálás %s mp múlva.", response.status_code, delay)
+                time.sleep(delay)
+                continue
+            response.raise_for_status()
+            payload = response.json()
+            break
+        except (requests.Timeout, requests.ConnectionError) as error:
+            last_error = error
+            if attempt == 2:
+                raise
+            delay = 2 ** attempt
+            logger.warning("iTunes hálózati hiba; újrapróbálás %s mp múlva: %s", delay, error)
+            time.sleep(delay)
+    else:
+        raise RuntimeError("iTunes API három próbálkozás után sem válaszolt: " + str(last_error))
 
     if not isinstance(payload, dict):
         raise RuntimeError("Érvénytelen iTunes API-válasz.")
