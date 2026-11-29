@@ -20,7 +20,13 @@ class AutomatedAgoraQualityTests(unittest.TestCase):
         self.assertTrue(_long_form_ok(text))
 
     def test_short_commentary_is_rejected(self):
-        self.assertFalse(_long_form_ok("A történelmi tanulság fontos, mert a döntések következményekkel járnak."))
+        self.assertFalse(_long_form_ok("A történelmi tanulság fontos."))
+
+    def test_concise_multi_sentence_commentary_is_accepted(self):
+        self.assertTrue(_long_form_ok(
+            "A döntés a hatalmi egyensúlyt érinti, mert új mozgásteret ad a végrehajtó szereplőknek. "
+            "A valódi kérdés az, ki ellenőrzi ezt a többlethatalmat."
+        ))
 
     def test_retry_stage_recovers_after_transient_failure(self):
         attempts = []
