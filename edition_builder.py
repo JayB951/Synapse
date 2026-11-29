@@ -299,6 +299,7 @@ def select_edition_items(supabase, edition_date):
             logger.info("365 napos globális duplikáció kizárva (%s): %s", content_type, item.get("title"))
         chosen = candidates[:limit]
         selected_items.extend(chosen)
+        recent_history.extend(chosen)
         logger.info(
             "%s: %s / %s tartalom kiválasztva.",
             content_type,
@@ -336,6 +337,7 @@ def select_edition_items(supabase, edition_date):
         else:
             chosen = candidates[:limit]
         selected_items.extend(chosen)
+        recent_history.extend(chosen)
 
         logger.info(
             "%s: %s / %s tartalom kiválasztva.",
