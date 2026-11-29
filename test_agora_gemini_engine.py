@@ -156,6 +156,29 @@ class GeminiEngineTests(unittest.TestCase):
         self.assertEqual(result["figures"][0]["figure_id"], "machiavelli")
         self.assertEqual(result["figures"][0]["selection_rationale_internal"], "A releváns intézményi és hatalmi gondolkodás miatt.")
 
+    def test_selector_retries_with_recent_figures_excluded_when_alternatives_exist(self):
+        catalog = {"figures": [
+            PROFILE,
+            {**PROFILE, "id": "aristotle", "name": "Arisztotelész"},
+            {**PROFILE, "id": "cicero", "name": "Cicero"},
+            {**PROFILE, "id": "plato", "name": "Platón"},
+        ]}
+        client = FakeClient([
+            {"selected_figure_ids": ["machiavelli", "aristotle", "cicero"],
+             "internal_rationale": "Első választás."},
+            {"selected_figure_ids": ["aristotle", "cicero", "plato"],
+             "internal_rationale": "Friss szereplők."},
+        ])
+        result = select_historical_figures(
+            EVENT, catalog, client, recent_figure_ids={"machiavelli"}
+        )
+        self.assertEqual(
+            [item["figure_id"] for item in result["figures"]],
+            ["aristotle", "cicero", "plato"],
+        )
+        self.assertEqual(len(client.calls), 2)
+        self.assertIn("machiavelli", client.calls[1][1]["excluded_figure_ids"])
+
     def test_selector_rejects_duplicate_or_unknown_ids(self):
         client = FakeClient([{"selected_figure_ids": ["machiavelli", "machiavelli"],
                               "internal_rationale": "duplicate"}])
