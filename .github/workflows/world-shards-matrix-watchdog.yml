@@ -170,9 +170,9 @@ jobs:
                       if job.get("conclusion") in ("failure", "cancelled"):
                           break
 
-          print("alert=true")
-          print("failure_name=" + failure_name.replace("\\n", " "))
-          print("run_url=" + run_url)
+          set_output("alert", "true")
+          set_output("failure_name", failure_name)
+          set_output("run_url", run_url)
           print("MATRIX ALERT: " + failure_name)
           PY
 
