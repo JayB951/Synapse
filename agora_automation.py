@@ -199,7 +199,12 @@ def get_recent_agora_figures(
         if item.get("id") and item.get("name")
     }
     editions, seen, figure_ids = [], set(), []
-    for row in response.data or []:
+    rows = list(response.data or [])
+    rows.sort(
+        key=lambda row: str((row.get("metadata") or {}).get("edition_date") or ""),
+        reverse=True,
+    )
+    for row in rows:
         metadata = row.get("metadata") or {}
         if metadata.get("content_type") not in {"agora_hungary", "agora_world"}:
             continue
@@ -239,7 +244,12 @@ def get_recent_agora_events(
     recent = []
     seen = set()
     seen_editions = set()
-    for row in response.data or []:
+    rows = list(response.data or [])
+    rows.sort(
+        key=lambda row: str((row.get("metadata") or {}).get("edition_date") or ""),
+        reverse=True,
+    )
+    for row in rows:
         metadata = row.get("metadata") or {}
         if metadata.get("content_type") not in {"agora_hungary", "agora_world"}:
             continue
