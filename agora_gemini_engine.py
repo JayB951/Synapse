@@ -376,8 +376,7 @@ def simulate_historical_figure(event, profile, client):
         "add meg. Ha egy történeti állítás a rendelkezésre álló profil alapján nem "
         "támasztható alá, ezt jelezd az evidence_notes mezőben, ne találgass. "
         "Magyarul írj, természetes, publikációra szánt prózát. Egy-egy rész 2–3 mondatból álljon, "
-        "ne legyen mesterségesen hosszú vagy körmondatos. Ne írj vázlatot vagy felsorolást. Mindhárom rész legyen 
-        "érdemi, ne ismételje a másikat. A rekonstrukció hipotetikus, nem valódi "
+        "ne legyen mesterségesen hosszú vagy körmondatos. Ne írj vázlatot vagy felsorolást. Mindhárom rész legyen érdemi, ne ismételje a másikat. A rekonstrukció hipotetikus, nem valódi "
         "történelmi idézet vagy állásfoglalás. Csak a kért JSON-t add vissza."
     )
     payload = {
