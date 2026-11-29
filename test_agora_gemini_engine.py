@@ -179,6 +179,24 @@ class GeminiEngineTests(unittest.TestCase):
         self.assertEqual(len(client.calls), 2)
         self.assertIn("machiavelli", client.calls[1][1]["excluded_figure_ids"])
 
+    def test_selector_fails_closed_when_rotation_retry_still_repeats_recent_people(self):
+        catalog = {"figures": [
+            PROFILE,
+            {**PROFILE, "id": "aristotle", "name": "Arisztotelész"},
+            {**PROFILE, "id": "cicero", "name": "Cicero"},
+            {**PROFILE, "id": "plato", "name": "Platón"},
+        ]}
+        client = FakeClient([
+            {"selected_figure_ids": ["machiavelli", "aristotle", "cicero"],
+             "internal_rationale": "Első választás."},
+            {"selected_figure_ids": ["machiavelli", "aristotle", "plato"],
+             "internal_rationale": "Hibás ismétlés."},
+        ])
+        with self.assertRaisesRegex(GeminiError, "személyrotáció nem teljesült"):
+            select_historical_figures(
+                EVENT, catalog, client, recent_figure_ids={"machiavelli"}
+            )
+
     def test_selector_rejects_duplicate_or_unknown_ids(self):
         client = FakeClient([{"selected_figure_ids": ["machiavelli", "machiavelli"],
                               "internal_rationale": "duplicate"}])
