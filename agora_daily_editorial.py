@@ -40,7 +40,8 @@ def _has_source_url(event):
     return len(publishers) >= 1 and len(urls) >= 1
 
 
-def build_editorial_output(pipeline, catalog, figure_limit=3, gemini_client=None, recent_events=None):
+def build_editorial_output(pipeline, catalog, figure_limit=3, gemini_client=None,
+                           recent_events=None, recent_figure_ids=None):
     validate_catalog(catalog)
     groups = {item.get("event_id"): item for item in pipeline.get("groups", [])}
     result = {}
@@ -102,6 +103,7 @@ def build_editorial_output(pipeline, catalog, figure_limit=3, gemini_client=None
                 event, catalog, gemini_client,
                 excluded_figure_ids=used_figure_ids,
                 prefer_hungarian=(scope == "hungary"),
+                recent_figure_ids=recent_figure_ids,
             )
             selected_ids = {item.get("figure_id") for item in historical.get("figures", [])}
             if selected_ids & used_figure_ids:
@@ -135,6 +137,9 @@ def build_editorial_output(pipeline, catalog, figure_limit=3, gemini_client=None
             "three_figures_per_item_target": 3,
             "no_forced_historical_matches": True,
             "three_commentary_dimensions_per_figure": 3,
+            "concise_commentary_required": True,
+            "inter_persona_debate_required": True,
+            "recent_figure_rotation_enabled": True,
             "hypothetical_reconstruction_disclosure_required": True,
             "direct_quotes_must_be_verified": True,
             "human_editorial_review_required": False,

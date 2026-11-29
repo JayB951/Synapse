@@ -644,24 +644,32 @@ function renderAgora(items = []) {
       const sourceRecord = getRelatedContent(item);
       const metadata = sourceRecord?.metadata && typeof sourceRecord.metadata === "object" ? sourceRecord.metadata : {};
       const references = Array.isArray(metadata.source_references) ? metadata.source_references : [];
-      if (references.length) {
+      const validReferences = [];
+      const seenPublishers = new Set();
+      references.forEach(reference => {
+        try {
+          const url = new URL(reference?.url || "");
+          const publisher = String(reference?.source_code || reference?.publisher || url.hostname).toLowerCase();
+          if ((url.protocol === "https:" || url.protocol === "http:") && !seenPublishers.has(publisher)) {
+            seenPublishers.add(publisher);
+            validReferences.push({ reference, url });
+          }
+        } catch (_) {}
+      });
+      if (validReferences.length) {
         const sourceList = makeElement("div", "agora-sources");
-        sourceList.append(makeElement("span", "agora-sources-label", "FELHASZNÁLT HÍRFORRÁSOK"));
-        const representativeReference = references.find(reference => {
-          try {
-            const url = new URL(reference?.url || "");
-            return url.protocol === "https:" || url.protocol === "http:";
-          } catch (_) { return false; }
-        });
-        if (representativeReference) {
-          const url = new URL(representativeReference.url);
-          const link = makeElement("a", "agora-source-link", representativeReference.publisher || representativeReference.title || "Eredeti cikk");
-          link.href = url.href;
+        sourceList.append(makeElement("span", "agora-sources-label",
+          validReferences.length + " FÜGGETLEN HÍRFORRÁS"));
+        validReferences.forEach((entry, index) => {
+          const link = makeElement("a", "agora-source-link",
+            (index === 0 ? "Elsődleges: " : "Megerősítés: ") +
+            (entry.reference.publisher || entry.reference.title || entry.url.hostname));
+          link.href = entry.url.href;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
           sourceList.append(link);
-        }
-        if (sourceList.querySelector("a")) column.append(sourceList);
+        });
+        column.append(sourceList);
       }
     }
     agoraFeed.append(column);

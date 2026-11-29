@@ -2,7 +2,7 @@ name: AGORA – RSS Collector and Pipeline Tests
 
 on:
   push:
-    branches: [main, "feature/agora-m2-ranking-pipeline", "feature/agora-gemini-m1", "feature/agora-full-automation"]
+    branches: [main, "feature/agora-m2-ranking-pipeline", "feature/agora-gemini-m1", "feature/agora-full-automation", "feature/agora-m2-editorial-debate"]
     paths:
       - "agora_rss_collector.py"
       - "agora_sources.json"

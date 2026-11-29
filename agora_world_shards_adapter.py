@@ -79,10 +79,19 @@ def build_content_item(pipeline, editorial, qa_report, edition_date):
             if article_summary:
                 body_parts.append(f"**{publisher}: {article_title}**")
                 body_parts.append(article_summary)
-        # Keep all verified links in metadata, but display one representative source per event.
-        representative_source = next((item for item in sources if item.get("url")), None)
-        if representative_source:
-            body_parts.append(f"Forrás: {representative_source['url']}")
+        # Display the primary article and every distinct corroborating publisher.
+        unique_sources = []
+        seen_source_codes = set()
+        for source in sources:
+            code = source.get("source_code") or source.get("publisher") or source.get("url")
+            if source.get("url") and code not in seen_source_codes:
+                seen_source_codes.add(code)
+                unique_sources.append(source)
+        if unique_sources:
+            body_parts.append("### Hírforrások és megerősítések")
+            for source_index, source in enumerate(unique_sources):
+                label = "Elsődleges cikk" if source_index == 0 else "Megerősítő forrás"
+                body_parts.append(f"{label} – {source.get('publisher') or 'Hírforrás'}: {source['url']}")
         for brief in package.get("briefs", []):
             all_figures.append({
                 "scope": scope,
@@ -107,6 +116,11 @@ def build_content_item(pipeline, editorial, qa_report, edition_date):
                     raise ValueError(f"Missing approved commentary text: {brief.get('figure_id')} / {dimension}")
                 body_parts.extend([f"#### {section.get('label') or dimension}",
                                    section["draft_text"]])
+            if brief.get("debate_reply"):
+                body_parts.extend([
+                    f"#### Vita – válasz {brief.get('reply_to_figure_name') or 'egy másik nézőpont'} érvelésére",
+                    str(brief["debate_reply"]).strip(),
+                ])
             body_parts.append("A történelmi személyiség mai eseményre adott nézőpontja hipotetikus rekonstrukció, nem szó szerinti történelmi állásfoglalás.")
 
     if len(event_records) != 2 or len(all_figures) != 6:

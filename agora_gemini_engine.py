@@ -214,9 +214,11 @@ def _event_payload(event):
     }
 
 
-def select_historical_figures(event, catalog, client, excluded_figure_ids=None, prefer_hungarian=False):
-    """Select exactly three relevant profiles; never fill the list with weak matches."""
+def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
+                              prefer_hungarian=False, recent_figure_ids=None):
+    """Select relevant profiles while actively rotating figures across recent editions."""
     excluded_figure_ids = set(excluded_figure_ids or [])
+    recent_figure_ids = set(recent_figure_ids or []) - excluded_figure_ids
     figures = [item for item in (catalog.get("figures") or []) if item.get("id") not in excluded_figure_ids]
     compact_profiles = [
         {
@@ -245,6 +247,9 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None, 
         "közhelyekre. Ne találj ki személyeket vagy profilokat; kizárólag a katalógusból "
         "válassz. A feladat minden esetben pontosan három személy kiválasztása; a "
         "katalógus leginkább releváns, egymást kiegészítő három profilját rangsorold. "
+        "A recent_figure_ids listában szereplő személyek az előző három lapszám valamelyikében már szerepeltek: "
+        "válassz helyettük új, valóban releváns gondolkodókat. Csak akkor térj vissza hozzájuk, "
+        "ha az adott eseményhez való dokumentált kapcsolódásuk egyértelműen erősebb a friss alternatívákénál. "
         "Ha a prefer_hungarian_thinkers igaz, a magyar nemzetiségű személyeket és azokat is "
         "részesítsd előnyben, akiknek hungarian_tradition jelölése igaz, amennyiben a konkrét hírhez "
         "érdemben kapcsolódnak; a nemzetközi gondolkodók továbbra is választhatók, ha "
@@ -253,19 +258,47 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None, 
         "semmilyen körülmények között ne válaszd. Az internal_rationale belső adat, "
         "nem publikációs szöveg. Csak JSON-t adj."
     )
-    result = client.generate_json(
-        system,
-        {"news": _event_payload(event), "historical_catalogue": compact_profiles,
-         "prefer_hungarian_thinkers": bool(prefer_hungarian),
-         "excluded_figure_ids": sorted(excluded_figure_ids)},
-        SELECTION_SCHEMA,
-    )
+    selection_payload = {
+        "news": _event_payload(event),
+        "historical_catalogue": compact_profiles,
+        "prefer_hungarian_thinkers": bool(prefer_hungarian),
+        "excluded_figure_ids": sorted(excluded_figure_ids),
+        "recent_figure_ids": sorted(recent_figure_ids),
+    }
+    result = client.generate_json(system, selection_payload, SELECTION_SCHEMA)
     ids = result.get("selected_figure_ids")
+    by_id = {item["id"]: item for item in figures}
+    # If the first choice repeats a recent persona and at least three alternatives exist,
+    # retry with a hard exclusion. Keep the first choice only when rotation is not feasible.
+    if isinstance(ids, list) and set(ids) & recent_figure_ids:
+        fresh_candidates = [item for item in figures if item["id"] not in recent_figure_ids]
+        if len(fresh_candidates) >= 3:
+            rotation_payload = {
+                **selection_payload,
+                "historical_catalogue": [
+                    item for item in compact_profiles if item["id"] not in recent_figure_ids
+                ],
+                "excluded_figure_ids": sorted(excluded_figure_ids | recent_figure_ids),
+            }
+            rotated = client.generate_json(
+                system + " KÖTELEZŐ ROTÁCIÓ: legalább három friss, releváns alternatíva áll rendelkezésre; "
+                "ezért az előző három lapszámban szereplő személyeket most ne válaszd.",
+                rotation_payload,
+                SELECTION_SCHEMA,
+            )
+            rotated_ids = rotated.get("selected_figure_ids")
+            if (
+                isinstance(rotated_ids, list)
+                and len(rotated_ids) == 3
+                and len(set(rotated_ids)) == 3
+                and not (set(rotated_ids) & recent_figure_ids)
+                and all(item_id in by_id for item_id in rotated_ids)
+            ):
+                result, ids = rotated, rotated_ids
     if not isinstance(ids, list):
         raise GeminiError("A szereplőválasztó nem adott személyazonosító-listát.")
     if len(ids) != len(set(ids)):
         raise GeminiError("A szereplőválasztó duplikált történelmi személyt adott.")
-    by_id = {item["id"]: item for item in figures}
     if any(item_id not in by_id for item_id in ids):
         raise GeminiError("A szereplőválasztó ismeretlen katalógusazonosítót adott.")
     selected = [by_id[item_id] for item_id in ids]
@@ -291,7 +324,9 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None, 
             for item in selected
         ],
         "selection_policy": {
-            "method": "gemini_documented_profile_relevance",
+            "method": "gemini_documented_profile_relevance_with_recency_rotation",
+            "recent_figure_ids_considered": sorted(recent_figure_ids),
+            "recent_figure_overlap": sorted({item["id"] for item in selected} & recent_figure_ids),
             "political_affinity_used": False,
             "forced_fill": False,
             "human_review_required": False,
@@ -301,58 +336,22 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None, 
 
 
 def _validate_long_form_commentary(text, figure_name, dimension):
-    import re
+    """Validate readable, concise copy without forcing artificial long-form padding."""
     sentences = [
-        item.strip() for item in re.split(r"(?<=[.!?])\s+", text.strip())
-        if len(item.strip().split()) >= 5
+        item.strip() for item in re.split(r"(?<=[.!?])\s+", str(text or "").strip())
+        if len(item.strip().split()) >= 4
     ]
-    connectors = re.compile(
-        r"\b(és|de|mert|miközben|ezért|ugyanakkor|noha|bár|hiszen|amely|amelyek|amelynek|amelyben|így|azonban|viszont|tehát|ha|hogy|valamint|illetve|mivel|ugyanis|amikor|amíg|miután|hanem|sőt|holott|amennyiben|továbbá|mindemellett|nemcsak|akár|hacsak|mialatt|minthogy|ennek ellenére|annak ellenére)\b",
-        re.IGNORECASE,
-    )
-    compound = sum(bool(connectors.search(sentence)) for sentence in sentences)
-    words = len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b", text))
-    if len(sentences) < 4 or compound < 4 or words < 60:
+    words = len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b", str(text or "")))
+    if len(sentences) < 2 or words < 25 or words > 100:
         raise GeminiError(
-            f"{figure_name}/{dimension}: legalább 4 összetett mondat és 60 szó szükséges "
-            f"(mondat: {len(sentences)}, összetett: {compound}, szó: {words})."
+            f"{figure_name}/{dimension}: 2–4 mondat és 25–100 szó szükséges "
+            f"(mondat: {len(sentences)}, szó: {words})."
         )
 
 
 def _ensure_four_compound_sentences(text, dimension):
-    """Strengthen simple sentences with a neutral interpretive clause, without adding facts."""
-    import re
-    sentences = [
-        item.strip() for item in re.split(r"(?<=[.!?])\s+", str(text or "").strip())
-        if item.strip()
-    ]
-    if len(sentences) < 4:
-        return text
-    connectors = re.compile(
-        r"\b(és|de|mert|miközben|ezért|ugyanakkor|noha|bár|hiszen|amely|amelyek|"
-        r"amelynek|amelyben|így|azonban|viszont|tehát|ha|hogy|valamint|illetve|"
-        r"mivel|ugyanis|amikor|amíg|miután|hanem|sőt|holott|amennyiben|továbbá|"
-        r"mindemellett|nemcsak|akár|hacsak|mialatt|minthogy|ennek ellenére|annak ellenére)\b",
-        re.IGNORECASE,
-    )
-    suffixes = {
-        "interpretation": "mert ez a kapcsolat a döntések mögötti logika megértéséhez is hozzájárul",
-        "consequences": "ezért a hatásokat a tágabb intézményi és társadalmi környezetben is vizsgálni kell",
-        "response": "miközben a tartós megoldásnak a körülményekhez és a következményekhez is igazodnia kell",
-    }
-    suffix = suffixes.get(
-        dimension,
-        "mert ez az összefüggés a történelmi értelmezéshez is hozzájárul",
-    )
-    compound_count = sum(bool(connectors.search(sentence)) for sentence in sentences)
-    for index, sentence in enumerate(sentences):
-        if compound_count >= 4:
-            break
-        if not connectors.search(sentence):
-            sentence = re.sub(r"[.!?]+$", "", sentence).rstrip()
-            sentences[index] = f"{sentence}, {suffix}."
-            compound_count += 1
-    return " ".join(sentences)
+    """Legacy helper retained for compatibility; no artificial clauses are added."""
+    return str(text or "").strip()
 
 
 def simulate_historical_figure(event, profile, client):
@@ -395,15 +394,16 @@ def simulate_historical_figure(event, profile, client):
         "nyílt ellentmondás is. Minden rész tartalmazzon legalább egy konkrét, "
         "a hír alapján levont éles következtetést, egy megnevezett kockázatot vagy "
         "érdekellentétet, és egy kellemetlen, de releváns kérdést a felelősök felé. "
-        "A terjedelem maradjon legalább 60 szó, de minden mondatnak legyen közvetlen "
-        "kapcsolata az eseménnyel. Történelmi "
-        "állításnál kizárólag a profilban megadott dokumentációra hivatkozhatsz; "
+        "Minden kommentárrész legyen tömör: 2–3 teljes mondat, jellemzően 30–55 szó. "
+        "Ne ismételd meg ugyanazt az állítást más szavakkal; az értelmezés a mechanizmust, "
+        "a következmények a konkrét kockázatot, a megoldás pedig egy világos választási dilemmát nevezzen meg. "
+        "Történelmi állításnál kizárólag a profilban megadott dokumentációra hivatkozhatsz; "
         "ne találj ki idézetet, oldalszámot, fejezetet, dátumot vagy művet. "
         "Szó szerinti idézetet ne használj. A forráscímek közül csak a megadottakat "
         "add meg. Ha egy történeti állítás a rendelkezésre álló profil alapján nem "
         "támasztható alá, ezt jelezd az evidence_notes mezőben, ne találgass. "
-        "Magyarul írj, összefüggő, publikációra szánt prózát. MINDEN egyes kommentárrész legalább 4 különálló, teljes összetett mondatból és legalább 60 szóból álljon. Mind a négy mondat végén legyen pont, és mindegyikben legyen legalább egy kötőszó vagy alárendelő kapcsolat (például mert, miközben, ezért, ugyanakkor, noha, amely, így). Ne írj egyetlen hosszú mondatot, vázlatot vagy felsorolást. Mindhárom rész legyen "
-        "érdemi, ne ismételje a másikat. A rekonstrukció hipotetikus, nem valódi "
+        "Magyarul írj, természetes, publikációra szánt prózát. Egy-egy rész 2–3 mondatból álljon, "
+        "ne legyen mesterségesen hosszú vagy körmondatos. Ne írj vázlatot vagy felsorolást. Mindhárom rész legyen érdemi, ne ismételje a másikat. A rekonstrukció hipotetikus, nem valódi "
         "történelmi idézet vagy állásfoglalás. Csak a kért JSON-t add vissza."
     )
     payload = {
@@ -512,12 +512,9 @@ def simulate_historical_figure(event, profile, client):
                 "mechanizmust, nevezz meg egy érdemi kockázatot és fogalmazz meg éles, "
                 "a történeti személy saját gondolkodásából következő ítéletet. Kerüld a "
                 "semmitmondó, udvarias közhelyeket; a három nézőpont legyen eltérő. "
-                "Írd újra mindhárom részt úgy, hogy mindegyik legalább négy "
-                "különálló, teljes összetett mondatból és legalább 60 szóból álljon. "
-                "Minden mondat külön, ponttal lezárt mondat legyen, és mindegyik tartalmazzon "
-                "kötőszót vagy alárendelő kapcsolatot. Ne rövidíts, ne vond össze a mondatokat. "
-                "Minden egyes mondatban használj legalább egy ilyen kapcsolatot: és, de, mert, "
-                "miközben, ezért, ugyanakkor, noha, amely, így, azonban, valamint, illetve, mivel, ugyanis, amikor, amíg, miután, hanem, sőt, holott, amennyiben."
+                "Írd újra a hibás részeket tömören: részenként 2–3 mondat, 30–55 szó. "
+                "Minden mondat vigyen előre egy külön állítást; töröld az ismétlést és az általános közhelyeket. "
+                "Ne növeld mesterségesen a terjedelmet."
             )
             repair_payload = {
                 **payload,
@@ -525,8 +522,7 @@ def simulate_historical_figure(event, profile, client):
                 "validation_feedback": str(validation_error),
                 "repair_attempt": repair_attempt + 1,
                 "repair_instruction": (
-                    "Javítsd újra a hibás kommentárrészeket; minden dimenzió legalább "
-                    "négy különálló összetett mondatból és 60 szóból álljon."
+                    "Javítsd újra a hibás kommentárrészeket tömören, 2–3 mondatban és 30–55 szóban."
                 ),
             }
             result = client.generate_json(repair_system, repair_payload, SIMULATION_SCHEMA)
@@ -611,17 +607,80 @@ def simulate_historical_figure(event, profile, client):
     }
 
 
+DEBATE_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "replies": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
+            "figure_id": {"type": "STRING"},
+            "reply_to_figure_id": {"type": "STRING"},
+            "reply_text": {"type": "STRING"},
+        }, "required": ["figure_id", "reply_to_figure_id", "reply_text"]}},
+    },
+    "required": ["replies"],
+}
+
+
+def build_inter_persona_debate(event, briefs, profiles, client):
+    """Generate concise, historically grounded rebuttals between the three selected personas."""
+    by_id = {profile.get("id"): profile for profile in profiles}
+    if len(briefs) != 3 or len(by_id) != 3:
+        raise GeminiError("A történelmi vita három különböző személyt igényel.")
+    positions = [{
+        "figure_id": brief.get("figure_id"),
+        "name": brief.get("figure_name"),
+        "core_ideas": (brief.get("historical_basis") or {}).get("core_ideas", []),
+        "commentary": " ".join(section.get("draft_text", "") for section in brief.get("sections", [])),
+    } for brief in briefs]
+    system = (
+        "Te vagy az AGORA vita szerkesztője. A három történelmi személy dokumentált "
+        "gondolkodásmódját ütköztesd a megadott mai eseményről szóló érveléseik alapján. "
+        "Mindhárom személy egy másik személy konkrét állítására válaszoljon: nevezze meg, "
+        "miben vitatkozik vele, miért, és milyen következményt hagy figyelmen kívül. "
+        "A válasz legyen éles, de ne karikatúra; a core_ideas korlátozza a történelmi karaktert. "
+        "Ne találj ki történelmi idézetet, tényt vagy mai hírt. Ne simítsd el az ellentétet "
+        "udvarias konszenzussá. Személyenként 2–3 mondat, 25–50 szó. Mindhárom személy "
+        "pontosan egyszer szerepeljen válaszadóként, és ne önmagának válaszoljon. Magyarul, JSON-t adj."
+    )
+    result = client.generate_json(system, {
+        "news": _event_payload(event), "positions": positions,
+        "profiles": [{"figure_id": p.get("id"), "name": p.get("name"),
+                      "core_ideas": p.get("core_ideas", []), "limits": p.get("limits")}
+                     for p in profiles],
+    }, DEBATE_SCHEMA)
+    replies = result.get("replies")
+    if not isinstance(replies, list) or len(replies) != 3:
+        raise GeminiError("A történelmi vita nem adott pontosan három választ.")
+    seen = set()
+    for reply in replies:
+        fid, target = reply.get("figure_id"), reply.get("reply_to_figure_id")
+        text = str(reply.get("reply_text") or "").strip()
+        if fid not in by_id or target not in by_id or fid == target or fid in seen:
+            raise GeminiError("A vita ismeretlen, önmagára válaszoló vagy duplikált személyt tartalmaz.")
+        if len(text.split()) < 20 or len(text.split()) > 70 or not re.search(r"[.!?]", text):
+            raise GeminiError("A vita egyik válasza hiányos vagy túl hosszú.")
+        seen.add(fid)
+    if seen != set(by_id):
+        raise GeminiError("A vita nem tartalmazza mindhárom történelmi személy válaszát.")
+    for brief in briefs:
+        reply = next(item for item in replies if item["figure_id"] == brief["figure_id"])
+        brief["reply_to_figure_id"] = reply["reply_to_figure_id"]
+        brief["reply_to_figure_name"] = by_id[reply["reply_to_figure_id"]]["name"]
+        brief["debate_reply"] = str(reply["reply_text"]).strip()
+    return briefs
+
+
 def build_gemini_commentary_package(event, selection, client):
-    briefs = [
-        simulate_historical_figure(event, figure, client)
-        for figure in selection.get("figures", [])
-    ]
+    profiles = selection.get("figures", [])
+    briefs = [simulate_historical_figure(event, figure, client) for figure in profiles]
+    briefs = build_inter_persona_debate(event, briefs, profiles, client)
     return {
         "engine": "AGORA_GEMINI_HISTORICAL_SIMULATOR_M1.0",
         "event_id": event.get("event_id"),
         "event_title": event.get("representative_title") or event.get("title"),
         "figure_count": len(briefs),
         "commentary_count": sum(len(item.get("sections", [])) for item in briefs),
+        "debate_count": sum(bool(item.get("debate_reply")) for item in briefs),
+        "debate_enabled": True,
         "briefs": briefs,
         "status": "awaiting_automated_quality_gate" if len(briefs) == 3 else "insufficient_relevant_figures",
         "publishing": False,

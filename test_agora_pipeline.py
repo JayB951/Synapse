@@ -56,6 +56,17 @@ class AgoraPipelineTests(unittest.TestCase):
         item["political_orientation"] = "anything"
         self.assertEqual(first, score_event(item, NOW)["score"])
 
+    def test_requested_publishers_receive_only_the_configured_small_bonus(self):
+        item = event("weighted", sources=["konfront", "ot", "origo"])
+        result = score_event(item, NOW, source_weights={"konfront": 1, "ot": 1, "origo": 1})
+        self.assertEqual(result["score_components"]["publisher_editorial_bonus"], 3)
+        self.assertEqual(result["score"], score_event(item, NOW)["score"] + 3)
+
+    def test_unweighted_publishers_receive_no_bonus(self):
+        result = score_event(event("neutral", sources=["telex"]), NOW,
+                             source_weights={"konfront": 1, "ot": 1, "origo": 1})
+        self.assertEqual(result["score_components"]["publisher_editorial_bonus"], 0)
+
     def test_hungary_and_international_shortlists_are_separate(self):
         result = rank_events([
             event("hu", "hungary"),

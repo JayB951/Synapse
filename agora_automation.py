@@ -28,20 +28,13 @@ LOGGER = logging.getLogger("agora-automation")
 
 
 def _long_form_ok(text):
+    """Require readable, concise commentary rather than artificial long-form padding."""
     sentences = [
         item.strip() for item in re.split(r"(?<=[.!?])\s+", str(text or "").strip())
-        if len(item.strip().split()) >= 5
+        if len(item.strip().split()) >= 4
     ]
-    connector = re.compile(
-        r"\b(és|de|mert|miközben|ezért|ugyanakkor|noha|bár|hiszen|amely|amelyek|"
-        r"amelynek|amelyben|így|azonban|viszont|tehát|ha|hogy|valamint|illetve|"
-        r"mivel|ugyanis|amikor|amíg|miután|hanem|sőt|holott|amennyiben|továbbá|"
-        r"mindemellett|nemcsak|akár|hacsak|mialatt|minthogy|ennek ellenére|annak ellenére)\b",
-        re.IGNORECASE,
-    )
-    compound = sum(bool(connector.search(sentence)) for sentence in sentences)
     words = len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b", str(text or "")))
-    return len(sentences) >= 4 and compound >= 4 and words >= 60
+    return len(sentences) >= 2 and 25 <= words <= 100
 
 
 def automated_quality_gate(pipeline, editorial, now=None):
@@ -111,6 +104,10 @@ def automated_quality_gate(pipeline, editorial, now=None):
             question = str(brief.get("provocative_question") or "").strip()
             if not question.endswith("?") or len(question.split()) < 8:
                 errors.append(f"{scope}/{brief.get('figure_name')}: hiányzik a személyre szabott provokatív kérdés.")
+            reply = str(brief.get("debate_reply") or "").strip()
+            reply_target = brief.get("reply_to_figure_id")
+            if not reply or reply_target == brief.get("figure_id") or len(reply.split()) < 20:
+                errors.append(f"{scope}/{brief.get('figure_name')}: hiányzik a másik történelmi nézőpontra adott érdemi válasz.")
             sections = {section.get("id"): section for section in brief.get("sections", [])}
             if set(sections) != set(REQUIRED_DIMENSIONS):
                 errors.append(f"{scope}/{brief.get('figure_name')}: hiányzik valamelyik kommentárrész.")
@@ -120,7 +117,7 @@ def automated_quality_gate(pipeline, editorial, now=None):
                 if not _long_form_ok(section.get("draft_text")):
                     errors.append(
                         f"{scope}/{brief.get('figure_name')}/{dimension}: "
-                        "a szöveg nem éri el a négy összetett mondat / 60 szó minimumot."
+                        "a szövegnek legalább két mondatból és 25–100 szóból kell állnia."
                     )
                 if not section.get("evidence_notes") or not section.get("source_urls") or not section.get("news_source_urls"):
                     errors.append(f"{scope}/{brief.get('figure_name')}/{dimension}: hiányzó forrásalap.")
@@ -178,6 +175,32 @@ def retry_stage(stage_name, operation, attempts=3):
     raise RuntimeError(
         f"{stage_name} három próbálkozás után sikertelen: {last_error}"
     ) from last_error
+
+
+def get_recent_agora_figures(supabase, edition_limit=3, exclude_edition_date=None):
+    """Collect persona IDs from the three latest published editions."""
+    response = (
+        supabase.table("shard_content_items").select("metadata,status")
+        .eq("section_code", "research_frontier").eq("status", "published")
+        .order("collected_at", desc=True).limit(30).execute()
+    )
+    editions, seen, figure_ids = [], set(), []
+    for row in response.data or []:
+        metadata = row.get("metadata") or {}
+        date = str(metadata.get("edition_date") or "")
+        if not date or (exclude_edition_date and date >= str(exclude_edition_date)):
+            continue
+        if date not in seen:
+            if len(seen) >= edition_limit:
+                continue
+            seen.add(date)
+            editions.append(date)
+        if date in seen:
+            for figure in metadata.get("historical_figures") or []:
+                figure_id = figure.get("figure_id")
+                if figure_id and figure_id not in figure_ids:
+                    figure_ids.append(figure_id)
+    return {"edition_dates": editions, "figure_ids": figure_ids}
 
 
 def get_recent_agora_events(supabase, limit=12, exclude_edition_date=None):
@@ -263,7 +286,12 @@ def run(edition_date=None):
     client = GeminiClient()
     supabase = get_supabase_client()
     recent_events = get_recent_agora_events(supabase, exclude_edition_date=edition_date)
-    LOGGER.info("Korábbi AGORA-események ellenőrizve: %s", len(recent_events))
+    recent_figures = get_recent_agora_figures(
+        supabase, edition_limit=3, exclude_edition_date=edition_date
+    )
+    LOGGER.info("Korábbi AGORA-események: %s; személyrotáció: %s fő / %s lapszám",
+                len(recent_events), len(recent_figures["figure_ids"]),
+                len(recent_figures["edition_dates"]))
     historical_figures = json.loads(
         Path("agora_historical_figures.json").read_text(encoding="utf-8")
     )
@@ -271,7 +299,8 @@ def run(edition_date=None):
         "AGORA AI-szerkesztés",
         lambda: build_editorial_output(
             pipeline, historical_figures,
-            gemini_client=client, recent_events=recent_events
+            gemini_client=client, recent_events=recent_events,
+            recent_figure_ids=recent_figures["figure_ids"]
         ),
     )
     for scope in REQUIRED_SCOPES:

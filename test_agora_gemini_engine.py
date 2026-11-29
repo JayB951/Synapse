@@ -156,6 +156,29 @@ class GeminiEngineTests(unittest.TestCase):
         self.assertEqual(result["figures"][0]["figure_id"], "machiavelli")
         self.assertEqual(result["figures"][0]["selection_rationale_internal"], "A releváns intézményi és hatalmi gondolkodás miatt.")
 
+    def test_selector_retries_with_recent_figures_excluded_when_alternatives_exist(self):
+        catalog = {"figures": [
+            PROFILE,
+            {**PROFILE, "id": "aristotle", "name": "Arisztotelész"},
+            {**PROFILE, "id": "cicero", "name": "Cicero"},
+            {**PROFILE, "id": "plato", "name": "Platón"},
+        ]}
+        client = FakeClient([
+            {"selected_figure_ids": ["machiavelli", "aristotle", "cicero"],
+             "internal_rationale": "Első választás."},
+            {"selected_figure_ids": ["aristotle", "cicero", "plato"],
+             "internal_rationale": "Friss szereplők."},
+        ])
+        result = select_historical_figures(
+            EVENT, catalog, client, recent_figure_ids={"machiavelli"}
+        )
+        self.assertEqual(
+            [item["figure_id"] for item in result["figures"]],
+            ["aristotle", "cicero", "plato"],
+        )
+        self.assertEqual(len(client.calls), 2)
+        self.assertIn("machiavelli", client.calls[1][1]["excluded_figure_ids"])
+
     def test_selector_rejects_duplicate_or_unknown_ids(self):
         client = FakeClient([{"selected_figure_ids": ["machiavelli", "machiavelli"],
                               "internal_rationale": "duplicate"}])
@@ -194,12 +217,7 @@ class GeminiEngineTests(unittest.TestCase):
         invalid_first = simulation_response()
         invalid_first["sections"][0]["draft_text"] = "Ez egy túl rövid mondat."
         invalid_second = simulation_response()
-        invalid_second["sections"][1]["draft_text"] = (
-            "A következményeket azért vizsgálja, mert a döntések hatással vannak az intézményekre. "
-            "A közösség biztonsága az együttműködéstől is függ. "
-            "A felelősségi körök akkor világosak, ha minden szereplő elszámoltatható. "
-            "Ezért a bizalom helyreállítása hosszú folyamat."
-        )
+        invalid_second["sections"][1]["draft_text"] = "Ez még mindig túl rövid. Nincs elég tartalom."
         client = FakeClient([invalid_first, invalid_second, simulation_response()])
         result = simulate_historical_figure(EVENT, PROFILE, client)
         self.assertEqual(len(client.calls), 3)
@@ -261,11 +279,18 @@ class GeminiEngineTests(unittest.TestCase):
 
     def test_package_runs_one_separate_call_per_figure(self):
         selection = {"figures": [PROFILE, {**PROFILE, "id": "figure2"}, {**PROFILE, "id": "figure3"}]}
-        client = FakeClient([simulation_response(), simulation_response(), simulation_response()])
+        debate = {"replies": [
+            {"figure_id": "machiavelli", "reply_to_figure_id": "figure2", "reply_text": "A másik álláspont alábecsüli a hatalom megszerzésének ösztönzőit, mert a formális szabályok önmagukban nem akadályozzák meg a politikai befolyás koncentrációját."},
+            {"figure_id": "figure2", "reply_to_figure_id": "figure3", "reply_text": "Ez az érvelés túl sokat vár az intézményi önkorlátozástól, miközben a közösségi célok és a tényleges erőviszonyok is számítanak. A döntés konkrét költségeit sem hagyhatjuk figyelmen kívül."},
+            {"figure_id": "figure3", "reply_to_figure_id": "machiavelli", "reply_text": "A puszta hatalmi racionalitás nem igazolja a közjó feláldozását, hiszen a köztársaság tartósságát a tisztségviselők kötelessége is meghatározza, és a politikai felelősség mércéjét is kijelöli."},
+        ]}
+        client = FakeClient([simulation_response(), simulation_response(), simulation_response(), debate])
         package = build_gemini_commentary_package(EVENT, selection, client)
         self.assertEqual(package["figure_count"], 3)
         self.assertEqual(package["commentary_count"], 9)
-        self.assertEqual(len(client.calls), 3)
+        self.assertEqual(package["debate_count"], 3)
+        self.assertTrue(all(item.get("debate_reply") for item in package["briefs"]))
+        self.assertEqual(len(client.calls), 4)
 
 
 if __name__ == "__main__":
