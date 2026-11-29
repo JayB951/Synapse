@@ -194,7 +194,7 @@ def get_recent_agora_figures(
         Path("agora_historical_figures.json").read_text(encoding="utf-8")
     )
     id_by_name = {
-        re.sub(r"\\s+", " ", str(item.get("name") or "").strip().casefold()): item.get("id")
+        re.sub(r"\s+", " ", str(item.get("name") or "").strip().casefold()): item.get("id")
         for item in catalog.get("figures", [])
         if item.get("id") and item.get("name")
     }
@@ -214,7 +214,7 @@ def get_recent_agora_figures(
                 figure_id = figure.get("figure_id")
                 if not figure_id:
                     normalized_name = re.sub(
-                        r"\\s+", " ", str(figure.get("name") or "").strip().casefold()
+                        r"\s+", " ", str(figure.get("name") or "").strip().casefold()
                     )
                     figure_id = id_by_name.get(normalized_name)
                 if figure_id and figure_id not in figure_ids:
