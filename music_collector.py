@@ -452,7 +452,7 @@ def collect_music(supabase, http_get=requests.get, edition_date=None):
         .select("metadata")
         .eq("section_code", "music_of_the_day")
         .gte("collected_at", history_since)
-        .limit(100)
+        .limit(1000)
         .execute()
     )
     recently_used_ids = {
