@@ -63,6 +63,22 @@
       "status": "candidate"
     },
     {
+      "code": "hirtv",
+      "name": "HírTV",
+      "scope": "hungary",
+      "language": "hu",
+      "feed_url": "https://hirtv.origo.hu/publicapi/hu/rss/hirtv/articles",
+      "status": "candidate"
+    },
+    {
+      "code": "konfront",
+      "name": "Konfront",
+      "scope": "hungary",
+      "language": "hu",
+      "feed_url": "https://konfront.hu/rss.xml",
+      "status": "candidate"
+    },
+    {
       "code": "bbc_world",
       "name": "BBC News - World",
       "scope": "international",
@@ -120,9 +136,9 @@
     "feed terms and attribution requirements are recorded"
   ],
   "notes": [
-    "All entries are provisional candidates, not yet enabled production sources.",
     "Validate feeds from the GitHub Actions runtime before enabling them.",
     "Do not infer political orientation from this registry or use it in scoring.",
-    "Do not store full article text unless the publisher's terms explicitly permit it; retain title, excerpt, article URL, publication date, publisher, and permitted metadata."
+    "Do not store full article text unless the publisher's terms explicitly permit it; retain title, excerpt, article URL, publication date, publisher, and permitted metadata.",
+    "Konfront and HírTV are enabled as candidate sources; verify live HTTP/RSS availability and useful item counts in GitHub Actions before treating them as stable production feeds."
   ]
 }
