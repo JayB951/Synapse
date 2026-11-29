@@ -215,29 +215,38 @@ def deduplicate_tracks(tracks):
 
 
 def score_track(track, topic=None):
-    """A zenei adatlap teljességét és a valódi zeneszám-jelleget értékeli."""
-    if not isinstance(track, dict):
-        return 0
-    if track.get("wrapperType") not in (None, "track") or track.get("kind") not in (None, "song"):
-        return 0
-    if not track.get("trackName") or not track.get("artistName") or not track.get("trackViewUrl"):
-        return 0
-    if re.fullmatch(r"flag\d+", str(track.get("trackName") or "").strip(), re.IGNORECASE):
-        return 0
-    if re.fullmatch(r"flag\d+", str(track.get("artistName") or "").strip(), re.IGNORECASE):
-        return 0
-    score = 2
-    if track.get("primaryGenreName"): score += 3
+    """Score catalogue completeness, mainstream appeal and vocal-song suitability."""
+    if not isinstance(track, dict): return 0
+    if track.get("wrapperType") not in (None, "track") or track.get("kind") not in (None, "song"): return 0
+    if not track.get("trackName") or not track.get("artistName") or not track.get("trackViewUrl"): return 0
+    name = str(track.get("trackName") or "").casefold()
+    genre = str(track.get("primaryGenreName") or "").casefold()
+    blocked = ("instrumental", "karaoke", "backing track", "minus one", "no vocals", "orchestral version", "piano version", "8d audio", "sped up", "slowed")
+    if any(term in name for term in blocked): return 0
+    if any(term in genre for term in ("electronic", "trance", "techno", "edm", "dance")): return 0
+    if re.fullmatch(r"flag\\d+", str(track.get("trackName") or "").strip(), re.IGNORECASE): return 0
+    if re.fullmatch(r"flag\\d+", str(track.get("artistName") or "").strip(), re.IGNORECASE): return 0
+    classical = any(term in genre for term in ("classical", "opera"))
+    if not classical and any(term in genre for term in ("instrumental", "soundtrack", "spoken word")): return 0
+    score = 5
+    if track.get("primaryGenreName"): score += 2
     if track.get("collectionName"): score += 2
-    if track.get("artworkUrl100"): score += 2
+    if track.get("artworkUrl100"): score += 1
     if track.get("releaseDate"): score += 1
     duration = int(track.get("trackTimeMillis") or 0)
-    if duration >= 90000: score += 3
+    if duration >= 120000: score += 3
+    elif duration >= 90000: score += 2
     elif duration >= 60000: score += 1
-    if track.get("collectionType") == "Album": score += 1
-    if int(track.get("trackCount") or 0) >= 5: score += 1
+    else: return 0
+    if track.get("collectionType") == "Album": score += 2
+    if int(track.get("trackCount") or 0) >= 8: score += 2
+    if any(term in genre for term in ("pop", "rock", "soul", "r&b", "country", "folk")): score += 4
+    if classical: score += 3
+    target = (topic or {}).get("target_decade")
+    try: year = int(str(track.get("releaseDate") or "")[:4])
+    except ValueError: year = None
+    if target and year is not None and ((year == target) if target == 2026 else (target <= year < target + 10)): score += 8
     return score
-
 
 def choose_best_track(tracks, topics, excluded_track_ids=None):
     """A legerősebb egyezést választja; kizárhatók a közelmúltban használt trackek."""
