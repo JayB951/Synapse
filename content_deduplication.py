@@ -40,11 +40,15 @@ def _identifiers(item):
         nested = {}
     values = set()
     for source in (metadata, nested):
-        for key in ("doi", "DOI", "track_id", "comic_number", "artwork_id",
-                    "publication_id", "external_id", "article_id", "story_id"):
+        for key in ("doi", "DOI", "track_id"):
             value = source.get(key)
             if value is not None and str(value).strip():
                 values.add((key.lower(), str(value).strip().lower()))
+        for key in ("artwork_id", "article_id", "story_id", "external_id", "publication_id"):
+            value = source.get(key)
+            if value is not None and str(value).strip():
+                provider = str(metadata.get("source_provider") or item.get("source_name") or "").lower()
+                values.add((key.lower(), f"{provider}:{str(value).strip().lower()}"))
     doi = item.get("doi") or metadata.get("doi") or nested.get("doi")
     if doi:
         values.add(("doi", re.sub(r"^https?://(dx\.)?doi\.org/", "", str(doi), flags=re.I).lower()))
