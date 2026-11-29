@@ -138,3 +138,10 @@
 .research-synthesis{border-color:rgba(197,166,107,.35);background:rgba(197,166,107,.055)}
 .research-synthesis .research-editorial-copy{color:#f0dfbd;font-weight:600}
 @media(max-width:760px){.research-editorial-block{padding:18px;margin:24px 0}.research-editorial-copy{font-size:14px}}
+
+
+/* Nyilvános kézi napi kiadásindító */
+.manual-dispatch-button{flex:none;padding:13px 18px;border:1px solid rgba(197,166,107,.62);background:rgba(197,166,107,.09);color:var(--gold);font:10px 'DM Mono',monospace;letter-spacing:.8px;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.manual-dispatch-button:hover:not(:disabled){background:rgba(197,166,107,.18);border-color:var(--gold);color:#f0d39b}
+.manual-dispatch-button:disabled{opacity:.62;cursor:default}
+@media(max-width:760px){.edition-status{flex-wrap:wrap}.manual-dispatch-button{width:100%;order:3}.status-code{order:4;margin-left:0}}
