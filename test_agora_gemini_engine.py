@@ -1,4 +1,7 @@
 import unittest
+from unittest.mock import Mock
+
+import requests
 
 from agora_news_selection import (
     INTERNATIONAL_NEWS_SYSTEM,
@@ -6,6 +9,7 @@ from agora_news_selection import (
     select_international_news_event,
 )
 from agora_gemini_engine import (
+    GeminiClient,
     GeminiError,
     build_gemini_commentary_package,
     select_historical_figures,
@@ -68,6 +72,68 @@ def simulation_response():
         "provocative_question": "Ha a döntéshozók saját biztonságukat a közjó elé helyezik, milyen jogon várnak engedelmességet az állampolgároktól?",
         "direct_quote_used": False,
     }
+
+
+class FakeGeminiResponse:
+    def __init__(self, status_code, payload=None, text=""):
+        self.status_code = status_code
+        self.payload = payload or {}
+        self.text = text
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"HTTP {self.status_code}", response=self)
+
+    def json(self):
+        return self.payload
+
+
+class GeminiModelFallbackTests(unittest.TestCase):
+    def test_primary_503_uses_configured_fallback_model(self):
+        session = Mock()
+        session.post.side_effect = [
+            FakeGeminiResponse(503, text="temporarily unavailable"),
+            FakeGeminiResponse(200, {
+                "candidates": [{
+                    "content": {"parts": [{"text": '{"ok": true}'}]}
+                }]
+            }),
+        ]
+        client = GeminiClient(
+            api_key="test-key",
+            model="gemini-3.8-flash",
+            fallback_model="gemini-3.5-flash-lite",
+            session=session,
+            sleep=lambda _: None,
+        )
+        result = client.generate_json("system", {"test": True}, {})
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(client.last_used_model, "gemini-3.5-flash-lite")
+        self.assertIn("gemini-3.8-flash", session.post.call_args_list[0].args[0])
+        self.assertIn("gemini-3.5-flash-lite", session.post.call_args_list[1].args[0])
+
+    def test_primary_network_timeout_uses_configured_fallback_model(self):
+        session = Mock()
+        session.post.side_effect = [
+            requests.Timeout("read timed out"),
+            FakeGeminiResponse(200, {
+                "candidates": [{
+                    "content": {"parts": [{"text": '{"ok": true}'}]}
+                }]
+            }),
+        ]
+        client = GeminiClient(
+            api_key="test-key",
+            model="gemini-3.8-flash",
+            fallback_model="gemini-3.5-flash-lite",
+            session=session,
+            sleep=lambda _: None,
+        )
+        self.assertEqual(
+            client.generate_json("system", {}, {}),
+            {"ok": True},
+        )
+        self.assertEqual(client.last_used_model, "gemini-3.5-flash-lite")
 
 
 class InternationalNewsSelectionTests(unittest.TestCase):
