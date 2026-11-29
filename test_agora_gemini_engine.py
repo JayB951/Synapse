@@ -277,8 +277,15 @@ class GeminiEngineTests(unittest.TestCase):
         with self.assertRaises(GeminiError):
             simulate_historical_figure(EVENT, PROFILE, FakeClient([response]))
 
-    def test_package_runs_one_separate_call_per_figure(self):
-        selection = {"figures": [PROFILE, {**PROFILE, "id": "figure2"}, {**PROFILE, "id": "figure3"}]}
+    def test_package_normalizes_selector_figure_ids_before_simulation(self):
+        # select_historical_figures returns figure_id, not id; this is the
+        # exact production shape passed from the selector to the simulator.
+        base = {key: value for key, value in PROFILE.items() if key != "id"}
+        selection = {"figures": [
+            {**base, "figure_id": "machiavelli"},
+            {**base, "figure_id": "figure2", "name": "Második gondolkodó"},
+            {**base, "figure_id": "figure3", "name": "Harmadik gondolkodó"},
+        ]}
         debate = {"replies": [
             {"figure_id": "machiavelli", "reply_to_figure_id": "figure2", "reply_text": "A másik álláspont alábecsüli a hatalom megszerzésének ösztönzőit, mert a formális szabályok önmagukban nem akadályozzák meg a politikai befolyás koncentrációját."},
             {"figure_id": "figure2", "reply_to_figure_id": "figure3", "reply_text": "Ez az érvelés túl sokat vár az intézményi önkorlátozástól, miközben a közösségi célok és a tényleges erőviszonyok is számítanak. A döntés konkrét költségeit sem hagyhatjuk figyelmen kívül."},
@@ -290,6 +297,10 @@ class GeminiEngineTests(unittest.TestCase):
         self.assertEqual(package["commentary_count"], 9)
         self.assertEqual(package["debate_count"], 3)
         self.assertTrue(all(item.get("debate_reply") for item in package["briefs"]))
+        self.assertEqual(
+            {item["figure_id"] for item in package["briefs"]},
+            {"machiavelli", "figure2", "figure3"},
+        )
         self.assertEqual(len(client.calls), 4)
 
 
