@@ -191,8 +191,10 @@ class GeminiEngineTests(unittest.TestCase):
              "internal_rationale": "Első választás."},
             {"selected_figure_ids": ["machiavelli", "aristotle", "plato"],
              "internal_rationale": "Hibás ismétlés."},
+            {"selected_figure_ids": ["machiavelli", "cicero", "plato"],
+             "internal_rationale": "Második hibás ismétlés."},
         ])
-        with self.assertRaisesRegex(GeminiError, "személyrotáció nem teljesült"):
+        with self.assertRaisesRegex(GeminiError, "két javító kísérlet"):
             select_historical_figures(
                 EVENT, catalog, client, recent_figure_ids={"machiavelli"}
             )
