@@ -161,7 +161,8 @@ def fetch_itunes_tracks(query, http_get=requests.get):
                 headers=HEADERS,
                 timeout=REQUEST_TIMEOUT,
             )
-            if response.status_code == 429 or response.status_code in (408, 425, 500, 502, 503, 504):
+            status_code = getattr(response, "status_code", 200)
+            if status_code == 429 or status_code in (408, 425, 500, 502, 503, 504):
                 if attempt == 2:
                     response.raise_for_status()
                 retry_after = response.headers.get("Retry-After")
@@ -169,7 +170,7 @@ def fetch_itunes_tracks(query, http_get=requests.get):
                     delay = min(30, max(2, int(retry_after))) if retry_after else 2 ** attempt
                 except (TypeError, ValueError):
                     delay = 2 ** attempt
-                logger.warning("iTunes átmeneti HTTP %s; újrapróbálás %s mp múlva.", response.status_code, delay)
+                logger.warning("iTunes átmeneti HTTP %s; újrapróbálás %s mp múlva.", status_code, delay)
                 time.sleep(delay)
                 continue
             response.raise_for_status()
