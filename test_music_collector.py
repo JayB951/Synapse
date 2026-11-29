@@ -112,8 +112,10 @@ class MusicCollectorTests(unittest.TestCase):
     def test_instrumental_and_electronic_tracks_are_rejected(self):
         instrumental = dict(self.track, trackName="Piano Instrumental Version")
         trance = dict(self.track, primaryGenreName="Trance")
+        house = dict(self.track, primaryGenreName="House")
         self.assertEqual(score_track(instrumental), 0)
         self.assertEqual(score_track(trance), 0)
+        self.assertEqual(score_track(house), 0)
 
     def test_classical_evergreen_is_allowed(self):
         classical = dict(self.track, primaryGenreName="Classical", trackName="Moonlight Sonata")
