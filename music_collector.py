@@ -227,6 +227,7 @@ def score_track(track, topic=None):
     if re.fullmatch(r"flag\d+", str(track.get("trackName") or "").strip(), re.IGNORECASE): return 0
     if re.fullmatch(r"flag\d+", str(track.get("artistName") or "").strip(), re.IGNORECASE): return 0
     classical = any(term in genre for term in ("classical", "opera"))
+    if (topic or {}).get("classical_only") and not classical: return 0
     if not classical and any(term in genre for term in ("instrumental", "soundtrack", "spoken word")): return 0
     score = 5
     if track.get("primaryGenreName"): score += 2
