@@ -258,20 +258,47 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
         "semmilyen körülmények között ne válaszd. Az internal_rationale belső adat, "
         "nem publikációs szöveg. Csak JSON-t adj."
     )
-    result = client.generate_json(
-        system,
-        {"news": _event_payload(event), "historical_catalogue": compact_profiles,
-         "prefer_hungarian_thinkers": bool(prefer_hungarian),
-         "excluded_figure_ids": sorted(excluded_figure_ids),
-         "recent_figure_ids": sorted(recent_figure_ids)},
-        SELECTION_SCHEMA,
-    )
+    selection_payload = {
+        "news": _event_payload(event),
+        "historical_catalogue": compact_profiles,
+        "prefer_hungarian_thinkers": bool(prefer_hungarian),
+        "excluded_figure_ids": sorted(excluded_figure_ids),
+        "recent_figure_ids": sorted(recent_figure_ids),
+    }
+    result = client.generate_json(system, selection_payload, SELECTION_SCHEMA)
     ids = result.get("selected_figure_ids")
+    by_id = {item["id"]: item for item in figures}
+    # If the first choice repeats a recent persona and at least three alternatives exist,
+    # retry with a hard exclusion. Keep the first choice only when rotation is not feasible.
+    if isinstance(ids, list) and set(ids) & recent_figure_ids:
+        fresh_candidates = [item for item in figures if item["id"] not in recent_figure_ids]
+        if len(fresh_candidates) >= 3:
+            rotation_payload = {
+                **selection_payload,
+                "historical_catalogue": [
+                    item for item in compact_profiles if item["id"] not in recent_figure_ids
+                ],
+                "excluded_figure_ids": sorted(excluded_figure_ids | recent_figure_ids),
+            }
+            rotated = client.generate_json(
+                system + " KÖTELEZŐ ROTÁCIÓ: legalább három friss, releváns alternatíva áll rendelkezésre; "
+                "ezért az előző három lapszámban szereplő személyeket most ne válaszd.",
+                rotation_payload,
+                SELECTION_SCHEMA,
+            )
+            rotated_ids = rotated.get("selected_figure_ids")
+            if (
+                isinstance(rotated_ids, list)
+                and len(rotated_ids) == 3
+                and len(set(rotated_ids)) == 3
+                and not (set(rotated_ids) & recent_figure_ids)
+                and all(item_id in by_id for item_id in rotated_ids)
+            ):
+                result, ids = rotated, rotated_ids
     if not isinstance(ids, list):
         raise GeminiError("A szereplőválasztó nem adott személyazonosító-listát.")
     if len(ids) != len(set(ids)):
         raise GeminiError("A szereplőválasztó duplikált történelmi személyt adott.")
-    by_id = {item["id"]: item for item in figures}
     if any(item_id not in by_id for item_id in ids):
         raise GeminiError("A szereplőválasztó ismeretlen katalógusazonosítót adott.")
     selected = [by_id[item_id] for item_id in ids]
