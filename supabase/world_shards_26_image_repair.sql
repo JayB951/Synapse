@@ -31,6 +31,7 @@ GRANT SELECT (
   source_name,
   source_url,
   source_published_at,
+  metadata,
   image_url,
   gallery_images
 )
