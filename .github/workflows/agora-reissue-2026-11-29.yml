@@ -1,4 +1,4 @@
-name: WORLD SHARDS – Restore edition 29 source statuses
+name: WORLD SHARDS – Reissue edition 29 with AGORA M2
 
 on:
   push:
@@ -16,30 +16,161 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  restore:
+  reissue:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - name: Repository checkout
         uses: actions/checkout@v4
+
       - name: Python setup
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Supabase dependency
-        run: python -m pip install --no-cache-dir supabase
-      - name: Retrieve the verified pre-reissue backup
-        uses: actions/download-artifact@v4
-        with:
-          name: world-shards-edition-29-pre-reissue-backup
-          path: reissue-backup
-          run-id: 46261054716
-          github-token: ${{ github.token }}
-      - name: Restore original source statuses; do not delete the published edition
+
+      - name: GPG setup
+        run: |
+          if ! command -v gpg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y gnupg
+          fi
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-cache-dir -r requirements.txt
+
+      - name: Validate AGORA M2 and Music collector
+        run: |
+          python -m unittest test_agora_automation.py test_agora_daily_editorial.py test_agora_rss_collector.py test_music_collector.py -v
+
+      - name: Collect base WORLD SHARDS content
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python shards_collector.py
+
+      - name: Collect M1.3 sections
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python shards_collector_m13.py
+
+      - name: Collect M1.4 Unsolved and Closing
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python shards_collector_m14.py
+
+      - name: Collect Music of the Day
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python music_collector.py
+
+      - name: Create fresh verified backup of the currently published edition 29
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
-          python reissue_edition.py \
-            --edition-date 2026-11-29 \
-            --backup reissue-backup/edition-2026-11-29.json \
-            --restore-source-statuses
+          python reissue_edition.py --edition-date 2026-11-29 --backup reissue-backup/edition-2026-11-29.json
+
+      - name: Preserve pre-reissue database backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-shards-edition-29-pre-reissue-${{ github.run_id }}
+          path: reissue-backup/edition-2026-11-29.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Remove old edition 29 and return its source records to candidate pool
+        id: remove
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          python reissue_edition.py --edition-date 2026-11-29 --backup reissue-backup/edition-2026-11-29.json --execute
+          echo "deleted=true" >> "$GITHUB_OUTPUT"
+
+      - name: Generate fresh Hungarian and international AGORA with M2
+        timeout-minutes: 20
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          AGORA_FORCE_UPDATE_EXISTING: "true"
+        run: python agora_automation.py --edition-date 2026-11-29 --output agora-reissue-result.json
+
+      - name: Build all 17 edition positions
+        id: builder
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          EDITION_DATE: "2026-11-29"
+        run: python edition_builder.py
+
+      - name: Process all 17 Hungarian edition items
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          EDITION_DATE: "2026-11-29"
+        run: python edition_processor.py
+
+      - name: Validate and publish the rebuilt edition
+        id: publish
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          EDITION_DATE: "2026-11-29"
+          WORLD_SHARDS_ARCHIVE_DIR: world-shards-archive
+        run: |
+          python publish_edition.py
+          if ! grep -q '^published=true$' "$GITHUB_OUTPUT"; then
+            echo "A publication status was not confirmed; rollback will restore the original edition."
+            exit 1
+          fi
+
+      - name: Send the complete new edition by email
+        if: success() && steps.publish.outcome == 'success'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
+          EMAIL_RATING_SECRET: ${{ secrets.EMAIL_RATING_SECRET }}
+          EMAIL_RATING_VOTER_TOKEN: ${{ secrets.EMAIL_RATING_VOTER_TOKEN }}
+        run: |
+          python -m unittest test_send_edition_email.py -v
+          python send_edition_email.py
+
+      - name: Roll back to the exact original published edition if rebuild failed
+        if: ${{ failure() && steps.remove.outcome != 'skipped' && steps.publish.outcome != 'success' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          python reissue_edition.py --edition-date 2026-11-29 --backup reissue-backup/edition-2026-11-29.json --restore-edition
+
+      - name: Encrypt archive artifacts
+        if: always()
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY: ${{ secrets.WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY }}
+          WORLD_SHARDS_ARCHIVE_DIR: world-shards-archive
+          WORLD_SHARDS_SQLITE_PATH: world-shards-fallback.sqlite3
+        run: python encrypt_fallback_artifacts.py
+
+      - name: Preserve encrypted reissue artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-shards-edition-29-reissue-${{ github.run_id }}
+          path: |
+            world-shards-archive/*.gpg
+            world-shards-fallback.sqlite3.gpg
+          if-no-files-found: ignore
+          retention-days: 90
