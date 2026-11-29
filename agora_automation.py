@@ -177,13 +177,27 @@ def retry_stage(stage_name, operation, attempts=3):
     ) from last_error
 
 
-def get_recent_agora_figures(supabase, edition_limit=3, exclude_edition_date=None):
-    """Collect persona IDs from the three latest published editions."""
-    response = (
+def get_recent_agora_figures(
+    supabase, edition_limit=3, exclude_edition_date=None,
+    include_candidate_history=False,
+):
+    """Resolve historical persona IDs from the latest editions, including a replaced current issue."""
+    query = (
         supabase.table("shard_content_items").select("metadata,status")
-        .eq("section_code", "research_frontier").eq("status", "published")
-        .order("collected_at", desc=True).limit(30).execute()
+        .eq("section_code", "research_frontier")
     )
+    if not include_candidate_history:
+        query = query.eq("status", "published")
+    response = query.order("collected_at", desc=True).limit(50).execute()
+
+    catalog = json.loads(
+        Path("agora_historical_figures.json").read_text(encoding="utf-8")
+    )
+    id_by_name = {
+        re.sub(r"\\s+", " ", str(item.get("name") or "").strip().casefold()): item.get("id")
+        for item in catalog.get("figures", [])
+        if item.get("id") and item.get("name")
+    }
     editions, seen, figure_ids = [], set(), []
     for row in response.data or []:
         metadata = row.get("metadata") or {}
@@ -198,6 +212,11 @@ def get_recent_agora_figures(supabase, edition_limit=3, exclude_edition_date=Non
         if date in seen:
             for figure in metadata.get("historical_figures") or []:
                 figure_id = figure.get("figure_id")
+                if not figure_id:
+                    normalized_name = re.sub(
+                        r"\\s+", " ", str(figure.get("name") or "").strip().casefold()
+                    )
+                    figure_id = id_by_name.get(normalized_name)
                 if figure_id and figure_id not in figure_ids:
                     figure_ids.append(figure_id)
     return {"edition_dates": editions, "figure_ids": figure_ids}
@@ -285,13 +304,22 @@ def run(edition_date=None):
     pipeline = retry_stage('AGORA eseményfeldolgozás', lambda: build_pipeline_result(collection, shortlist_limit=30))
     client = GeminiClient()
     supabase = get_supabase_client()
-    recent_events = get_recent_agora_events(supabase, exclude_edition_date=edition_date)
-    recent_figures = get_recent_agora_figures(
-        supabase, edition_limit=3, exclude_edition_date=edition_date
+    reissue_mode = os.getenv("AGORA_REISSUE_MODE", "").lower() == "true"
+    history_exclusion = None if reissue_mode else edition_date
+    recent_events = get_recent_agora_events(
+        supabase, exclude_edition_date=history_exclusion
     )
-    LOGGER.info("Korábbi AGORA-események: %s; személyrotáció: %s fő / %s lapszám",
-                len(recent_events), len(recent_figures["figure_ids"]),
-                len(recent_figures["edition_dates"]))
+    recent_figures = get_recent_agora_figures(
+        supabase,
+        edition_limit=3,
+        exclude_edition_date=history_exclusion,
+        include_candidate_history=reissue_mode,
+    )
+    LOGGER.info(
+        "Korábbi AGORA-események: %s; személyrotáció: %s fő / %s lapszám; újrakiadás=%s",
+        len(recent_events), len(recent_figures["figure_ids"]),
+        len(recent_figures["edition_dates"]), reissue_mode,
+    )
     historical_figures = json.loads(
         Path("agora_historical_figures.json").read_text(encoding="utf-8")
     )
