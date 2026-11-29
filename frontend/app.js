@@ -18,6 +18,7 @@ const sectionNav = document.querySelector("#section-nav");
 const statusTitle = document.querySelector("#edition-status-title");
 const statusText = document.querySelector("#edition-status-text");
 const statusCode = document.querySelector("#edition-status-code");
+const manualDispatchButton = document.querySelector("#manual-dispatch-button");
 const dateNode = document.querySelector("#edition-date");
 const headerDate = document.querySelector("#header-date");
 const yearNode = document.querySelector("#year");
@@ -920,6 +921,65 @@ if (reader) {
   reader.addEventListener("click", event => {
     if (event.target === reader) reader.close();
   });
+}
+
+async function startManualEdition() {
+  if (!manualDispatchButton || manualDispatchButton.disabled) return;
+  const confirmed = window.confirm("Elindítod a mai WORLD SHARDS teljes napi gyűjtési, feldolgozási és publikálási folyamatát? A mai napon csak egy kézi indítás engedélyezett.");
+  if (!confirmed) return;
+
+  const config = window.WORLD_SHARDS_CONFIG || {};
+  const supabaseUrl = (config.supabaseUrl || "").replace(/\\/$/, "");
+  const anonKey = config.supabaseAnonKey || "";
+  if (!supabaseUrl || !anonKey) {
+    showStatus("A kézi indítás nem érhető el", "A nyilvános Supabase-kapcsolat nincs konfigurálva.", "MANUAL RUN · CONFIG ERROR");
+    return;
+  }
+
+  manualDispatchButton.disabled = true;
+  manualDispatchButton.textContent = "INDÍTÁS FOLYAMATBAN…";
+  showStatus("Kézi indítás elküldése", "Kapcsolódás a napi kiadás automatizmusához…", "MANUAL RUN · SENDING");
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manual-edition-dispatch`, {
+      method: "POST",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        "Content-Type": "application/json"
+      },
+      body: "{}",
+      cache: "no-store"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (result.code === "MANUAL_DISPATCH_NOT_CONFIGURED") {
+        manualDispatchButton.disabled = false;
+        manualDispatchButton.textContent = "MAI KIADÁS INDÍTÁSA";
+      } else {
+        manualDispatchButton.disabled = false;
+        manualDispatchButton.textContent = "PRÓBÁLD ÚJRA";
+      }
+      throw new Error(result.error || `A kézi indítás nem sikerült (HTTP ${response.status}).`);
+    }
+    manualDispatchButton.textContent = "A MAI INDÍTÁS ELKÜLDVE";
+    showStatus(
+      "A mai kiadás indítása sikeres",
+      result.alreadyRequested
+        ? "A mai kézi indítás már korábban el lett küldve. A napi folyamat nem indul el még egyszer."
+        : "A teljes napi gyűjtési és publikálási folyamat elindult. A megjelenés a feldolgozás és publikálás befejezése után frissül.",
+      "MANUAL RUN · DISPATCHED"
+    );
+  } catch (error) {
+    console.error("WORLD SHARDS manual dispatch error:", error);
+    if (!manualDispatchButton.disabled) {
+      manualDispatchButton.textContent = "MAI KIADÁS INDÍTÁSA";
+    }
+    showStatus("A kézi indítás nem sikerült", error.message || "Ismeretlen hiba történt.", "MANUAL RUN · ERROR");
+  }
+}
+
+if (manualDispatchButton) {
+  manualDispatchButton.addEventListener("click", startManualEdition);
 }
 
 if (yearNode) yearNode.textContent = new Date().getFullYear();
