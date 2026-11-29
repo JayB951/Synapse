@@ -238,7 +238,9 @@ def score_track(track, topic=None):
     if duration >= 120000: score += 3
     elif duration >= 90000: score += 2
     elif duration >= 60000: score += 1
-    else: return 0
+    elif duration > 0: return 0
+    # Missing duration is not proof of an invalid song; the iTunes song entity
+    # and vocal-friendly genre/title checks remain mandatory.
     if track.get("collectionType") == "Album": score += 2
     if int(track.get("trackCount") or 0) >= 8: score += 2
     if any(term in genre for term in ("pop", "rock", "soul", "r&b", "country", "folk")): score += 4
