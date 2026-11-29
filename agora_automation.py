@@ -201,6 +201,8 @@ def get_recent_agora_figures(
     editions, seen, figure_ids = [], set(), []
     for row in response.data or []:
         metadata = row.get("metadata") or {}
+        if metadata.get("content_type") not in {"agora_hungary", "agora_world"}:
+            continue
         date = str(metadata.get("edition_date") or "")
         if not date or (exclude_edition_date and date >= str(exclude_edition_date)):
             continue
@@ -239,6 +241,8 @@ def get_recent_agora_events(
     seen_editions = set()
     for row in response.data or []:
         metadata = row.get("metadata") or {}
+        if metadata.get("content_type") not in {"agora_hungary", "agora_world"}:
+            continue
         date = str(metadata.get("edition_date") or "")
         if not date or (exclude_edition_date and date >= str(exclude_edition_date)):
             continue
