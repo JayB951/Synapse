@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 from agora_automation import (
     _long_form_ok,
+    get_recent_agora_events,
     get_recent_agora_figures,
     retry_stage,
 )
@@ -51,6 +52,7 @@ class RecentAgoraRotationTests(unittest.TestCase):
                 "status": "candidate",
                 "metadata": {
                     "edition_date": "2026-11-29",
+                    "content_type": "agora_hungary",
                     "historical_figures": [
                         {"name": "John Snow", "figure_id": None},
                         {"name": "Ignaz Semmelweis", "figure_id": None},
@@ -62,6 +64,7 @@ class RecentAgoraRotationTests(unittest.TestCase):
                 "status": "published",
                 "metadata": {
                     "edition_date": "2026-11-28",
+                    "content_type": "agora_world",
                     "historical_figures": [
                         {"name": "Niccolò Machiavelli", "figure_id": "machiavelli"},
                     ],
@@ -71,6 +74,7 @@ class RecentAgoraRotationTests(unittest.TestCase):
                 "status": "published",
                 "metadata": {
                     "edition_date": "2026-11-27",
+                    "content_type": "agora_hungary",
                     "historical_figures": [
                         {"name": "Marcus Tullius Cicero", "figure_id": None},
                     ],
@@ -88,6 +92,58 @@ class RecentAgoraRotationTests(unittest.TestCase):
             "machiavelli", "cicero",
         }.issubset(set(result["figure_ids"])))
         self.assertNotIn("status", db.last_query.filters)
+
+
+    def test_event_history_reads_three_actual_agora_editions_not_only_latest_rows(self):
+        db = FakeSupabase([
+            {
+                "metadata": {
+                    "edition_date": "2026-11-29",
+                    "content_type": "agora_hungary",
+                    "news_items": [{"scope": "hungary", "event_id": "event-29"}],
+                },
+            },
+            {
+                "metadata": {
+                    "edition_date": "2026-11-29",
+                    "content_type": "agora_world",
+                    "news_items": [{"scope": "international", "event_id": "event-world-29"}],
+                },
+            },
+            {
+                "metadata": {
+                    "edition_date": "2026-11-28",
+                    "content_type": "agora_hungary",
+                    "news_items": [{"scope": "hungary", "event_id": "event-28"}],
+                },
+            },
+            {
+                "metadata": {
+                    "edition_date": "2026-11-27",
+                    "content_type": "agora_world",
+                    "news_items": [{"scope": "international", "event_id": "event-world-27"}],
+                },
+            },
+            {
+                "metadata": {
+                    "edition_date": "2026-11-26",
+                    "content_type": "agora_hungary",
+                    "news_items": [{"scope": "hungary", "event_id": "event-26"}],
+                },
+            },
+            {
+                "metadata": {
+                    "edition_date": "2026-11-29",
+                    "content_type": "synapse_publication",
+                    "news_items": [{"scope": "hungary", "event_id": "not-agora"}],
+                },
+            },
+        ])
+        result = get_recent_agora_events(db, limit=1000, edition_limit=3)
+        self.assertEqual(
+            {item["event_id"] for item in result},
+            {"event-29", "event-world-29", "event-28", "event-world-27"},
+        )
 
     def test_normal_daily_history_reads_published_records_only(self):
         db = FakeSupabase([])
