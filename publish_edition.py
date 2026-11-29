@@ -114,9 +114,12 @@ def validate_global_deduplication(supabase, items):
         if str(item.get("id")) not in current_ids
     ]
     duplicates = []
+    seen = list(history)
     for item in current_records:
-        if is_duplicate(item, history):
+        if is_duplicate(item, seen):
             duplicates.append(item.get("title") or item.get("source_url") or item.get("id"))
+        else:
+            seen.append(item)
     if duplicates:
         raise RuntimeError(
             "Globális 365 napos duplikáció: " + "; ".join(duplicates[:10])
