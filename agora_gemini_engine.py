@@ -670,7 +670,16 @@ def build_inter_persona_debate(event, briefs, profiles, client):
 
 
 def build_gemini_commentary_package(event, selection, client):
-    profiles = selection.get("figures", [])
+    # The selector's public contract uses figure_id; downstream simulation and
+    # debate helpers use id. Normalize once at this boundary so IDs never vanish.
+    profiles = [
+        {**figure, "id": figure.get("id") or figure.get("figure_id")}
+        for figure in (selection.get("figures") or [])
+    ]
+    if any(not profile.get("id") for profile in profiles):
+        raise GeminiError("A kiválasztott történelmi személyhez hiányzik a katalógusazonosító.")
+    if len({profile["id"] for profile in profiles}) != len(profiles):
+        raise GeminiError("A kiválasztott történelmi személyek azonosítói nem egyediek.")
     briefs = [simulate_historical_figure(event, figure, client) for figure in profiles]
     briefs = build_inter_persona_debate(event, briefs, profiles, client)
     return {
