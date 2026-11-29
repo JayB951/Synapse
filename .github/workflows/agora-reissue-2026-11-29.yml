@@ -100,7 +100,76 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3.5-flash-lite
           AGORA_FORCE_UPDATE_EXISTING: "true"
+          AGORA_REISSUE_MODE: "true"
         run: python agora_automation.py --edition-date 2026-11-29 --output agora-reissue-result.json
+
+      - name: Audit AGORA speaker rotation and event novelty before edition build
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          from supabase import create_client
+          from agora_automation import get_recent_agora_events, get_recent_agora_figures
+
+          db = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+          edition_date = "2026-11-29"
+          rows = (
+              db.table("shard_content_items")
+              .select("metadata,status")
+              .eq("section_code", "research_frontier")
+              .contains("metadata", {"edition_date": edition_date})
+              .execute().data or []
+          )
+          rows = [
+              row for row in rows
+              if (row.get("metadata") or {}).get("content_type") in {"agora_hungary", "agora_world"}
+          ]
+          if len(rows) != 2:
+              raise RuntimeError(f"AGORA audit: expected two records, found {len(rows)}.")
+
+          figure_ids = []
+          event_ids = []
+          for row in rows:
+              metadata = row.get("metadata") or {}
+              figures = metadata.get("historical_figures") or []
+              events = metadata.get("news_items") or []
+              if len(figures) != 3 or any(not item.get("figure_id") for item in figures):
+                  raise RuntimeError("AGORA audit: each section must contain three identified historical figures.")
+              ids = [item["figure_id"] for item in figures]
+              if len(set(ids)) != 3:
+                  raise RuntimeError("AGORA audit: duplicate figures inside one section.")
+              figure_ids.extend(ids)
+              if len(events) != 1 or not events[0].get("event_id"):
+                  raise RuntimeError("AGORA audit: each section must contain one identified news event.")
+              event_ids.extend([events[0]["event_id"]])
+              if not metadata.get("source_references"):
+                  raise RuntimeError("AGORA audit: missing source references.")
+
+          if len(set(figure_ids)) != 6:
+              raise RuntimeError("AGORA audit: the two sections must use six different historical figures.")
+
+          recent_figures = get_recent_agora_figures(
+              db, edition_limit=3, exclude_edition_date=edition_date
+          )
+          overlap = set(figure_ids) & set(recent_figures["figure_ids"])
+          if overlap:
+              raise RuntimeError("AGORA audit: recent historical figures repeated: " + ", ".join(sorted(overlap)))
+
+          recent_events = get_recent_agora_events(
+              db, limit=30, exclude_edition_date=edition_date
+          )
+          recent_event_ids = {item["event_id"] for item in recent_events}
+          repeated_events = set(event_ids) & recent_event_ids
+          if repeated_events:
+              raise RuntimeError("AGORA audit: recent news events repeated: " + ", ".join(sorted(repeated_events)))
+
+          print(
+              "AGORA audit passed: two news events, six distinct historical figures, "
+              "no overlap with the previous three published editions."
+          )
+          PY
 
       - name: Build all 17 edition positions
         id: builder
