@@ -19,6 +19,7 @@ from agora_gemini_engine import GeminiClient, translate_event_to_hungarian
 from agora_pipeline import build_pipeline_result, parse_datetime
 from agora_rss_collector import collect_all
 from agora_world_shards_adapter import build_content_items
+from resilient_storage import create_resilient_client
 
 TIMEZONE = ZoneInfo("Europe/Budapest")
 REQUIRED_SCOPES = ("hungary", "international")
