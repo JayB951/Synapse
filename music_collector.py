@@ -119,30 +119,31 @@ def build_topic_query(topic):
     return " ".join(selected)
 
 
-def choose_search_topics(topics=None, max_topics=MAX_SEARCH_TOPICS, edition_date=None):
-    """Napi témáktól független, rotáló műfaji keresés."""
-    genres = [
-        ("jazz classics", "Jazz"), ("classic rock", "Rock"),
-        ("classical music", "Klasszikus zene"), ("soul music", "Soul"),
-        ("film score soundtrack", "Filmzene"), ("electronic music", "Elektronikus zene"),
-        ("blues classics", "Blues"), ("world music", "Világzene"),
-        ("indie alternative", "Alternatív zene"), ("folk music", "Folk"),
-        ("funk classics", "Funk"), ("piano instrumental", "Instrumentális"),
-    ]
+def choose_search_topics(topics=None, max_topics=3, edition_date=None):
+    """Prioritize popular vocal songs across eras, with recurring evergreen classical."""
     date_value = edition_date or datetime.now(TIMEZONE).date().isoformat()
     try:
-        index = datetime.strptime(date_value, "%Y-%m-%d").date().toordinal() % len(genres)
+        ordinal = datetime.strptime(date_value, "%Y-%m-%d").date().toordinal()
     except ValueError:
-        index = datetime.now(TIMEZONE).date().toordinal() % len(genres)
-    return [
-        (genres[(index + offset) % len(genres)][0], {
-            "title": "Önálló zenei válogatás",
-            "section_code": "music_of_the_day",
-            "genre_focus": genres[(index + offset) % len(genres)][1],
-        })
-        for offset in range(min(max_topics, len(genres)))
+        ordinal = datetime.now(TIMEZONE).date().toordinal()
+    eras = [
+        ("popular songs 1970s", "1970-es évek", 1970),
+        ("popular songs 1980s", "1980-as évek", 1980),
+        ("popular songs 1990s", "1990-es évek", 1990),
+        ("popular songs 2000s", "2000-es évek", 2000),
+        ("popular songs 2010s", "2010-es évek", 2010),
+        ("popular songs 2020s", "2020-as évek", 2020),
+        ("popular hit songs 2026", "2026", 2026),
     ]
-
+    index = ordinal % len(eras)
+    selected = [
+        (eras[index][0], {"title": "Populáris dalválogatás", "section_code": "music_of_the_day", "genre_focus": eras[index][1], "target_decade": eras[index][2]}),
+        (eras[(index + 1) % len(eras)][0], {"title": "Populáris dalválogatás", "section_code": "music_of_the_day", "genre_focus": eras[(index + 1) % len(eras)][1], "target_decade": eras[(index + 1) % len(eras)][2]}),
+        ("popular pop rock soul r&b songs", {"title": "Népszerű vokális dalok", "section_code": "music_of_the_day", "genre_focus": "Pop / rock / soul / R&B"}),
+    ]
+    if ordinal % 7 == 0:
+        selected[-1] = ("evergreen classical masterpieces", {"title": "Örökzöld komolyzene", "section_code": "music_of_the_day", "genre_focus": "Örökzöld komolyzene", "classical_only": True})
+    return selected[:max_topics]
 
 def fetch_itunes_tracks(query, http_get=requests.get):
     params = {
@@ -214,66 +215,57 @@ def deduplicate_tracks(tracks):
 
 
 def score_track(track, topic=None):
-    """A zenei adatlap teljességét és a valódi zeneszám-jelleget értékeli."""
-    if not isinstance(track, dict):
-        return 0
-    if track.get("wrapperType") not in (None, "track") or track.get("kind") not in (None, "song"):
-        return 0
-    if not track.get("trackName") or not track.get("artistName") or not track.get("trackViewUrl"):
-        return 0
-    if re.fullmatch(r"flag\d+", str(track.get("trackName") or "").strip(), re.IGNORECASE):
-        return 0
-    if re.fullmatch(r"flag\d+", str(track.get("artistName") or "").strip(), re.IGNORECASE):
-        return 0
-    score = 2
-    if track.get("primaryGenreName"): score += 3
+    """Score catalogue completeness, mainstream appeal and vocal-song suitability."""
+    if not isinstance(track, dict): return 0
+    if track.get("wrapperType") not in (None, "track") or track.get("kind") not in (None, "song"): return 0
+    if not track.get("trackName") or not track.get("artistName") or not track.get("trackViewUrl"): return 0
+    name = str(track.get("trackName") or "").casefold()
+    genre = str(track.get("primaryGenreName") or "").casefold()
+    blocked = ("instrumental", "karaoke", "backing track", "minus one", "no vocals", "orchestral version", "piano version", "8d audio", "sped up", "slowed")
+    if any(term in name for term in blocked): return 0
+    if any(term in genre for term in ("electronic", "trance", "techno", "edm", "dance", "house", "dubstep", "drum and bass", "drum & bass", "hardstyle", "electro")): return 0
+    if re.fullmatch(r"flag\d+", str(track.get("trackName") or "").strip(), re.IGNORECASE): return 0
+    if re.fullmatch(r"flag\d+", str(track.get("artistName") or "").strip(), re.IGNORECASE): return 0
+    classical = any(term in genre for term in ("classical", "opera"))
+    if (topic or {}).get("classical_only") and not classical: return 0
+    if not classical and any(term in genre for term in ("instrumental", "soundtrack", "spoken word")): return 0
+    score = 5
+    if track.get("primaryGenreName"): score += 2
     if track.get("collectionName"): score += 2
-    if track.get("artworkUrl100"): score += 2
+    if track.get("artworkUrl100"): score += 1
     if track.get("releaseDate"): score += 1
     duration = int(track.get("trackTimeMillis") or 0)
-    if duration >= 90000: score += 3
+    if duration >= 120000: score += 3
+    elif duration >= 90000: score += 2
     elif duration >= 60000: score += 1
-    if track.get("collectionType") == "Album": score += 1
-    if int(track.get("trackCount") or 0) >= 5: score += 1
+    elif duration > 0: return 0
+    # Missing duration is not proof of an invalid song; the iTunes song entity
+    # and vocal-friendly genre/title checks remain mandatory.
+    if track.get("collectionType") == "Album": score += 2
+    if int(track.get("trackCount") or 0) >= 8: score += 2
+    if any(term in genre for term in ("pop", "rock", "soul", "r&b", "country", "folk", "hip-hop", "rap", "alternative", "blues", "reggae", "latin")): score += 4
+    if classical: score += 3
+    target = (topic or {}).get("target_decade")
+    try: year = int(str(track.get("releaseDate") or "")[:4])
+    except ValueError: year = None
+    if target and year is not None and ((year == target) if target == 2026 else (target <= year < target + 10)): score += 8
     return score
 
-
 def choose_best_track(tracks, topics, excluded_track_ids=None):
-    """A legerősebb egyezést választja; kizárhatók a közelmúltban használt trackek."""
+    """Choose a fresh, popular vocal song; classical is an intentional exception."""
     excluded_track_ids = {str(value) for value in (excluded_track_ids or set())}
+    topic_by_era = {topic.get("genre_focus"): topic for topic in (topics or [])}
     candidates = []
-
     for track in deduplicate_tracks(tracks):
-        if str(track.get("trackId") or "") in excluded_track_ids:
-            continue
-        if not track.get("trackName") or not track.get("artistName"):
-            continue
-        if re.fullmatch(r"flag\d+", str(track.get("trackName") or "").strip(), re.IGNORECASE):
-            continue
-        if re.fullmatch(r"flag\d+", str(track.get("artistName") or "").strip(), re.IGNORECASE):
-            continue
-        if not track.get("trackViewUrl"):
-            continue
-
-        score = score_track(track)
-        if score < 5:
-            continue
-        topic = {"title": "Önálló zenei válogatás", "section_code": "music_of_the_day", "genre_focus": track.get("_world_shards_genre_focus")}
+        if str(track.get("trackId") or "") in excluded_track_ids: continue
+        if not track.get("trackViewUrl"): continue
+        topic = topic_by_era.get(track.get("_world_shards_genre_focus"), {})
+        score = score_track(track, topic)
+        if score < 8: continue
         candidates.append({"track": track, "topic": topic, "score": score})
-
-    if not candidates:
-        return None
-
-    candidates.sort(
-        key=lambda item: (
-            item["score"],
-            str(item["track"].get("trackName") or "").casefold(),
-            str(item["track"].get("trackId") or ""),
-        ),
-        reverse=True,
-    )
+    if not candidates: return None
+    candidates.sort(key=lambda item: (item["score"], int(item["track"].get("trackCount") or 0), int(item["track"].get("trackTimeMillis") or 0), str(item["track"].get("trackName") or "").casefold()), reverse=True)
     return candidates[0]
-
 
 def build_music_record(selection, edition_date):
     track = selection["track"]
@@ -338,6 +330,8 @@ def build_music_record(selection, edition_date):
             "country": ITUNES_COUNTRY,
             "editorial_basis": "independent_music_selection",
             "genre_focus": topic.get("genre_focus"),
+            "target_decade": topic.get("target_decade"),
+            "classical_exception": bool(topic.get("classical_only")),
             "music_quality_score": selection["score"],
             "full_track_downloaded": False,
         },
@@ -454,14 +448,14 @@ def collect_music(supabase, http_get=requests.get, edition_date=None):
                 all_tracks.append(track)
                 topic_by_query[query] = topic
 
-    # Az elmúlt 30 nap zenéit lehetőség szerint ne válasszuk újra.
-    history_since = (datetime.now(TIMEZONE) - timedelta(days=30)).isoformat()
+    # A globális 365 napos kizárás a zenére is érvényes.
+    history_since = (datetime.now(TIMEZONE) - timedelta(days=365)).isoformat()
     history_response = (
         supabase.table("shard_content_items")
         .select("metadata")
         .eq("section_code", "music_of_the_day")
         .gte("collected_at", history_since)
-        .limit(100)
+        .limit(1000)
         .execute()
     )
     recently_used_ids = {
@@ -476,14 +470,7 @@ def collect_music(supabase, http_get=requests.get, edition_date=None):
         excluded_track_ids=recently_used_ids,
     )
     if not selection:
-        logger.warning(
-            "Nem találtunk új megfelelő tracket az elmúlt 30 nap kizárása után; "
-            "engedélyezzük a legjobb releváns ismétlést."
-        )
-        selection = choose_best_track(
-            all_tracks,
-            [topic for _, topic in search_topics],
-        )
+        logger.warning("A 365 napos kizárás után nincs megfelelő új dal; ismétlés helyett a gyűjtés hibával leáll.")
 
     if not selection:
         # Never publish the first arbitrary result of a topic search:
@@ -492,9 +479,6 @@ def collect_music(supabase, http_get=requests.get, edition_date=None):
         fallback_artists = (
             "Queen",
             "The Beatles",
-            "Miles Davis",
-            "Hans Zimmer",
-            "Ludovico Einaudi",
             "Wolfgang Amadeus Mozart",
         )
         for fallback_query in fallback_artists:

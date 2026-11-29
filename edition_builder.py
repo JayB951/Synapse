@@ -6,6 +6,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from resilient_storage import create_resilient_client
+from content_deduplication import load_recently_published, filter_recent_duplicates
 VERSION = "0.1.0"
 TIMEZONE = ZoneInfo("Europe/Budapest")
 
@@ -221,13 +222,17 @@ def get_recent_joke_categories(supabase, limit=30):
         return []
 
 
-def select_closing_items(supabase):
+def select_closing_items(supabase, recent_history=None):
     candidates = get_candidates(
         supabase,
         "closing",
         limit=100,
     )
 
+    if recent_history is not None:
+        candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
+        for item in duplicates:
+            logger.info("365 napos globális duplikáció kizárva (closing): %s", item.get("title"))
     recent_joke_categories = get_recent_joke_categories(supabase)
     xkcd_candidates = []
     joke_candidates = []
@@ -277,6 +282,8 @@ def select_closing_items(supabase):
 
 def select_edition_items(supabase, edition_date):
     selected_items = []
+    recent_history = load_recently_published(supabase)
+    logger.info("Globális 365 napos előzménybetöltés: %s rekord.", len(recent_history))
 
     # AGORA opens every edition: Hungarian first, international second.
     for content_type, limit in AGORA_SECTION_LIMITS.items():
@@ -287,8 +294,12 @@ def select_edition_items(supabase, edition_date):
             edition_date=edition_date,
             content_type=content_type,
         )
+        candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
+        for item in duplicates:
+            logger.info("365 napos globális duplikáció kizárva (%s): %s", content_type, item.get("title"))
         chosen = candidates[:limit]
         selected_items.extend(chosen)
+        recent_history.extend(chosen)
         logger.info(
             "%s: %s / %s tartalom kiválasztva.",
             content_type,
@@ -309,6 +320,10 @@ def select_edition_items(supabase, edition_date):
             ),
         )
 
+        candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
+        for item in duplicates:
+            logger.info("365 napos globális duplikáció kizárva (%s): %s", section_code, item.get("title"))
+
         if section_code == "art_of_the_day":
             recent_styles, recent_artists = get_recent_art_history(supabase)
             art_choice = choose_art_candidate(
@@ -322,6 +337,7 @@ def select_edition_items(supabase, edition_date):
         else:
             chosen = candidates[:limit]
         selected_items.extend(chosen)
+        recent_history.extend(chosen)
 
         logger.info(
             "%s: %s / %s tartalom kiválasztva.",
@@ -330,7 +346,7 @@ def select_edition_items(supabase, edition_date):
             limit,
         )
 
-    closing_items = select_closing_items(supabase)
+    closing_items = select_closing_items(supabase, recent_history=recent_history)
     selected_items.extend(closing_items)
 
     return selected_items

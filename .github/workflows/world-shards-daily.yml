@@ -113,15 +113,19 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python shards_collector_m14.py
 
-      - name: Music of the Day gyujtese es tesztek
+      - name: Tartalmi deduplikacios es zenei regresszios tesztek
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        run: |
+          python -m unittest test_content_deduplication.py -v
+          python -m unittest test_music_collector.py -v
+
+      - name: Music of the Day gyujtese
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-        run: |
-          python -m unittest test_music_collector.py -v
-          python music_collector.py
+        run: python music_collector.py
 
       - name: AGORA magyar es nemzetkozi tartalom teljes automatizalasa
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'

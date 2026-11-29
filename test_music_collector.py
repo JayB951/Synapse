@@ -32,6 +32,10 @@ class MusicCollectorTests(unittest.TestCase):
             "releaseDate": "2020-01-01T00:00:00Z",
             "trackViewUrl": "https://music.apple.com/us/album/quantum/123",
             "previewUrl": "https://example.org/preview",
+            "primaryGenreName": "Pop",
+            "trackTimeMillis": 210000,
+            "collectionType": "Album",
+            "trackCount": 12,
         }
 
     def test_offline_mock_itunes_response(self):
@@ -105,6 +109,29 @@ class MusicCollectorTests(unittest.TestCase):
             1,
         )
 
+    def test_instrumental_and_electronic_tracks_are_rejected(self):
+        instrumental = dict(self.track, trackName="Piano Instrumental Version")
+        trance = dict(self.track, primaryGenreName="Trance")
+        house = dict(self.track, primaryGenreName="House")
+        self.assertEqual(score_track(instrumental), 0)
+        self.assertEqual(score_track(trance), 0)
+        self.assertEqual(score_track(house), 0)
+
+    def test_classical_evergreen_is_allowed(self):
+        classical = dict(self.track, primaryGenreName="Classical", trackName="Moonlight Sonata")
+        self.assertGreater(score_track(classical), 0)
+
+    def test_search_topics_rotate_through_all_eras_and_classical(self):
+        dates = ["2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26"]
+        queries = {query for date in dates for query, _ in choose_search_topics(edition_date=date)}
+        self.assertTrue(any("1970s" in query for query in queries))
+        self.assertTrue(any("1980s" in query for query in queries))
+        self.assertTrue(any("1990s" in query for query in queries))
+        self.assertTrue(any("2000s" in query for query in queries))
+        self.assertTrue(any("2010s" in query for query in queries))
+        self.assertTrue(any("2020s" in query for query in queries))
+        self.assertTrue(any("2026" in query for query in queries))
+        self.assertTrue(any("classical" in query for query in queries))
     def test_missing_listening_link_is_rejected(self):
         missing_link = dict(self.track)
         missing_link.pop("trackViewUrl")
