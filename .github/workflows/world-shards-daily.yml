@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
-      publication_confirmed: ${{ steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' }}
+      publication_confirmed: ${{ steps.publish.outputs.published == 'true' || steps.published_check.outputs.already_published == 'true' }}
 
     steps:
       - name: Repository letoltese
@@ -195,7 +195,54 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - name: Publikáció tényleges státuszának visszaellenőrzése
+        id: publication-check
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          base = os.environ.get("SUPABASE_URL", "").rstrip("/")
+          key = os.environ.get("SUPABASE_SECRET_KEY", "")
+          if not base or not key:
+              print("published=false")
+              print("A publikáció Supabase-visszaellenőrzése nem konfigurált.")
+              raise SystemExit(0)
+
+          today = datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
+          query = urllib.parse.urlencode({
+              "edition_date": "eq." + today,
+              "select": "id,status",
+              "limit": "1",
+          })
+          request = urllib.request.Request(
+              base + "/rest/v1/shard_editions?" + query,
+              headers={
+                  "apikey": key,
+                  "Authorization": "Bearer " + key,
+                  "Accept": "application/json",
+              },
+          )
+          with urllib.request.urlopen(request, timeout=20) as response:
+              rows = json.loads(response.read().decode("utf-8"))
+          published = any(
+              str(row.get("status", "")).lower() == "published"
+              for row in rows
+          )
+          print("published=" + str(published).lower())
+          print("A mai publikáció ellenőrzése: " + ("megerősítve" if published else "nem igazolt"))
+          PY
+
       - name: HIBA A MÁTRIXBAN – megbízható e-mail-riasztás
+        if: ${{ always() && steps.publication-check.outputs.published != 'true' }}
         env:
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
