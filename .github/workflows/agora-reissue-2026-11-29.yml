@@ -19,6 +19,8 @@ jobs:
   reissue:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      SKIP_COLLECTION: "true"
     steps:
       - name: Repository checkout
         uses: actions/checkout@v4
@@ -45,24 +47,28 @@ jobs:
           python -m unittest test_agora_automation.py test_agora_daily_editorial.py test_agora_rss_collector.py test_music_collector.py -v
 
       - name: Collect base WORLD SHARDS content
+        if: env.SKIP_COLLECTION != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python shards_collector.py
 
       - name: Collect M1.3 sections
+        if: env.SKIP_COLLECTION != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python shards_collector_m13.py
 
       - name: Collect M1.4 Unsolved and Closing
+        if: env.SKIP_COLLECTION != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python shards_collector_m14.py
 
       - name: Collect Music of the Day
+        if: env.SKIP_COLLECTION != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
