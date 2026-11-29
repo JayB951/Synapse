@@ -99,7 +99,7 @@ jobs:
           echo "deleted=true" >> "$GITHUB_OUTPUT"
 
       - name: Generate fresh Hungarian and international AGORA with M2
-        timeout-minutes: 20
+        timeout-minutes: 30
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
