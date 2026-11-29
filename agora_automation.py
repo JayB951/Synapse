@@ -188,7 +188,7 @@ def get_recent_agora_figures(
     )
     if not include_candidate_history:
         query = query.eq("status", "published")
-    response = query.order("collected_at", desc=True).limit(50).execute()
+    response = query.order("collected_at", desc=True).limit(1000).execute()
 
     catalog = json.loads(
         Path("agora_historical_figures.json").read_text(encoding="utf-8")
@@ -222,8 +222,10 @@ def get_recent_agora_figures(
     return {"edition_dates": editions, "figure_ids": figure_ids}
 
 
-def get_recent_agora_events(supabase, limit=12, exclude_edition_date=None):
-    """Load recent published/candidate AGORA event identities to prevent repeat topics."""
+def get_recent_agora_events(
+    supabase, limit=1000, edition_limit=3, exclude_edition_date=None
+):
+    """Load event identities from the latest three AGORA editions, not an arbitrary row slice."""
     response = (
         supabase.table("shard_content_items")
         .select("metadata")
@@ -234,9 +236,17 @@ def get_recent_agora_events(supabase, limit=12, exclude_edition_date=None):
     )
     recent = []
     seen = set()
+    seen_editions = set()
     for row in response.data or []:
         metadata = row.get("metadata") or {}
-        if exclude_edition_date and str(metadata.get("edition_date") or "") >= str(exclude_edition_date):
+        date = str(metadata.get("edition_date") or "")
+        if not date or (exclude_edition_date and date >= str(exclude_edition_date)):
+            continue
+        if date not in seen_editions:
+            if len(seen_editions) >= edition_limit:
+                continue
+            seen_editions.add(date)
+        if date not in seen_editions:
             continue
         for event in metadata.get("news_items") or []:
             event_id = event.get("event_id")
@@ -307,7 +317,8 @@ def run(edition_date=None):
     reissue_mode = os.getenv("AGORA_REISSUE_MODE", "").lower() == "true"
     history_exclusion = None if reissue_mode else edition_date
     recent_events = get_recent_agora_events(
-        supabase, exclude_edition_date=history_exclusion
+        supabase, limit=1000, edition_limit=3,
+        exclude_edition_date=history_exclusion,
     )
     recent_figures = get_recent_agora_figures(
         supabase,
