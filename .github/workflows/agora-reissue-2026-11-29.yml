@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SKIP_COLLECTION: "true"
+      SKIP_COLLECTION: "false"
     steps:
       - name: Repository checkout
         uses: actions/checkout@v4
@@ -44,7 +44,7 @@ jobs:
 
       - name: Validate AGORA M2 and Music collector
         run: |
-          python -m unittest test_agora_automation.py test_agora_daily_editorial.py test_agora_rss_collector.py test_music_collector.py -v
+          python -m unittest test_agora_automation.py test_agora_daily_editorial.py test_agora_rss_collector.py test_music_collector.py test_content_deduplication.py -v
 
       - name: Collect base WORLD SHARDS content
         if: env.SKIP_COLLECTION != 'true'
