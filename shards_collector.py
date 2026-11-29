@@ -544,7 +544,7 @@ def collect_art(client):
     print("API által visszaadott művek:", total_returned)
     print("Új, képpel rendelkező közkincs művek:", inserted)
     print("Már létezett / hiányos / kihagyva:", skipped)
-    return {"inserted": inserted, "skipped": skipped, "successful_queries": successful_queries}
+    return {"inserted": inserted, "skipped": skipped}
 
 
 # ============================================================
