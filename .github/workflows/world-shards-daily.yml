@@ -198,7 +198,7 @@ jobs:
       - daily-edition
     if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.schedule-gate.result != 'success' || needs.schedule-gate.outputs.run == 'true') && needs.daily-edition.outputs.publication_confirmed != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - name: Publikáció tényleges státuszának visszaellenőrzése
         id: publication-check
