@@ -98,7 +98,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: gemini-3.5-flash-lite
+          GEMINI_MODEL: gemini-3.8-flash
           AGORA_FORCE_UPDATE_EXISTING: "true"
           AGORA_REISSUE_MODE: "true"
         run: python agora_automation.py --edition-date 2026-11-29 --output agora-reissue-result.json
@@ -158,7 +158,7 @@ jobs:
               raise RuntimeError("AGORA audit: recent historical figures repeated: " + ", ".join(sorted(overlap)))
 
           recent_events = get_recent_agora_events(
-              db, limit=30, exclude_edition_date=edition_date
+              db, limit=1000, edition_limit=3, exclude_edition_date=edition_date
           )
           recent_event_ids = {item["event_id"] for item in recent_events}
           repeated_events = set(event_ids) & recent_event_ids
@@ -184,7 +184,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: gemini-3.5-flash-lite
+          GEMINI_MODEL: gemini-3.8-flash
           EDITION_DATE: "2026-11-29"
         run: python edition_processor.py
 
