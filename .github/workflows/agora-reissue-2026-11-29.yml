@@ -1,4 +1,5 @@
 name: WORLD SHARDS – Reissue edition 2026-11-29 with AGORA M2
+# One-off controlled rebuild; the prior issue is backed up before deletion.
 
 on:
   push:
