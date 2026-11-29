@@ -14,6 +14,8 @@ on:
       - "shards_collector_m13.py"
       - "shards_collector_m14.py"
       - "music_collector.py"
+      - "content_deduplication.py"
+      - "test_content_deduplication.py"
       - "edition_builder.py"
       - "edition_processor.py"
       - "frontend/app.js"
@@ -23,6 +25,7 @@ on:
       - "tests/test_research_frontier_selection.py"
       - "agora_automation.py"
       - "test_music_collector.py"
+      - "test_content_deduplication.py"
       - "test_agora_automation.py"
       - "restore_edition_archive.py"
       - "artifact_crypto.py"
@@ -133,5 +136,8 @@ jobs:
       - name: AGORA automation regression tests
         run: python -m unittest test_agora_automation.py -v
 
-      - name: Existing Music of the Day regression tests
+      - name: Music of the Day regression tests
         run: python -m unittest test_music_collector.py -v
+
+      - name: Global cross-edition deduplication tests
+        run: python -m unittest test_content_deduplication.py -v
