@@ -167,7 +167,7 @@ jobs:
               Path("agora_historical_figures.json").read_text(encoding="utf-8")
           )
           id_by_name = {
-              re.sub(r"\\s+", " ", str(item.get("name") or "").strip().casefold()): item.get("id")
+              re.sub(r"\s+", " ", str(item.get("name") or "").strip().casefold()): item.get("id")
               for item in catalogue.get("figures", [])
               if item.get("id") and item.get("name")
           }
@@ -180,7 +180,7 @@ jobs:
                   continue
               for figure in metadata.get("historical_figures") or []:
                   figure_id = figure.get("figure_id") or id_by_name.get(
-                      re.sub(r"\\s+", " ", str(figure.get("name") or "").strip().casefold())
+                      re.sub(r"\s+", " ", str(figure.get("name") or "").strip().casefold())
                   )
                   if figure_id:
                       replaced_edition_figure_ids.add(figure_id)
