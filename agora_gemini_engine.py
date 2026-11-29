@@ -370,8 +370,7 @@ def simulate_historical_figure(event, profile, client):
         "Minden kommentárrész legyen tömör: 2–3 teljes mondat, jellemzően 30–55 szó. "
         "Ne ismételd meg ugyanazt az állítást más szavakkal; az értelmezés a mechanizmust, "
         "a következmények a konkrét kockázatot, a megoldás pedig egy világos választási dilemmát nevezzen meg. "
-        "Történelmi 
-        "állításnál kizárólag a profilban megadott dokumentációra hivatkozhatsz; "
+        "Történelmi állításnál kizárólag a profilban megadott dokumentációra hivatkozhatsz; "
         "ne találj ki idézetet, oldalszámot, fejezetet, dátumot vagy művet. "
         "Szó szerinti idézetet ne használj. A forráscímek közül csak a megadottakat "
         "add meg. Ha egy történeti állítás a rendelkezésre álló profil alapján nem "
