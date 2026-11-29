@@ -6,7 +6,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 HISTORY_DAYS = 365
 HISTORY_LIMIT = 5000
-TRACKING_PARAMS = {"fbclid", "gclid", "mc_cid", "mc_eid"}
+TRACKING_PARAMS = {"fbclid", "gclid", "mc_cid", "mc_eid", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"}
 
 
 def canonical_url(value):
@@ -105,9 +105,11 @@ def load_recently_published(supabase, now=None):
 def filter_recent_duplicates(candidates, history):
     """Return fresh candidates and the records excluded as cross-edition repeats."""
     fresh, duplicates = [], []
+    seen = list(history or [])
     for item in candidates:
-        if is_duplicate(item, history):
+        if is_duplicate(item, seen):
             duplicates.append(item)
         else:
             fresh.append(item)
+            seen.append(item)
     return fresh, duplicates
