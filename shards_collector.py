@@ -474,13 +474,14 @@ def collect_art(client):
                         headers={"AIC-User-Agent": "WORLD-SHARDS/1.0"},
                         timeout=REQUEST_TIMEOUT,
                     )
-                    if response.status_code == 400:
+                    status_code = getattr(response, "status_code", 200)
+                    if status_code == 400:
                         last_error = RuntimeError(
                             f"Art Institute API HTTP 400 for '{search_term}' "
                             f"(fallback {strategy_index + 1}/{len(strategies)})."
                         )
                         break
-                    if response.status_code == 429 or response.status_code in (408, 425, 500, 502, 503, 504):
+                    if status_code == 429 or status_code in (408, 425, 500, 502, 503, 504):
                         if attempt == 2:
                             response.raise_for_status()
                         retry_after = response.headers.get("Retry-After")
