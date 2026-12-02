@@ -615,3 +615,14 @@ def test_joke_translation_validation_does_not_depend_on_a_second_ai_verdict():
     import pytest
     with pytest.raises(RuntimeError, match="két külön bekezdésben"):
         processor.validate_joke_translation(source, generated)
+
+
+def test_unsolved_rejects_abstract_math_problem_classes_as_daily_mysteries():
+    assert not m14.is_unsolved_candidate(page(
+        "Yang-Mills existence and mass gap",
+        (
+            "The Yang-Mills existence and mass gap problem is a mathematical problem "
+            "in quantum field theory. It asks for a rigorous proof of a mass gap in "
+            "a particular class of theories. It is one of the Millennium Prize Problems. "
+        ) * 3,
+    ))
