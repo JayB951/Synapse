@@ -75,13 +75,22 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             raise ValueError(f"{label}: no verified news source URL.")
         title = ((translation or {}).get("event_title") or event.get("representative_title")
                  or data.get("news_selection", {}).get("selected_title") or "Cím nélküli esemény")
-        summary = ((translation or {}).get("event_summary") or event.get("summary") or title)
-        body = [
-            f"## {title}",
-            str(summary).strip(),
-            f"Elsődleges hírforrás: {sources[0]['publisher']} – {sources[0]['title']}",
-            "",
-        ]
+        article_summaries = []
+        for index, article in enumerate(articles):
+            translated = translated_articles[index] if index < len(translated_articles) else {}
+            article_summaries.append({
+                "publisher": article.get("source_name") or article.get("source_code") or "Hírforrás",
+                "title": translated.get("title") or article.get("title") or title,
+                "summary": translated.get("summary") or article.get("summary") or "",
+            })
+        summary = ((article_summaries[0].get("summary") if article_summaries else None)
+                   or event.get("summary") or title)
+        body = [f"## {title}", str(summary).strip()]
+        for article_summary in article_summaries[1:]:
+            if article_summary.get("summary"):
+                body.extend([f"**{article_summary['publisher']}: {article_summary['title']}**",
+                             article_summary["summary"]])
+        body.extend([f"Elsődleges hírforrás: {sources[0]['publisher']} – {sources[0]['title']}", ""])
         historical_figures = []
         for brief in briefs:
             name = str(brief.get("figure_name") or "").strip()
@@ -116,7 +125,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         event_record = {
             "scope": scope, "event_id": event_id, "title": title,
             "score": event.get("score"), "source_count": len(sources),
-            "sources": sources,
+            "sources": sources, "article_summaries": article_summaries,
         }
         records.append({
             "section_code": "research_frontier",
