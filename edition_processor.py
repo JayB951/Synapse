@@ -202,14 +202,22 @@ def call_cloudflare_text_fallback(prompt):
     result_data = payload.get("result") or {}
     generated_text = result_data.get("response") or ""
 
-    # GLM-4.7-Flash returns the chat-completions shape:
-    # result.choices[0].message.content. Keep the legacy Workers AI
-    # result.response shape for compatibility with older models.
-    if not generated_text:
-        choices = result_data.get("choices") or payload.get("choices") or []
-        if choices and isinstance(choices[0], dict):
-            message = choices[0].get("message") or {}
-            generated_text = message.get("content") or choices[0].get("text") or ""
+    # Cloudflare GLM chat-completion responses can expose content through
+    # message.content, reasoning_content, or delta/text depending on the
+    # serving path. Prefer the final content, with compatible fallbacks.
+    choices = result_data.get("choices") or payload.get("choices") or []
+    if not generated_text and choices and isinstance(choices[0], dict):
+        choice = choices[0]
+        message = choice.get("message") or {}
+        delta = choice.get("delta") or {}
+        generated_text = (
+            message.get("content")
+            or message.get("reasoning_content")
+            or message.get("reasoning")
+            or delta.get("content")
+            or choice.get("text")
+            or ""
+        )
 
     if not generated_text:
         generated_text = (
@@ -227,9 +235,18 @@ def call_cloudflare_text_fallback(prompt):
     generated_text = str(generated_text).strip()
 
     if not generated_text:
+        first_choice = choices[0] if choices and isinstance(choices[0], dict) else {}
+        first_message = first_choice.get("message") or {}
+        first_delta = first_choice.get("delta") or {}
         response_shape = {
             "top_level_keys": sorted(payload.keys()),
             "result_keys": sorted(result_data.keys()) if isinstance(result_data, dict) else [],
+            "choice_count": len(choices),
+            "choice_keys": sorted(first_choice.keys()),
+            "message_keys": sorted(first_message.keys()) if isinstance(first_message, dict) else [],
+            "delta_keys": sorted(first_delta.keys()) if isinstance(first_delta, dict) else [],
+            "finish_reason": first_choice.get("finish_reason"),
+            "content_type": type(first_message.get("content")).__name__ if isinstance(first_message, dict) else None,
             "model": model_name,
         }
         raise RuntimeError(
