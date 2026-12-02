@@ -56,6 +56,42 @@ UNSOLVED_QUERIES = [
     "historical mystery remains unexplained specific case",
 ]
 
+# Wider discovery scopes are used only after all existing candidates fail.
+# Each round broadens discovery while the candidate filter still requires
+# one identifiable case and explicit unresolved evidence.
+UNSOLVED_QUERY_SCOPES = {
+    1: [
+        "famous unresolved historical mystery specific named case",
+        "famous unsolved disappearance named person ship aircraft",
+        "unresolved shipwreck mystery named vessel missing crew",
+        "unsolved aviation disappearance named flight",
+        "unresolved archaeological discovery named site artifact",
+        "historical identity mystery remains unknown named person",
+        "unresolved historical event cause remains unknown",
+        "unexplained manuscript authorship origin named manuscript",
+    ],
+    2: [
+        "historical mystery unresolved evidence named incident",
+        "missing expedition unresolved fate named expedition",
+        "lost colony disappearance unexplained named settlement",
+        "unidentified historical person identity unresolved named case",
+        "unexplained disaster cause unresolved named event",
+        "ancient artifact purpose unknown named artifact",
+        "unresolved scientific anomaly named observation",
+        "famous cold case historical disappearance unresolved",
+    ],
+    3: [
+        "what happened to named historical person remains unknown",
+        "cause of named historical event remains unexplained",
+        "where is named lost ship unresolved disappearance",
+        "origin of named ancient object remains unknown",
+        "identity of named historical figure remains unknown",
+        "unresolved mystery named location historical evidence",
+        "unexplained historical incident competing explanations",
+        "open scientific question specific phenomenon unresolved",
+    ],
+}
+
 UNSOLVED_TITLE_TERMS = (
     "mystery", "mysterious", "unsolved", "unexplained",
     "open problem", "unresolved",
@@ -197,12 +233,13 @@ def save_record(supabase, record):
 # UNSOLVED - WIKIPEDIA
 # --------------------------------------------------
 
-def get_daily_unsolved_queries():
-    """Return all discovery queries in a deterministic daily rotation."""
-    index = date.today().toordinal() % len(UNSOLVED_QUERIES)
+def get_daily_unsolved_queries(scope_level=0):
+    """Return a deterministic query set; higher scopes broaden discovery."""
+    queries = UNSOLVED_QUERY_SCOPES.get(scope_level, UNSOLVED_QUERIES) if scope_level else UNSOLVED_QUERIES
+    index = date.today().toordinal() % len(queries)
     return [
-        UNSOLVED_QUERIES[(index + offset) % len(UNSOLVED_QUERIES)]
-        for offset in range(len(UNSOLVED_QUERIES))
+        queries[(index + offset) % len(queries)]
+        for offset in range(len(queries))
     ]
 
 
@@ -347,8 +384,9 @@ def build_unsolved_record(page, search_query):
     }
 
 
-def collect_unsolved(supabase):
-    queries = get_daily_unsolved_queries()
+def collect_unsolved(supabase, scope_level=0):
+    queries = get_daily_unsolved_queries(scope_level=scope_level)
+    logging.info("UNSOLVED: discovery scope %s (%s queries).", scope_level, len(queries))
     saved = 0
     skipped = 0
     fetched = 0
