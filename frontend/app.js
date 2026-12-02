@@ -619,7 +619,7 @@ function getAgoraContentType(item) {
 
 async function loadAgoraVoteState(item, metadata, figures, widget) {
   const config = window.WORLD_SHARDS_CONFIG || {};
-  const base = (config.supabaseUrl || "").replace(/\\/$/, "");
+  const base = (config.supabaseUrl || "").replace(/\/$/, "");
   const anon = config.supabaseAnonKey || "";
   if (!base || !anon || !item?.id || !figures.length) {
     widget.textContent = "A szavazás ehhez a kiadáshoz nem érhető el.";
@@ -725,6 +725,12 @@ function renderAgora(items = []) {
       const figures = (metadata.historical_figures || []).filter(x => x.scope === definition.scope);
       column.append(makeElement("h4", "agora-news-title", item.display_title || event.title || "Cím nélkül"));
       if (item.display_summary) column.append(makeElement("p", "agora-news-summary", item.display_summary));
+      (event.article_summaries || []).forEach(article => {
+        if (article.summary && article.summary !== item.display_summary) {
+          const articleNode = makeElement("p", "agora-news-summary", article.summary);
+          column.append(articleNode);
+        }
+      });
       const primary = refs[0];
       const primaryUrl = primary?.url || sourceRecord?.source_url;
       if (primaryUrl) {
