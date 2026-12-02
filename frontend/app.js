@@ -8,7 +8,8 @@ const sections = [
   ["07","world_explorer","WORLD EXPLORER","Egy úti cél, egy különleges élőlény és egy távoli világ"],
   ["08","unsolved","UNSOLVED","Nyitott kérdések és megfejtetlen rejtélyek"],
   ["09","music_of_the_day","MUSIC OF THE DAY","Önálló zenei ajánló és felfedezés"],
-  ["10","closing","CLOSING","Egy könnyedebb lezárás: képregény és humor"]
+  ["10","monster_hunt","NAPI SZÖRNYVADÁSZAT","Válassz kasztot, dobj egyet, és próbáld legyőzni a mai szörnyet"],
+  ["11","closing","CLOSING","Egy könnyedebb lezárás: képregény és humor"]
 ];
 
 const feed = document.querySelector("#article-feed");
@@ -423,6 +424,134 @@ function renderResearchFrontierBody(container, body) {
   }
 }
 
+function renderMonsterHunt(container, item, source) {
+  const game = source?.metadata?.monster_hunt;
+  if (!game || !game.classes || !game.winners) {
+    renderArticleBody(container, item.display_body || source?.body || "");
+    return;
+  }
+  container.replaceChildren();
+  const imageUrl = source?.image_url || game.image_url;
+  if (imageUrl) {
+    const image = makeElement("img", "reader-monster-image");
+    image.src = imageUrl;
+    image.alt = game.monster_name || item.display_title || "A mai szörny";
+    image.loading = "lazy";
+    image.decoding = "async";
+    container.append(image);
+  }
+  const story = makeElement("div", "monster-hunt-story");
+  String(item.display_body || source?.body || game.story || "")
+    .split(/\n\s*\n/).map(part => part.trim()).filter(Boolean)
+    .forEach(part => story.append(makeElement("p", "reader-paragraph", part)));
+  container.append(story);
+
+  const panel = makeElement("section", "monster-hunt-panel");
+  panel.append(makeElement("p", "monster-hunt-kicker", "A MAI KÜLDETÉS"));
+  panel.append(makeElement("h3", "monster-hunt-heading", "Válaszd ki a kasztodat!"));
+  panel.append(makeElement("p", "monster-hunt-instructions",
+    "A történet nem árulja el a megoldást. Válassz egy hőst, olvasd el a hat állandó támadását, majd dobj egy valódi, hatoldalú kockával. A dobás eredményét kattintással rögzítsd."));
+
+  const classKeys = ["warrior", "mage", "thief"];
+  const classLabels = { warrior: "Harcos", mage: "Mágus", thief: "Tolvaj" };
+  let selectedClass = "warrior";
+  let selectedRoll = null;
+  const picker = makeElement("div", "monster-hunt-class-picker");
+  const attackPanel = makeElement("div", "monster-hunt-attack-panel");
+  const dicePanel = makeElement("div", "monster-hunt-dice-panel");
+  const resultPanel = makeElement("div", "monster-hunt-result");
+  const spoiler = makeElement("details", "monster-hunt-spoiler");
+  const spoilerSummary = makeElement("summary", "", "A mai megoldás felfedése");
+  const spoilerContent = makeElement("div", "monster-hunt-spoiler-content");
+  spoiler.append(spoilerSummary, spoilerContent);
+
+  function renderAttacks() {
+    attackPanel.replaceChildren();
+    const classData = game.classes[selectedClass] || {};
+    attackPanel.append(makeElement("h4", "monster-hunt-subheading",
+      classLabels[selectedClass] + " – a kaszt hat állandó támadása"));
+    const list = makeElement("ol", "monster-hunt-attack-list");
+    (classData.attacks || []).forEach(attack => {
+      const row = makeElement("li", "monster-hunt-attack");
+      row.append(makeElement("strong", "", attack.name || "Ismeretlen támadás"));
+      if (attack.description) row.append(makeElement("span", "", attack.description));
+      list.append(row);
+    });
+    attackPanel.append(list);
+  }
+  function renderPicker() {
+    picker.replaceChildren();
+    classKeys.forEach(key => {
+      const button = makeElement("button", "monster-hunt-class-button", classLabels[key]);
+      button.type = "button";
+      button.classList.toggle("is-active", selectedClass === key);
+      button.setAttribute("aria-pressed", String(selectedClass === key));
+      button.addEventListener("click", () => {
+        selectedClass = key;
+        selectedRoll = null;
+        renderPicker();
+        renderAttacks();
+        renderResult();
+      });
+      picker.append(button);
+    });
+  }
+  function renderResult() {
+    resultPanel.replaceChildren();
+    if (selectedRoll === null) {
+      resultPanel.classList.remove("is-win", "is-loss");
+      resultPanel.append(makeElement("p", "monster-hunt-result-prompt",
+        "Még nem rögzítetted a dobásodat. Dobd el a kockát, majd válaszd ki a kapott számot."));
+      return;
+    }
+    const winner = game.winners[selectedClass];
+    const won = Number(winner?.roll) === selectedRoll;
+    resultPanel.classList.toggle("is-win", won);
+    resultPanel.classList.toggle("is-loss", !won);
+    resultPanel.append(makeElement("p", "monster-hunt-result-label",
+      won ? "GYŐZELEM!" : "A szörny még talpon marad"));
+    resultPanel.append(makeElement("p", "monster-hunt-result-copy",
+      won
+        ? classLabels[selectedClass] + " legyőzte " + (game.monster_name || "a szörnyet") + "! A " + selectedRoll + "-os dobásod célba talált."
+        : "A " + selectedRoll + "-os dobás most nem volt elég. Próbálkozhatsz másik kaszttal is – vagy felfedheted a mai megoldást."));
+  }
+  function renderDice() {
+    dicePanel.replaceChildren();
+    dicePanel.append(makeElement("h4", "monster-hunt-subheading", "Dobj egy hatoldalú kockával!"));
+    const buttons = makeElement("div", "monster-hunt-dice");
+    for (let face = 1; face <= 6; face += 1) {
+      const button = makeElement("button", "monster-hunt-die", String(face));
+      button.type = "button";
+      button.setAttribute("aria-label", face + "-os dobás");
+      button.setAttribute("aria-pressed", String(selectedRoll === face));
+      button.classList.toggle("is-selected", selectedRoll === face);
+      button.addEventListener("click", () => {
+        selectedRoll = face;
+        renderDice();
+        renderResult();
+      });
+      buttons.append(button);
+    }
+    dicePanel.append(buttons);
+    dicePanel.append(makeElement("p", "monster-hunt-dice-note",
+      "A kockadobást te végzed offline; a gomb csak az eredmény rögzítésére szolgál."));
+  }
+  classKeys.forEach(key => {
+    const winner = game.winners[key];
+    const attacks = (game.classes[key] || {}).attacks || [];
+    const attack = attacks.find(entry => entry.id === winner?.attack_id);
+    const line = makeElement("p", "monster-hunt-spoiler-line");
+    line.textContent = classLabels[key] + ": " + (winner?.roll ?? "?") + " – " + (attack?.name || "ismeretlen támadás");
+    spoilerContent.append(line);
+  });
+  panel.append(picker, attackPanel, dicePanel, resultPanel, spoiler);
+  container.append(panel);
+  renderPicker();
+  renderAttacks();
+  renderDice();
+  renderResult();
+}
+
 function openArticle(item, sectionName) {
   readerTitle.textContent = item.display_title || "Cím nélkül";
   readerSummary.textContent = item.display_summary || "";
@@ -446,12 +575,23 @@ function openArticle(item, sectionName) {
     } else if (item.section_code === "what_if") {
       const image = makeSectionImage(source, item.display_title, "reader-what-if-image", "A film plakátja vagy illusztrációja");
       if (image) readerImage.append(image);
+    } else if (item.section_code === "monster_hunt") {
+      const imageUrl = source?.image_url || source?.metadata?.monster_hunt?.image_url;
+      if (imageUrl) {
+        const image = makeElement("img", "reader-monster-image");
+        image.src = imageUrl;
+        image.alt = source?.metadata?.monster_hunt?.monster_name || item.display_title || "A mai szörny";
+        image.loading = "lazy";
+        readerImage.append(image);
+      }
     } else if (item.section_code === "closing" && source?.source_name === "xkcd") {
       const image = makeSectionImage(source, item.display_title, "reader-xkcd-image", "xkcd képregény", getXkcdAltText(item.display_body) || `xkcd: ${item.display_title || "képregény"}`);
       if (image) readerImage.append(image);
     }
   }
-  if (item.section_code === "closing" && source?.source_name === "xkcd") {
+  if (item.section_code === "monster_hunt") {
+    renderMonsterHunt(readerBody, item, source);
+  } else if (item.section_code === "closing" && source?.source_name === "xkcd") {
     renderXkcdBody(readerBody, item.display_body);
   } else if (item.section_code === "research_frontier") {
     renderResearchFrontierBody(readerBody, item.display_body);
@@ -872,6 +1012,15 @@ function renderArticles(items = []) {
         sectionImage = makeSectionImage(source, item.display_title, "article-battle-image", "A csata történelmi ábrázolása");
       } else if (code === "what_if") {
         sectionImage = makeSectionImage(source, item.display_title, "article-what-if-image", "A film plakátja vagy illusztrációja");
+      } else if (code === "monster_hunt") {
+        const imageUrl = source?.image_url || source?.metadata?.monster_hunt?.image_url;
+        if (imageUrl) {
+          sectionImage = makeElement("img", "article-monster-image");
+          sectionImage.src = imageUrl;
+          sectionImage.alt = source?.metadata?.monster_hunt?.monster_name || item.display_title || "A mai szörny";
+          sectionImage.loading = "lazy";
+          sectionImage.decoding = "async";
+        }
       } else if (code === "closing" && source?.source_name === "xkcd") {
         sectionImage = makeSectionImage(source, item.display_title, "article-xkcd-image", "xkcd képregény", getXkcdAltText(item.display_body) || `xkcd: ${item.display_title || "képregény"}`);
       }

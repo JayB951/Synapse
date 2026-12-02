@@ -21,10 +21,11 @@ SECTION_LIMITS = {
     "world_explorer": 3,
     "unsolved": 1,
     "music_of_the_day": 1,
+    "monster_hunt": 1,
 }
 
 CLOSING_LIMIT = 2
-# Both AGORA sections are required for every new 16-item edition.
+# Both AGORA sections are required for every new 18-item edition.
 AGORA_SECTION_LIMITS = {
     "agora_hungary": 1,
     "agora_world": 1,
@@ -414,9 +415,10 @@ def select_edition_items(supabase, edition_date):
             limit=25 if section_code == "research_frontier" else limit,
             edition_date=(
                 edition_date
-                if section_code == "music_of_the_day"
+                if section_code in {"music_of_the_day", "monster_hunt"}
                 else None
             ),
+            content_type="monster_hunt" if section_code == "monster_hunt" else None,
         )
 
         candidates, duplicates = filter_recent_duplicates(candidates, recent_history)

@@ -176,3 +176,34 @@
 .agora-more-sources summary{font:10px 'DM Mono',monospace;color:#91a0b2;cursor:pointer}
 .agora-more-sources .agora-source-link{display:block;margin:8px 0;color:#9eb6c8;font-size:11px;text-decoration:none}
 @media(max-width:760px){.agora-speaker{grid-template-columns:60px minmax(0,1fr);gap:11px}.agora-speaker-image{width:60px;height:78px}.agora-vote{padding:13px}}
+
+
+/* Napi szörnyvadászat – offline játékelemek */
+.article-monster-image,.reader-monster-image{display:block;width:100%;object-fit:cover;object-position:center;background:#090f18;border:1px solid var(--line)}
+.article-monster-image{height:250px;margin:0 0 20px}
+.reader-monster-image{max-height:520px;margin:0 0 28px}
+.monster-hunt-story{margin:0 0 28px}
+.monster-hunt-panel{margin:34px 0 8px;padding:clamp(18px,3vw,30px);background:linear-gradient(145deg,#172434,#0b121d);border:1px solid rgba(197,166,107,.35)}
+.monster-hunt-kicker,.monster-hunt-result-label{font:10px 'DM Mono',monospace;letter-spacing:2px;color:var(--gold)}
+.monster-hunt-heading{font:600 clamp(23px,3vw,32px)/1.2 Manrope,sans-serif;margin:12px 0}
+.monster-hunt-instructions,.monster-hunt-dice-note{font:13px/1.7 Manrope,sans-serif;color:#aab6c4}
+.monster-hunt-class-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:22px 0}
+.monster-hunt-class-button,.monster-hunt-die{border:1px solid rgba(197,166,107,.4);background:#101a27;color:#dce4ec;padding:12px 10px;font:600 12px Manrope,sans-serif;cursor:pointer}
+.monster-hunt-class-button.is-active,.monster-hunt-die.is-selected{background:rgba(197,166,107,.2);border-color:var(--gold);color:var(--gold)}
+.monster-hunt-subheading{font:600 15px Manrope,sans-serif;color:#f0d7a1;margin:20px 0 12px}
+.monster-hunt-attack-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;padding-left:22px}
+.monster-hunt-attack{padding:5px 0;color:#d9e1ea;font:13px/1.5 Manrope,sans-serif}
+.monster-hunt-attack strong,.monster-hunt-attack span{display:block}
+.monster-hunt-attack span{font-size:11px;color:#8f9eae}
+.monster-hunt-dice{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.monster-hunt-die{font:700 19px 'DM Mono',monospace;padding:14px 5px}
+.monster-hunt-result{margin-top:20px;padding:16px;border:1px solid var(--line);background:#0b131e}
+.monster-hunt-result.is-win{border-color:#6eaa81;background:rgba(42,105,66,.15)}
+.monster-hunt-result.is-loss{border-color:#a66d55}
+.monster-hunt-result-label{font-size:13px}
+.monster-hunt-result-copy,.monster-hunt-result-prompt{margin:7px 0 0;font:14px/1.7 Manrope,sans-serif}
+.monster-hunt-spoiler{margin-top:22px;border-top:1px solid var(--line);padding-top:16px;color:#d4dde7}
+.monster-hunt-spoiler summary{cursor:pointer;color:var(--gold);font:11px 'DM Mono',monospace;letter-spacing:1px}
+.monster-hunt-spoiler-content{padding-top:10px}
+.monster-hunt-spoiler-line{margin:7px 0;font:13px/1.5 Manrope,sans-serif}
+@media(max-width:600px){.monster-hunt-class-picker{grid-template-columns:1fr}.monster-hunt-attack-list{grid-template-columns:1fr}.monster-hunt-dice{gap:5px}.monster-hunt-die{padding:12px 2px}.article-monster-image{height:210px}}

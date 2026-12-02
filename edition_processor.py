@@ -56,7 +56,7 @@ RESEARCH_FRONTIER_SCHEMA = {
     "propertyOrdering": ["title", "summary", "novelty", "challenge", "synthesis"],
 }
 
-EXPECTED_ITEMS = 17
+EXPECTED_ITEMS = 18
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
@@ -450,6 +450,17 @@ SECTION_STYLES = {
             "Ne találj ki bizonyítékot, szakértői álláspontot, dátumot vagy idézetet. "
             "A cikk 5–7 tartalmas magyar bekezdés legyen, egyetlen világos, elgondolkodtató "
             "kérdés köré szervezve."
+        )
+    },
+
+    "monster_hunt": {
+        "name": "Napi szörnyvadászat",
+        "description": (
+            "Interaktív, offline minijáték napi szörnyháttértörténettel. "
+            "A forrásrekord már teljesen előállított magyar tartalom és játékadat: "
+            "a címet, történetet, támadásneveket, dobáskiosztást és nyerő kombinációkat "
+            "változtatás nélkül őrizd meg. Ne szerkeszd át, ne fordítsd le, ne találj ki "
+            "új támadást vagy dobásértéket."
         )
     },
 
@@ -2058,7 +2069,7 @@ def process_item(
 
     metadata = source.get("metadata") or {}
     if (
-        metadata.get("content_type") in {"agora_hungary", "agora_world"}
+        metadata.get("content_type") in {"agora_hungary", "agora_world", "monster_hunt"}
         or metadata.get("world_explorer_type") in {"life", "exoplanet"}
         or item["section_code"] == "what_if"
     ):
@@ -2710,7 +2721,7 @@ def main():
         )
 
         logger.info(
-            "Mind a 16 tartalom sikeresen feldolgozva."
+            f"Mind a {EXPECTED_ITEMS} tartalom sikeresen feldolgozva."
         )
 
         logger.info(

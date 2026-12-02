@@ -1,6 +1,6 @@
 """
 WORLD SHARDS – Automatic publication gate
-Only publishes today's Budapest-local draft when all 17 expected items are complete.
+Only publishes today's Budapest-local draft when all 18 expected items are complete.
 """
 import json
 import logging
@@ -22,6 +22,7 @@ EXPECTED_COUNTS = {
     "world_explorer": 3,
     "unsolved": 1,
     "music_of_the_day": 1,
+    "monster_hunt": 1,
     "closing": 2,
 }
 EXPECTED_TOTAL = sum(EXPECTED_COUNTS.values())
