@@ -99,14 +99,38 @@ def gbif_species_details(candidate):
     taxon = request_json(f"{GBIF}/species/{key}")
     vernaculars = request_json(f"{GBIF}/species/{key}/vernacularNames")
     descriptions = request_json(f"{GBIF}/species/{key}/descriptions")
-    common = next((entry.get("vernacularName") for entry in vernaculars
-                   if (entry.get("language") or "").lower() in ("hun", "hu")), None)
+    # GBIF normally returns objects, but some species endpoints include
+    # plain-string vernacular entries. Ignore malformed entries rather than
+    # aborting the entire daily World Explorer collection.
+    if isinstance(vernaculars, dict):
+        vernaculars = vernaculars.get("results") or vernaculars.get("vernacularNames") or []
+    if not isinstance(vernaculars, list):
+        vernaculars = []
+    vernacular_entries = [entry for entry in vernaculars if isinstance(entry, dict)]
+
+    common = next((
+        entry.get("vernacularName") or entry.get("name")
+        for entry in vernacular_entries
+        if (entry.get("language") or "").lower() in ("hun", "hu")
+        and (entry.get("vernacularName") or entry.get("name"))
+    ), None)
     if not common:
-        common = next((entry.get("vernacularName") for entry in vernaculars
-                       if (entry.get("language") or "").lower() in ("eng", "en")),
-                      candidate.get("vernacular_name") or "")
-    description_text = [entry.get("description", "") for entry in descriptions
-                        if entry.get("description")][:4]
+        common = next((
+            entry.get("vernacularName") or entry.get("name")
+            for entry in vernacular_entries
+            if (entry.get("language") or "").lower() in ("eng", "en")
+            and (entry.get("vernacularName") or entry.get("name"))
+        ), candidate.get("vernacular_name") or "")
+
+    if isinstance(descriptions, dict):
+        descriptions = descriptions.get("results") or descriptions.get("descriptions") or []
+    if not isinstance(descriptions, list):
+        descriptions = []
+    description_text = [
+        entry.get("description", "")
+        for entry in descriptions
+        if isinstance(entry, dict) and entry.get("description")
+    ][:4]
     wiki_title = common or taxon.get("canonicalName") or candidate["scientific_name"]
     wiki = {}
     try:

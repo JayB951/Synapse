@@ -43,6 +43,24 @@ class WorldExplorerSpaceCollectorTests(unittest.TestCase):
         self.assertEqual(selected["scientific_name"], "Species alpha")
         self.assertEqual(selected["image_url"], "https://images.example/alpha.jpg")
 
+
+    def test_gbif_details_ignores_plain_string_vernacular_entries(self):
+        candidate = {
+            "taxon_key": 123,
+            "scientific_name": "Species example",
+            "vernacular_name": "Fallback common name",
+        }
+        with patch.object(collector, "request_json", side_effect=[
+            {"canonicalName": "Species example"},
+            ["unexpected plain string", "another malformed entry"],
+            [{"description": "A useful species description."}],
+            {"extract": "Wikipedia context."},
+        ]):
+            details = collector.gbif_species_details(candidate)
+        self.assertEqual(details["common_name"], "Fallback common name")
+        self.assertEqual(details["descriptions"], ["A useful species description."])
+        self.assertEqual(details["wikipedia_extract"], "Wikipedia context.")
+
     def test_nasa_selection_ignores_previously_used_planets_and_handles_numeric_strings(self):
         planets = [
             {

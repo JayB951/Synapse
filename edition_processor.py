@@ -56,7 +56,7 @@ RESEARCH_FRONTIER_SCHEMA = {
     "propertyOrdering": ["title", "summary", "novelty", "challenge", "synthesis"],
 }
 
-# One-time controlled regeneration trigger for the 2026-12-02 edition; retry after scoped interaction check fix.
+# One-time controlled regeneration trigger for the 2026-12-02 edition; resume after GBIF response normalization.
 EXPECTED_ITEMS = 18
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")

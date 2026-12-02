@@ -64,11 +64,13 @@ def write_outputs(**values):
 def restore_today_archive():
     today = datetime.now(TIMEZONE).date().isoformat()
     force_marker = Path(".world-shards-force-regenerate-2026-12-02.flag")
+    force_override = os.getenv("WORLD_SHARDS_FORCE_REGENERATE")
     force_regenerate = (
         today == "2026-12-02"
         and (
-            os.getenv("WORLD_SHARDS_FORCE_REGENERATE", "").strip().lower() == "true"
-            or force_marker.is_file()
+            force_override.strip().lower() == "true"
+            if force_override is not None
+            else force_marker.is_file()
         )
     )
     token = os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
