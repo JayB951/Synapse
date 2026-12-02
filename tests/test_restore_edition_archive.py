@@ -186,6 +186,7 @@ class RestoreEditionArchiveTests(unittest.TestCase):
                 "GITHUB_REPOSITORY": "JayB951/Synapse",
                 "GITHUB_REF_NAME": "main",
                 "GITHUB_RUN_ID": "101",
+                "WORLD_SHARDS_FORCE_REGENERATE": "false",
                 "WORLD_SHARDS_ARCHIVE_DIR": directory,
                 "WORLD_SHARDS_SQLITE_PATH": os.path.join(directory, "world-shards-fallback.sqlite3"),
                 "GITHUB_OUTPUT": output_path,
