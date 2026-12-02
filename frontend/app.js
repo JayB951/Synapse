@@ -723,7 +723,7 @@ function renderAgora(items = []) {
       const event = (metadata.news_items || [])[0] || {};
       const refs = Array.isArray(metadata.source_references) ? metadata.source_references : [];
       const figures = (metadata.historical_figures || []).filter(x => x.scope === definition.scope);
-      column.append(makeElement("h4", "agora-news-title", item.display_title || event.title || "Cím nélkül"));
+      column.append(makeElement("h4", "agora-news-title", event.title || item.display_title || "Cím nélkül"));
       if (item.display_summary) column.append(makeElement("p", "agora-news-summary", item.display_summary));
       (event.article_summaries || []).forEach(article => {
         if (article.summary && article.summary !== item.display_summary) {
