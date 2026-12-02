@@ -190,7 +190,7 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
 
         agora_note = item.get("editor_note") if section_code == "research_frontier" else None
         source_metadata = source.get("metadata") if isinstance(source.get("metadata"), dict) else {}
-        if agora_note in ("MAGYAR AGORA", "WORLD AGORA"):
+        if agora_note in ("MAGYAR AGORA", "WORLD AGORA") and source_metadata.get("historical_figures"):
             news = (source_metadata.get("news_items") or [{}])[0]
             title = news.get("title") or title
             article_summaries = news.get("article_summaries") or []
