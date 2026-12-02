@@ -17,7 +17,7 @@ SECTION_LIMITS = {
     "the_thinker": 1,
     "battlefield": 1,
     "fundamentals": 1,
-    "world_explorer": 1,
+    "world_explorer": 3,
     "unsolved": 1,
     "music_of_the_day": 1,
 }
@@ -422,7 +422,31 @@ def select_edition_items(supabase, edition_date):
         for item in duplicates:
             logger.info("365 napos globális duplikáció kizárva (%s): %s", section_code, item.get("title"))
 
-        if section_code == "art_of_the_day":
+        if section_code == "world_explorer":
+            # Keep the existing Earth destination, then add today's GBIF species
+            # and NASA confirmed exoplanet. The two data-source items are date-scoped.
+            destination = [
+                item for item in candidates
+                if (item.get("metadata") or {}).get("world_explorer_type") not in ("life", "exoplanet")
+            ]
+            life = [
+                item for item in candidates
+                if (item.get("metadata") or {}).get("world_explorer_type") == "life"
+                and (item.get("metadata") or {}).get("edition_date") == edition_date
+            ]
+            exoplanets = [
+                item for item in candidates
+                if (item.get("metadata") or {}).get("world_explorer_type") == "exoplanet"
+                and (item.get("metadata") or {}).get("edition_date") == edition_date
+            ]
+            chosen = destination[:1] + life[:1] + exoplanets[:1]
+            if len(chosen) != limit:
+                raise RuntimeError(
+                    "A Világjáró három eleme nem áll rendelkezésre: "
+                    f"földi úti cél={len(destination)}, GBIF élőlény={len(life)}, "
+                    f"NASA exobolygó={len(exoplanets)}."
+                )
+        elif section_code == "art_of_the_day":
             recent_styles, recent_artists = get_recent_art_history(supabase)
             art_choice = choose_art_candidate(
                 candidates,
