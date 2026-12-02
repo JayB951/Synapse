@@ -379,7 +379,9 @@ def test_joke_prompt_requests_humor_adaptation_and_non_repeating_teaser():
     })
     assert "természetes" in prompt.lower()
     assert "ne ismételje" in prompt.lower()
-    assert "két külön bekezdésben" in prompt.lower()
+    assert "setup" in prompt.lower()
+    assert "delivery" in prompt.lower()
+    assert "külön mezőbe" in prompt.lower()
 
 def test_music_picker_can_exclude_recent_tracks():
     topic = {"title": "The Bulge campaign", "summary": "Battle of the Bulge"}
@@ -627,6 +629,27 @@ def test_unsolved_rejects_abstract_math_problem_classes_as_daily_mysteries():
         ) * 3,
     ))
 
+
+
+def test_twopart_joke_parser_combines_structured_setup_and_delivery():
+    source = {
+        "metadata": {
+            "source_provider": "JokeAPI",
+            "joke_id": 42,
+            "joke_type": "twopart",
+        }
+    }
+    raw = (
+        '{"title":"Programozói felmondás",'
+        '"summary":"Egy rövid technikai szóvicc.",'
+        '"setup":"Miért mondott fel a programozó? Mert nem kapott tömböket.",'
+        '"delivery":"A csattanó teljes magyar fordítása."}'
+    )
+    parsed = processor.parse_generated_content(raw, section_code="closing", source=source)
+    assert parsed["body"] == (
+        "Miért mondott fel a programozó? Mert nem kapott tömböket.\\n\\n"
+        "A csattanó teljes magyar fordítása."
+    )
 
 def test_unsolved_candidate_filters_reject_abstract_math_even_if_stored_as_candidate():
     candidate = {
