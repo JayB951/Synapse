@@ -46,14 +46,14 @@ HEADERS = {
 }
 
 UNSOLVED_QUERIES = [
-    "unsolved problems in mathematics",
-    "unsolved problems in physics",
-    "historical mysteries unsolved",
-    "unexplained phenomena",
-    "unsolved archaeological mysteries",
-    "open problems in science",
-    "historical enigmas and mysteries",
-    "unexplained events in history",
+    "specific unsolved historical mystery named case",
+    "unsolved disappearance named person ship aircraft",
+    "unresolved archaeological mystery named site artifact",
+    "unexplained historical event specific incident",
+    "unsolved aviation mystery named flight incident",
+    "unresolved manuscript origin named manuscript",
+    "specific open scientific problem named problem",
+    "historical mystery remains unexplained specific case",
 ]
 
 UNSOLVED_TITLE_TERMS = (
@@ -270,6 +270,22 @@ def is_unsolved_candidate(page):
     ):
         return False
 
+    rejected_title_patterns = (
+        r"^unexplained phenomena$",
+        r"^unidentified flying object$",
+        r"^the unexplained files$",
+        r"^unsolved history$",
+        r"^mystery (?:film|fiction)$",
+        r"^theory of everything$",
+        r"^millennium prize problems$",
+        r"^modern physics$",
+        r"^people who (?:disappeared|vanished)",
+        r"^list of people who",
+        r"^list of unsolved",
+    )
+    if any(re.search(pattern, normalized_title) for pattern in rejected_title_patterns):
+        return False
+
     title_matches = any(term in title.casefold() for term in UNSOLVED_TITLE_TERMS)
     evidence_text = extract[:3500].casefold()
     explicit_evidence = any(
@@ -280,8 +296,9 @@ def is_unsolved_candidate(page):
         re.search(pattern, evidence_text, re.IGNORECASE)
         for pattern in UNSOLVED_SPECIFICITY_PATTERNS
     )
-    # Require one identifiable case and an explicit unresolved question.
-    return (title_matches or explicit_evidence) and (explicit_evidence or specific_question)
+    # A specific named case must be supported by explicit unresolved evidence.
+    # A generic topic heading or a broad search hit is never enough.
+    return explicit_evidence and (title_matches or specific_question)
 
 
 def build_unsolved_record(page, search_query):
