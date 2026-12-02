@@ -197,6 +197,14 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python edition_builder.py
 
+      - name: Kiadvány-összerendelések visszaszinkronizálása feldolgozás előtt
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          WORLD_SHARDS_SYNC_REQUIRED: "true"
+        run: python sync_fallback_store.py
+
       - name: Magyar tartalomfeldolgozas
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true'
         env:
