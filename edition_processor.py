@@ -17,7 +17,8 @@ from resilient_storage import create_resilient_client
 
 VERSION = "0.4.1"
 
-MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+FALLBACK_MODEL_NAME = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
 
 GEMINI_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -160,20 +161,46 @@ def call_gemini(prompt, response_schema=None):
         }
     }
 
-    try:
+    response = None
+    models = [MODEL_NAME]
+    if FALLBACK_MODEL_NAME and FALLBACK_MODEL_NAME not in models:
+        models.append(FALLBACK_MODEL_NAME)
 
-        response = requests.post(
-            GEMINI_URL,
-            headers=headers,
-            json=payload,
-            timeout=REQUEST_TIMEOUT
+    last_network_error = None
+    for model_index, model_name in enumerate(models):
+        model_url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model_name}:generateContent"
         )
+        try:
+            candidate_response = requests.post(
+                model_url,
+                headers=headers,
+                json=payload,
+                timeout=REQUEST_TIMEOUT
+            )
+        except requests.RequestException as error:
+            last_network_error = error
+            if model_index < len(models) - 1:
+                logger.warning(
+                    "Gemini primary model %s hálózati hibát adott; fallback modell: %s",
+                    model_name, models[model_index + 1]
+                )
+                continue
+            raise RuntimeError(f"Gemini hálózati hiba: {error}") from error
 
-    except requests.RequestException as error:
+        if candidate_response.status_code in RETRY_DELAYS and model_index < len(models) - 1:
+            logger.warning(
+                "Gemini primary model %s HTTP %s hibát adott; fallback modell: %s",
+                model_name, candidate_response.status_code, models[model_index + 1]
+            )
+            continue
 
-        raise RuntimeError(
-            f"Gemini hálózati hiba: {error}"
-        )
+        response = candidate_response
+        break
+
+    if response is None:
+        raise RuntimeError(f"Gemini hálózati hiba: {last_network_error}")
 
     if response.status_code == 404:
 
