@@ -647,7 +647,7 @@ def test_twopart_joke_parser_combines_structured_setup_and_delivery():
     )
     parsed = processor.parse_generated_content(raw, section_code="closing", source=source)
     assert parsed["body"] == (
-        "Miért mondott fel a programozó? Mert nem kapott tömböket.\\n\\n"
+        "Miért mondott fel a programozó? Mert nem kapott tömböket.\n\n"
         "A csattanó teljes magyar fordítása."
     )
 
