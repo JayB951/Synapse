@@ -123,6 +123,7 @@ jobs:
         run: |
           python -m unittest test_content_deduplication.py -v
           python -m unittest test_music_collector.py -v
+          python -m unittest test_monster_hunt.py -v
 
       - name: Music of the Day gyujtese
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'

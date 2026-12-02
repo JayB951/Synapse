@@ -431,15 +431,6 @@ function renderMonsterHunt(container, item, source) {
     return;
   }
   container.replaceChildren();
-  const imageUrl = source?.image_url || game.image_url;
-  if (imageUrl) {
-    const image = makeElement("img", "reader-monster-image");
-    image.src = imageUrl;
-    image.alt = game.monster_name || item.display_title || "A mai szörny";
-    image.loading = "lazy";
-    image.decoding = "async";
-    container.append(image);
-  }
   const story = makeElement("div", "monster-hunt-story");
   String(item.display_body || source?.body || game.story || "")
     .split(/\n\s*\n/).map(part => part.trim()).filter(Boolean)
