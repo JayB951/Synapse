@@ -16,7 +16,7 @@ create policy "Readers can view their own AGORA vote" on public.shard_agora_vote
   for select to anon
   using (voter_token::text = coalesce(current_setting('request.headers', true)::json ->> 'x-reader-token', ''));
 create or replace function public.submit_agora_vote(p_item_id uuid, p_voter_token uuid, p_figure_id text)
-returns boolean language plpgsql security definer set search_path = public, pg_temp
+returns boolean language plpgsql security definer set search_path = ''
 as $$
 declare allowed boolean; inserted_count integer;
 begin
@@ -42,7 +42,7 @@ end;
 $$;
 create or replace function public.get_agora_vote_summaries(p_item_ids uuid[])
 returns table(edition_item_id uuid, figure_id text, vote_count bigint)
-language sql stable security definer set search_path = public, pg_temp
+language sql stable security definer set search_path = ''
 as $$
   select v.edition_item_id,v.figure_id,count(*)::bigint
   from public.shard_agora_votes v
