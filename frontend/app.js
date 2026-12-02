@@ -855,6 +855,17 @@ async function loadAgoraVoteState(item, metadata, figures, widget) {
 }
 
 
+function formatAgoraNewsDate(value) {
+  if (!value) return "";
+  const raw = String(value).trim();
+  const date = new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw) ? raw + "T12:00:00" : raw);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("hu-HU", {
+    year: "numeric", month: "long", day: "numeric",
+    timeZone: "Europe/Budapest"
+  }).format(date);
+}
+
 function renderAgora(items = []) {
   if (!agoraFeed) return;
   agoraFeed.replaceChildren();
@@ -881,6 +892,9 @@ function renderAgora(items = []) {
       const refs = Array.isArray(metadata.source_references) ? metadata.source_references : [];
       const figures = (metadata.historical_figures || []).filter(x => x.scope === definition.scope);
       column.append(makeElement("h4", "agora-news-title", event.title || item.display_title || "Cím nélkül"));
+      const primary = refs[0];
+      const newsDate = formatAgoraNewsDate(primary?.published_at || sourceRecord?.source_published_at);
+      if (newsDate) column.append(makeElement("p", "agora-news-date", "HÍR DÁTUMA · " + newsDate));
       if (item.display_summary) column.append(makeElement("p", "agora-news-summary", item.display_summary));
       (event.article_summaries || []).slice(1).forEach(article => {
         if (article.summary && article.summary !== item.display_summary) {
@@ -888,7 +902,6 @@ function renderAgora(items = []) {
           column.append(articleNode);
         }
       });
-      const primary = refs[0];
       const primaryUrl = primary?.url || sourceRecord?.source_url;
       if (primaryUrl) {
         const source = makeElement("a", "agora-primary-source", `Eredeti hír: ${primary?.publisher || sourceRecord?.source_name || "Forrás"} ↗`);
