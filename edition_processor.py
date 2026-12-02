@@ -59,6 +59,19 @@ RESEARCH_FRONTIER_SCHEMA = {
     "propertyOrdering": ["title", "summary", "novelty", "challenge", "synthesis"],
 }
 
+JOKE_TWOPART_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "title": {"type": "STRING"},
+        "summary": {"type": "STRING"},
+        "setup": {"type": "STRING"},
+        "delivery": {"type": "STRING"},
+    },
+    "required": ["title", "summary", "setup", "delivery"],
+    "propertyOrdering": ["title", "summary", "setup", "delivery"],
+}
+
+
 # One-time controlled regeneration trigger for the 2026-12-02 edition; rebuild from the verified stored candidate set.
 EXPECTED_ITEMS = 18
 
@@ -1056,30 +1069,49 @@ Ne használj Markdown kódblokkot vagy a JSON-on kívüli magyarázatot.
 """
     if is_jokeapi:
         joke_type = metadata.get("joke_type", "single")
-        structure = (
-            "KÉTRÉSZES VICC: a FELVEZETÉST és a CSATTANÓT is teljes egészében fordítsd le, "
-            "ebben a sorrendben, pontosan két külön bekezdésben. A csattanót tilos elhagyni vagy összefoglalni."
-            if joke_type == "twopart"
-            else "EGYRÉSZES VICC: a teljes viccet fordítsd le, minden mondatával és a poénnal együtt."
-        )
-        return f"""
+        if joke_type == "twopart":
+            return f"""
 A WORLD SHARDS magyar magazin humorfordítója vagy. A feladatod a teljes vicc természetes, magyarul is működő átültetése.
 Ne ismertesd, ne kommentáld, ne magyarázd és ne találj ki a forrástól független új viccet.
 Ne fordíts mechanikusan: a szóviccet, kulturális utalást vagy nyelvi csavart lehetőség szerint magyar megfelelővel ültesd át úgy, hogy a felvezetés és a csattanó közötti logikai kapcsolat megmaradjon. Ha nincs pontos megfelelő, őrizd meg a poén mechanizmusát, ne írj oda nem illő magyar poént.
-{structure}
+
+KÉTRÉSZES VICC:
+- A felvezetést és a csattanót KÜLÖN mezőbe fordítsd.
+- A setup kizárólag az eredeti felvezetés teljes magyar fordítása legyen.
+- A delivery kizárólag az eredeti csattanó teljes magyar fordítása legyen.
+- A delivery ne kerüljön a setup végére, és a setup ne kerüljön a delivery mezőbe.
+- Őrizd meg a teljes jelentést, minden mondatot és a poén logikai kapcsolatát.
 
 EREDETI CÍM: {original_title}
 FORRÁSLINK: {source_url}
-VICC TÍPUSA: {joke_type}
-
 TELJES FORRÁS:
 {source_text}
 
-KÖTELEZŐ: minden mondatot és a poénhoz szükséges részletet őrizz meg.
-A csattanó maradjon a végén. Ne írj elé vagy mögé körítést vagy magyarázatot.
-A title rövid, önálló cím legyen, ne másolja le a teljes viccet.
+A title rövid, önálló magyar cím legyen.
 A summary rövid, spoilermentes kedvcsináló legyen, ne ismételje a címet és ne lője le a csattanót.
-A body mezőben a teljes magyar vicc szerepeljen. Egyrészes viccnél a teljes szöveg, kétrészesnél pontosan két bekezdés: felvezetés, majd csattanó.
+Kizárólag ezt a JSON-struktúrát add vissza:
+{{
+  "title": "Rövid magyar cím",
+  "summary": "Rövid magyar felvezetés",
+  "setup": "A teljes magyar felvezetés",
+  "delivery": "A teljes magyar csattanó"
+}}
+Ne használj Markdown kódblokkot.
+"""
+
+        return f"""
+A WORLD SHARDS magyar magazin humorfordítója vagy. A feladatod a teljes egyrészes vicc természetes magyar átültetése.
+Ne ismertesd, ne kommentáld, ne magyarázd és ne találj ki a forrástól független új viccet.
+A teljes viccet fordítsd le minden mondatával és a poénnal együtt. Őrizd meg a szóvicc vagy kulturális utalás logikáját; ha nincs pontos megfelelő, ne írj oda nem illő új poént.
+
+EREDETI CÍM: {original_title}
+FORRÁSLINK: {source_url}
+TELJES FORRÁS:
+{source_text}
+
+A title rövid, önálló magyar cím legyen.
+A summary rövid, spoilermentes kedvcsináló legyen, ne ismételje a címet és ne lője le a poént.
+A body mezőben a teljes magyar vicc szerepeljen.
 Kizárólag ezt a JSON-struktúrát add vissza:
 {{
   "title": "Rövid magyar cím",
@@ -1225,13 +1257,24 @@ def parse_ai_json_object(raw_text, context="AI-válasz"):
     return data
 
 
-def parse_generated_content(generated_text, section_code=None):
+def parse_generated_content(generated_text, section_code=None, source=None):
 
     data = parse_ai_json_object(generated_text, "A generált tartalom JSON-válasza")
 
+    source_metadata = (source or {}).get("metadata") or {}
+    joke_twopart = (
+        section_code == "closing"
+        and source is not None
+        and (source_metadata.get("source_provider") == "JokeAPI" or source_metadata.get("joke_id") is not None)
+        and source_metadata.get("joke_type") == "twopart"
+        and "setup" in data
+        and "delivery" in data
+    )
     required_fields = (
         ["title", "summary", "novelty", "challenge", "synthesis"]
         if section_code == "research_frontier"
+        else ["title", "summary", "setup", "delivery"]
+        if joke_twopart
         else ["title", "summary", "body"]
     )
 
@@ -1258,6 +1301,9 @@ def parse_generated_content(generated_text, section_code=None):
             raise RuntimeError(
                 f"Üres mező a Gemini válaszában: {field}"
             )
+
+    if joke_twopart:
+        data["body"] = data["setup"].strip() + "\n\n" + data["delivery"].strip()
 
     # Research Frontier has a deliberately structured editorial output.
     # Validate its compact sections before composing the legacy display_body field.
@@ -1904,6 +1950,20 @@ def generate_content_with_retries(
         source
     )
 
+    metadata = source.get("metadata") or {}
+    joke_twopart = (
+        section_code == "closing"
+        and (metadata.get("source_provider") == "JokeAPI" or metadata.get("joke_id") is not None)
+        and metadata.get("joke_type") == "twopart"
+    )
+    response_schema = (
+        RESEARCH_FRONTIER_SCHEMA
+        if section_code == "research_frontier"
+        else JOKE_TWOPART_SCHEMA
+        if joke_twopart
+        else None
+    )
+
     last_error = None
 
     for attempt in range(1, JSON_RETRY_LIMIT + 2):
@@ -1914,18 +1974,15 @@ def generate_content_with_retries(
 
         generated_text = call_gemini(
             prompt,
-            response_schema=(
-                RESEARCH_FRONTIER_SCHEMA
-                if section_code == "research_frontier"
-                else None
-            )
+            response_schema=response_schema
         )
 
         try:
 
             return parse_generated_content(
                 generated_text,
-                section_code=section_code
+                section_code=section_code,
+                source=source,
             )
 
         except RuntimeError as error:
@@ -1941,10 +1998,10 @@ def generate_content_with_retries(
                 prompt += (
                     "\n\nJAVÍTSD A KIMENETET: kizárólag érvényes JSON-t adj vissza. "
                     "A Research Frontier esetén pontosan title, summary, novelty, "
-                    "challenge és synthesis mezőket használj, és tartsd be az "
-                    "egymondatos, 4–5 mondatos, illetve legfeljebb 3 mondatos "
-                    "terjedelmi korlátokat. Más rovatnál maradjon a title, summary, body "
-                    "struktúra. Ne írj a JSON elé vagy mögé semmit."
+                    "challenge és synthesis mezőket használj. Kétrészes JokeAPI-viccnél "
+                    "pontosan title, summary, setup és delivery mezőket adj vissza, "
+                    "külön felvezetés- és csattanómezővel. Más rovatnál maradjon a "
+                    "title, summary, body struktúra. Ne írj a JSON elé vagy mögé semmit."
                 )
 
     raise RuntimeError(
