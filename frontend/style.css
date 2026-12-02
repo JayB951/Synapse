@@ -145,3 +145,34 @@
 .manual-dispatch-button:hover:not(:disabled){background:rgba(197,166,107,.18);border-color:var(--gold);color:#f0d39b}
 .manual-dispatch-button:disabled{opacity:.62;cursor:default}
 @media(max-width:760px){.edition-status{flex-wrap:wrap}.manual-dispatch-button{width:100%;order:3}.status-code{order:4;margin-left:0}}
+
+
+/* AGORA two-position debate and anonymous one-vote poll */
+.agora-primary-source{display:inline-block;margin:0 0 18px;color:var(--gold,#c5a66b);font:10px 'DM Mono',monospace;text-decoration:none;letter-spacing:.3px}
+.agora-primary-source:hover,.agora-source-link:hover{text-decoration:underline}
+.agora-speaker{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;padding:17px 0;border-top:1px solid var(--line);align-items:start}
+.agora-speaker-image{width:76px;height:92px;object-fit:cover;object-position:center top;border-radius:4px;background:#202b39}
+.agora-speaker-copy{min-width:0}
+.agora-speaker-name{font:700 15px/1.3 Manrope,sans-serif;color:var(--cyan);margin:0 0 3px}
+.agora-speaker-role{font:10px/1.5 'DM Mono',monospace;color:#91a0b2;margin:0 0 10px}
+.agora-speaker-position{font:13px/1.8 'DM Sans',sans-serif;color:#c0cad5;margin:0 0 9px;overflow-wrap:anywhere}
+.agora-speaker-question{font:italic 12px/1.65 'DM Sans',sans-serif;color:#d9bd83;margin:0}
+.agora-verdict{margin:12px 0 18px;padding:14px 15px;background:rgba(197,166,107,.08);border-left:2px solid #c5a66b}
+.agora-verdict h4{font:700 11px 'DM Mono',monospace;letter-spacing:1.5px;color:#d9bd83;margin:0 0 7px}
+.agora-verdict p{font:12px/1.7 'DM Sans',sans-serif;color:#d0d7df;margin:0}
+.agora-vote{margin-top:18px;padding:16px;border:1px solid rgba(197,166,107,.28);background:rgba(5,12,20,.35)}
+.agora-vote-title{font:700 11px 'DM Mono',monospace;letter-spacing:1px;color:#d9bd83;margin:0 0 8px}
+.agora-vote-prompt,.agora-vote-total{font:10px/1.6 'DM Sans',sans-serif;color:#91a0b2;margin:0 0 10px}
+.agora-vote-choice{display:block;width:100%;margin:7px 0;padding:10px 12px;text-align:left;border:1px solid rgba(197,166,107,.4);background:#172434;color:#e5eaf0;font:600 12px Manrope,sans-serif;cursor:pointer}
+.agora-vote-choice:hover{border-color:#d9bd83;background:#202f42}
+.agora-vote-choice:disabled{opacity:.6;cursor:wait}
+.agora-vote-result{margin:11px 0}
+.agora-vote-result-label{display:flex;justify-content:space-between;gap:8px;font:11px 'DM Sans',sans-serif;color:#dce2e9;margin-bottom:6px}
+.agora-vote-result-label span{color:#d9bd83;white-space:nowrap}
+.agora-vote-track{height:7px;background:#263444;border-radius:5px;overflow:hidden}
+.agora-vote-fill{display:block;height:100%;background:#c5a66b;border-radius:5px;transition:width .25s ease}
+.agora-vote-error{font:11px 'DM Sans',sans-serif;color:#f0a0a0}
+.agora-more-sources{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.agora-more-sources summary{font:10px 'DM Mono',monospace;color:#91a0b2;cursor:pointer}
+.agora-more-sources .agora-source-link{display:block;margin:8px 0;color:#9eb6c8;font-size:11px;text-decoration:none}
+@media(max-width:760px){.agora-speaker{grid-template-columns:60px minmax(0,1fr);gap:11px}.agora-speaker-image{width:60px;height:78px}.agora-vote{padding:13px}}
