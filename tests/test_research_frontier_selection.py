@@ -123,9 +123,10 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
 
     def test_daily_edition_reserves_three_papers_and_sixteen_items(self):
         self.assertEqual(builder.SECTION_LIMITS["research_frontier"], 3)
-        self.assertEqual(builder.SECTION_LIMITS["world_explorer"], 3)
-        self.assertEqual(builder.BASE_EXPECTED_ITEMS, 14)
-        self.assertEqual(builder.EXPECTED_ITEMS, 16)
+        self.assertEqual(builder.SECTION_LIMITS["world_explorer"], 3
+        self.assertEqual(SECTION_LIMITS["what_if"], 1))
+        self.assertEqual(builder.BASE_EXPECTED_ITEMS, 15)
+        self.assertEqual(builder.EXPECTED_ITEMS, 17)
 
     def test_deduplication_uses_doi_even_when_landing_urls_differ(self):
         client = FakeClient("10.1234/same-paper")
