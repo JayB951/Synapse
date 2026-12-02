@@ -1,6 +1,6 @@
 """
 WORLD SHARDS – Automatic publication gate
-Only publishes today's Budapest-local draft when all 17 expected items are complete.
+Only publishes today's Budapest-local draft when all 16 expected items are complete.
 """
 import json
 import logging
@@ -13,12 +13,12 @@ from zoneinfo import ZoneInfo
 from resilient_storage import create_resilient_client
 from content_deduplication import load_recently_published, is_duplicate
 EXPECTED_COUNTS = {
-    "research_frontier": 8,
+    "research_frontier": 5,
     "art_of_the_day": 1,
     "the_thinker": 1,
     "battlefield": 1,
     "fundamentals": 1,
-    "world_explorer": 1,
+    "world_explorer": 3,
     "unsolved": 1,
     "music_of_the_day": 1,
     "closing": 2,
@@ -134,7 +134,7 @@ def mark_linked_content_published(supabase, items):
         item.get("content_item_id") for item in items if item.get("content_item_id")
     ]
     if len(content_ids) != EXPECTED_TOTAL or len(set(content_ids)) != EXPECTED_TOTAL:
-        raise RuntimeError("Nem mind a 17 publikált kiadástételhez tartozik egyedi forrásrekord.")
+        raise RuntimeError("Nem mind a 16 publikált kiadástételhez tartozik egyedi forrásrekord.")
 
     supabase.table("shard_content_items").update(
         {"status": "published"}
@@ -210,7 +210,7 @@ def main():
 
     positions = sorted(item.get("position") for item in items)
     if positions != list(range(1, EXPECTED_TOTAL + 1)):
-        raise RuntimeError("A pozíciók nem folytonosak 1–17 között. A kiadás draft marad.")
+        raise RuntimeError("A pozíciók nem folytonosak 1–16 között. A kiadás draft marad.")
 
     incomplete = []
     for item in items:
