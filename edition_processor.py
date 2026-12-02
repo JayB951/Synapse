@@ -2552,13 +2552,13 @@ def main():
     else:
 
         logger.error(
-            "A kiadvány nem készült el a megadott időkereten belül."
+            "A kiadvány feldolgozása nem teljesült."
         )
 
         raise RuntimeError(
-            "A 60 perces feldolgozási időkeret lejárt. "
-            "A sikeres rekordok megmaradtak; "
-            "a workflow újrafuttatásával folytatható."
+            "A kiadvány feldolgozása nem teljesült. "
+            "A sikeresen feldolgozott rekordok megmaradtak; "
+            "a hibás forrás javítása után folytatható."
         )
 
     logger.info(
