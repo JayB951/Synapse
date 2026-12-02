@@ -354,10 +354,14 @@ def is_unsolved_candidate(page):
     # A specific case must be supported by explicit unresolved evidence.
     # Accept a named proper-noun title (e.g. Mary Celeste) even when the title
     # itself does not contain words such as "mystery" or "disappearance".
-    title_words = re.findall(r"\\b[A-Z][a-z0-9'’\\-]*\\b", title)
+    title_words = [
+        word.strip(".,:;()[]{}!?")
+        for word in title.split()
+    ]
     named_title_words = [
         word for word in title_words
-        if word.casefold() not in {"the", "a", "an", "of", "and", "in", "on"}
+        if word and word[0].isupper()
+        and word.casefold() not in {"the", "a", "an", "of", "and", "in", "on"}
     ]
     named_case_title = len(named_title_words) >= 2
     return explicit_evidence and (title_matches or specific_question or named_case_title)
