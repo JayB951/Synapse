@@ -364,7 +364,7 @@ def is_unsolved_candidate(page):
         and word.casefold() not in {"the", "a", "an", "of", "and", "in", "on"}
     ]
     named_case_title = len(named_title_words) >= 2
-    return explicit_evidence and (title_matches or specific_question or named_case_title)
+    return explicit_evidence and (title_matches or named_case_title)
 
 
 def build_unsolved_record(page, search_query):
