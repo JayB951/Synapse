@@ -62,6 +62,7 @@ class FakeQuery:
 
 class FakeClient:
     def __init__(self, edition_id=reset.SUPERSEDED_EDITION_ID, item_count=17, monster=False):
+        self.remote = self
         self.tables = {
             "shard_editions": [{
                 "id": edition_id,

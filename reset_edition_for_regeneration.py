@@ -79,9 +79,14 @@ def reset_superseded_edition(client, edition_date):
     if len(item_ids) != EXPECTED_OLD_ITEM_COUNT:
         raise RuntimeError("Nem azonosítható mind a 17 régi kiadástétel; törlés leállítva.")
 
+    remote = getattr(client, "remote", None)
+    if remote is None:
+        raise RuntimeError(
+            "A Supabase távoli adatbázis nem érhető el; a törlést biztonsági okból leállítottam."
+        )
     for table_name in INTERACTION_TABLES:
         interaction_response = (
-            client.table(table_name)
+            remote.table(table_name)
             .select("id")
             .in_("edition_item_id", item_ids)
             .limit(1)
