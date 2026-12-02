@@ -114,8 +114,8 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             "system",
         )
         self.assertEqual(
-            post.call_args.args[0].rsplit("/", 1)[-1],
-            "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+            post.call_args.args[0].endswith("/@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+            True,
         )
 
     def test_cloudflare_keeps_legacy_response_shape(self):
