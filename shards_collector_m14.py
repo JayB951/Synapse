@@ -246,8 +246,28 @@ def is_unsolved_candidate(page):
         return False
 
     normalized_title = re.sub(r"[^a-z0-9 ]+", " ", title.casefold())
-    normalized_title = re.sub(r"\s+", " ", normalized_title).strip()
+    normalized_title = re.sub(r"\\s+", " ", normalized_title).strip()
     if normalized_title in UNSOLVED_GENERIC_TITLES:
+        return False
+
+    # The section must investigate one named case, never a catch-all list,
+    # directory, chronology, or overview of unrelated disappearances.
+    if re.search(
+        r"\\b(?:list|lists|index|category|catalog|catalogue|directory|timeline|chronology)\\b"
+        r"|\\bpeople who (?:disappeared|vanished|went missing)\\b"
+        r"|\\bmissing persons\\b",
+        normalized_title,
+        re.IGNORECASE,
+    ):
+        return False
+
+    evidence_text = extract[:3500].casefold()
+    if re.search(
+        r"^\\s*(?:this is|the following is|here is) (?:a )?(?:list|directory|catalogue|catalog)\\b"
+        r"|^\\s*(?:list of|index of)\\b",
+        evidence_text,
+        re.IGNORECASE,
+    ):
         return False
 
     title_matches = any(term in title.casefold() for term in UNSOLVED_TITLE_TERMS)
