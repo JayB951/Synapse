@@ -4,7 +4,7 @@ const sections = [
   ["03","the_thinker","THE THINKER","Eszmék és gondolatok a világról"],
   ["04","battlefield","BATTLEFIELD","Konfliktusok, stratégiák, történelem"],
   ["05","fundamentals","FUNDAMENTALS","A világ működésének alapjai"],
-  ["06","world_explorer","WORLD EXPLORER","Helyek és jelenségek a bolygónkról"],
+  ["06","world_explorer","WORLD EXPLORER","Egy úti cél, egy különleges élőlény és egy távoli világ"],
   ["07","unsolved","UNSOLVED","Nyitott kérdések és megfejtetlen rejtélyek"],
   ["08","music_of_the_day","MUSIC OF THE DAY","Önálló zenei ajánló és felfedezés"],
   ["09","closing","CLOSING","Egy könnyedebb lezárás: képregény és humor"]
@@ -497,6 +497,11 @@ function openArticle(item, sectionName) {
           readerSource.append(makeElement("span", "source-date", "Forrás dátuma: " + new Intl.DateTimeFormat("hu-HU", { year: "numeric", month: "long", day: "numeric" }).format(published)));
         }
       }
+      if (source.source_name === "GBIF") {
+        const metadata = source.metadata && typeof source.metadata === "object" ? source.metadata : {};
+        const credit = [metadata.image_attribution, metadata.image_license].filter(Boolean).join(" · ");
+        if (credit) readerSource.append(makeElement("span", "source-citation", "Kép: " + credit));
+      }
       if (source.source_name === "xkcd") {
         const metadata = source.metadata && typeof source.metadata === "object" ? source.metadata : {};
         const credit = makeElement("span", "xkcd-license-credit", "Randall Munroe · xkcd · " + (metadata.source_license || "CC BY-NC 2.5"));
@@ -818,16 +823,17 @@ function renderArticles(items = []) {
     heading.append(headingCopy, makeElement("span", "group-total", String(sectionItems.length).padStart(2, "0")));
     group.append(heading);
 
-    const cards = makeElement("div", code === "research_frontier" ? "article-cards research-frontier-cards" : "article-cards");
+    const cards = makeElement("div", code === "research_frontier" ? "article-cards research-frontier-cards" : code === "world_explorer" ? "article-cards world-explorer-cards" : "article-cards");
     sectionItems.forEach((item, index) => {
       const card = makeElement("article", "article-card");
       const cardSource = getSourceRecord(item);
+      const featureType = cardSource?.metadata?.world_explorer_type;
       if (code === "closing" && cardSource?.source_name === "JokeAPI") card.id = "rovat-joke";
       if (code === "closing" && cardSource?.source_name === "xkcd") card.id = "rovat-xkcd";
       const meta = makeElement("div", "article-meta");
       meta.append(
         makeElement("span", "", number + "." + String(index + 1).padStart(2, "0")),
-        makeElement("span", "", code === "closing" ? "ZÁRÓTARTALOM" : "WORLD SHARDS")
+        makeElement("span", "", code === "world_explorer" ? (featureType === "life" ? "A NAP ÉLŐLÉNYE" : featureType === "exoplanet" ? "A NAP EXOBOLYGÓJA" : "A NAP ÚTI CÉLJA") : code === "closing" ? "ZÁRÓTARTALOM" : "WORLD SHARDS")
       );
       const titleNode = makeElement("h3", "", item.display_title || "Cím nélkül");
       const summary = makeElement("p", "article-summary", item.display_summary || "");
@@ -835,7 +841,7 @@ function renderArticles(items = []) {
       button.type = "button";
       button.addEventListener("click", () => openArticle(item, title));
       const feedback = createRatingWidget(item.id);
-      const source = getSourceRecord(item);
+      const source = cardSource;
       let sectionImage = null;
       if (code === "art_of_the_day") {
         sectionImage = makeSectionImage(source, item.display_title, "article-artwork-image", "A műalkotás");
@@ -847,6 +853,15 @@ function renderArticles(items = []) {
         sectionImage = makeSectionImage(source, item.display_title, "article-xkcd-image", "xkcd képregény", getXkcdAltText(item.display_body) || `xkcd: ${item.display_title || "képregény"}`);
       }
       if (sectionImage) card.append(sectionImage);
+      else if (code === "world_explorer" && featureType === "exoplanet") {
+        const planetArt = makeElement("div", "article-exoplanet-art");
+        planetArt.append(makeElement("span", "article-exoplanet-label", "EXOPLANET"));
+        card.append(planetArt);
+      }
+      if (code === "world_explorer" && featureType === "life") {
+        const credit = [source?.metadata?.image_attribution, source?.metadata?.image_license].filter(Boolean).join(" · ");
+        if (credit) card.append(makeElement("span", "article-image-credit", "Kép: " + credit));
+      }
       card.append(meta, titleNode, summary, feedback, button);
       cards.append(card);
     });
