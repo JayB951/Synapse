@@ -1,6 +1,6 @@
 import unittest
 
-from content_deduplication import canonical_url, filter_recent_duplicates, is_duplicate
+from content_deduplication import canonical_url, filter_recent_duplicates, is_duplicate, load_recently_published
 
 
 class ContentDeduplicationTests(unittest.TestCase):
@@ -34,6 +34,48 @@ class ContentDeduplicationTests(unittest.TestCase):
         candidate = {"id": "new", "title": "A new study of urban transport",
                      "source_url": "https://example.org/b"}
         self.assertFalse(is_duplicate(candidate, history))
+
+
+    def test_publication_history_uses_only_actually_published_records(self):
+        class FakeQuery:
+            def __init__(self):
+                self.calls = []
+
+            def select(self, *args):
+                self.calls.append(("select",) + args)
+                return self
+
+            def eq(self, *args):
+                self.calls.append(("eq",) + args)
+                return self
+
+            def gte(self, *args):
+                self.calls.append(("gte",) + args)
+                return self
+
+            def order(self, *args, **kwargs):
+                self.calls.append(("order",) + args)
+                return self
+
+            def range(self, *args):
+                self.calls.append(("range",) + args)
+                return self
+
+            def execute(self):
+                return type("Response", (), {"data": []})()
+
+        class FakeSupabase:
+            def __init__(self):
+                self.query = FakeQuery()
+
+            def table(self, name):
+                self.table_name = name
+                return self.query
+
+        client = FakeSupabase()
+        self.assertEqual(load_recently_published(client), [])
+        self.assertIn(("eq", "status", "published"), client.query.calls)
+        self.assertNotIn(("eq", "status", "selected"), client.query.calls)
 
 
 if __name__ == "__main__":
