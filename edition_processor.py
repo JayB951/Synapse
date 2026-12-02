@@ -146,30 +146,48 @@ def call_cloudflare_text_fallback(prompt):
         f"https://api.cloudflare.com/client/v4/accounts/{account_id}"
         f"/ai/run/{model_name}"
     )
-    response = requests.post(
-        url,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "You are a precise Hungarian-language editorial assistant. "
-                        "Follow the user prompt exactly. Return only one valid JSON object, "
-                        "without markdown fences or commentary."
-                    ),
+    request_payload = {
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "You are a precise Hungarian-language editorial assistant. "
+                    "Follow the user prompt exactly. Return only one valid JSON object, "
+                    "without markdown fences or commentary."
+                ),
+            },
+            {"role": "user", "content": prompt},
+        ],
+        "max_tokens": MAX_OUTPUT_TOKENS,
+        "temperature": 0.2,
+        "response_format": {"type": "json_object"},
+    }
+    # GLM can take longer than Gemini for long editorial JSON responses.
+    # Retry transient network timeouts instead of failing a whole section immediately.
+    response = None
+    for attempt in range(1, 4):
+        try:
+            response = requests.post(
+                url,
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json",
                 },
-                {"role": "user", "content": prompt},
-            ],
-            "max_tokens": MAX_OUTPUT_TOKENS,
-            "temperature": 0.2,
-            "response_format": {"type": "json_object"},
-        },
-        timeout=REQUEST_TIMEOUT,
-    )
+                json=request_payload,
+                timeout=(15, 180),
+            )
+            break
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+            if attempt >= 3:
+                raise
+            delay = 5 * attempt
+            logger.warning(
+                "Cloudflare Workers AI hálózati időtúllépés/kapcsolati hiba "
+                "(%s/3); újrapróbálkozás %s másodperc múlva.",
+                attempt,
+                delay,
+            )
+            time.sleep(delay)
     if response.status_code >= 400:
         raise RuntimeError(
             f"Cloudflare Workers AI fallback HTTP {response.status_code}: "
