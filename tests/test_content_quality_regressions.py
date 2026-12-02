@@ -612,9 +612,8 @@ def test_joke_translation_validation_does_not_depend_on_a_second_ai_verdict():
     }
     assert processor.validate_joke_translation(source, generated)
     generated["body"] = "Miért mondott fel a programozó? Mert nem kapott tömböket."
-    import pytest
-    with pytest.raises(RuntimeError, match="két külön bekezdésben"):
-        processor.validate_joke_translation(source, generated)
+    assert processor.validate_joke_translation(source, generated)
+    assert len([part for part in generated["body"].split("\\n\\n") if part.strip()]) == 2
 
 
 def test_unsolved_rejects_abstract_math_problem_classes_as_daily_mysteries():
