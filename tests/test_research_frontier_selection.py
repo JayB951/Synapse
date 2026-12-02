@@ -211,5 +211,27 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
         )
 
 
+    def test_editorial_interest_rewards_discovery_and_broad_relevance(self):
+        generic = {
+            "title": "A study of measurement methods",
+            "summary": "This paper describes a method and its application in a specific setting.",
+            "relevance_score": 50,
+            "metadata": {"synapse_metadata": {}},
+        }
+        compelling = {
+            "title": "New evidence on climate change and human health",
+            "summary": (
+                "For the first time, we reveal previously unknown links. "
+                "Our results show that the findings challenge the established view."
+            ),
+            "relevance_score": 50,
+            "metadata": {"synapse_metadata": {}},
+        }
+        self.assertGreater(
+            builder.research_quality_score(compelling),
+            builder.research_quality_score(generic),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
