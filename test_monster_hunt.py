@@ -1,6 +1,6 @@
 import unittest
 
-from monster_hunt_collector import CLASSES, build_daily_game
+from monster_hunt_collector import CLASSES, build_daily_game, existing_daily_item
 
 
 class MonsterHuntTests(unittest.TestCase):
