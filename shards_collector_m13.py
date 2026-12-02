@@ -366,12 +366,13 @@ def is_valid_fundamentals_article(page):
 
 
 def collect_fundamentals(supabase):
-    """Search the rotating concept pool until the daily candidate quota is met."""
+    """Search the rotating concept pool until a reserve of fresh candidates exists."""
     config = SECTION_CONFIG["fundamentals"]
     queries = config["queries"]
     day_number = date.today().toordinal()
     ordered_queries = queries[day_number % len(queries):] + queries[:day_number % len(queries)]
     collected = 0
+    available = 0
     skipped = 0
     checked_queries = 0
     successful_queries = 0
@@ -379,7 +380,10 @@ def collect_fundamentals(supabase):
     errors = []
 
     for search_query in ordered_queries:
-        if collected >= ITEMS_PER_SECTION:
+        if available >= ITEMS_PER_SECTION:
+            break
+        if WIKIMEDIA_BLOCKED:
+            logging.warning("Fundamentals fallback stopped: Wikimedia access is blocked.")
             break
         checked_queries += 1
         try:
@@ -393,8 +397,6 @@ def collect_fundamentals(supabase):
             continue
 
         for page in pages:
-            if collected >= ITEMS_PER_SECTION:
-                break
             if not is_valid_article(page) or not is_valid_fundamentals_article(page):
                 skipped += 1
                 continue
@@ -406,13 +408,23 @@ def collect_fundamentals(supabase):
                 continue
             seen_urls.add(source_url)
 
-            if get_existing_content(supabase, source_url):
-                skipped += 1
+            existing = get_existing_content(supabase, source_url)
+            if existing:
+                if existing.get("status") == "candidate":
+                    available += 1
+                else:
+                    skipped += 1
                 continue
 
             supabase.table("shard_content_items").insert(record).execute()
             collected += 1
-            logging.info("Fundamentals: saved '%s' via query '%s'", record["title"], search_query)
+            available += 1
+            logging.info(
+                "Fundamentals: saved '%s' via query '%s' (reserve %s/%s)",
+                record["title"], search_query, available, ITEMS_PER_SECTION,
+            )
+            if available >= ITEMS_PER_SECTION:
+                break
 
     if successful_queries == 0:
         raise RuntimeError(
@@ -421,12 +433,13 @@ def collect_fundamentals(supabase):
         )
 
     logging.info(
-        "Fundamentals finished: %s saved, %s skipped, %s queries checked.",
-        collected, skipped, checked_queries,
+        "Fundamentals finished: %s new, %s available candidates, %s skipped, %s queries checked.",
+        collected, available, skipped, checked_queries,
     )
     return {
         "section": "fundamentals",
         "saved": collected,
+        "available": available,
         "skipped": skipped,
         "queries_checked": checked_queries,
         "successful_queries": successful_queries,
