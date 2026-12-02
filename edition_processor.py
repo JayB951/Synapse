@@ -130,8 +130,8 @@ def call_cloudflare_text_fallback(prompt):
     token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
     if not account_id or not token:
         raise RuntimeError(
-            "Gemini API 503, és a Cloudflare Workers AI szöveges tartalékmodell "
-            "hitelesítése hiányzik."
+            "A Gemini modellek nem elérhetők, és a Cloudflare Workers AI harmadik "
+            "szintű tartalékmodell hitelesítése hiányzik."
         )
 
     model_name = os.getenv(
