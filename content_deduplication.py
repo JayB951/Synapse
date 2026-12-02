@@ -88,7 +88,7 @@ def is_duplicate(candidate, history):
 
 
 def load_recently_published(supabase, now=None):
-    """Page through all selected/published records from the previous 365 days."""
+    """Page through content that was actually published in the previous 365 days."""
     now = now or datetime.now(timezone.utc)
     cutoff = (now - timedelta(days=HISTORY_DAYS)).isoformat()
     history = []
@@ -97,7 +97,7 @@ def load_recently_published(supabase, now=None):
         response = (
             supabase.table("shard_content_items")
             .select("id,section_code,title,summary,source_name,source_url,collected_at,status,metadata")
-            .in_("status", ["selected", "published"])
+            .eq("status", "published")
             .gte("collected_at", cutoff)
             .order("collected_at", desc=True)
             .range(offset, offset + HISTORY_PAGE_SIZE - 1)
