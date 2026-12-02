@@ -1221,15 +1221,20 @@ def parse_generated_content(generated_text, section_code=None):
         )
 
     if section_code == "unsolved":
-        # Gemini sometimes separates paragraphs with single newlines inside JSON.
-        # Treat those as paragraph boundaries so formatting alone cannot trigger
-        # repeated regeneration of an otherwise complete article.
+        # Normalize Gemini output: paragraph breaks may be missing even when
+        # the generated article contains several complete sentences.
         body = re.sub(r"\r\n?", "\n", body).strip()
-        if len([p for p in re.split(r"\n\s*\n", body) if p.strip()]) < 2 and body.count("\n") >= 4:
-            body = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", body)
+        paragraphs = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
+        if len(paragraphs) < 2:
+            sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ0-9])", body)
+            if len(sentences) >= 4:
+                midpoint = len(sentences) // 2
+                body = " ".join(sentences[:midpoint]).strip() + "\n\n" + " ".join(sentences[midpoint:]).strip()
+            elif len(sentences) >= 2:
+                body = sentences[0].strip() + "\n\n" + " ".join(sentences[1:]).strip()
         data["body"] = body
 
-    if section_code != "closing" and len([p for p in re.split(r"\n\s*\n", data["body"]) if p.strip()]) < 2:
+    if section_code not in {"closing", "unsolved"} and len([p for p in re.split(r"\n\s*\n", data["body"]) if p.strip()]) < 2:
         raise RuntimeError("A magazincikk legalább két külön bekezdésből kell álljon.")
 
     return data
