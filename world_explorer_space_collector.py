@@ -45,7 +45,7 @@ def existing_titles(client):
         metadata = row.get("metadata") or {}
         title = (row.get("title") or "").casefold()
         if metadata.get("world_explorer_type") == "life":
-            life.add(title)
+            life.add((metadata.get("scientific_name") or title).casefold())
         elif metadata.get("world_explorer_type") == "exoplanet":
             planets.add(title)
     return life, planets
@@ -62,8 +62,16 @@ def gbif_species_candidate(used_life):
         if not key or not scientific or scientific.casefold() in used_life:
             continue
         for media in occurrence.get("media") or []:
-            license_value = (media.get("license") or "").upper()
-            if not any(token in license_value for token in ALLOWED_LICENSES):
+            license_value = (media.get("license") or "").lower()
+            allowed_license = (
+                "publicdomain/zero/1.0" in license_value
+                or "/licenses/by/4.0" in license_value
+                or "/licenses/by/3.0" in license_value
+                or "/licenses/by/2.5" in license_value
+                or "/licenses/by/2.0" in license_value
+                or any(token.lower() in license_value for token in ALLOWED_LICENSES)
+            )
+            if not allowed_license:
                 continue
             image_url = media.get("identifier")
             if not image_url or not image_url.startswith("https://"):
