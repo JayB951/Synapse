@@ -363,7 +363,8 @@ def test_joke_translation_review_requires_natural_complete_punchline():
     assert not processor.joke_translation_passes(source, generated, accepted)
     accepted["punchline_preserved"] = True
     generated["body"] = "Miért mondott fel a programozó? Mert nem kapott tömböket."
-    assert not processor.joke_translation_passes(source, generated, accepted)
+    assert processor.joke_translation_passes(source, generated, accepted)
+    assert len(generated["body"].splitlines()) == 3
 
 
 def test_joke_prompt_requests_humor_adaptation_and_non_repeating_teaser():
@@ -608,7 +609,7 @@ def test_joke_translation_validation_does_not_depend_on_a_second_ai_verdict():
     generated = {
         "title": "A programozó felmond",
         "summary": "Egy rövid technikai szóvicc.",
-        "body": "Miért mondott fel a programozó?\\n\\nMert nem kapott tömböket.",
+        "body": "Miért mondott fel a programozó?\n\nMert nem kapott tömböket.",
     }
     assert processor.validate_joke_translation(source, generated)
     generated["body"] = "Miért mondott fel a programozó? Mert nem kapott tömböket."
