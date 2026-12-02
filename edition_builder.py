@@ -684,7 +684,7 @@ def add_agora_to_existing_edition(supabase, edition, edition_date):
 
 
 def add_research_to_existing_edition(supabase, edition):
-    """Backfill the sixth SYNAPSE paper into an existing draft, without touching published issues."""
+    """Keep an existing draft aligned with the three-paper Research Frontier limit."""
     if edition.get("status") != "draft":
         raise RuntimeError("Research Frontier csak draft kiadványhoz egészíthető ki.")
 
