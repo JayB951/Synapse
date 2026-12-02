@@ -121,6 +121,7 @@ UNSOLVED_EVIDENCE_PATTERNS = (
     r"\bopen problem in (?:mathematics|physics|science)\b",
     r"\bwhose (?:cause|origin) is unknown\b",
     r"\bthe question of .{3,100} remains open\b",
+    r"\bno (?:account|explanation|theory) has been confirmed\b",
 )
 
 
@@ -235,7 +236,7 @@ def save_record(supabase, record):
 
 def get_daily_unsolved_queries(scope_level=0):
     """Return a deterministic query set; higher scopes broaden discovery."""
-    queries = UNSOLVED_QUERY_SCOPES.get(scope_level, UNSOLVED_QUERIES) if scope_level else UNSOLVED_QUERIES
+    queries = get_daily_unsolved_queries() if scope_level == 0 else UNSOLVED_QUERY_SCOPES.get(scope_level, UNSOLVED_QUERIES)
     index = date.today().toordinal() % len(queries)
     return [
         queries[(index + offset) % len(queries)]
