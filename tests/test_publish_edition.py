@@ -8,11 +8,12 @@ import publish_edition
 
 
 class PublishEditionSafetyTests(unittest.TestCase):
-    def test_expected_edition_contains_sixteen_items(self):
-        self.assertEqual(publish_edition.EXPECTED_TOTAL, 16)
-        self.assertEqual(sum(publish_edition.EXPECTED_COUNTS.values()), 16)
+    def test_expected_edition_contains_seventeen_items(self):
+        self.assertEqual(publish_edition.EXPECTED_TOTAL, 17)
+        self.assertEqual(sum(publish_edition.EXPECTED_COUNTS.values()), 17)
         self.assertEqual(publish_edition.EXPECTED_COUNTS["research_frontier"], 5)
         self.assertEqual(publish_edition.EXPECTED_COUNTS["world_explorer"], 3)
+        self.assertEqual(publish_edition.EXPECTED_COUNTS["what_if"], 1)
         self.assertNotIn("agora", publish_edition.EXPECTED_COUNTS)
 
     def test_target_date_uses_budapest_timezone(self):
