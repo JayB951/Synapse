@@ -1,0 +1,302 @@
+"""Daily GBIF species and NASA confirmed-exoplanet features for World Explorer."""
+import json
+import logging
+import os
+from datetime import datetime
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+import requests
+from resilient_storage import create_resilient_client
+
+LOGGER = logging.getLogger("world-explorer-space")
+GBIF = "https://api.gbif.org/v1"
+NASA_TAP = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
+WIKI_API = "https://en.wikipedia.org/w/api.php"
+TIMEZONE = ZoneInfo("Europe/Budapest")
+HEADERS = {"User-Agent": "WORLD-SHARDS/1.0 (https://github.com/JayB951/Synapse; editorial science magazine)"}
+ALLOWED_LICENSES = ("CC0", "CC_BY_4_0", "CC_BY_3_0", "CC_BY_2_5", "CC_BY_2_0")
+
+
+def request_json(url, params=None, timeout=35):
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = requests.get(url, params=params, headers=HEADERS, timeout=timeout)
+            response.raise_for_status()
+            return response.json()
+        except (requests.RequestException, ValueError) as exc:
+            last_error = exc
+            if attempt == 2:
+                break
+    raise RuntimeError(f"API request failed: {url}: {last_error}")
+
+
+def get_supabase():
+    return create_resilient_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SECRET_KEY"))
+
+
+def existing_titles(client):
+    response = client.table("shard_content_items").select("title,metadata").eq(
+        "section_code", "world_explorer"
+    ).limit(2000).execute()
+    life, planets = set(), set()
+    for row in response.data or []:
+        metadata = row.get("metadata") or {}
+        title = (row.get("title") or "").casefold()
+        if metadata.get("world_explorer_type") == "life":
+            life.add(title)
+        elif metadata.get("world_explorer_type") == "exoplanet":
+            planets.add(title)
+    return life, planets
+
+
+def gbif_species_candidate(used_life):
+    data = request_json(f"{GBIF}/occurrence/search", {
+        "mediaType": "StillImage", "hasCoordinate": "true", "limit": 100, "offset": 0
+    })
+    candidates = {}
+    for occurrence in data.get("results", []):
+        key = occurrence.get("speciesKey") or occurrence.get("taxonKey")
+        scientific = occurrence.get("species") or occurrence.get("scientificName")
+        if not key or not scientific or scientific.casefold() in used_life:
+            continue
+        for media in occurrence.get("media") or []:
+            license_value = (media.get("license") or "").upper()
+            if not any(token in license_value for token in ALLOWED_LICENSES):
+                continue
+            image_url = media.get("identifier")
+            if not image_url or not image_url.startswith("https://"):
+                continue
+            candidates.setdefault(key, {
+                "taxon_key": key, "scientific_name": scientific,
+                "image_url": image_url, "media": media,
+                "occurrence_key": occurrence.get("key"),
+                "vernacular_name": occurrence.get("vernacularName"),
+            })
+        if len(candidates) >= 30:
+            break
+    if not candidates:
+        raise RuntimeError("GBIF nem adott licencelt, megjeleníthető fajfotót.")
+    ranked = sorted(candidates.values(), key=lambda item: (
+        bool(item.get("vernacular_name")), bool(item["media"].get("creator")),
+        bool(item["media"].get("title") or item["media"].get("description"))
+    ), reverse=True)
+    return ranked[datetime.now(TIMEZONE).date().toordinal() % min(12, len(ranked))]
+
+
+def gbif_species_details(candidate):
+    key = candidate["taxon_key"]
+    taxon = request_json(f"{GBIF}/species/{key}")
+    vernaculars = request_json(f"{GBIF}/species/{key}/vernacularNames")
+    descriptions = request_json(f"{GBIF}/species/{key}/descriptions")
+    common = next((entry.get("vernacularName") for entry in vernaculars
+                   if (entry.get("language") or "").lower() in ("eng", "en")),
+                  candidate.get("vernacular_name") or "")
+    description_text = [entry.get("description", "") for entry in descriptions
+                        if entry.get("description")][:4]
+    wiki_title = common or taxon.get("canonicalName") or candidate["scientific_name"]
+    wiki = {}
+    try:
+        wiki = request_json("https://en.wikipedia.org/api/rest_v1/page/summary/" +
+                            quote(wiki_title.replace(" ", "_")))
+    except Exception as exc:
+        LOGGER.info("Optional Wikipedia species context unavailable: %s", exc)
+    return {
+        "taxon": taxon, "common_name": common, "descriptions": description_text,
+        "wikipedia_extract": wiki.get("extract", ""),
+    }
+
+
+def nasa_planet_candidate(used_planets):
+    query = (
+        "select top 400 pl_name,hostname,discoverymethod,disc_year,pl_rade,"
+        "pl_bmasse,pl_orbper,pl_eqt,pl_insol,pl_orbsmax,pl_orbeccen,"
+        "st_teff,st_lum,sy_dist from pscomppars "
+        "where pl_name is not null and pl_rade is not null and pl_orbper is not null"
+    )
+    rows = request_json(NASA_TAP, {"query": query, "format": "json"}, timeout=60)
+    if not isinstance(rows, list) or not rows:
+        raise RuntimeError("NASA Exoplanet Archive nem adott megerősített bolygókat.")
+    candidates = [row for row in rows if (row.get("pl_name") or "").casefold() not in used_planets]
+    if not candidates:
+        raise RuntimeError("Nincs még nem használt exobolygó a NASA-adatok között.")
+
+    def interest(row):
+        score = 0
+        radius, mass = row.get("pl_rade"), row.get("pl_bmasse")
+        temp, eccentricity = row.get("pl_eqt"), row.get("pl_orbeccen")
+        if radius and (radius < 1.8 or radius > 8): score += 3
+        if mass and mass > 100: score += 2
+        if temp and (temp < 250 or temp > 1000): score += 3
+        if eccentricity and eccentricity > 0.3: score += 4
+        if row.get("pl_insol") is not None: score += 1
+        if row.get("discoverymethod"): score += 1
+        return score
+
+    candidates.sort(key=interest, reverse=True)
+    return candidates[datetime.now(TIMEZONE).date().toordinal() % min(20, len(candidates))]
+
+
+def planet_image(name):
+    try:
+        data = request_json(WIKI_API, {
+            "action": "query", "format": "json", "prop": "pageimages",
+            "piprop": "thumbnail", "pithumbsize": 1400, "redirects": 1, "titles": name,
+        })
+        pages = data.get("query", {}).get("pages", [])
+        if isinstance(pages, dict): pages = list(pages.values())
+        for page in pages:
+            image = (page.get("thumbnail") or {}).get("source")
+            if image and image.startswith("https://"): return image
+    except Exception as exc:
+        LOGGER.info("Optional exoplanet illustration unavailable: %s", exc)
+    return None
+
+
+def generate_editorial(kind, facts):
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("A GBIF/NASA rovat szövegírásához hiányzik a GEMINI_API_KEY.")
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    if kind == "life":
+        instructions = (
+            "Írj magyar, magazinszínvonalú fajbemutatót, ne találj ki biológiai tényt. "
+            "A GBIF/Wikipedia forrásanyagból dolgozz. A különlegesség legyen konkrét. "
+            "JSON mezők: intro (2-3 mondat), special (2-4 mondat), known (1-2 mondat), "
+            "uncertainty (1 mondat). Ha valami nem ismert, jelezd."
+        )
+    else:
+        instructions = (
+            "Írj magyar, izgalmas, tudományosan fegyelmezett exobolygó-bemutatót. "
+            "A NASA-paramétereket pontosan kezeld, hiányzó adatot ne találj ki. "
+            "Különítsd el a mért tényeket, fizikai következtetéseket és spekulációt. "
+            "Az idegen élőlényekről szóló rész feltételes, kreatív, de a környezethez kötött legyen; "
+            "ne állítsd, hogy életet találtunk. JSON mezők: intro (2-3 mondat), facts (3-4), "
+            "environment (2-3), inference (2), alien (3-4), uncertainty (1-2 mondat)."
+        )
+    response = requests.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        params={"key": api_key},
+        json={
+            "contents": [{"parts": [{"text": instructions + "\nForrásadatok: " +
+                                      json.dumps(facts, ensure_ascii=False)}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.5},
+        }, headers=HEADERS, timeout=90,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    raw = "".join(part.get("text", "") for part in payload["candidates"][0]["content"]["parts"]
+                  if part.get("text"))
+    result = json.loads(raw)
+    if not isinstance(result, dict):
+        raise RuntimeError("A Gemini szerkesztői válasza nem JSON objektum.")
+    return result
+
+
+def make_life_record(edition_date, used_life):
+    candidate = gbif_species_candidate(used_life)
+    details = gbif_species_details(candidate)
+    facts = {
+        "scientific_name": candidate["scientific_name"],
+        "common_name": details["common_name"],
+        "rank": details["taxon"].get("rank"),
+        "kingdom": details["taxon"].get("kingdom"),
+        "phylum": details["taxon"].get("phylum"),
+        "family": details["taxon"].get("family"),
+        "gbif_descriptions": details["descriptions"],
+        "wikipedia_context": details["wikipedia_extract"],
+    }
+    editorial = generate_editorial("life", facts)
+    title = details["common_name"] or candidate["scientific_name"]
+    body = (
+        f"{editorial.get('intro', '')}\n\n"
+        f"MI TESZI KÜLÖNLEGESSÉ?\n{editorial.get('special', '')}\n\n"
+        f"MIT TUDUNK BIZTOSAN?\n{editorial.get('known', '')}\n\n"
+        f"AMIT MÉG NEM TUDUNK\n{editorial.get('uncertainty', '')}"
+    )
+    media = candidate["media"]
+    metadata = {
+        "world_explorer_type": "life", "edition_date": edition_date,
+        "scientific_name": candidate["scientific_name"], "taxon_key": candidate["taxon_key"],
+        "gbif_occurrence_key": candidate["occurrence_key"],
+        "image_creator": media.get("creator"), "image_license": media.get("license"),
+        "image_publisher": media.get("publisher"),
+        "image_attribution": media.get("creator") or media.get("publisher") or "GBIF-adatközlő",
+        "editorial": editorial,
+    }
+    return {
+        "section_code": "world_explorer", "title": title,
+        "summary": editorial.get("intro", "")[:450], "body": body,
+        "source_name": "GBIF", "source_url": f"https://www.gbif.org/species/{candidate['taxon_key']}",
+        "source_language": "en", "image_url": candidate["image_url"],
+        "status": "candidate", "relevance_score": 100, "metadata": metadata,
+    }
+
+
+def make_planet_record(edition_date, used_planets):
+    planet = nasa_planet_candidate(used_planets)
+    name = planet["pl_name"]
+    facts = {
+        "planet": name, "host_star": planet.get("hostname"),
+        "discovery_method": planet.get("discoverymethod"), "discovery_year": planet.get("disc_year"),
+        "radius_earth_radii": planet.get("pl_rade"), "mass_earth_masses": planet.get("pl_bmasse"),
+        "orbital_period_days": planet.get("pl_orbper"),
+        "equilibrium_temperature_kelvin": planet.get("pl_eqt"),
+        "stellar_insolation_earth_flux": planet.get("pl_insol"),
+        "orbital_distance_au": planet.get("pl_orbsmax"),
+        "orbital_eccentricity": planet.get("pl_orbeccen"),
+        "host_star_temperature_kelvin": planet.get("st_teff"),
+        "distance_parsecs": planet.get("sy_dist"),
+    }
+    editorial = generate_editorial("exoplanet", facts)
+    body = (
+        f"{editorial.get('intro', '')}\n\n"
+        f"AMIT A NASA ADATAIBÓL TUDUNK\n{editorial.get('facts', '')}\n\n"
+        f"MILYEN KÖRNYEZET LEHET OTT?\n{editorial.get('environment', '')}\n\n"
+        f"TUDOMÁNYOS KÖVETKEZTETÉS\n{editorial.get('inference', '')}\n\n"
+        f"HA ONNAN ÉRKEZNÉNEK IDEGENEK…\n{editorial.get('alien', '')}\n\n"
+        f"MI BIZONYTALAN MÉG?\n{editorial.get('uncertainty', '')}"
+    )
+    return {
+        "section_code": "world_explorer", "title": name,
+        "summary": editorial.get("intro", "")[:450], "body": body,
+        "source_name": "NASA Exoplanet Archive",
+        "source_url": f"https://exoplanetarchive.ipac.caltech.edu/overview/{quote(name, safe='')}",
+        "source_language": "en", "image_url": planet_image(name),
+        "status": "candidate", "relevance_score": 100,
+        "metadata": {
+            "world_explorer_type": "exoplanet", "edition_date": edition_date,
+            "nasa_parameters": facts, "editorial": editorial,
+            "image_source": "Wikipedia page image; artist concept where available",
+        },
+    }
+
+
+def save_daily_feature(client, record):
+    kind = record["metadata"]["world_explorer_type"]
+    date = record["metadata"]["edition_date"]
+    existing = client.table("shard_content_items").select("id").eq(
+        "section_code", "world_explorer"
+    ).contains("metadata", {"world_explorer_type": kind, "edition_date": date}).limit(1).execute()
+    if existing.data:
+        LOGGER.info("Today's %s feature already exists.", kind)
+        return
+    client.table("shard_content_items").insert(record).execute()
+    LOGGER.info("Saved World Explorer %s: %s", kind, record["title"])
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    edition_date = os.getenv("EDITION_DATE") or datetime.now(TIMEZONE).date().isoformat()
+    client = get_supabase()
+    used_life, used_planets = existing_titles(client)
+    life = make_life_record(edition_date, used_life)
+    planet = make_planet_record(edition_date, used_planets)
+    save_daily_feature(client, life)
+    save_daily_feature(client, planet)
+    LOGGER.info("World Explorer daily extension complete for %s.", edition_date)
+
+
+if __name__ == "__main__":
+    main()
