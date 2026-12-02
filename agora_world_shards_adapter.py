@@ -71,6 +71,14 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
                 "url": url,
                 "published_at": article.get("published_at"),
             })
+        unique_sources = []
+        seen_publishers = set()
+        for source in sources:
+            publisher_key = source.get("source_code") or source.get("publisher") or source.get("url")
+            if publisher_key not in seen_publishers:
+                seen_publishers.add(publisher_key)
+                unique_sources.append(source)
+        sources = unique_sources
         if not sources:
             raise ValueError(f"{label}: no verified news source URL.")
         title = ((translation or {}).get("event_title") or event.get("representative_title")
