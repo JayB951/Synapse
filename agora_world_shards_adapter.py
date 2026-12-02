@@ -94,7 +94,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             historical_figures.append({
                 "scope": scope, "figure_id": brief.get("figure_id"),
                 "name": name, "role": role, "nationality": brief.get("figure_nationality"),
-                "image_url": _portrait,
+                "image_url": _portrait, "position": position, "provocative_question": question,
             })
             body.extend([
                 f"### {name}",
@@ -132,7 +132,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             "metadata": {
                 "adapter": ADAPTER_VERSION, "edition_date": edition_date,
                 "content_type": section_code, "news_items": [event_record],
-                "historical_figures": historical_figures, "source_references": sources,
+                "historical_figures": historical_figures, "source_references": sources, "agora_verdict": verdict,
                 "qa_status": "approved", "qa_engine": qa_report.get("qa_engine"),
                 "publishing_performed": False,
             },
