@@ -501,6 +501,18 @@ function openArticle(item, sectionName) {
         const metadata = source.metadata && typeof source.metadata === "object" ? source.metadata : {};
         const credit = [metadata.image_attribution, metadata.image_license].filter(Boolean).join(" · ");
         if (credit) readerSource.append(makeElement("span", "source-citation", "Kép: " + credit));
+        if (metadata.image_license) {
+          try {
+            const licenseUrl = new URL(metadata.image_license);
+            if (licenseUrl.protocol === "https:" || licenseUrl.protocol === "http:") {
+              const licenseLink = makeElement("a", "source-link", "A kép felhasználási licence ↗");
+              licenseLink.href = licenseUrl.href;
+              licenseLink.target = "_blank";
+              licenseLink.rel = "noopener noreferrer";
+              readerSource.append(licenseLink);
+            }
+          } catch (_) {}
+        }
       }
       if (source.source_name === "xkcd") {
         const metadata = source.metadata && typeof source.metadata === "object" ? source.metadata : {};
