@@ -1,0 +1,192 @@
+"""Daily WHAT IF alternate-film-history feature for WORLD SHARDS."""
+import json
+import logging
+import os
+import re
+import time
+from datetime import datetime
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+import requests
+from resilient_storage import create_resilient_client
+
+LOGGER = logging.getLogger("world-shards-what-if")
+TIMEZONE = ZoneInfo("Europe/Budapest")
+HEADERS = {"User-Agent": "WORLD-SHARDS/1.0 (https://github.com/JayB951/Synapse; editorial film feature)"}
+WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
+
+# Popular, widely recognizable films released from 1990 through 2026.
+# The list is deliberately broad; one unused title is selected for each edition.
+FILMS = [
+    ("The Matrix", 1999), ("Jurassic Park", 1993), ("Terminator 2: Judgment Day", 1991),
+    ("Titanic", 1997), ("The Lord of the Rings: The Fellowship of the Ring", 2001),
+    ("The Dark Knight", 2008), ("Inception", 2010), ("Avatar", 2009),
+    ("Back to the Future Part II", 1989), ("The Avengers", 2012),
+    ("Star Wars: Episode I – The Phantom Menace", 1999), ("Star Wars: Episode III – Revenge of the Sith", 2005),
+    ("Interstellar", 2014), ("The Truman Show", 1998), ("Groundhog Day", 1993),
+    ("Pulp Fiction", 1994), ("Forrest Gump", 1994), ("The Sixth Sense", 1999),
+    ("Gladiator", 2000), ("Harry Potter and the Philosopher's Stone", 2001),
+    ("Spider-Man 2", 2004), ("Iron Man", 2008), ("The Hunger Games", 2012),
+    ("Mad Max: Fury Road", 2015), ("Get Out", 2017), ("Parasite", 2019),
+    ("Dune", 2021), ("Everything Everywhere All at Once", 2022),
+    ("Oppenheimer", 2023), ("Barbie", 2023), ("Dune: Part Two", 2024),
+    ("Spider-Man: No Way Home", 2021), ("Avengers: Endgame", 2019),
+    ("The Lion King", 1994), ("Toy Story", 1995), ("The Mummy", 1999),
+    ("Pirates of the Caribbean: The Curse of the Black Pearl", 2003),
+    ("The Social Network", 2010), ("Edge of Tomorrow", 2014),
+    ("Everything Everywhere All at Once", 2022), ("Top Gun: Maverick", 2022),
+    ("Poor Things", 2023), ("The Substance", 2024), ("Superman", 2025),
+]
+FILMS = [(title, year) for title, year in FILMS if 1990 <= year <= 2026]
+
+
+def request_json(url, params, timeout=30):
+    error = None
+    for attempt in range(3):
+        try:
+            response = requests.get(url, params=params, headers=HEADERS, timeout=timeout)
+            response.raise_for_status()
+            return response.json()
+        except (requests.RequestException, ValueError) as exc:
+            error = exc
+            if attempt < 2:
+                time.sleep(2 ** attempt)
+    raise RuntimeError(f"Wikipedia API request failed: {error}")
+
+
+def get_image(title):
+    data = request_json(WIKIPEDIA_API, {
+        "action": "query", "format": "json", "prop": "pageimages",
+        "piprop": "thumbnail", "pithumbsize": 1400, "redirects": 1, "titles": title,
+    })
+    pages = data.get("query", {}).get("pages", {})
+    if isinstance(pages, list):
+        iterable = pages
+    else:
+        iterable = pages.values()
+    for page in iterable:
+        image = (page.get("thumbnail") or {}).get("source")
+        if image and image.startswith("https://"):
+            return image
+    return None
+
+
+def generate_story(title, year, turning_point):
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("WHAT IF rovat: hiányzik a GEMINI_API_KEY.")
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    prompt = f"""
+Te vagy a WORLD SHARDS WHAT IF rovatának vakmerő, szellemes alternatívtörténet-írója.
+Film: {title} ({year}).
+A film egyetlen apró, de sorsfordító eseménye változik meg: {turning_point}
+
+Írj magyarul egy eredeti, filmszerű alternatív történetet, amely legfeljebb 200 SZÓ
+(200 szó abszolút felső határ). A változásból logikusan, de bátran vezesd le a
+következményeket: boruljon fel a szereplők sorsa, a világ rendje, akár a műfaj
+vagy a teljes univerzum is. Legyen meghökkentő, szórakoztató, ütős, kreatív,
+helyenként abszurd, de a film világához és szereplőihez felismerhetően hű.
+Ne a film cselekményét foglald össze, hanem az alternatív következményeket meséld el.
+Ne legyen óvatos, általános vagy didaktikus lezárás. Ne idézz a filmből, ne másolj
+forgatókönyvet vagy párbeszédet; minden mondat legyen új, saját szöveg.
+A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid, ütős megnevezése","story":"az alternatív történet legfeljebb 200 szóban"}}.
+"""
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.95},
+    }
+    error = None
+    for attempt in range(3):
+        try:
+            response = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                params={"key": api_key}, json=payload, headers=HEADERS, timeout=90,
+            )
+            if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+                time.sleep(2 ** attempt)
+                continue
+            response.raise_for_status()
+            data = response.json()
+            raw = "".join(part.get("text", "") for part in data["candidates"][0]["content"]["parts"] if part.get("text"))
+            result = json.loads(raw)
+            if not isinstance(result, dict):
+                raise RuntimeError("A Gemini válasza nem JSON objektum.")
+            point = str(result.get("turning_point") or "").strip()
+            story = str(result.get("story") or "").strip()
+            words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
+            if not point or len(words) < 35 or len(words) > 200:
+                raise RuntimeError(f"WHAT IF szöveg érvénytelen: fordulat={bool(point)}, szószám={len(words)}.")
+            return point, story
+        except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
+            error = exc
+            if attempt < 2:
+                time.sleep(2 ** attempt)
+    raise RuntimeError(f"Gemini nem készített megfelelő WHAT IF történetet: {error}")
+
+
+def get_used_films(client):
+    response = client.table("shard_content_items").select("metadata").eq(
+        "section_code", "what_if"
+    ).limit(2000).execute()
+    used = set()
+    for row in response.data or []:
+        metadata = row.get("metadata") or {}
+        title = metadata.get("what_if_film_title")
+        if title:
+            used.add(str(title).casefold())
+    return used
+
+
+def build_record(edition_date, film, image_url):
+    title, year = film
+    turning_point, story = generate_story(title, year, "A film egyik kulcsjelenetében a főszereplő másként dönt.")
+    body = f"MI VÁLTOZIK MEG?\n{turning_point}\n\nMI LETT VOLNA, HA…?\n{story}"
+    return {
+        "section_code": "what_if",
+        "title": f"{title} ({year}) – Mi lett volna, ha?",
+        "summary": turning_point,
+        "body": body,
+        "source_name": "WORLD SHARDS WHAT IF",
+        "source_url": f"https://en.wikipedia.org/wiki/{quote(title.replace(' ', '_'))}",
+        "source_language": "hu",
+        "image_url": image_url,
+        "status": "candidate",
+        "relevance_score": 100,
+        "metadata": {
+            "what_if_film_title": title,
+            "what_if_film_year": year,
+            "what_if_turning_point": turning_point,
+            "edition_date": edition_date,
+            "image_source": "Wikipedia page thumbnail",
+            "word_limit": 200,
+        },
+    }
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    edition_date = os.getenv("EDITION_DATE") or datetime.now(TIMEZONE).date().isoformat()
+    client = create_resilient_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SECRET_KEY"))
+    existing_today = client.table("shard_content_items").select("id").eq(
+        "section_code", "what_if"
+    ).contains("metadata", {"edition_date": edition_date}).limit(1).execute()
+    if existing_today.data:
+        LOGGER.info("Today's WHAT IF feature already exists.")
+        return
+    used = get_used_films(client)
+    candidates = [film for film in FILMS if film[0].casefold() not in used]
+    if not candidates:
+        raise RuntimeError("A WHAT IF film pool elfogyott; új filmeket kell hozzáadni.")
+    # Daily rotation, deterministic across retries, never repeat a previously published film.
+    film = candidates[datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % len(candidates)]
+    image_url = get_image(film[0])
+    if not image_url:
+        raise RuntimeError(f"Nincs megjeleníthető Wikipedia-kép a kiválasztott filmhez: {film[0]}.")
+    record = build_record(edition_date, film, image_url)
+    client.table("shard_content_items").insert(record).execute()
+    LOGGER.info("WHAT IF feature saved: %s (%s).", film[0], film[1])
+
+
+if __name__ == "__main__":
+    main()
