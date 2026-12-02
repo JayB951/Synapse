@@ -119,7 +119,9 @@ jobs:
         run: python shards_collector_m13.py
 
       - name: M1.4 Unsolved es Closing gyujtes
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        # Even a controlled edition regeneration needs fresh Unsolved/Joke candidates;
+        # the other collectors remain skipped to preserve the verified source set.
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
