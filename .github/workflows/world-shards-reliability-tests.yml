@@ -14,9 +14,13 @@ on:
       - "shards_collector_m13.py"
       - "shards_collector_m14.py"
       - "world_explorer_space_collector.py"
+      - "monster_hunt_collector.py"
+      - "test_monster_hunt.py"
       - "what_if_collector.py"
       - "tests/test_what_if_collector.py"
       - "tests/test_world_explorer_space_collector.py"
+      - "monster_hunt_collector.py"
+      - "test_monster_hunt.py"
       - "music_collector.py"
       - "content_deduplication.py"
       - "test_content_deduplication.py"
@@ -103,6 +107,9 @@ jobs:
 
       - name: Compile Python sources
         run: python -m compileall -q .
+
+      - name: Offline monster hunt game-data tests
+        run: python -m unittest test_monster_hunt.py -v
 
       - name: Publication safety tests
         run: python -m unittest discover -s tests -p "test_publish_edition.py" -v
