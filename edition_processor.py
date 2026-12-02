@@ -6,6 +6,7 @@ import time
 import html
 import logging
 import requests
+import shards_collector_m14
 
 from datetime import datetime, timezone
 from resilient_storage import create_resilient_client
@@ -27,6 +28,7 @@ REQUEST_TIMEOUT = 60
 
 MAX_PROCESSING_MINUTES = 60
 ROUND_WAIT_SECONDS = 60
+MAX_UNSOLVED_DISCOVERY_ROUNDS = 3
 
 JSON_RETRY_LIMIT = 2
 
@@ -2262,12 +2264,12 @@ A cikk 5–7 tartalmas magyar bekezdés legyen, egyetlen központi megoldatlan k
 
 def is_usable_unsolved_candidate(candidate):
     """Reject broad topics, lists and media categories before spending an AI generation."""
-    title = re.sub(r"\\s+", " ", str(candidate.get("title") or "").casefold()).strip()
+    title = re.sub(r"\s+", " ", str(candidate.get("title") or "").casefold()).strip()
     body = str(candidate.get("body") or "")
     if len(body.strip()) < 250:
         return False
     rejected_title_patterns = (
-        r"^list of\\b",
+        r"^list of\b",
         r"^unexplained phenomena$",
         r"^unidentified flying object$",
         r"^the unexplained files$",
@@ -2308,6 +2310,16 @@ def select_next_unsolved_candidate(supabase, edition_id, edition_item_id, reject
         .limit(100)
         .execute()
     )
+    # Reject the failed source immediately, even when this discovery pass
+    # produces no replacement. It must not be selected again in a later round.
+    if rejected_content_id:
+        (
+            supabase.table("shard_content_items")
+            .update({"status": "rejected"})
+            .eq("id", rejected_content_id)
+            .execute()
+        )
+
     candidates = [
         row for row in (response.data or [])
         if str(row.get("id")) not in used_ids
@@ -2318,14 +2330,6 @@ def select_next_unsolved_candidate(supabase, edition_id, edition_item_id, reject
         return None
 
     replacement = candidates[0]
-    # Mark the rejected source so future builds do not select it again.
-    if rejected_content_id:
-        (
-            supabase.table("shard_content_items")
-            .update({"status": "rejected"})
-            .eq("id", rejected_content_id)
-            .execute()
-        )
     (
         supabase.table("shard_content_items")
         .update({"status": "selected"})
@@ -2366,6 +2370,7 @@ def process_edition(
     )
 
     round_number = 0
+    unsolved_discovery_round = 0
 
     logger.info(
         f"Feldolgozási időkeret: {MAX_PROCESSING_MINUTES} perc."
@@ -2498,9 +2503,57 @@ def process_edition(
                             replacement.get("title"),
                         )
                         continue
+
+                    # No queued candidate remains. Broaden the search and run
+                    # the same collect -> filter -> select -> write -> review
+                    # cycle again, without touching the other 16 edition items.
+                    while (
+                        unsolved_discovery_round < MAX_UNSOLVED_DISCOVERY_ROUNDS
+                        and remaining_time(deadline) > 0
+                    ):
+                        unsolved_discovery_round += 1
+                        logger.warning(
+                            "Unsolved: nincs megfelelő jelölt. Új keresési/feldolgozási kör "
+                            "%s/%s, tágabb keresési scope-pal.",
+                            unsolved_discovery_round,
+                            MAX_UNSOLVED_DISCOVERY_ROUNDS,
+                        )
+                        try:
+                            discovery_result = shards_collector_m14.collect_unsolved(
+                                supabase,
+                                scope_level=unsolved_discovery_round,
+                            )
+                            logger.info(
+                                "Unsolved új keresési kör eredménye: %s",
+                                discovery_result,
+                            )
+                        except Exception as discovery_error:
+                            logger.exception(
+                                "Unsolved tágított keresése hibázott a(z) %s. körben: %s",
+                                unsolved_discovery_round,
+                                discovery_error,
+                            )
+
+                        replacement = select_next_unsolved_candidate(
+                            supabase,
+                            edition_id,
+                            item_id,
+                            None,
+                        )
+                        if replacement:
+                            logger.warning(
+                                "Unsolved: új jelölt feldolgozása indul: %s",
+                                replacement.get("title"),
+                            )
+                            break
+
+                    if replacement:
+                        continue
+
                     logger.error(
-                        "Az Unsolved jelöltek elfogytak. A rovat kötelező, ezért a kiadás "
-                        "nem publikálható; a következő futás új jelölteket gyűjthet."
+                        "Az Unsolved jelöltek és a %s tágított keresési kör is elfogyott. "
+                        "A kötelező rovat nem hagyható ki; a kiadás nem publikálható.",
+                        MAX_UNSOLVED_DISCOVERY_ROUNDS,
                     )
                     return False
 
