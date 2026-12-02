@@ -153,6 +153,16 @@ jobs:
           GEMINI_MODEL: gemini-3.5-flash-lite
         run: python world_explorer_space_collector.py
 
+      - name: WHAT IF – alternatív filmtörténet előállítása
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        timeout-minutes: 8
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+        run: python what_if_collector.py
+
       - name: Napi kiadas osszeallitasa
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
         id: edition_builder
