@@ -40,7 +40,7 @@ def _has_source_url(event):
     return len(publishers) >= 1 and len(urls) >= 1
 
 
-def build_editorial_output(pipeline, catalog, figure_limit=3, gemini_client=None,
+def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None,
                            recent_events=None, recent_figure_ids=None):
     validate_catalog(catalog)
     groups = {item.get("event_id"): item for item in pipeline.get("groups", [])}
@@ -134,11 +134,11 @@ def build_editorial_output(pipeline, catalog, figure_limit=3, gemini_client=None
         "quality_gates": {
             "international_newsworthiness_review_required": True,
             "international_edition_may_have_no_story": True,
-            "three_figures_per_item_target": 3,
+            "two_distinct_figures_per_item_required": 2,
             "no_forced_historical_matches": True,
-            "three_commentary_dimensions_per_figure": 3,
+            "one_event_specific_position_per_figure": 1,
             "concise_commentary_required": True,
-            "inter_persona_debate_required": True,
+            "two_persona_verdict_required": True,
             "recent_figure_rotation_enabled": True,
             "hypothetical_reconstruction_disclosure_required": True,
             "direct_quotes_must_be_verified": True,
