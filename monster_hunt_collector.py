@@ -237,7 +237,7 @@ def main():
         "source_url": image_url,
         "image_url": image_url,
         "status": "candidate",
-        "relevance_score": 1000,
+        "relevance_score": 100,
         "metadata": metadata,
     }
     saved = client.table("shard_content_items").insert(record).execute()
