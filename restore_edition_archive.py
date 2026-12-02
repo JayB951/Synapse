@@ -73,6 +73,19 @@ def restore_today_archive():
             else force_marker.is_file()
         )
     )
+    if force_regenerate:
+        LOGGER.warning(
+            "Kényszerített 2026-12-02 újragenerálás aktív: a korábbi napi archívumot "
+            "és SQLite-tartalékot nem állítom vissza, hogy ne éledjen fel a hibás draft."
+        )
+        write_outputs(
+            archive_found=False,
+            delivery_sent=False,
+            sqlite_found=False,
+            force_regenerate=True,
+        )
+        return False
+
     token = os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
     repository = os.getenv("GITHUB_REPOSITORY")
     branch = os.getenv("GITHUB_REF_NAME")

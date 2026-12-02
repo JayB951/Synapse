@@ -911,6 +911,42 @@ def add_research_to_existing_edition(supabase, edition):
     logger.info("A Research Frontier draft kiegészült %s publikációval.", len(chosen))
 
 
+def discard_empty_draft(supabase, edition):
+    """Remove an orphan draft only when the remote edition has no linked items."""
+    if not edition or edition.get("status") != "draft":
+        return edition
+    remote = getattr(supabase, "remote", None)
+    if remote is None:
+        raise RuntimeError(
+            "A draft üressége távoli adatbázis nélkül nem igazolható; törlés leállítva."
+        )
+    items = (
+        remote.table("shard_edition_items")
+        .select("id")
+        .eq("edition_id", edition["id"])
+        .limit(1)
+        .execute()
+    )
+    if items.data:
+        return edition
+
+    remote.table("shard_editions").delete().eq("id", edition["id"]).execute()
+    verify = (
+        remote.table("shard_editions")
+        .select("id")
+        .eq("id", edition["id"])
+        .limit(1)
+        .execute()
+    )
+    if verify.data:
+        raise RuntimeError("Az üres draft eltávolítása nem igazolható.")
+    logger.warning(
+        "Üres, árva draft eltávolítva; a napi kiadás tiszta állapotból épül újra: %s",
+        edition["id"],
+    )
+    return None
+
+
 def create_edition(supabase, edition_date, planned_item_count=EXPECTED_ITEMS):
     date_object = datetime.strptime(edition_date, "%Y-%m-%d").date()
     formatted_date = date_object.strftime("%Y. %m. %d.")
@@ -1006,6 +1042,8 @@ def main():
             output.write("already_published=false\n")
 
     existing = get_existing_edition(supabase, edition_date)
+    if existing and existing.get("status") == "draft":
+        existing = discard_empty_draft(supabase, existing)
 
     if existing:
         status = existing.get("status")

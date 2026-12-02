@@ -198,9 +198,14 @@ def build_daily_game(edition_date):
 
 
 def existing_daily_item(client, edition_date):
+    # During a forced rebuild, never treat a stale SQLite-only record as an
+    # already-published remote item. The section-code schema is now repaired,
+    # so a missing remote record must be regenerated and persisted to Supabase.
+    remote = getattr(client, "remote", None)
+    source = remote if remote is not None else client
     response = (
-        client.table("shard_content_items")
-        .select("id,title,image_url,metadata")
+        source.table("shard_content_items")
+        .select("*")
         .eq("section_code", "monster_hunt")
         .contains("metadata", {"edition_date": edition_date, "content_type": "monster_hunt"})
         .limit(1)

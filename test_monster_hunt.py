@@ -4,6 +4,51 @@ from monster_hunt_collector import CLASSES, build_daily_game
 
 
 class MonsterHuntTests(unittest.TestCase):
+
+    def test_existing_daily_item_checks_remote_supabase_not_local_cache(self):
+        class Query:
+            def __init__(self):
+                self.calls = []
+
+            def select(self, fields):
+                self.calls.append(("select", fields))
+                return self
+
+            def eq(self, field, value):
+                self.calls.append(("eq", field, value))
+                return self
+
+            def contains(self, field, value):
+                self.calls.append(("contains", field, value))
+                return self
+
+            def limit(self, value):
+                self.calls.append(("limit", value))
+                return self
+
+            def execute(self):
+                return type("Response", (), {"data": []})()
+
+        class Remote:
+            def __init__(self):
+                self.query = Query()
+
+            def table(self, name):
+                self.table_name = name
+                return self.query
+
+        class Client:
+            def __init__(self):
+                self.remote = Remote()
+
+            def table(self, name):
+                raise AssertionError("A local SQLite cache must not suppress a missing remote monster.")
+
+        client = Client()
+        result = existing_daily_item(client, "2026-12-02")
+        self.assertIsNone(result)
+        self.assertEqual(client.remote.table_name, "shard_content_items")
+
     def test_three_distinct_daily_winning_rolls(self):
         game = build_daily_game("2026-12-02")["monster_hunt"]
         rolls = [game["winners"][key]["roll"] for key in ("warrior", "mage", "thief")]
