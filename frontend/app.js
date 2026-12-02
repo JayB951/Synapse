@@ -858,7 +858,8 @@ async function loadAgoraVoteState(item, metadata, figures, widget) {
 function formatAgoraNewsDate(value) {
   if (!value) return "";
   const raw = String(value).trim();
-  const date = new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw) ? raw + "T12:00:00" : raw);
+  const isDateOnly = raw.length === 10 && raw[4] === "-" && raw[7] === "-";
+  const date = new Date(isDateOnly ? raw + "T12:00:00" : raw);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat("hu-HU", {
     year: "numeric", month: "long", day: "numeric",
