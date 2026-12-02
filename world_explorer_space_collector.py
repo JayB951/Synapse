@@ -120,7 +120,7 @@ def nasa_planet_candidate(used_planets):
     query = (
         "select top 400 pl_name,hostname,discoverymethod,disc_year,pl_rade,"
         "pl_bmasse,pl_orbper,pl_eqt,pl_insol,pl_orbsmax,pl_orbeccen,"
-        "st_teff,st_lum,sy_dist from pscomppars "
+        "st_teff,sy_dist from pscomppars "
         "where pl_name is not null and pl_rade is not null and pl_orbper is not null"
     )
     rows = request_json(NASA_TAP, {"query": query, "format": "json"}, timeout=60)
