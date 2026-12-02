@@ -248,7 +248,7 @@ jobs:
           fi
 
       - name: Teljes napi kiadás e-mailben
-        if: success() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true') && steps.restore.outputs.delivery_sent != 'true'
+        if: success() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
