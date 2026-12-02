@@ -56,7 +56,7 @@ RESEARCH_FRONTIER_SCHEMA = {
     "propertyOrdering": ["title", "summary", "novelty", "challenge", "synthesis"],
 }
 
-EXPECTED_ITEMS = 14
+EXPECTED_ITEMS = 16
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
@@ -2415,7 +2415,7 @@ def process_edition(
         if completed == total:
 
             logger.info(
-                "Mind a 14 tartalom elkészült."
+                "Mind a 16 tartalom elkészült."
             )
 
             logger.info(
@@ -2590,7 +2590,7 @@ def process_edition(
         ):
 
             logger.info(
-                "Mind a 14 tartalom elkészült."
+                "Mind a 16 tartalom elkészült."
             )
 
             logger.info(
@@ -2699,7 +2699,7 @@ def main():
         )
 
         logger.info(
-            "Mind a 14 tartalom sikeresen feldolgozva."
+            "Mind a 16 tartalom sikeresen feldolgozva."
         )
 
         logger.info(
