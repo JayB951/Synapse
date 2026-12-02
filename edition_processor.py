@@ -64,6 +64,9 @@ SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
+# Per-section provider stage; each section gets a complete attempt per provider.
+ACTIVE_AI_PROVIDER = "gemini_primary"
+
 
 # ============================================================
 # LOGGING
@@ -188,29 +191,23 @@ def call_cloudflare_text_fallback(prompt):
 
 
 def call_gemini(prompt, response_schema=None):
+    """Call only the provider assigned to the current section-level attempt."""
+    if ACTIVE_AI_PROVIDER == "cloudflare":
+        return call_cloudflare_text_fallback(prompt)
 
     if not GEMINI_API_KEY:
-        if os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip():
-            logger.warning("Hiányzó Gemini API-kulcs; közvetlen Cloudflare Workers AI fallback indul.")
-            return call_cloudflare_text_fallback(prompt)
-        raise RuntimeError("Hiányzik a GEMINI_API_KEY és a Cloudflare Workers AI fallback hitelesítése.")
+        raise RuntimeError("Hiányzik a GEMINI_API_KEY; a Gemini-próbálkozás nem indítható.")
+
+    model_name = MODEL_NAME if ACTIVE_AI_PROVIDER == "gemini_primary" else FALLBACK_MODEL_NAME
+    if not model_name:
+        raise RuntimeError("A második Gemini-modell neve nincs beállítva.")
 
     headers = {
         "Content-Type": "application/json",
-        "x-goog-api-key": GEMINI_API_KEY
+        "x-goog-api-key": GEMINI_API_KEY,
     }
-
     payload = {
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {
-                        "text": prompt
-                    }
-                ]
-            }
-        ],
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
             "maxOutputTokens": MAX_OUTPUT_TOKENS,
             "responseMimeType": "application/json",
@@ -219,138 +216,58 @@ def call_gemini(prompt, response_schema=None):
                 "properties": {
                     "title": {"type": "STRING"},
                     "summary": {"type": "STRING"},
-                    "body": {"type": "STRING"}
+                    "body": {"type": "STRING"},
                 },
                 "required": ["title", "summary", "body"],
-                "propertyOrdering": ["title", "summary", "body"]
-            }
-        }
+                "propertyOrdering": ["title", "summary", "body"],
+            },
+        },
     }
-
-    response = None
-    models = [MODEL_NAME]
-    if FALLBACK_MODEL_NAME and FALLBACK_MODEL_NAME not in models:
-        models.append(FALLBACK_MODEL_NAME)
-
-    last_network_error = None
-    for model_index, model_name in enumerate(models):
-        model_url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model_name}:generateContent"
+    model_url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{model_name}:generateContent"
+    )
+    logger.info(
+        "AI-szolgáltató az aktuális rovat teljes próbálkozásához: %s (%s)",
+        ACTIVE_AI_PROVIDER,
+        model_name,
+    )
+    try:
+        response = requests.post(
+            model_url,
+            headers=headers,
+            json=payload,
+            timeout=REQUEST_TIMEOUT,
         )
-        try:
-            candidate_response = requests.post(
-                model_url,
-                headers=headers,
-                json=payload,
-                timeout=REQUEST_TIMEOUT
-            )
-        except requests.RequestException as error:
-            last_network_error = error
-            if model_index < len(models) - 1:
-                logger.warning(
-                    "Gemini primary model %s hálózati hibát adott; fallback modell: %s",
-                    model_name, models[model_index + 1]
-                )
-                continue
-            logger.warning(
-                "A Gemini modellek hálózati hibája után Cloudflare Workers AI fallback indul: %s",
-                error,
-            )
-            return call_cloudflare_text_fallback(prompt)
-
-        if candidate_response.status_code in RETRY_DELAYS and model_index < len(models) - 1:
-            logger.warning(
-                "Gemini primary model %s HTTP %s hibát adott; fallback modell: %s",
-                model_name, candidate_response.status_code, models[model_index + 1]
-            )
-            continue
-
-        response = candidate_response
-        break
-
-    if response is None:
-        raise RuntimeError(f"Gemini hálózati hiba: {last_network_error}")
-
-    if response.status_code == 404:
-
-        raise RuntimeError(
-            f"A Gemini modell nem található: {MODEL_NAME}. "
-            f"Válasz: {response.text[:1000]}"
-        )
-
-    if response.status_code in RETRY_DELAYS:
-        logger.warning(
-            "A Gemini modell-lánc HTTP %s hibával nem elérhető; "
-            "Cloudflare Workers AI harmadik szintű fallback indul.",
-            response.status_code,
-        )
-        return call_cloudflare_text_fallback(prompt)
-
-    if response.status_code in (401, 403):
-
-        raise RuntimeError(
-            "Gemini API hitelesítési hiba. "
-            "Ellenőrizd a GEMINI_API_KEY GitHub Secret értékét."
-        )
+    except requests.RequestException as error:
+        raise RuntimeError(f"Gemini hálózati hiba ({model_name}): {error}") from error
 
     if response.status_code >= 400:
-
         raise RuntimeError(
-            f"Gemini API hiba ({response.status_code}): "
+            f"Gemini API hiba ({response.status_code}, {model_name}): "
             f"{response.text[:1500]}"
         )
 
     try:
-
         result = response.json()
-
-        candidates = result.get(
-            "candidates",
-            []
-        )
-
+        candidates = result.get("candidates", [])
         if not candidates:
-
-            raise RuntimeError(
-                "A Gemini API nem adott vissza feldolgozható választ."
-            )
-
+            raise RuntimeError("A Gemini API nem adott vissza feldolgozható választ.")
         candidate = candidates[0]
-
         finish_reason = candidate.get("finishReason")
-
         if finish_reason == "MAX_TOKENS":
-
-            raise RuntimeError(
-                "A Gemini válasza elérte a kimeneti tokenkorlátot."
-            )
-
-        parts = (
-            candidate
-            .get("content", {})
-            .get("parts", [])
-        )
-
+            raise RuntimeError("A Gemini válasza elérte a kimeneti tokenkorlátot.")
+        parts = candidate.get("content", {}).get("parts", [])
         generated_text = "\n".join(
-            part.get("text", "")
-            for part in parts
-            if part.get("text")
+            part.get("text", "") for part in parts if part.get("text")
         ).strip()
-
         if not generated_text:
-
-            raise RuntimeError(
-                "A Gemini API üres választ adott."
-            )
-
+            raise RuntimeError("A Gemini API üres választ adott.")
         return generated_text
-
     except (ValueError, KeyError, TypeError) as error:
-
         raise RuntimeError(
-            f"A Gemini API válaszának feldolgozása sikertelen: {error}"
-        )
+            f"A Gemini API válaszának feldolgozása sikertelen ({model_name}): {error}"
+        ) from error
 
 
 # ============================================================
@@ -2148,7 +2065,7 @@ def verify_edition_completion(
 # ITEM PROCESSING
 # ============================================================
 
-def process_item(
+def _process_item_once(
     supabase,
     item
 ):
@@ -2375,6 +2292,57 @@ A cikk 5–7 tartalmas magyar bekezdés legyen, egyetlen központi megoldatlan k
         generated_content
     )
 
+
+
+def process_item(supabase, item):
+    """Run a complete section attempt with Gemini primary, Gemini secondary, then Cloudflare."""
+    global ACTIVE_AI_PROVIDER
+    providers = (
+        ("gemini_primary", MODEL_NAME),
+        ("gemini_secondary", FALLBACK_MODEL_NAME),
+        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", "@cf/zai-org/glm-4.7-flash").strip()),
+    )
+    last_error = None
+    try:
+        for provider, model in providers:
+            if provider == "gemini_secondary" and not model:
+                logger.warning("A második Gemini-modell nincs konfigurálva; ez a szint kimarad.")
+                continue
+            if provider == "cloudflare" and not (
+                os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+                and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+            ):
+                logger.warning("Cloudflare tartalék hitelesítése hiányzik; ez a szint kimarad.")
+                continue
+            ACTIVE_AI_PROVIDER = provider
+            logger.warning(
+                "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: %s | %s | %s",
+                item.get("section_code"),
+                provider,
+                model,
+            )
+            try:
+                _process_item_once(supabase, item)
+                logger.info(
+                    "A rovat sikeresen elkészült ezzel a szolgáltatóval: %s (%s).",
+                    provider,
+                    model,
+                )
+                return
+            except Exception as error:
+                last_error = error
+                logger.exception(
+                    "A teljes rovatpróbálkozás elbukott (%s / %s): %s",
+                    provider,
+                    model,
+                    error,
+                )
+        raise RuntimeError(
+            f"A(z) {item.get('section_code')} rovat egyik AI-szolgáltatóval sem készült el. "
+            f"Utolsó hiba: {last_error}"
+        ) from last_error
+    finally:
+        ACTIVE_AI_PROVIDER = "gemini_primary"
 
 def is_usable_unsolved_candidate(candidate):
     """Reject broad topics, lists and media categories before spending an AI generation."""
