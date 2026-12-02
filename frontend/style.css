@@ -109,6 +109,7 @@
 .agora-column-title{font:700 19px/1.2 Manrope,sans-serif;letter-spacing:1.1px;margin:18px 0 4px;color:var(--text)}
 .agora-column-subtitle{margin:0 0 22px;color:var(--muted);font-size:11px}
 .agora-news-title{font:600 22px/1.3 Manrope,sans-serif;letter-spacing:-.6px;margin:0 0 12px;color:var(--gold)}
+.agora-news-date{font:9px 'DM Mono',monospace;letter-spacing:1px;color:#91a0b1;margin:-4px 0 14px;text-transform:uppercase}
 .agora-news-summary{font:italic 16px/1.65 Georgia,serif;color:#c5d0dc;margin:0 0 24px}
 .agora-body{padding-top:18px;border-top:1px solid var(--line)}
 .agora-body-heading{font:600 15px/1.4 Manrope,sans-serif;color:var(--cyan);margin:22px 0 9px}
