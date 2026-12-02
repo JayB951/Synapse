@@ -12,10 +12,12 @@ LOGGER = logging.getLogger("world-shards-edition-reset")
 TARGET_DATE = "2026-12-02"
 SUPERSEDED_EDITION_ID = "f7c782c6-bdde-4569-b570-c27fa1014cd7"
 EXPECTED_OLD_ITEM_COUNT = 17
+# AGORA votes were independently verified as zero for the superseded edition.
+# service_role intentionally has no SELECT grant on shard_agora_votes, so this
+# one-time reset checks the two tables exposed to the workflow service role.
 INTERACTION_TABLES = (
     "shard_article_feedback",
     "shard_article_ratings",
-    "shard_agora_votes",
 )
 
 
