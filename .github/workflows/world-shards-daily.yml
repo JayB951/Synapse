@@ -134,7 +134,7 @@ jobs:
           python -m unittest test_monster_hunt.py -v
 
       - name: Music of the Day gyujtese
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -143,7 +143,7 @@ jobs:
         run: python music_collector.py
 
       - name: AGORA magyar es nemzetkozi tartalom teljes automatizalasa
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
         continue-on-error: true
         timeout-minutes: 12
         env:
@@ -156,7 +156,7 @@ jobs:
         run: python agora_automation.py
 
       - name: Világjáró – GBIF élőlény és NASA exobolygó
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
         timeout-minutes: 8
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -166,7 +166,7 @@ jobs:
         run: python world_explorer_space_collector.py
 
       - name: WHAT IF – alternatív filmtörténet előállítása
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
         timeout-minutes: 8
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -176,7 +176,7 @@ jobs:
         run: python what_if_collector.py
 
       - name: Napi szörnyvadászat – történet, dobáskiosztás és AI-kép
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
         timeout-minutes: 10
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
