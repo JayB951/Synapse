@@ -561,3 +561,57 @@ def test_fundamentals_editorial_gate_requires_teaching_dimensions():
     assert not processor.fundamentals_content_passes({**verdict, "worked_example_present": False}, article)
     assert not processor.fundamentals_content_passes(verdict, {"body": "Rövid."})
     assert not processor.fundamentals_content_passes([], article)
+
+
+def test_unsolved_accepts_real_cases_with_common_unresolved_wording():
+    assert m14.is_unsolved_candidate(page(
+        "Roanoke Colony",
+        (
+            "The Roanoke Colony was an English settlement established in 1587. "
+            "When a relief expedition returned, the colonists had disappeared. "
+            "Their fate remains unknown, and no accepted explanation has been confirmed. "
+            "The surviving evidence is limited and several explanations have been proposed. "
+        ) * 2,
+    ))
+    assert m14.is_unsolved_candidate(page(
+        "Mary Celeste",
+        (
+            "The Mary Celeste was discovered abandoned in the Atlantic Ocean in 1872. "
+            "The crew had vanished, while the vessel remained seaworthy. "
+            "The fate of the crew is still unknown and the reason for the abandonment "
+            "has never been established. Several explanations remain disputed. "
+        ) * 2,
+    ))
+
+
+def test_unsolved_still_rejects_broad_science_and_general_history():
+    assert not m14.is_unsolved_candidate(page(
+        "Modern physics",
+        (
+            "Many questions in modern physics remain unresolved. "
+            "Researchers continue to investigate several open problems, and no single "
+            "theory explains every observation. "
+        ) * 4,
+    ))
+    assert not m14.is_unsolved_candidate(page(
+        "A general history article",
+        (
+            "The identity of one minor participant is unknown, but the subject "
+            "of this article is otherwise well documented and resolved. "
+            "The available evidence establishes the broader historical context. "
+        ) * 3,
+    ))
+
+
+def test_joke_translation_validation_does_not_depend_on_a_second_ai_verdict():
+    source = {"metadata": {"joke_type": "twopart", "joke_id": 42}}
+    generated = {
+        "title": "A programozó felmond",
+        "summary": "Egy rövid technikai szóvicc.",
+        "body": "Miért mondott fel a programozó?\\n\\nMert nem kapott tömböket.",
+    }
+    assert processor.validate_joke_translation(source, generated)
+    generated["body"] = "Miért mondott fel a programozó? Mert nem kapott tömböket."
+    import pytest
+    with pytest.raises(RuntimeError, match="két külön bekezdésben"):
+        processor.validate_joke_translation(source, generated)
