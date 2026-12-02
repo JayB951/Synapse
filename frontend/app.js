@@ -818,7 +818,7 @@ function renderArticles(items = []) {
     heading.append(headingCopy, makeElement("span", "group-total", String(sectionItems.length).padStart(2, "0")));
     group.append(heading);
 
-    const cards = makeElement("div", "article-cards");
+    const cards = makeElement("div", code === "research_frontier" ? "article-cards research-frontier-cards" : "article-cards");
     sectionItems.forEach((item, index) => {
       const card = makeElement("article", "article-card");
       const cardSource = getSourceRecord(item);
