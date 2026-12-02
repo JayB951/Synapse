@@ -52,7 +52,7 @@ UNSOLVED_QUERIES = [
     "unexplained historical event specific incident",
     "unsolved aviation mystery named flight incident",
     "unresolved manuscript origin named manuscript",
-    "specific open scientific problem named problem",
+    "unexplained scientific observation named signal anomaly",
     "historical mystery remains unexplained specific case",
 ]
 
@@ -88,7 +88,7 @@ UNSOLVED_QUERY_SCOPES = {
         "identity of named historical figure remains unknown",
         "unresolved mystery named location historical evidence",
         "unexplained historical incident competing explanations",
-        "open scientific question specific phenomenon unresolved",
+        "unexplained scientific observation named phenomenon",
     ],
 }
 
@@ -319,6 +319,13 @@ def is_unsolved_candidate(page):
         return False
 
     rejected_title_patterns = (
+        r"\\bexistence and mass gap\\b",
+        r"\\bmillennium prize problem\\b",
+        r"^riemann hypothesis$",
+        r"^p vs np problem$",
+        r"\\bnavier.stokes existence\\b",
+        r"\\bhodge conjecture\\b",
+        r"\\bbirch and swinnerton.dyer\\b",
         r"^unexplained phenomena$",
         r"^unidentified flying object$",
         r"^the unexplained files$",
