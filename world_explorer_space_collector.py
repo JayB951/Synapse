@@ -245,24 +245,24 @@ def generate_editorial(kind, facts):
                         continue
                     break
                 response.raise_for_status()
-            data = response.json()
-            raw = "".join(
-                part.get("text", "")
-                for part in data["candidates"][0]["content"]["parts"]
-                if part.get("text")
-            )
-            result = json.loads(raw)
-            if not isinstance(result, dict):
-                raise RuntimeError("A Gemini szerkesztői válasza nem JSON objektum.")
-            required = (
-                ("intro", "special", "known", "uncertainty")
-                if kind == "life"
-                else ("intro", "facts", "environment", "inference", "alien", "uncertainty")
-            )
-            missing = [field for field in required if not str(result.get(field) or "").strip()]
-            if missing:
-                raise RuntimeError("Hiányos Gemini-szerkesztői válasz: " + ", ".join(missing))
-            return result
+                data = response.json()
+                raw = "".join(
+                    part.get("text", "")
+                    for part in data["candidates"][0]["content"]["parts"]
+                    if part.get("text")
+                )
+                result = json.loads(raw)
+                if not isinstance(result, dict):
+                    raise RuntimeError("A Gemini szerkesztői válasza nem JSON objektum.")
+                required = (
+                    ("intro", "special", "known", "uncertainty")
+                    if kind == "life"
+                    else ("intro", "facts", "environment", "inference", "alien", "uncertainty")
+                )
+                missing = [field for field in required if not str(result.get(field) or "").strip()]
+                if missing:
+                    raise RuntimeError("Hiányos Gemini-szerkesztői válasz: " + ", ".join(missing))
+                return result
             except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
                 last_error = exc
                 if attempt < 4:
