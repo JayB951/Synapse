@@ -153,6 +153,9 @@ jobs:
       - name: Research Frontier selection tests
         run: python -m unittest discover -s tests -p "test_research_frontier_selection.py" -v
 
+      - name: Edition processor Cloudflare fallback tests
+        run: python -m unittest discover -s tests -p "test_edition_processor_fallback.py" -v
+
       - name: GBIF and NASA World Explorer collector tests
         run: python -m unittest discover -s tests -p "test_world_explorer_space_collector.py" -v
 

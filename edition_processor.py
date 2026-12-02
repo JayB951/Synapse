@@ -124,6 +124,69 @@ def wait_with_deadline(seconds, deadline):
 # GEMINI API
 # ============================================================
 
+def call_cloudflare_text_fallback(prompt):
+    """Use Cloudflare Workers AI only when Gemini is temporarily unavailable."""
+    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    if not account_id or not token:
+        raise RuntimeError(
+            "Gemini API 503, és a Cloudflare Workers AI szöveges tartalékmodell "
+            "hitelesítése hiányzik."
+        )
+
+    model_name = os.getenv(
+        "CLOUDFLARE_TEXT_MODEL",
+        "@cf/meta/llama-3.1-8b-instruct",
+    ).strip()
+    url = (
+        f"https://api.cloudflare.com/client/v4/accounts/{account_id}"
+        f"/ai/run/{model_name}"
+    )
+    response = requests.post(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a precise Hungarian-language editorial assistant. "
+                        "Follow the user prompt exactly. Return only one valid JSON object, "
+                        "without markdown fences or commentary."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            "max_tokens": MAX_OUTPUT_TOKENS,
+            "temperature": 0.2,
+            "response_format": {"type": "json_object"},
+        },
+        timeout=REQUEST_TIMEOUT,
+    )
+    if response.status_code >= 400:
+        raise RuntimeError(
+            f"Cloudflare Workers AI fallback HTTP {response.status_code}: "
+            f"{response.text[:1200]}"
+        )
+    payload = response.json()
+    if payload.get("success") is False:
+        raise RuntimeError(
+            "Cloudflare Workers AI fallback hiba: "
+            + json.dumps(payload.get("errors") or payload, ensure_ascii=False)[:1200]
+        )
+    generated_text = (payload.get("result") or {}).get("response", "").strip()
+    if not generated_text:
+        raise RuntimeError("A Cloudflare Workers AI fallback üres választ adott.")
+    logger.warning(
+        "Gemini 503 miatt Cloudflare Workers AI tartalékmodell használva: %s",
+        model_name,
+    )
+    return generated_text
+
+
 def call_gemini(prompt, response_schema=None):
 
     if not GEMINI_API_KEY:
@@ -214,6 +277,12 @@ def call_gemini(prompt, response_schema=None):
         raise RuntimeError(
             "Gemini API 429: kvótakorlát vagy túl sok kérés."
         )
+
+    if response.status_code == 503:
+        logger.warning(
+            "Gemini API 503 a fallback modelleken is; Cloudflare Workers AI tartalékmodell indul."
+        )
+        return call_cloudflare_text_fallback(prompt)
 
     if response.status_code in RETRY_DELAYS:
 

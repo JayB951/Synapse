@@ -209,9 +209,52 @@ def research_editorial_interest_score(item):
     return min(10, novelty * 2) + min(6, results * 2) + min(10, relevance * 2)
 
 
+def is_likely_english_research_publication(item):
+    """Reject explicit non-English metadata and clearly non-English publication titles."""
+    metadata = item.get("metadata") or {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+    source_metadata = metadata.get("source_metadata") or {}
+    if not isinstance(source_metadata, dict):
+        source_metadata = {}
+    openalex = source_metadata.get("openalex") or {}
+    if not isinstance(openalex, dict):
+        openalex = {}
+
+    language = (
+        metadata.get("language")
+        or metadata.get("publication_language")
+        or metadata.get("openalex_language")
+        or openalex.get("language")
+    )
+    if language:
+        normalized = str(language).strip().lower()
+        if normalized not in {"en", "eng", "english"}:
+            return False
+
+    title_words = re.findall(r"[a-z]+", str(item.get("title") or "").casefold())
+    if len(title_words) < 5:
+        return True
+
+    non_english_markers = {
+        "indonesian": {"dan", "terhadap", "pada", "melalui", "dengan", "untuk", "dari", "yang", "dalam", "kerja", "pengaruh", "kepemimpinan"},
+        "portuguese": {"uma", "um", "para", "com", "dos", "das", "não", "sobre", "ensino", "médio", "filosofia"},
+        "spanish": {"para", "con", "del", "los", "las", "una", "uno", "sobre", "mediante"},
+        "french": {"pour", "avec", "dans", "une", "des", "les", "sur", "étude"},
+        "german": {"und", "der", "die", "das", "für", "mit", "einer", "eines", "über"},
+    }
+    words = set(title_words)
+    if any(len(words.intersection(markers)) >= 3 for markers in non_english_markers.values()):
+        return False
+    return True
+
+
 def choose_research_candidates(candidates, limit=3):
-    """Choose the strongest available papers, balancing quality and topic diversity."""
-    remaining = list(candidates)
+    """Choose the strongest English-language papers, balancing quality and topic diversity."""
+    remaining = [
+        item for item in candidates
+        if is_likely_english_research_publication(item)
+    ]
     chosen = []
     topic_counts = Counter()
     while remaining and len(chosen) < limit:

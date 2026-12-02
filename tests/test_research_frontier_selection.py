@@ -191,6 +191,20 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
 
         self.assertEqual([item["id"] for item in selected], ["comic-3331", "joke-1"])
 
+
+    def test_research_selection_excludes_clearly_non_english_publication_titles(self):
+        candidates = [
+            {"id": "id-paper", "title": "Pengaruh Gaya Kepemimpinan dan Motivasi Kerja terhadap Kinerja Karyawan", "relevance_score": 99},
+            {"id": "en-paper-1", "title": "The invisible insult: replication-independent neurotoxicity of viral and bacterial factors", "relevance_score": 60},
+            {"id": "en-paper-2", "title": "The role of accretion physics and host galaxy morphology in regulating optical variability", "relevance_score": 58},
+            {"id": "en-paper-3", "title": "The spatial structure of solar magnetoconvection at scales up to 60 Mm", "relevance_score": 55},
+        ]
+        selected = builder.choose_research_candidates(candidates, limit=3)
+        self.assertEqual(
+            {item["id"] for item in selected},
+            {"en-paper-1", "en-paper-2", "en-paper-3"},
+        )
+
     def test_candidate_score_rewards_editorial_readiness_not_empty_metadata(self):
         weak = {"title": "A paper", "abstract": "Short", "metadata": {}}
         strong = {
