@@ -28,8 +28,8 @@ LOGGER = logging.getLogger("agora-automation")
 
 
 def _long_form_ok(text):
-    sentences=[x.strip() for x in re.split(r"(?<=[.!?])\\s+",str(text or "").strip()) if len(x.strip().split())>=4]
-    words=len(re.findall(r"\\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\\b",str(text or "")))
+    sentences=[x.strip() for x in re.split(r"(?<=[.!?])\s+",str(text or "").strip()) if len(x.strip().split())>=4]
+    words=len(re.findall(r"\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b",str(text or "")))
     return 2<=len(sentences)<=5 and 35<=words<=120
 
 
@@ -82,7 +82,7 @@ def automated_quality_gate(pipeline, editorial, now=None):
             if not brief.get("evidence_notes") or not brief.get("historical_source_urls") or not brief.get("news_source_urls"):
                 errors.append(f"{scope}/{name}: hiányzik a történeti vagy hírforrás-alap.")
         verdict=str(package.get("verdict") or "").strip()
-        verdict_sentences=[x for x in re.split(r"(?<=[.!?])\\s+",verdict) if x.strip()]
+        verdict_sentences=[x for x in re.split(r"(?<=[.!?])\s+",verdict) if x.strip()]
         if not 2<=len(verdict_sentences)<=3 or not 25<=len(verdict.split())<=70:
             errors.append(f"{scope}: a VITA zárásnak 2–3 mondatból és 25–70 szóból kell állnia.")
         if package.get("figure_count")!=2 or package.get("commentary_count")!=2 or package.get("debate_count")!=1:
@@ -94,7 +94,7 @@ def automated_quality_gate(pipeline, editorial, now=None):
     report={"qa_engine":"AGORA_AUTOMATED_PUBLICATION_GATE_M2","status":"approved" if not errors else "blocked",
         "approved":not errors,"generated_at":now.astimezone(timezone.utc).isoformat(),"summary":summary,
         "errors":errors,"human_review_required":False,"publishing_performed":False}
-    if errors: raise RuntimeError("AGORA automatikus minőségkapu blokkolta a mentést:\\n- "+"\\n- ".join(errors))
+    if errors: raise RuntimeError("AGORA automatikus minőségkapu blokkolta a mentést:\n- "+"\n- ".join(errors))
     return report
 
 
