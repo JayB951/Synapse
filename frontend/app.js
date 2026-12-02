@@ -2,7 +2,7 @@ const sections = [
   ["01","research_frontier","RESEARCH FRONTIER","A tudomány legfrissebb felismerései"],
   ["02","art_of_the_day","ART OF THE DAY","Egy alkotás, amely megérdemli a figyelmet"],
   ["03","the_thinker","THE THINKER","Eszmék és gondolatok a világról"],
-  ["04","fundamentals","FUNDAMENTALS – ALAPOK","A napi gondolat tudományos és gyakorlati háttere"],
+  ["04","fundamentals","FUNDAMENTALS – ALAPOK","A világ működésének alapjai"],
   ["05","battlefield","BATTLEFIELD","Konfliktusok, stratégiák, történelem"],
   ["06","what_if","WHAT IF – MI LETT VOLNA, HA?","Népszerű filmek alternatív történetei"],
   ["07","world_explorer","WORLD EXPLORER","Egy úti cél, egy különleges élőlény és egy távoli világ"],
