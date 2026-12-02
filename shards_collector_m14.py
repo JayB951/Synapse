@@ -94,7 +94,10 @@ UNSOLVED_QUERY_SCOPES = {
 
 UNSOLVED_TITLE_TERMS = (
     "mystery", "mysterious", "unsolved", "unexplained",
-    "open problem", "unresolved",
+    "open problem", "unresolved", "disappearance", "missing",
+    "vanished", "lost", "unidentified", "signal", "shipwreck",
+    "expedition", "colony", "artifact", "manuscript", "flight",
+    "incident", "anomaly", "cold case", "fate", "whereabouts",
 )
 
 UNSOLVED_GENERIC_TITLES = {
@@ -114,14 +117,21 @@ UNSOLVED_SPECIFICITY_PATTERNS = (
 )
 
 UNSOLVED_EVIDENCE_PATTERNS = (
+    r"\bremains? (?:a )?mystery\b",
+    r"\bis still a mystery\b",
     r"\bremains? unexplained\b",
-    r"\bhas not been (?:solved|explained|identified)\b",
+    r"\bhas not been (?:solved|explained|identified|located|found)\b",
+    r"\bhas never been (?:solved|explained|identified|located|found)\b",
     r"\bremain(?:s)? unsolved\b",
-    r"\bthe (?:cause|origin) (?:is|remain|remains) unknown\b",
-    r"\bopen problem in (?:mathematics|physics|science)\b",
-    r"\bwhose (?:cause|origin) is unknown\b",
+    r"\b(?:is|remains?|has remained) (?:still )?(?:unknown|unclear|unexplained|unresolved)\b",
+    r"\b(?:fate|identity|origin|cause|whereabouts) .{0,100} (?:unknown|unclear|unexplained|unresolved)\b",
+    r"\bno (?:accepted )?(?:account|explanation|theory) has been confirmed\b",
+    r"\bno consensus (?:exists|has emerged|has been reached)\b",
+    r"\bthe evidence remains inconclusive\b",
     r"\bthe question of .{3,100} remains open\b",
-    r"\bno (?:account|explanation|theory) has been confirmed\b",
+    r"\bhas never been identified\b",
+    r"\bdisappeared without a trace\b",
+    r"\bopen problem in (?:mathematics|physics|science)\b",
 )
 
 
