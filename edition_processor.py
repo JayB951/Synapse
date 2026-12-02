@@ -2051,15 +2051,20 @@ def process_item(
         item["content_item_id"]
     )
 
-    if (source.get("metadata") or {}).get("content_type") in {"agora_hungary", "agora_world"}:
-        # AGORA is already generated, structured, and quality-gated upstream.
-        # Preserve its three historical figures and all nine long-form commentaries verbatim.
+    metadata = source.get("metadata") or {}
+    if (
+        metadata.get("content_type") in {"agora_hungary", "agora_world"}
+        or metadata.get("world_explorer_type") in {"life", "exoplanet"}
+    ):
+        # AGORA and the GBIF/NASA World Explorer features are already AI-edited
+        # upstream with their source-specific factual/speculative structure.
+        # Preserve these Hungarian texts verbatim during edition processing.
         generated_content = {
             "title": source["title"],
             "summary": source["summary"],
             "body": source["body"],
         }
-        logger.info("AGORA tartalom változtatás nélkül kerül a kiadványba.")
+        logger.info("Előre szerkesztett AGORA/Világjáró tartalom változtatás nélkül kerül a kiadványba.")
     else:
         generated_content = generate_content_with_retries(
             item["section_code"],
