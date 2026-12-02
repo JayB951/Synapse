@@ -14,6 +14,7 @@ on:
       - "shards_collector_m13.py"
       - "shards_collector_m14.py"
       - "world_explorer_space_collector.py"
+      - "tests/test_world_explorer_space_collector.py"
       - "music_collector.py"
       - "content_deduplication.py"
       - "test_content_deduplication.py"
@@ -52,6 +53,7 @@ on:
       - "shards_collector_m13.py"
       - "shards_collector_m14.py"
       - "world_explorer_space_collector.py"
+      - "tests/test_world_explorer_space_collector.py"
       - "music_collector.py"
       - "edition_builder.py"
       - "edition_processor.py"
@@ -134,6 +136,9 @@ jobs:
 
       - name: Research Frontier selection tests
         run: python -m unittest discover -s tests -p "test_research_frontier_selection.py" -v
+
+      - name: GBIF and NASA World Explorer collector tests
+        run: python -m unittest discover -s tests -p "test_world_explorer_space_collector.py" -v
 
       - name: AGORA automation regression tests
         run: python -m unittest test_agora_automation.py -v
