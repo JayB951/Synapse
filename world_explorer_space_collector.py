@@ -178,6 +178,9 @@ def generate_editorial(kind, facts):
         instructions = (
             "Írj magyar, izgalmas, tudományosan fegyelmezett exobolygó-bemutatót. "
             "A NASA-paramétereket pontosan kezeld, hiányzó adatot ne találj ki. "
+            "A pl_eqt egyensúlyi hőmérséklet, nem bizonyított felszíni hőmérséklet. "
+            "A lakhatósági zóna önmagában nem bizonyít lakhatóságot; folyékony vízhez "
+            "légkörre, nyomásra és megfelelő felszíni viszonyokra is szükség lehet. "
             "Különítsd el a mért tényeket, fizikai következtetéseket és spekulációt. "
             "Az idegen élőlényekről szóló rész feltételes, kreatív, de a környezethez kötött legyen; "
             "ne állítsd, hogy életet találtunk. JSON mezők: intro (2-3 mondat), facts (3-4), "
