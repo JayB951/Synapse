@@ -72,7 +72,7 @@ def get_image(title):
     return None
 
 
-def generate_story(title, year, turning_point):
+def generate_story(title, year):
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("WHAT IF rovat: hiányzik a GEMINI_API_KEY.")
@@ -80,8 +80,10 @@ def generate_story(title, year, turning_point):
     prompt = f"""
 Te vagy a WORLD SHARDS WHAT IF rovatának vakmerő, szellemes alternatívtörténet-írója.
 Film: {title} ({year}).
-A film egyetlen apró, de sorsfordító eseménye változik meg: {turning_point}
-
+Először azonosítsd a film valódi, ikonikus fordulópontját vagy kulcsdöntését,
+amelynek megváltoztatása a legnagyobb dominóhatást indítaná el. Ne kérj a
+felhasználótól megadott fordulatot: te válaszd ki a filmből a legjobb, konkrét
+pillanatot, majd változtasd meg egyetlen apró döntéssel vagy eseménnyel.
 Írj magyarul egy eredeti, filmszerű alternatív történetet, amely legfeljebb 200 SZÓ
 (200 szó abszolút felső határ). A változásból logikusan, de bátran vezesd le a
 következményeket: boruljon fel a szereplők sorsa, a világ rendje, akár a műfaj
@@ -140,7 +142,7 @@ def get_used_films(client):
 
 def build_record(edition_date, film, image_url):
     title, year = film
-    turning_point, story = generate_story(title, year, "A film egyik kulcsjelenetében a főszereplő másként dönt.")
+    turning_point, story = generate_story(title, year)
     body = f"MI VÁLTOZIK MEG?\n{turning_point}\n\nMI LETT VOLNA, HA…?\n{story}"
     return {
         "section_code": "what_if",
