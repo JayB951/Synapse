@@ -855,7 +855,7 @@ function renderArticles(items = []) {
       if (sectionImage) card.append(sectionImage);
       else if (code === "world_explorer" && featureType === "exoplanet") {
         const planetArt = makeElement("div", "article-exoplanet-art");
-        planetArt.append(makeElement("span", "article-exoplanet-label", "EXOPLANET"));
+        planetArt.append(makeElement("span", "article-exoplanet-label", "SEMATIKUS ILLUSZTRÁCIÓ"));
         card.append(planetArt);
       }
       if (code === "world_explorer" && featureType === "life") {
