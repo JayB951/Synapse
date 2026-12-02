@@ -725,7 +725,7 @@ function renderAgora(items = []) {
       const figures = (metadata.historical_figures || []).filter(x => x.scope === definition.scope);
       column.append(makeElement("h4", "agora-news-title", event.title || item.display_title || "Cím nélkül"));
       if (item.display_summary) column.append(makeElement("p", "agora-news-summary", item.display_summary));
-      (event.article_summaries || []).forEach(article => {
+      (event.article_summaries || []).slice(1).forEach(article => {
         if (article.summary && article.summary !== item.display_summary) {
           const articleNode = makeElement("p", "agora-news-summary", article.summary);
           column.append(articleNode);
