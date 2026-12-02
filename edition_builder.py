@@ -23,7 +23,7 @@ SECTION_LIMITS = {
 }
 
 CLOSING_LIMIT = 2
-# Both AGORA sections are required for every new 14-item edition.
+# Both AGORA sections are required for every new 16-item edition.
 AGORA_SECTION_LIMITS = {
     "agora_hungary": 1,
     "agora_world": 1,
