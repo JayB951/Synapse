@@ -1815,7 +1815,7 @@ def is_jokeapi_source(source):
 
 
 def validate_joke_translation(source, generated):
-    """Use deterministic completeness checks; do not spend another AI call judging a joke."""
+    """Preserve complete joke text and normalize two-part jokes into two paragraphs."""
     metadata = source.get("metadata") or {}
     if not isinstance(generated, dict):
         raise RuntimeError("A vicc magyar változata nem objektum.")
@@ -1823,13 +1823,47 @@ def validate_joke_translation(source, generated):
         value = generated.get(field)
         if not isinstance(value, str) or not value.strip():
             raise RuntimeError(f"A vicc magyar változatából hiányzik a(z) {field} mező.")
+
     body = generated["body"].strip()
     if metadata.get("joke_type") == "twopart":
         paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
         if len(paragraphs) != 2:
-            raise RuntimeError(
-                "A kétrészes vicc felvezetésének és csattanójának két külön bekezdésben kell megmaradnia."
-            )
+            # Models sometimes preserve all the words but ignore the requested
+            # paragraph break. Recover the setup/punchline boundary instead of
+            # rejecting the whole edition.
+            split_at = None
+            for pattern in (r"(?<=[?!])\s+", r"(?<=[.!])\s+"):
+                match = re.search(pattern, body)
+                if match and 0 < match.start() < len(body) - 1:
+                    split_at = match.end()
+                    break
+
+            if split_at is None:
+                source_body = str(source.get("body") or "")
+                source_parts = [
+                    part.strip()
+                    for part in re.split(r"\n\s*\n", source_body)
+                    if part.strip()
+                ]
+                if len(source_parts) == 2:
+                    ratio = len(source_parts[0]) / max(1, sum(map(len, source_parts)))
+                    target = int(len(body) * ratio)
+                    left_space = body.rfind(" ", 1, target + 1)
+                    right_space = body.find(" ", target)
+                    choices = [point for point in (left_space, right_space) if point > 0]
+                    if choices:
+                        split_at = min(choices, key=lambda point: abs(point - target)) + 1
+
+            if split_at is None or split_at >= len(body):
+                raise RuntimeError(
+                    "A kétrészes vicc felvezetése és csattanója nem választható szét biztonságosan."
+                )
+            body = body[:split_at].strip() + "\n\n" + body[split_at:].strip()
+            generated["body"] = body
+
+        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
+        if len(paragraphs) != 2:
+            raise RuntimeError("A kétrészes vicc nem állítható helyre két bekezdésre.")
     return True
 
 
