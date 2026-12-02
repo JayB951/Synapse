@@ -69,7 +69,7 @@ def validate_edition(edition, items, require_published=True):
         raise RuntimeError(f"Az e-mail nem küldhető: hibás rovateloszlás: {dict(counts)}.")
     positions = [item.get("position") for item in items]
     if sorted(positions) != list(range(1, EXPECTED_TOTAL + 1)):
-        raise RuntimeError("Az e-mail nem küldhető: a pozíciók nem folytonosak 1–16 között.")
+        raise RuntimeError(f"Az e-mail nem küldhető: a pozíciók nem folytonosak 1–{EXPECTED_TOTAL} között.")
     for item in items:
         if (
             item.get("processing_status") != "completed"
