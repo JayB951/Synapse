@@ -48,6 +48,5 @@ jobs:
             agora_candidates.json
             agora_editorial.json
             agora_qa_report.json
-            agora_review_template.json
           if-no-files-found: error
           retention-days: 7
