@@ -31,10 +31,13 @@ def main():
     # create_resilient_client already attempted one dependency-ordered replay.
     remaining, remaining_deleted = client.store.pending_records()
     if remaining or remaining_deleted:
-        LOGGER.warning(
-            "A visszaszinkronizálás részleges: %s írás és %s törlés maradt helyben.",
-            len(remaining), len(remaining_deleted),
+        message = (
+            "A visszaszinkronizálás részleges: %s írás és %s törlés maradt helyben."
+            % (len(remaining), len(remaining_deleted))
         )
+        LOGGER.warning(message)
+        if os.getenv("WORLD_SHARDS_SYNC_REQUIRED", "").strip().lower() == "true":
+            raise RuntimeError(message)
     else:
         LOGGER.info("Minden korábbi helyi módosítás visszaszinkronizálva.")
 
