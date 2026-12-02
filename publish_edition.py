@@ -135,7 +135,7 @@ def mark_linked_content_published(supabase, items):
         item.get("content_item_id") for item in items if item.get("content_item_id")
     ]
     if len(content_ids) != EXPECTED_TOTAL or len(set(content_ids)) != EXPECTED_TOTAL:
-        raise RuntimeError("Nem mind a 16 publikált kiadástételhez tartozik egyedi forrásrekord.")
+        raise RuntimeError(f"Nem mind a {EXPECTED_TOTAL} publikált kiadástételhez tartozik egyedi forrásrekord.")
 
     supabase.table("shard_content_items").update(
         {"status": "published"}
@@ -211,7 +211,7 @@ def main():
 
     positions = sorted(item.get("position") for item in items)
     if positions != list(range(1, EXPECTED_TOTAL + 1)):
-        raise RuntimeError("A pozíciók nem folytonosak 1–16 között. A kiadás draft marad.")
+        raise RuntimeError(f"A pozíciók nem folytonosak 1–{EXPECTED_TOTAL} között. A kiadás draft marad.")
 
     incomplete = []
     for item in items:
