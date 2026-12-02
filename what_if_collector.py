@@ -182,10 +182,21 @@ def main():
     if not candidates:
         raise RuntimeError("A WHAT IF film pool elfogyott; új filmeket kell hozzáadni.")
     # Daily rotation, deterministic across retries, never repeat a previously published film.
-    film = candidates[datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % len(candidates)]
-    image_url = get_image(film[0])
-    if not image_url:
-        raise RuntimeError(f"Nincs megjeleníthető Wikipedia-kép a kiválasztott filmhez: {film[0]}.")
+    start = datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % len(candidates)
+    film = None
+    image_url = None
+    for offset in range(min(8, len(candidates))):
+        candidate = candidates[(start + offset) % len(candidates)]
+        try:
+            candidate_image = get_image(candidate[0])
+        except Exception as exc:
+            LOGGER.warning("Film image lookup failed for %s: %s", candidate[0], exc)
+            continue
+        if candidate_image:
+            film, image_url = candidate, candidate_image
+            break
+    if not film or not image_url:
+        raise RuntimeError("A WHAT IF filmjelöltek egyikéhez sem található megjeleníthető Wikipedia-kép.")
     record = build_record(edition_date, film, image_url)
     client.table("shard_content_items").insert(record).execute()
     LOGGER.info("WHAT IF feature saved: %s (%s).", film[0], film[1])
