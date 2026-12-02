@@ -63,6 +63,14 @@ def write_outputs(**values):
 
 def restore_today_archive():
     today = datetime.now(TIMEZONE).date().isoformat()
+    force_marker = Path(".world-shards-force-regenerate-2026-12-02.flag")
+    force_regenerate = (
+        today == "2026-12-02"
+        and (
+            os.getenv("WORLD_SHARDS_FORCE_REGENERATE", "").strip().lower() == "true"
+            or force_marker.is_file()
+        )
+    )
     token = os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
     repository = os.getenv("GITHUB_REPOSITORY")
     branch = os.getenv("GITHUB_REF_NAME")
@@ -73,7 +81,12 @@ def restore_today_archive():
     )
     if not all((token, repository, branch, current_run)):
         LOGGER.warning("GitHub artifact-visszaállítás kihagyva: hiányzó Actions-környezet.")
-        write_outputs(archive_found=False, delivery_sent=False, sqlite_found=False)
+        write_outputs(
+            archive_found=False,
+            delivery_sent=False,
+            sqlite_found=False,
+            force_regenerate=force_regenerate,
+        )
         return False
 
     # The current-day archive is needed for email retries, while the newest
@@ -135,7 +148,7 @@ def restore_today_archive():
                                         run["id"],
                                     )
 
-                        if run_date == today and not archive_restored:
+                        if run_date == today and not force_regenerate and not archive_restored:
                             archive_member = next(
                                 (
                                     name for name in bundle.namelist()
@@ -204,10 +217,16 @@ def restore_today_archive():
     except Exception:
         LOGGER.exception("A korábbi WORLD SHARDS archívumok keresése sikertelen.")
 
+    if force_regenerate:
+        LOGGER.warning(
+            "Kényszerített 2026-12-02 újragenerálás aktív: a korábbi napi kiadás-archívum "
+            "és kézbesítési nyugta szándékosan nem kerül visszaállításra."
+        )
     write_outputs(
         archive_found=archive_restored,
         delivery_sent=delivery_sent,
         sqlite_found=sqlite_restored,
+        force_regenerate=force_regenerate,
     )
     return archive_restored
 

@@ -2,7 +2,7 @@
 
 This script is read-only with respect to Supabase. It sends only today's
 Budapest-local edition after confirming its published status and all 16
-processed content records, including both AGORA sections and the WHAT IF feature.
+processed content records, including both AGORA sections, the WHAT IF feature, and the daily monster hunt.
 """
 import base64
 import hashlib

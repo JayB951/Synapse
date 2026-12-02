@@ -14,11 +14,15 @@ on:
       - "shards_collector_m13.py"
       - "shards_collector_m14.py"
       - "world_explorer_space_collector.py"
+      - "reset_edition_for_regeneration.py"
+      - "tests/test_reset_edition_for_regeneration.py"
       - "monster_hunt_collector.py"
       - "test_monster_hunt.py"
       - "what_if_collector.py"
       - "tests/test_what_if_collector.py"
       - "tests/test_world_explorer_space_collector.py"
+      - "reset_edition_for_regeneration.py"
+      - "tests/test_reset_edition_for_regeneration.py"
       - "monster_hunt_collector.py"
       - "test_monster_hunt.py"
       - "music_collector.py"
@@ -125,6 +129,9 @@ jobs:
 
       - name: Artifact restore and outbox tests
         run: python -m unittest discover -s tests -p "test_restore_edition_archive.py" -v
+
+      - name: Controlled edition reset safety tests
+        run: python -m unittest discover -s tests -p "test_reset_edition_for_regeneration.py" -v
 
       - name: SQLite fallback storage tests
         run: python -m unittest discover -s tests -p "test_resilient_storage.py" -v

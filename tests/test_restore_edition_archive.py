@@ -122,6 +122,53 @@ class RestoreEditionArchiveTests(unittest.TestCase):
         self.assertIn("delivery_sent=false", outputs)
         self.assertIn("sqlite_found=true", outputs)
 
+
+    def test_force_regeneration_skips_old_daily_archive_and_sent_receipt(self):
+        today, zip_bytes = self._artifact_zip(include_receipt=True)
+        runs_response = json.dumps({
+            "workflow_runs": [
+                {"id": 100, "created_at": f"{today}T07:00:00Z"},
+                {"id": 101, "created_at": f"{today}T07:01:00Z"},
+            ]
+        }).encode("utf-8")
+        artifacts_response = json.dumps({
+            "artifacts": [{
+                "name": "world-shards-edition-100",
+                "expired": False,
+                "archive_download_url": "https://example.test/artifact.zip",
+            }]
+        }).encode("utf-8")
+
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = os.path.join(directory, "github-output.txt")
+            sqlite_path = os.path.join(directory, "world-shards-fallback.sqlite3")
+            with patch.dict(os.environ, {
+                "GH_TOKEN": "test-token",
+                "SUPABASE_SECRET_KEY": "test-secret",
+                "GITHUB_REPOSITORY": "JayB951/Synapse",
+                "GITHUB_REF_NAME": "main",
+                "GITHUB_RUN_ID": "101",
+                "WORLD_SHARDS_FORCE_REGENERATE": "true",
+                "WORLD_SHARDS_ARCHIVE_DIR": directory,
+                "WORLD_SHARDS_SQLITE_PATH": sqlite_path,
+                "GITHUB_OUTPUT": output_path,
+            }), patch.object(
+                restore_edition_archive,
+                "api_get",
+                side_effect=[runs_response, artifacts_response, zip_bytes],
+            ):
+                result = restore_edition_archive.restore_today_archive()
+
+            with open(output_path, encoding="utf-8") as handle:
+                outputs = handle.read()
+            self.assertFalse(os.path.exists(os.path.join(directory, f"edition-{today}.json")))
+            self.assertTrue(os.path.isfile(sqlite_path))
+            self.assertIn("archive_found=false", outputs)
+            self.assertIn("delivery_sent=false", outputs)
+            self.assertIn("force_regenerate=true", outputs)
+            self.assertIn("sqlite_found=true", outputs)
+            self.assertFalse(result)
+
     def test_restores_sqlite_state_from_previous_day_without_an_edition_archive(self):
         today = datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
         previous_day = (datetime.now(ZoneInfo("Europe/Budapest")).date() - timedelta(days=1)).isoformat()
