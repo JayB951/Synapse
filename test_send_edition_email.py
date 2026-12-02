@@ -143,6 +143,20 @@ class EditionEmailTests(unittest.TestCase):
         self.assertIn("Magyar AGORA", rendered)
         self.assertIn("WORLD AGORA", rendered)
 
+    def test_agora_email_uses_neutral_50_50_graphic_and_edition_specific_links(self):
+        sources = {
+            "content-6": {"metadata": {"content_type": "agora_hungary"}},
+            "content-7": {"metadata": {"content_type": "agora_world"}},
+        }
+        plain, rendered, _ = build_email_bodies(self.edition, self.items, sources)
+        self.assertIn("50% – 50%", plain)
+        self.assertIn("?edition=2026-11-26#agora-hungary", plain)
+        self.assertIn("?edition=2026-11-26#agora-world", plain)
+        self.assertIn("Az eredmény még nyitott", rendered)
+        self.assertIn("width:50%", rendered)
+        self.assertIn("#agora-hungary", rendered)
+        self.assertIn("#agora-world", rendered)
+
     def test_image_is_rendered_in_html_and_linked_in_plain_text(self):
         sources = {
             "content-1": {
