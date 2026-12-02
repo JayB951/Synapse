@@ -228,7 +228,7 @@ def call_cloudflare_text_fallback(prompt):
         )
 
     if isinstance(generated_text, list):
-        generated_text = "\\n".join(
+        generated_text = "\n".join(
             part.get("text", "") if isinstance(part, dict) else str(part)
             for part in generated_text
         )
