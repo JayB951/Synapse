@@ -1079,6 +1079,7 @@ KÉTRÉSZES VICC:
 - A felvezetést és a csattanót KÜLÖN mezőbe fordítsd.
 - A setup kizárólag az eredeti felvezetés teljes magyar fordítása legyen.
 - A delivery kizárólag az eredeti csattanó teljes magyar fordítása legyen.
+- A CSATTANÓT teljes egészében őrizd meg; ne hagyd el, ne rövidítsd.
 - A delivery ne kerüljön a setup végére, és a setup ne kerüljön a delivery mezőbe.
 - Őrizd meg a teljes jelentést, minden mondatot és a poén logikai kapcsolatát.
 
