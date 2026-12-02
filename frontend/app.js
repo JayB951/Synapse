@@ -617,12 +617,93 @@ function getAgoraContentType(item) {
   return null;
 }
 
+async function loadAgoraVoteState(item, metadata, figures, widget) {
+  const config = window.WORLD_SHARDS_CONFIG || {};
+  const base = (config.supabaseUrl || "").replace(/\\/$/, "");
+  const anon = config.supabaseAnonKey || "";
+  if (!base || !anon || !item?.id || !figures.length) {
+    widget.textContent = "A szavazás ehhez a kiadáshoz nem érhető el.";
+    return;
+  }
+  const token = getVoterToken();
+  const headers = { apikey: anon, Authorization: `Bearer ${anon}`, Accept: "application/json", "x-reader-token": token };
+  const renderResults = async (ownVote) => {
+    const response = await fetch(`${base}/rest/v1/rpc/get_agora_vote_summaries`, {
+      method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_item_ids: [item.id] })
+    });
+    if (!response.ok) throw new Error(`Szavazati eredmény: HTTP ${response.status}`);
+    const rows = await response.json();
+    const counts = new Map(rows.map(row => [row.figure_id, Number(row.vote_count || 0)]));
+    const total = [...counts.values()].reduce((a,b) => a+b, 0);
+    widget.replaceChildren();
+    widget.append(makeElement("h4", "agora-vote-title", "VITA · KINEK VAN IGAZA?"));
+    figures.forEach(figure => {
+      const count = counts.get(figure.figure_id) || 0;
+      const pct = total ? Math.round(count / total * 100) : 0;
+      const line = makeElement("div", "agora-vote-result");
+      const label = makeElement("div", "agora-vote-result-label");
+      label.append(makeElement("strong", "", figure.name), makeElement("span", "", `${pct}% · ${count} szavazat`));
+      const track = makeElement("div", "agora-vote-track");
+      const fill = makeElement("span", "agora-vote-fill");
+      fill.style.width = `${pct}%`;
+      track.append(fill);
+      line.append(label, track);
+      widget.append(line);
+    });
+    widget.append(makeElement("p", "agora-vote-total", `${total} szavazat · ${ownVote ? "Már szavaztál; itt az eredmény." : "A szavazás lezárult ehhez a böngészőhöz."}`));
+  };
+  try {
+    const ownResponse = await fetch(
+      `${base}/rest/v1/shard_agora_votes?select=figure_id&edition_item_id=eq.${encodeURIComponent(item.id)}&voter_token=eq.${encodeURIComponent(token)}`,
+      { headers }
+    );
+    if (!ownResponse.ok) throw new Error(`Saját szavazat: HTTP ${ownResponse.status}`);
+    const ownRows = await ownResponse.json();
+    if (ownRows.length) {
+      await renderResults(ownRows[0].figure_id);
+      return;
+    }
+    widget.replaceChildren();
+    widget.append(makeElement("h4", "agora-vote-title", "VITA · KINEK VAN IGAZA?"));
+    widget.append(makeElement("p", "agora-vote-prompt", "Válaszd ki, melyik történelmi érvelés győzött meg."));
+    figures.forEach(figure => {
+      const button = makeElement("button", "agora-vote-choice", figure.name);
+      button.type = "button";
+      button.addEventListener("click", async () => {
+        widget.querySelectorAll("button").forEach(node => node.disabled = true);
+        try {
+          const saved = await fetch(`${base}/rest/v1/rpc/submit_agora_vote`, {
+            method: "POST",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({ p_item_id: item.id, p_voter_token: token, p_figure_id: figure.figure_id })
+          });
+          if (!saved.ok) throw new Error(`Szavazat mentése: HTTP ${saved.status}`);
+          const accepted = await saved.json();
+          if (accepted !== true) throw new Error("Erről a kiadásról ezzel a böngészővel már szavaztál.");
+          await renderResults(figure.figure_id);
+        } catch (error) {
+          console.error("AGORA vote error:", error);
+          widget.querySelectorAll("button").forEach(node => node.disabled = false);
+          const warning = makeElement("p", "agora-vote-error", "A szavazat mentése nem sikerült. Próbáld újra.");
+          widget.append(warning);
+        }
+      });
+      widget.append(button);
+    });
+  } catch (error) {
+    console.error("AGORA vote load error:", error);
+    widget.replaceChildren(makeElement("p", "agora-vote-error", "A szavazás jelenleg nem tölthető be."));
+  }
+}
+
+
 function renderAgora(items = []) {
   if (!agoraFeed) return;
   agoraFeed.replaceChildren();
   const definitions = [
-    { code: "agora_hungary", id: "agora-hungary", title: "MAGYAR AGORA", subtitle: "A nap magyarországi eseménye" },
-    { code: "agora_world", id: "agora-world", title: "WORLD AGORA", subtitle: "A nap nemzetközi eseménye" }
+    { code: "agora_hungary", id: "agora-hungary", title: "MAGYAR AGORA", subtitle: "A nap magyarországi eseménye", scope: "hungary" },
+    { code: "agora_world", id: "agora-world", title: "WORLD AGORA", subtitle: "A nap nemzetközi eseménye", scope: "international" }
   ];
   definitions.forEach(definition => {
     const item = items.find(row => getAgoraContentType(row) === definition.code);
@@ -630,47 +711,77 @@ function renderAgora(items = []) {
     column.id = definition.id;
     column.dataset.navLabel = definition.title;
     const top = makeElement("div", "agora-column-top");
-    top.append(makeElement("span", "agora-kicker", "AGORA · TÖRTÉNELMI NÉZŐPONTOK"));
+    top.append(makeElement("span", "agora-kicker", "AGORA · KÉT TÖRTÉNELMI NÉZŐPONT"));
     top.append(makeElement("span", "agora-index", definition.code === "agora_hungary" ? "01 / 02" : "02 / 02"));
     column.append(top, makeElement("h3", "agora-column-title", definition.title));
     column.append(makeElement("p", "agora-column-subtitle", definition.subtitle));
     if (!item) {
       column.append(makeElement("p", "agora-empty", "A mai kiadásban ez az AGORA-rovat még nem érhető el."));
     } else {
-      column.append(makeElement("h4", "agora-news-title", item.display_title || "Cím nélkül"));
-      if (item.display_summary) column.append(makeElement("p", "agora-news-summary", item.display_summary));
-      const body = makeElement("div", "agora-body");
-      renderAgoraBody(body, item.display_body);
-      column.append(body);
       const sourceRecord = getRelatedContent(item);
       const metadata = sourceRecord?.metadata && typeof sourceRecord.metadata === "object" ? sourceRecord.metadata : {};
-      const references = Array.isArray(metadata.source_references) ? metadata.source_references : [];
-      const validReferences = [];
-      const seenPublishers = new Set();
-      references.forEach(reference => {
-        try {
-          const url = new URL(reference?.url || "");
-          const publisher = String(reference?.source_code || reference?.publisher || url.hostname).toLowerCase();
-          if ((url.protocol === "https:" || url.protocol === "http:") && !seenPublishers.has(publisher)) {
-            seenPublishers.add(publisher);
-            validReferences.push({ reference, url });
+      const event = (metadata.news_items || [])[0] || {};
+      const refs = Array.isArray(metadata.source_references) ? metadata.source_references : [];
+      const figures = (metadata.historical_figures || []).filter(x => x.scope === definition.scope);
+      column.append(makeElement("h4", "agora-news-title", item.display_title || event.title || "Cím nélkül"));
+      if (item.display_summary) column.append(makeElement("p", "agora-news-summary", item.display_summary));
+      const primary = refs[0];
+      const primaryUrl = primary?.url || sourceRecord?.source_url;
+      if (primaryUrl) {
+        const source = makeElement("a", "agora-primary-source", `Eredeti hír: ${primary?.publisher || sourceRecord?.source_name || "Forrás"} ↗`);
+        source.href = primaryUrl;
+        source.target = "_blank";
+        source.rel = "noopener noreferrer";
+        column.append(source);
+      }
+      if (figures.length === 2 && figures.every(x => x.position)) {
+        figures.forEach(figure => {
+          const card = makeElement("section", "agora-speaker");
+          if (figure.image_url) {
+            const image = makeElement("img", "agora-speaker-image");
+            image.src = figure.image_url;
+            image.alt = `${figure.name} portréja`;
+            image.loading = "lazy";
+            image.addEventListener("error", () => image.remove(), { once: true });
+            card.append(image);
           }
-        } catch (_) {}
-      });
-      if (validReferences.length) {
-        const sourceList = makeElement("div", "agora-sources");
-        sourceList.append(makeElement("span", "agora-sources-label",
-          validReferences.length + " FÜGGETLEN HÍRFORRÁS"));
-        validReferences.forEach((entry, index) => {
-          const link = makeElement("a", "agora-source-link",
-            (index === 0 ? "Elsődleges: " : "Megerősítés: ") +
-            (entry.reference.publisher || entry.reference.title || entry.url.hostname));
-          link.href = entry.url.href;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          sourceList.append(link);
+          const copy = makeElement("div", "agora-speaker-copy");
+          copy.append(makeElement("h4", "agora-speaker-name", figure.name));
+          if (figure.role) copy.append(makeElement("p", "agora-speaker-role", figure.role));
+          copy.append(makeElement("p", "agora-speaker-position", figure.position));
+          if (figure.provocative_question) copy.append(makeElement("p", "agora-speaker-question", figure.provocative_question));
+          card.append(copy);
+          column.append(card);
         });
-        column.append(sourceList);
+        if (metadata.agora_verdict) {
+          const verdict = makeElement("section", "agora-verdict");
+          verdict.append(makeElement("h4", "", "VITA"));
+          verdict.append(makeElement("p", "", metadata.agora_verdict));
+          column.append(verdict);
+        }
+        const vote = makeElement("section", "agora-vote");
+        column.append(vote);
+        loadAgoraVoteState(item, metadata, figures, vote);
+      } else {
+        const body = makeElement("div", "agora-body");
+        renderAgoraBody(body, item.display_body);
+        column.append(body);
+      }
+      if (refs.length > 1) {
+        const more = makeElement("details", "agora-more-sources");
+        more.append(makeElement("summary", "", "További megerősítő források"));
+        refs.slice(1).forEach(reference => {
+          try {
+            const url = new URL(reference.url || "");
+            if (!["https:", "http:"].includes(url.protocol)) return;
+            const link = makeElement("a", "agora-source-link", `${reference.publisher || reference.title || url.hostname} ↗`);
+            link.href = url.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            more.append(link);
+          } catch (_) {}
+        });
+        column.append(more);
       }
     }
     agoraFeed.append(column);
@@ -907,7 +1018,9 @@ async function loadPublishedEdition() {
       return;
     }
 
-    await loadEdition(publishedEditions[0]);
+    const requestedDate = new URLSearchParams(window.location.search).get("edition");
+    const requestedEdition = requestedDate ? publishedEditions.find(x => x.edition_date === requestedDate) : null;
+    await loadEdition(requestedEdition || publishedEditions[0]);
   } catch (error) {
     console.error("WORLD SHARDS Supabase error:", error);
     showStatus("A kiadások most nem tölthetők be", "A Supabase-kapcsolat vagy az anon olvasási jogosultság ellenőrzést igényel. A piszkozatok ettől függetlenül nem kerülnek nyilvánosságra.", "SUPABASE · CONNECTION ERROR");
