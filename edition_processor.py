@@ -1522,7 +1522,7 @@ def review_unsolved_content(source, generated):
 Szigorú WORLD SHARDS-szerkesztő vagy. Minősítsd az elkészült Unsolved cikket.
 A rovat célja: NAPONTA EGYETLEN KONKRÉT, MÁIG MEGOLDATLAN REJTÉLY bemutatása.
 Nem a rejtélyek általános jelenségéről, nem rejtélylistáról és nem egy korszak áttekintéséről kell írni.
-Csak akkor fogadd el, ha egy konkrét esetet vizsgál, egyetlen központi és lényegi megválaszolatlan kérdés köré szerveződik, az eset ma is megoldatlan, a tényeket elkülöníti a hipotézisektől, és a központi kérdés elgondolkodtató. Az eset részleteit, bizonyítékait és hipotéziseit feltáró további kérdések vagy kérdő mondatok megengedettek: ezek nem jelentenek több különálló rejtélyt. A one_clear_open_question mező a cikk központi témájáról szóló értékelés, nem önálló elutasítási feltétel; ne utasítsd el a cikket pusztán a rész-kérdések vagy kérdőjelek száma miatt. A javítás után a teljes cikkben pontosan egy kérdőjeles mondat szerepeljen, kizárólag az utolsó bekezdés végén; minden más mondat kijelentő legyen.
+Csak akkor fogadd el, ha egy konkrét esetet vizsgál, egyetlen központi és lényegi megválaszolatlan kérdés köré szerveződik, az eset ma is megoldatlan, a tényeket elkülöníti a hipotézisektől, és a központi kérdés elgondolkodtató. Az eset részleteit, bizonyítékait és hipotéziseit feltáró további kérdések vagy kérdő mondatok megengedettek: ezek nem jelentenek több különálló rejtélyt. A one_clear_open_question mező a cikk központi témájáról szóló értékelés, nem önálló elutasítási feltétel; ne utasítsd el a cikket pusztán a rész-kérdések vagy kérdőjelek száma miatt. A cikknek legyen egy világosan megfogalmazott központi, ma is megválaszolatlan kérdése. A bizonyítékok, eltérő magyarázatok és részproblémák bemutatásakor további kérdő mondatok is megengedettek; ezek önmagukban nem jelentenek több különálló rejtélyt. A minősítés a tartalmi fókuszt és a ténybeli megalapozottságot vizsgálja, nem a kérdőjelek számát.
 A forrás kivonata nem bizonyítja önmagában, hogy egy ügy ma is megoldatlan: a modell tudását is használd a státusz ellenőrzésére, de ne találj ki új bizonyítékot vagy szakértői konszenzust.
 Ha az ügyet később megoldották, vagy csak legenda/spekuláció áll mögötte, utasítsd el.
 Ha bármelyik feltétel nem teljesül, utasítsd el. Kétség esetén is utasítsd el. Ne a cím alapján dönts.
@@ -2260,6 +2260,95 @@ A cikk 5–7 tartalmas magyar bekezdés legyen, egyetlen központi megoldatlan k
     )
 
 
+def is_usable_unsolved_candidate(candidate):
+    """Reject broad topics, lists and media categories before spending an AI generation."""
+    title = re.sub(r"\\s+", " ", str(candidate.get("title") or "").casefold()).strip()
+    body = str(candidate.get("body") or "")
+    if len(body.strip()) < 250:
+        return False
+    rejected_title_patterns = (
+        r"^list of\\b",
+        r"^unexplained phenomena$",
+        r"^unidentified flying object$",
+        r"^the unexplained files$",
+        r"^unsolved history$",
+        r"^mystery (?:film|fiction)$",
+        r"^theory of everything$",
+        r"^millennium prize problems$",
+        r"^modern physics$",
+        r"^people who (?:disappeared|vanished)",
+        r"^list of people who",
+        r"^list of unsolved",
+    )
+    return not any(re.search(pattern, title) for pattern in rejected_title_patterns)
+
+
+def select_next_unsolved_candidate(supabase, edition_id, edition_item_id, rejected_content_id):
+    """Swap a rejected Unsolved source for the next specific, unused candidate."""
+    used_response = (
+        supabase.table("shard_edition_items")
+        .select("content_item_id")
+        .eq("edition_id", edition_id)
+        .execute()
+    )
+    used_ids = {
+        str(row.get("content_item_id"))
+        for row in (used_response.data or [])
+        if row.get("content_item_id")
+    }
+    response = (
+        supabase.table("shard_content_items")
+        .select(
+            "id,section_code,title,summary,body,source_name,source_url,"
+            "source_language,metadata,status"
+        )
+        .eq("section_code", "unsolved")
+        .eq("status", "candidate")
+        .order("collected_at", desc=True)
+        .limit(100)
+        .execute()
+    )
+    candidates = [
+        row for row in (response.data or [])
+        if str(row.get("id")) not in used_ids
+        and str(row.get("id")) != str(rejected_content_id)
+        and is_usable_unsolved_candidate(row)
+    ]
+    if not candidates:
+        return None
+
+    replacement = candidates[0]
+    # Mark the rejected source so future builds do not select it again.
+    if rejected_content_id:
+        (
+            supabase.table("shard_content_items")
+            .update({"status": "rejected"})
+            .eq("id", rejected_content_id)
+            .execute()
+        )
+    (
+        supabase.table("shard_content_items")
+        .update({"status": "selected"})
+        .eq("id", replacement["id"])
+        .execute()
+    )
+    (
+        supabase.table("shard_edition_items")
+        .update({
+            "content_item_id": replacement["id"],
+            "processing_status": "pending",
+            "display_title": None,
+            "display_summary": None,
+            "display_body": None,
+            "processed_at": None,
+            "model_name": None,
+        })
+        .eq("id", edition_item_id)
+        .execute()
+    )
+    return replacement
+
+
 # ============================================================
 # PROCESSING LOOP
 # ============================================================
@@ -2393,13 +2482,25 @@ def process_edition(
 
                 error_text = str(error)
 
-                # A definitive editorial rejection is not a transient API failure.
-                # Retrying the same source every minute cannot improve it and used
-                # to consume the entire 60-minute processing window.
-                if "Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen" in error_text:
+                # An editorially rejected Unsolved candidate is replaced by the
+                # next source candidate. The section remains mandatory; one bad
+                # candidate must never terminate processing of the whole edition.
+                if section_code == "unsolved" and "Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen" in error_text:
+                    replacement = select_next_unsolved_candidate(
+                        supabase,
+                        edition_id,
+                        item_id,
+                        item.get("content_item_id"),
+                    )
+                    if replacement:
+                        logger.warning(
+                            "Unsolved jelölt elutasítva; következő jelöltre váltás: %s",
+                            replacement.get("title"),
+                        )
+                        continue
                     logger.error(
-                        "Az Unsolved forrás tartalmilag alkalmatlan. "
-                        "A kiadást azonnal leállítjuk; ugyanazt a hibás forrást nem próbáljuk újra."
+                        "Az Unsolved jelöltek elfogytak. A rovat kötelező, ezért a kiadás "
+                        "nem publikálható; a következő futás új jelölteket gyűjthet."
                     )
                     return False
 
