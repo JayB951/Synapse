@@ -351,9 +351,16 @@ def is_unsolved_candidate(page):
         re.search(pattern, evidence_text, re.IGNORECASE)
         for pattern in UNSOLVED_SPECIFICITY_PATTERNS
     )
-    # A specific named case must be supported by explicit unresolved evidence.
-    # A generic topic heading or a broad search hit is never enough.
-    return explicit_evidence and (title_matches or specific_question)
+    # A specific case must be supported by explicit unresolved evidence.
+    # Accept a named proper-noun title (e.g. Mary Celeste) even when the title
+    # itself does not contain words such as "mystery" or "disappearance".
+    title_words = re.findall(r"\\b[A-Z][a-z0-9'’\\-]*\\b", title)
+    named_title_words = [
+        word for word in title_words
+        if word.casefold() not in {"the", "a", "an", "of", "and", "in", "on"}
+    ]
+    named_case_title = len(named_title_words) >= 2
+    return explicit_evidence and (title_matches or specific_question or named_case_title)
 
 
 def build_unsolved_record(page, search_query):
