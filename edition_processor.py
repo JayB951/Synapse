@@ -468,43 +468,42 @@ SECTION_STYLES = {
     "agora": {
         "name": "AGORA",
         "description": (
-            "Napi közéleti és történelmi elemző rovat. Őrizd meg a két külön "
-            "híreseményt: egy magyar és egy nemzetközi eseményt. Ne mosd össze "
-            "őket, és minden tényállítást az eredeti forrásokhoz köss. "
-            "A három történelmi személyiség nézőpontját külön-külön mutasd be, "
-            "a személyenkénti Értelmezés, Következmények és Megoldás szerkezetet "
-            "megtartva. A történelmi személyek mai eseményre adott gondolatai "
-            "hipotetikus rekonstrukciók, nem szó szerinti történelmi állásfoglalások. "
-            "Ne találj ki idézetet, történelmi tényt, mai tényállítást vagy forrást. "
-            "A bizonytalanságot jelezd. Ne adj hozzá pártpolitikai kvótát vagy "
-            "mesterséges politikai egyensúlyozást. A szöveg legyen magyar, "
-            "tárgyszerű, elemző és jól olvasható."
+            "Két külön híresemény: egy magyar és egy nemzetközi esemény. "
+            "Mindkét hírhez pontosan két történelmi személy egy-egy önálló, "
+            "konkrét álláspontja tartozik, majd egy rövid VITA-zárás. "
+            "Ne készíts háromszereplős vitát és ne bontsd a kommentárokat "
+            "Értelmezés, Következmények, Megoldás részekre. "
+            "A döntéshozók, intézkedések, időrend, eredeti célok, mostani indokok "
+            "és érintett szereplők pontos megnevezése elsődleges. "
+            "Ne találj ki tényt, indítékot, idézetet vagy forrást; a bizonytalanságot jelezd. "
+            "A két álláspont legyen karakteresen eltérő, a VITA pedig 2–3 mondatban "
+            "mondja ki, melyik érvelés miben téved és miben van igaza a másiknak. "
+            "Minden megszólalás hipotetikus történelmi rekonstrukció."
         )
     },
     "agora_hungary": {
         "name": "MAGYAR AGORA",
         "description": (
-            "A magyar közélet és Magyarország szempontjából jelentős esemény "
-            "történelmi elemzése. Őrizd meg az eredeti hírt és minden forráshivatkozást. "
-            "Pontosan három kiválasztott történelmi személyiség nézőpontját mutasd be, "
-            "személyenként külön Értelmezés, Következmények és Megoldás résszel. "
-            "MINDEN kommentárrész legalább négy összetett mondatból álljon; ne rövidítsd "
-            "vázlattá, ne hagyj ki személyt vagy dimenziót. A történelmi nézőpont "
-            "hipotetikus rekonstrukció, nem szó szerinti idézet. Ne találj ki tényt "
-            "vagy forrást. A szöveg legyen magyar, részletes és elemző."
+            "A magyar hír tényszerű, eseményspecifikus feldolgozása. Pontosan két "
+            "történelmi megszólaló és személyenként egyetlen összefüggő álláspont "
+            "szerepeljen, majd egy 2–3 mondatos VITA-zárás. Ne írj három személyt, "
+            "ne használj háromdimenziós kommentárszerkezetet. A hírben szereplő "
+            "döntéshozókat, intézkedéseket és időrendet pontosan tartsd meg; "
+            "ne találj ki tényt vagy indítékot. A két álláspont legyen eltérő és "
+            "a személy dokumentált elveiből fakadjon. A történelmi rekonstrukciót "
+            "ne tüntesd fel valódi idézetként."
         )
     },
     "agora_world": {
         "name": "WORLD AGORA",
         "description": (
-            "Nemzetközi jelentőségű esemény történelmi elemzése. Őrizd meg az eredeti "
-            "hírt és minden forráshivatkozást. Pontosan három kiválasztott történelmi "
-            "személyiség nézőpontját mutasd be, személyenként külön Értelmezés, "
-            "Következmények és Megoldás résszel. MINDEN kommentárrész legalább négy "
-            "összetett mondatból álljon; ne rövidítsd vázlattá, ne hagyj ki személyt "
-            "vagy dimenziót. A történelmi nézőpont hipotetikus rekonstrukció, nem "
-            "szó szerinti idézet. Ne találj ki tényt vagy forrást. A szöveg legyen "
-            "magyar, részletes és elemző."
+            "A nemzetközi hír teljes magyar fordításának és tényszerű elemzésének "
+            "megőrzése. Pontosan két történelmi megszólaló, személyenként egyetlen "
+            "összefüggő álláspont és egy 2–3 mondatos VITA-zárás szerepeljen. "
+            "Ne írj három személyt vagy háromdimenziós kommentárokat. A döntéshozókat, "
+            "intézkedéseket, időrendet és érintett csoportokat pontosan nevezd meg. "
+            "Ne találj ki tényt vagy indítékot; a bizonytalanságot jelezd. "
+            "A történelmi rekonstrukciót ne tüntesd fel valódi idézetként."
         )
     },
 
