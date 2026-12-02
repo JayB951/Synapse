@@ -84,6 +84,40 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         )
         self.assertEqual(post.call_count, 1)
 
+    def test_cloudflare_default_model_supports_json_mode(self):
+        class FakeResponse:
+            status_code = 200
+            def json(self):
+                return {
+                    "success": True,
+                    "result": {
+                        "choices": [
+                            {"message": {"content": '{"title":"Teszt","summary":"Rövid","body":"Tartalom"}'}}
+                        ]
+                    },
+                }
+
+        with (
+            patch.dict(os.environ, {
+                "CLOUDFLARE_ACCOUNT_ID": "test-account",
+                "CLOUDFLARE_API_TOKEN": "test-token",
+            }, clear=True),
+            patch.object(edition_processor.requests, "post", return_value=FakeResponse()) as post,
+        ):
+            result = edition_processor.call_cloudflare_text_fallback("Írj JSON-t.")
+
+        self.assertIn('"title":"Teszt"', result)
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["response_format"], {"type": "json_object"})
+        self.assertEqual(
+            payload["messages"][0]["role"],
+            "system",
+        )
+        self.assertEqual(
+            post.call_args.args[0].rsplit("/", 1)[-1],
+            "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        )
+
     def test_cloudflare_keeps_legacy_response_shape(self):
         class FakeResponse:
             status_code = 200
