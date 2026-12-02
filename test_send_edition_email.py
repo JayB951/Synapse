@@ -220,7 +220,7 @@ class EditionEmailTests(unittest.TestCase):
             voter,
             now=now,
         )
-        item_id = self.items[0]["id"]
+        item_id = self.items[2]["id"]
         self.assertEqual(set(links[item_id]), {1, 2, 3, 4, 5})
         query = parse_qs(urlparse(links[item_id][4]).query)
         self.assertEqual(query["rating"], ["4"])
