@@ -353,8 +353,6 @@ def select_closing_items(supabase, recent_history=None):
         if metadata.get("joke_id") is not None:
             joke_candidates.append(item)
 
-    joke_item = choose_joke_candidate(joke_candidates, recent_joke_categories)
-
     # Candidate rows can survive interrupted builds. Always prefer the newest
     # unused comic number, independent of relevance score or collection time.
     xkcd_item = (
@@ -364,18 +362,36 @@ def select_closing_items(supabase, recent_history=None):
     )
 
     selected = []
-
     if xkcd_item:
         selected.append(xkcd_item)
         logger.info("Closing: xkcd kiválasztva: %s", xkcd_item["title"])
+        joke_limit = 1
     else:
-        logger.warning("Closing: nincs elérhető xkcd jelölt.")
+        # A same-day replacement can legitimately have no unused xkcd comic:
+        # the day's comic may already have been delivered in the superseded
+        # edition. Preserve the two-item Closing section with two distinct
+        # JokeAPI entries rather than repeating a comic from the 365-day window.
+        logger.warning(
+            "Closing: nincs elérhető új xkcd; két különböző JokeAPI-vicc lesz a tartalék."
+        )
+        joke_limit = 2
 
-    if joke_item:
+    available_jokes = list(joke_candidates)
+    for _ in range(joke_limit):
+        joke_item = choose_joke_candidate(available_jokes, recent_joke_categories)
+        if not joke_item:
+            logger.warning("Closing: nincs több duplikációmentes JokeAPI-vicc jelölt.")
+            break
         selected.append(joke_item)
         logger.info("Closing: JokeAPI-vicc kiválasztva: %s", joke_item["title"])
-    else:
-        logger.warning("Closing: nincs elérhető JokeAPI-vicc jelölt.")
+        metadata = joke_item.get("metadata") or {}
+        category = metadata.get("category") if isinstance(metadata, dict) else None
+        if category:
+            recent_joke_categories.append(category)
+        selected_id = joke_item.get("id")
+        available_jokes = [
+            item for item in available_jokes if item.get("id") != selected_id
+        ]
 
     return selected
 

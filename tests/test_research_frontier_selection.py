@@ -140,6 +140,57 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
             collector.research_publication_exists(client, publication)
         )
 
+
+    def test_closing_uses_two_distinct_jokes_when_no_unused_xkcd_exists(self):
+        jokes = [
+            {
+                "id": "joke-1",
+                "title": "First joke",
+                "metadata": {"joke_id": 1, "category": "Programming"},
+            },
+            {
+                "id": "joke-2",
+                "title": "Second joke",
+                "metadata": {"joke_id": 2, "category": "Misc"},
+            },
+        ]
+        with (
+            patch.object(builder, "get_candidates", return_value=jokes),
+            patch.object(builder, "filter_recent_duplicates", return_value=(jokes, [])),
+            patch.object(builder, "get_recent_joke_categories", return_value=[]),
+        ):
+            selected = builder.select_closing_items(object(), recent_history=[])
+
+        self.assertEqual([item["id"] for item in selected], ["joke-1", "joke-2"])
+        self.assertEqual(len({item["id"] for item in selected}), 2)
+
+    def test_closing_still_prefers_one_new_xkcd_and_one_joke_when_available(self):
+        candidates = [
+            {
+                "id": "comic-3331",
+                "title": "New comic",
+                "metadata": {"comic_number": 3331},
+            },
+            {
+                "id": "joke-1",
+                "title": "One joke",
+                "metadata": {"joke_id": 1, "category": "Programming"},
+            },
+            {
+                "id": "joke-2",
+                "title": "Second joke",
+                "metadata": {"joke_id": 2, "category": "Misc"},
+            },
+        ]
+        with (
+            patch.object(builder, "get_candidates", return_value=candidates),
+            patch.object(builder, "filter_recent_duplicates", return_value=(candidates, [])),
+            patch.object(builder, "get_recent_joke_categories", return_value=[]),
+        ):
+            selected = builder.select_closing_items(object(), recent_history=[])
+
+        self.assertEqual([item["id"] for item in selected], ["comic-3331", "joke-1"])
+
     def test_candidate_score_rewards_editorial_readiness_not_empty_metadata(self):
         weak = {"title": "A paper", "abstract": "Short", "metadata": {}}
         strong = {
