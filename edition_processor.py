@@ -2455,6 +2455,9 @@ def process_edition(
 
     round_number = 0
     unsolved_discovery_round = 0
+    # A failed section gets its full Gemini -> Gemini -> Cloudflare chain once
+    # per workflow execution. Never retry a quota-exhausted section for 60 minutes.
+    attempted_item_ids = set()
 
     logger.info(
         f"Feldolgozási időkeret: {MAX_PROCESSING_MINUTES} perc."
@@ -2509,10 +2512,11 @@ def process_edition(
 
             return True
 
-        pending_items = get_pending_items(
-            supabase,
-            edition_id
-        )
+        pending_items = [
+            pending_item
+            for pending_item in get_pending_items(supabase, edition_id)
+            if str(pending_item.get("id")) not in attempted_item_ids
+        ]
 
         if not pending_items:
 
@@ -2521,11 +2525,13 @@ def process_edition(
                 status = str(current_item.get("processing_status") or "NULL")
                 status_counts[status] = status_counts.get(status, 0) + 1
 
-            raise RuntimeError(
-                "A kiadvány nem teljes, de nincs feldolgozható pending/failed rekord. "
-                f"Állapotok: {status_counts}. "
-                "A feldolgozás leállt, hogy ne várakozzon 60 percig üres ciklusban."
+            logger.error(
+                "A kiadvány nem teljes, de minden elérhető rovat megkapta a teljes "
+                "Gemini 1 -> Gemini 2 -> Cloudflare próbálkozási láncot ebben a futásban. "
+                "Nem indítunk újabb végtelen kvóta-újrapróbálkozást. Állapotok: %s",
+                status_counts,
             )
+            return False
 
         for item in pending_items:
 
@@ -2533,6 +2539,7 @@ def process_edition(
                 break
 
             item_id = item["id"]
+            attempted_item_ids.add(str(item_id))
 
             section_code = item["section_code"]
 
@@ -2588,6 +2595,7 @@ def process_edition(
                         item.get("content_item_id"),
                     )
                     if replacement:
+                        attempted_item_ids.discard(str(item_id))
                         logger.warning(
                             "Unsolved jelölt elutasítva; következő jelöltre váltás: %s",
                             replacement.get("title"),
@@ -2631,6 +2639,7 @@ def process_edition(
                             None,
                         )
                         if replacement:
+                            attempted_item_ids.discard(str(item_id))
                             logger.warning(
                                 "Unsolved: új jelölt feldolgozása indul: %s",
                                 replacement.get("title"),
@@ -2647,20 +2656,11 @@ def process_edition(
                     )
                     return False
 
-                if "Gemini API 429" in error_text:
-
-                    logger.warning(
-                        "Gemini kvótakorlát. "
-                        "Hosszabb várakozás következik."
+                if "429" in error_text and ("Gemini" in error_text or "Cloudflare" in error_text):
+                    logger.error(
+                        "AI-szolgáltatói kvótakorlát a rovat teljes tartalék-lánca után. "
+                        "A rovat sikertelenként marad; a következő rovat feldolgozása folytatódik."
                     )
-
-                    if not wait_with_deadline(
-                        RETRY_DELAYS[429],
-                        deadline
-                    ):
-                        break
-
-                    break
 
                 if any(
                     f"Gemini API {status}" in error_text
