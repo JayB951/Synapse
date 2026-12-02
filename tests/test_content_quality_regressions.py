@@ -626,3 +626,23 @@ def test_unsolved_rejects_abstract_math_problem_classes_as_daily_mysteries():
             "a particular class of theories. It is one of the Millennium Prize Problems. "
         ) * 3,
     ))
+
+
+def test_unsolved_candidate_filters_reject_abstract_math_even_if_stored_as_candidate():
+    candidate = {
+        "title": "Navier–Stokes existence and smoothness",
+        "body": "A" * 300,
+        "metadata": {"search_query": "unsolved problems in physics"},
+    }
+    assert not processor.is_usable_unsolved_candidate(candidate)
+    assert not builder.is_usable_unsolved_candidate(candidate)
+
+
+def test_unsolved_candidate_filters_keep_specific_real_world_cases():
+    candidate = {
+        "title": "Malaysia Airlines Flight 370",
+        "body": "The aircraft disappeared from radar with passengers and crew aboard. " * 8,
+        "metadata": {"search_query": "unsolved disappearance named person ship aircraft"},
+    }
+    assert processor.is_usable_unsolved_candidate(candidate)
+    assert builder.is_usable_unsolved_candidate(candidate)
