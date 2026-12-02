@@ -240,7 +240,7 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             source_html += "</p>"
 
         rating_html = ""
-        rating_links = (rating_links_by_item or {}).get(item.get("id"), {})
+        rating_links = {} if agora_note in ("MAGYAR AGORA", "WORLD AGORA") else (rating_links_by_item or {}).get(item.get("id"), {})
         if rating_links:
             stars = " ".join(
                 f'<a href="{html.escape(rating_links[score], quote=True)}" '
