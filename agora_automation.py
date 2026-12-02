@@ -23,131 +23,78 @@ from resilient_storage import create_resilient_client
 
 TIMEZONE = ZoneInfo("Europe/Budapest")
 REQUIRED_SCOPES = ("hungary", "international")
-REQUIRED_DIMENSIONS = ("interpretation", "consequences", "response")
+REQUIRED_DIMENSIONS = ("position",)
 LOGGER = logging.getLogger("agora-automation")
 
 
 def _long_form_ok(text):
-    """Require readable, concise commentary rather than artificial long-form padding."""
-    sentences = [
-        item.strip() for item in re.split(r"(?<=[.!?])\s+", str(text or "").strip())
-        if len(item.strip().split()) >= 4
-    ]
-    words = len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b", str(text or "")))
-    return len(sentences) >= 2 and 25 <= words <= 100
+    sentences=[x.strip() for x in re.split(r"(?<=[.!?])\\s+",str(text or "").strip()) if len(x.strip().split())>=4]
+    words=len(re.findall(r"\\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\\b",str(text or "")))
+    return 2<=len(sentences)<=5 and 35<=words<=120
 
 
 def automated_quality_gate(pipeline, editorial, now=None):
-    """Deterministic publication gate; no manual review template or approval step."""
-    now = now or datetime.now(timezone.utc)
-    groups = {item.get("event_id"): item for item in pipeline.get("groups", [])}
-    errors = []
-    summary = {}
-    daily_figure_ids = set()
-
+    """Validate two factual, distinct historical positions and one concise verdict per AGORA."""
+    now=now or datetime.now(timezone.utc)
+    groups={item.get("event_id"):item for item in pipeline.get("groups",[])}
+    errors=[]; summary={}; daily_figure_ids=set()
     for scope in REQUIRED_SCOPES:
-        item = editorial.get("daily_editorial", {}).get(scope) or {}
-        decision = item.get("news_selection") or {}
-        selection = item.get("historical_selection") or {}
-        package = item.get("commentary_package") or {}
-        event_id = selection.get("event_id")
-        event = groups.get(event_id)
-
-        if not event or event.get("scope") != scope:
-            errors.append(
-                f"{scope}: nincs megfelelően kiválasztott esemény "
-                f"(státusz: {decision.get('status')}, jelöltek: {decision.get('candidate_count')}, "
-                f"indok: {decision.get('internal_rationale') or 'nincs megadva'})."
-            )
-            continue
-        articles = event.get("articles") or []
-        if scope == "international":
-            translation = event.get("hungarian_translation") or {}
-            translated_articles = translation.get("articles") or []
-            if translation.get("language") != "hu" or not translation.get("event_title") or len(translated_articles) != len(articles):
+        item=editorial.get("daily_editorial",{}).get(scope) or {}
+        decision=item.get("news_selection") or {}
+        selection=item.get("historical_selection") or {}
+        package=item.get("commentary_package") or {}
+        event_id=selection.get("event_id"); event=groups.get(event_id)
+        if not event or event.get("scope")!=scope:
+            errors.append(f"{scope}: nincs megfelelően kiválasztott esemény."); continue
+        articles=event.get("articles") or []
+        if scope=="international":
+            translation=event.get("hungarian_translation") or {}
+            translated=translation.get("articles") or []
+            if translation.get("language")!="hu" or not translation.get("event_title") or len(translated)!=len(articles):
                 errors.append("international: hiányzik a teljes magyar nyelvű hírfordítás.")
-
-        if decision.get("status") != "selected" or decision.get("selected_event_id") != event_id:
-            errors.append(f"{scope}: a Gemini hírválasztása nem egyezik a kiválasztott eseménnyel.")
-
-        latest = parse_datetime(event.get("latest_published_at"))
-        age = (now - latest).total_seconds() / 3600 if latest else None
+        if decision.get("status")!="selected" or decision.get("selected_event_id")!=event_id:
+            errors.append(f"{scope}: a hírválasztás nem egyezik a kiválasztott eseménnyel.")
+        latest=parse_datetime(event.get("latest_published_at"))
+        age=(now-latest).total_seconds()/3600 if latest else None
         if age is None or age < -1 or age > 72:
             errors.append(f"{scope}: a hír nem rendelkezik érvényes, 72 órán belüli dátummal.")
-
-        sources = {str(article.get("source_code")) for article in articles if article.get("source_code")}
-        valid_urls = {
-            article.get("url") for article in articles
-            if str(article.get("url") or "").startswith(("http://", "https://"))
-        }
-        if len(sources) < 1 or len(valid_urls) < 1:
-            errors.append(
-                f"{scope}: legalább egy kiadó és legalább egy ellenőrizhető cikk-URL szükséges "
-                f"(kiadók: {len(sources)}, URL-ek: {len(valid_urls)})."
-            )
-
-        figures = selection.get("figures") or []
-        briefs = package.get("briefs") or []
-        if len(figures) != 3 or len({figure.get("figure_id") for figure in figures}) != 3:
-            errors.append(f"{scope}: pontosan három különböző történelmi személy szükséges.")
-        if len(briefs) != 3:
-            errors.append(f"{scope}: pontosan három személyes kommentárcsomag szükséges.")
-
+        publishers={str(a.get("source_code")) for a in articles if a.get("source_code")}
+        urls={a.get("url") for a in articles if str(a.get("url") or "").startswith(("http://","https://"))}
+        if not publishers or not urls:
+            errors.append(f"{scope}: legalább egy ellenőrizhető kiadó és cikk-URL szükséges.")
+        figures=selection.get("figures") or []
+        briefs=package.get("briefs") or []
+        if len(figures)!=2 or len({x.get("figure_id") for x in figures})!=2:
+            errors.append(f"{scope}: pontosan két különböző történelmi személy szükséges.")
+        if len(briefs)!=2 or len({x.get("figure_id") for x in briefs})!=2:
+            errors.append(f"{scope}: pontosan két személyes álláspont szükséges.")
         for figure in figures:
-            figure_id = figure.get("figure_id")
-            if figure_id in daily_figure_ids:
-                errors.append(f"{scope}: ugyanaz a történelmi személy két AGORA-hírben is szerepel: {figure_id}.")
-            if figure_id:
-                daily_figure_ids.add(figure_id)
-
+            fid=figure.get("figure_id")
+            if fid in daily_figure_ids: errors.append(f"{scope}: ugyanaz a történelmi személy két AGORA-hírben szerepel: {fid}.")
+            if fid: daily_figure_ids.add(fid)
         for brief in briefs:
-            question = str(brief.get("provocative_question") or "").strip()
-            if not question.endswith("?") or len(question.split()) < 8:
-                errors.append(f"{scope}/{brief.get('figure_name')}: hiányzik a személyre szabott provokatív kérdés.")
-            reply = str(brief.get("debate_reply") or "").strip()
-            reply_target = brief.get("reply_to_figure_id")
-            if not reply or reply_target == brief.get("figure_id") or len(reply.split()) < 20:
-                errors.append(f"{scope}/{brief.get('figure_name')}: hiányzik a másik történelmi nézőpontra adott érdemi válasz.")
-            sections = {section.get("id"): section for section in brief.get("sections", [])}
-            if set(sections) != set(REQUIRED_DIMENSIONS):
-                errors.append(f"{scope}/{brief.get('figure_name')}: hiányzik valamelyik kommentárrész.")
-                continue
-            for dimension in REQUIRED_DIMENSIONS:
-                section = sections[dimension]
-                if not _long_form_ok(section.get("draft_text")):
-                    errors.append(
-                        f"{scope}/{brief.get('figure_name')}/{dimension}: "
-                        "a szövegnek legalább két mondatból és 25–100 szóból kell állnia."
-                    )
-                if not section.get("evidence_notes") or not section.get("source_urls") or not section.get("news_source_urls"):
-                    errors.append(f"{scope}/{brief.get('figure_name')}/{dimension}: hiányzó forrásalap.")
-
-        summary[scope] = {
-            "event_id": event_id,
-            "title": event.get("representative_title"),
-            "source_count": len(sources),
-            "historical_figure_count": len(figures),
-            "commentary_count": sum(len(brief.get("sections", [])) for brief in briefs),
-        }
-
-    if len({
-        (editorial.get("daily_editorial", {}).get(scope, {}).get("historical_selection") or {}).get("event_id")
-        for scope in REQUIRED_SCOPES
-    }) != 2:
+            name=brief.get("figure_name") or brief.get("figure_id")
+            if not _long_form_ok(brief.get("position")):
+                errors.append(f"{scope}/{name}: az álláspont legyen 2–5 mondat és 35–120 szó.")
+            question=str(brief.get("provocative_question") or "").strip()
+            if not question.endswith("?") or len(question.split())<6:
+                errors.append(f"{scope}/{name}: hiányzik a konkrét, személyre szabott kérdés.")
+            if not brief.get("evidence_notes") or not brief.get("historical_source_urls") or not brief.get("news_source_urls"):
+                errors.append(f"{scope}/{name}: hiányzik a történeti vagy hírforrás-alap.")
+        verdict=str(package.get("verdict") or "").strip()
+        verdict_sentences=[x for x in re.split(r"(?<=[.!?])\\s+",verdict) if x.strip()]
+        if not 2<=len(verdict_sentences)<=3 or not 25<=len(verdict.split())<=70:
+            errors.append(f"{scope}: a VITA zárásnak 2–3 mondatból és 25–70 szóból kell állnia.")
+        if package.get("figure_count")!=2 or package.get("commentary_count")!=2 or package.get("debate_count")!=1:
+            errors.append(f"{scope}: a csomag nem két álláspontot és egy VITA-zárást tartalmaz.")
+        summary[scope]={"event_id":event_id,"title":event.get("representative_title"),
+            "source_count":len(publishers),"historical_figure_count":len(figures),"commentary_count":len(briefs)}
+    if len({(editorial.get("daily_editorial",{}).get(scope,{}).get("historical_selection") or {}).get("event_id") for scope in REQUIRED_SCOPES})!=2:
         errors.append("A magyar és a nemzetközi rovat nem használhatja ugyanazt az eseményt.")
-
-    report = {
-        "qa_engine": "AGORA_AUTOMATED_PUBLICATION_GATE_M1",
-        "status": "approved" if not errors else "blocked",
-        "approved": not errors,
-        "generated_at": now.astimezone(timezone.utc).isoformat(),
-        "summary": summary,
-        "errors": errors,
-        "human_review_required": False,
-        "publishing_performed": False,
-    }
-    if errors:
-        raise RuntimeError("AGORA automatikus minőségkapu blokkolta a mentést:\n- " + "\n- ".join(errors))
+    report={"qa_engine":"AGORA_AUTOMATED_PUBLICATION_GATE_M2","status":"approved" if not errors else "blocked",
+        "approved":not errors,"generated_at":now.astimezone(timezone.utc).isoformat(),"summary":summary,
+        "errors":errors,"human_review_required":False,"publishing_performed":False}
+    if errors: raise RuntimeError("AGORA automatikus minőségkapu blokkolta a mentést:\\n- "+"\\n- ".join(errors))
     return report
 
 
