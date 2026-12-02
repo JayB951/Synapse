@@ -143,6 +143,39 @@ class EditionEmailTests(unittest.TestCase):
         self.assertIn("Magyar AGORA", rendered)
         self.assertIn("WORLD AGORA", rendered)
 
+    def test_agora_email_uses_two_structured_positions_and_primary_source_lead(self):
+        sources = {
+            "content-6": {
+                "source_name": "MAGYAR AGORA",
+                "source_url": "https://news.example/primary",
+                "metadata": {
+                    "news_items": [{"title": "Az árrésstop kivezetése",
+                        "article_summaries": [{"summary": "A hír tényszerű magyar összefoglalója."}]}],
+                    "historical_figures": [
+                        {"name": "Első gondolkodó", "role": "politikai gondolkodó",
+                         "position": "Az intézkedés konkrét piaci hatása az árrésekben mérhető."},
+                        {"name": "Második gondolkodó", "role": "jogfilozófus",
+                         "position": "A verseny tényleges működését kell vizsgálni."},
+                    ],
+                    "agora_verdict": "Az első érvelés helyesen nevezi meg a piaci mechanizmust, de túl messzire megy a bizonyítatlan szándékok feltételezésével. A második álláspont erősebb, mert mérhető fogyasztói eredményeket kér számon.",
+                    "source_references": [
+                        {"publisher": "Elsődleges hírforrás", "url": "https://news.example/primary"},
+                        {"publisher": "Megerősítő forrás", "url": "https://other.example/confirm"},
+                    ],
+                },
+            },
+        }
+        plain, rendered, _ = build_email_bodies(self.edition, self.items, sources)
+        self.assertIn("Az árrésstop kivezetése", plain)
+        self.assertIn("Első gondolkodó", plain)
+        self.assertIn("Második gondolkodó", plain)
+        self.assertIn("VITA", plain)
+        self.assertLess(plain.index("Elsődleges hírforrás"), plain.index("Első gondolkodó"))
+        self.assertIn("Megerősítő forrás: https://other.example/confirm", plain)
+        self.assertIn("Az árrésstop kivezetése", rendered)
+        self.assertIn("https://news.example/primary", rendered)
+        self.assertIn("https://other.example/confirm", rendered)
+
     def test_agora_email_uses_neutral_50_50_graphic_and_edition_specific_links(self):
         sources = {
             "content-6": {"metadata": {"content_type": "agora_hungary"}},
