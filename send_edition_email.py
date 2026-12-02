@@ -250,6 +250,30 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             f'{image_html}{body_paragraphs}{source_html}{rating_html}</article>'
         )
 
+        agora_note = item.get("editor_note") if section_code == "research_frontier" else None
+        if agora_note in ("MAGYAR AGORA", "WORLD AGORA"):
+            anchor = "agora-hungary" if agora_note == "MAGYAR AGORA" else "agora-world"
+            vote_url = f"{MAGAZINE_URL}?edition={edition['edition_date']}#{anchor}"
+            html_sections.append(
+                '<div style="margin:-12px 0 28px;padding:14px 16px;background:#f7f5f0;'
+                'border:1px solid #e6e1d8;border-radius:5px;">'
+                '<div style="font-size:11px;font-weight:bold;letter-spacing:1px;color:#6e572b;margin-bottom:8px;">'
+                'VITA · SZAVAZZ A WEBOLDALON</div>'
+                '<div style="display:flex;height:9px;overflow:hidden;border-radius:8px;background:#e4dfd5;">'
+                '<span style="display:block;width:50%;background:#c5a66b;"></span>'
+                '<span style="display:block;width:50%;background:#8294a8;"></span></div>'
+                '<div style="display:flex;justify-content:space-between;font-size:10px;color:#666;margin:5px 0 10px;">'
+                '<span>50% · 50%</span><span>Az eredmény még nyitott</span></div>'
+                f'<a href="{html.escape(vote_url, quote=True)}" style="color:#6e572b;font-size:12px;font-weight:bold;">'
+                'Szavazás és élő eredmény megtekintése ↗</a></div>'
+            )
+            plain.extend([
+                "VITA – SZAVAZZ A WEBOLDALON (az e-mailben látható 50–50 csak semleges grafika):",
+                "50% – 50% · Az eredmény még nyitott.",
+                vote_url,
+                "",
+            ])
+
     plain.extend([
         "",
         "-" * 58,
