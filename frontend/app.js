@@ -978,7 +978,8 @@ async function loadEdition(edition) {
     renderAgora(items);
     renderArticles(items);
     renderArchive(publishedEditions);
-    document.querySelector("#edition")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const agoraAnchor = ["#agora-hungary", "#agora-world"].includes(window.location.hash) ? document.querySelector(window.location.hash) : null;
+    (agoraAnchor || document.querySelector("#edition"))?.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     console.error("WORLD SHARDS edition error:", error);
     showStatus("A kiválasztott kiadás most nem tölthető be", "A kiadás vagy a hozzá tartozó forrástartalmak lekérdezése hibát adott; próbáld újra később.", "EDITION · LOAD ERROR");
