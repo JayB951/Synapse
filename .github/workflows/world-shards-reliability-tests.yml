@@ -14,6 +14,8 @@ on:
       - "shards_collector_m13.py"
       - "shards_collector_m14.py"
       - "world_explorer_space_collector.py"
+      - "what_if_collector.py"
+      - "tests/test_what_if_collector.py"
       - "tests/test_world_explorer_space_collector.py"
       - "music_collector.py"
       - "content_deduplication.py"
@@ -139,6 +141,9 @@ jobs:
 
       - name: GBIF and NASA World Explorer collector tests
         run: python -m unittest discover -s tests -p "test_world_explorer_space_collector.py" -v
+
+      - name: WHAT IF film feature tests
+        run: python -m unittest discover -s tests -p "test_what_if_collector.py" -v
 
       - name: AGORA automation regression tests
         run: python -m unittest test_agora_automation.py -v
