@@ -127,6 +127,7 @@ def research_quality_score(item):
             return -1000.0
 
     score = float(item.get("relevance_score") or 0)
+    score += research_editorial_interest_score(item)
     fwci = synapse.get("fwci", metadata.get("fwci"))
     try:
         if fwci is not None:
@@ -171,6 +172,39 @@ def research_quality_score(item):
     ).strip().upper()
     score += {"Q1": 8.0, "Q2": 4.0, "Q3": 1.0}.get(quartile, 0.0)
     return score
+
+
+def research_editorial_interest_score(item):
+    """Give a modest boost to papers with clear discoveries and broad reader relevance."""
+    title = str(item.get("title") or "").casefold()
+    abstract = str(item.get("summary") or "").casefold()
+    text = f"{title} {abstract}"
+
+    novelty_signals = (
+        "new evidence", "first evidence", "for the first time",
+        "previously unknown", "unprecedented", "unexpected",
+        "we discover", "we discovered", "we reveal", "we demonstrate",
+        "we report", "challenges the", "contrary to", "novel approach",
+    )
+    result_signals = (
+        "our results show", "results demonstrate", "we find that",
+        "we found that", "we show that", "our findings",
+        "the results indicate", "we observed",
+    )
+    broad_interest_topics = (
+        "climate change", "global warming", "human health", "public health",
+        "cancer", "biodiversity", "renewable energy", "artificial intelligence",
+        "machine learning", "quantum", "space", "planetary", "ocean",
+        "pandemic", "archaeological", "ancient dna", "neuroscience",
+        "ecosystem", "food security", "water scarcity",
+    )
+
+    novelty = sum(1 for phrase in novelty_signals if phrase in text)
+    results = sum(1 for phrase in result_signals if phrase in text)
+    relevance = sum(1 for phrase in broad_interest_topics if phrase in text)
+
+    # These are editorial tie-breakers, not substitutes for scholarly quality.
+    return min(10, novelty * 2) + min(6, results * 2) + min(10, relevance * 2)
 
 
 def choose_research_candidates(candidates, limit=3):
