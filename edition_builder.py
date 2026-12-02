@@ -57,6 +57,29 @@ def get_supabase_client():
     key = os.getenv("SUPABASE_SECRET_KEY")
     return create_resilient_client(url, key)
 
+
+def is_usable_unsolved_candidate(item):
+    """Keep the daily Unsolved shortlist focused on concrete cases, not abstract problems."""
+    title = " ".join(str(item.get("title") or "").casefold().split())
+    metadata = item.get("metadata") or {}
+    search_query = str(metadata.get("search_query") or "").casefold()
+    abstract_math_terms = (
+        "navier", "millennium prize", "riemann hypothesis", "p vs np",
+        "yang-mills", "hodge conjecture", "birch and swinnerton-dyer",
+        "existence and smoothness", "existence and mass gap",
+        "modern physics", "theory of everything",
+    )
+    if any(term in title for term in abstract_math_terms):
+        return False
+    if search_query == "unsolved problems in physics":
+        return False
+    rejected_titles = {
+        "unexplained phenomena", "unidentified flying object",
+        "the unexplained files", "unsolved history", "mystery film",
+        "mystery fiction", "millennium prize problems",
+    }
+    return title not in rejected_titles and not title.startswith("list of ")
+
 def get_candidates(supabase, section_code, limit=100, edition_date=None, content_type=None):
     query = (
         supabase.table("shard_content_items")
@@ -88,6 +111,8 @@ def get_candidates(supabase, section_code, limit=100, edition_date=None, content
     )
 
     items = response.data or []
+    if section_code == "unsolved":
+        items = [item for item in items if is_usable_unsolved_candidate(item)]
     if section_code == AGORA_DB_SECTION_CODE and content_type is None:
         items = [
             item for item in items
