@@ -99,8 +99,11 @@ def gbif_species_details(candidate):
     vernaculars = request_json(f"{GBIF}/species/{key}/vernacularNames")
     descriptions = request_json(f"{GBIF}/species/{key}/descriptions")
     common = next((entry.get("vernacularName") for entry in vernaculars
-                   if (entry.get("language") or "").lower() in ("eng", "en")),
-                  candidate.get("vernacular_name") or "")
+                   if (entry.get("language") or "").lower() in ("hun", "hu")), None)
+    if not common:
+        common = next((entry.get("vernacularName") for entry in vernaculars
+                       if (entry.get("language") or "").lower() in ("eng", "en")),
+                      candidate.get("vernacular_name") or "")
     description_text = [entry.get("description", "") for entry in descriptions
                         if entry.get("description")][:4]
     wiki_title = common or taxon.get("canonicalName") or candidate["scientific_name"]
