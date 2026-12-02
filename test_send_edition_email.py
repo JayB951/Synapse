@@ -134,7 +134,7 @@ class EditionEmailTests(unittest.TestCase):
         self.assertLess(plain.index("MAGYAR AGORA"), plain.index("WORLD AGORA"))
         self.assertLess(plain.index("WORLD AGORA"), plain.index("Cím 3"))
         self.assertLess(rendered.index("Magyar AGORA"), rendered.index("WORLD AGORA"))
-        self.assertLess(rendered.index("WORLD AGORA"), rendered.index("Cím 1"))
+        self.assertLess(rendered.index("WORLD AGORA"), rendered.index("Cím 3"))
 
     def test_email_separates_both_agora_sections(self):
         plain, rendered, _ = build_email_bodies(self.edition, self.items, {})
@@ -178,7 +178,7 @@ class EditionEmailTests(unittest.TestCase):
 
     def test_agora_email_uses_neutral_50_50_graphic_and_edition_specific_links(self):
         sources = {
-            "content-6": {"metadata": {"content_type": "agora_hungary"}},
+            "content-1": {"metadata": {"content_type": "agora_hungary"}},
             "content-2": {"metadata": {"content_type": "agora_world"}},
         }
         plain, rendered, _ = build_email_bodies(self.edition, self.items, sources)
