@@ -192,7 +192,7 @@ class EditionEmailTests(unittest.TestCase):
 
     def test_image_is_rendered_in_html_and_linked_in_plain_text(self):
         sources = {
-            "content-1": {
+            "content-6": {
                 "source_name": "Art Institute",
                 "source_url": "https://example.org/art",
                 "image_url": "https://images.example.org/artwork.jpg",
