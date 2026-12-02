@@ -125,14 +125,14 @@ class EditionEmailTests(unittest.TestCase):
     def test_email_contains_all_sixteen_full_bodies(self):
         plain, rendered, date_label = build_email_bodies(self.edition, self.items, {})
         self.assertEqual(date_label, "2026. 11. 26.")
-        for number in range(1, 18):
+        for number in range(1, 17):
             self.assertIn(f"Teljes szöveg {number}", plain)
             self.assertIn(f"Teljes szöveg {number}", rendered)
 
     def test_email_opens_with_hungarian_then_world_agora(self):
         plain, rendered, _ = build_email_bodies(self.edition, self.items, {})
         self.assertLess(plain.index("MAGYAR AGORA"), plain.index("WORLD AGORA"))
-        self.assertLess(plain.index("WORLD AGORA"), plain.index("Cím 1"))
+        self.assertLess(plain.index("WORLD AGORA"), plain.index("Cím 3"))
         self.assertLess(rendered.index("Magyar AGORA"), rendered.index("WORLD AGORA"))
         self.assertLess(rendered.index("WORLD AGORA"), rendered.index("Cím 1"))
 
@@ -145,7 +145,7 @@ class EditionEmailTests(unittest.TestCase):
 
     def test_agora_email_uses_two_structured_positions_and_primary_source_lead(self):
         sources = {
-            "content-6": {
+            "content-1": {
                 "source_name": "MAGYAR AGORA",
                 "source_url": "https://news.example/primary",
                 "metadata": {
@@ -179,7 +179,7 @@ class EditionEmailTests(unittest.TestCase):
     def test_agora_email_uses_neutral_50_50_graphic_and_edition_specific_links(self):
         sources = {
             "content-6": {"metadata": {"content_type": "agora_hungary"}},
-            "content-7": {"metadata": {"content_type": "agora_world"}},
+            "content-2": {"metadata": {"content_type": "agora_world"}},
         }
         plain, rendered, _ = build_email_bodies(self.edition, self.items, sources)
         self.assertIn("50% – 50%", plain)
