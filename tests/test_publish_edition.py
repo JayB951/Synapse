@@ -8,10 +8,11 @@ import publish_edition
 
 
 class PublishEditionSafetyTests(unittest.TestCase):
-    def test_expected_edition_contains_seventeen_items(self):
-        self.assertEqual(publish_edition.EXPECTED_TOTAL, 17)
-        self.assertEqual(sum(publish_edition.EXPECTED_COUNTS.values()), 17)
-        self.assertEqual(publish_edition.EXPECTED_COUNTS["research_frontier"], 8)
+    def test_expected_edition_contains_sixteen_items(self):
+        self.assertEqual(publish_edition.EXPECTED_TOTAL, 16)
+        self.assertEqual(sum(publish_edition.EXPECTED_COUNTS.values()), 16)
+        self.assertEqual(publish_edition.EXPECTED_COUNTS["research_frontier"], 5)
+        self.assertEqual(publish_edition.EXPECTED_COUNTS["world_explorer"], 3)
         self.assertNotIn("agora", publish_edition.EXPECTED_COUNTS)
 
     def test_target_date_uses_budapest_timezone(self):
@@ -82,7 +83,7 @@ class PublishEditionSafetyTests(unittest.TestCase):
         supabase.table.return_value.update.return_value.in_.assert_called_once_with("id", content_ids)
 
     def test_linked_source_status_sync_rejects_missing_content_ids(self):
-        with self.assertRaisesRegex(RuntimeError, "17"):
+        with self.assertRaisesRegex(RuntimeError, "16"):
             publish_edition.mark_linked_content_published(
                 MagicMock(), [{"content_item_id": "only-one"}]
             )
