@@ -2590,7 +2590,7 @@ def process_edition(
         ):
 
             logger.info(
-                "Mind a 17 tartalom elkészült."
+                "Mind a 14 tartalom elkészült."
             )
 
             logger.info(
