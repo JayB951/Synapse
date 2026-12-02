@@ -134,14 +134,20 @@ def nasa_planet_candidate(used_planets):
     if not candidates:
         raise RuntimeError("Nincs még nem használt exobolygó a NASA-adatok között.")
 
+    def number(value):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
     def interest(row):
         score = 0
-        radius, mass = row.get("pl_rade"), row.get("pl_bmasse")
-        temp, eccentricity = row.get("pl_eqt"), row.get("pl_orbeccen")
-        if radius and (radius < 1.8 or radius > 8): score += 3
-        if mass and mass > 100: score += 2
-        if temp and (temp < 250 or temp > 1000): score += 3
-        if eccentricity and eccentricity > 0.3: score += 4
+        radius, mass = number(row.get("pl_rade")), number(row.get("pl_bmasse"))
+        temp, eccentricity = number(row.get("pl_eqt")), number(row.get("pl_orbeccen"))
+        if radius is not None and (radius < 1.8 or radius > 8): score += 3
+        if mass is not None and mass > 100: score += 2
+        if temp is not None and (temp < 250 or temp > 1000): score += 3
+        if eccentricity is not None and eccentricity > 0.3: score += 4
         if row.get("pl_insol") is not None: score += 1
         if row.get("discoverymethod"): score += 1
         return score
