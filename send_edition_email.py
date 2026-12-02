@@ -188,15 +188,43 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
         source_url = safe_source_url(source.get("source_url"))
         image_url, image_alt = get_image_details(source)
 
+        agora_note = item.get("editor_note") if section_code == "research_frontier" else None
+        source_metadata = source.get("metadata") if isinstance(source.get("metadata"), dict) else {}
+        if agora_note in ("MAGYAR AGORA", "WORLD AGORA"):
+            news = (source_metadata.get("news_items") or [{}])[0]
+            title = news.get("title") or title
+            article_summaries = news.get("article_summaries") or []
+            if article_summaries and article_summaries[0].get("summary"):
+                summary = article_summaries[0]["summary"]
+            source_refs = source_metadata.get("source_references") or []
+            if source_refs:
+                source_name = source_refs[0].get("publisher") or source_name
+                source_url = safe_source_url(source_refs[0].get("url")) or source_url
+            body_parts = []
+            for figure in source_metadata.get("historical_figures") or []:
+                name = figure.get("name") or "Történelmi megszólaló"
+                body_parts.extend([name, figure.get("role") or "", figure.get("position") or ""])
+                if figure.get("provocative_question"):
+                    body_parts.append("Kérdés: " + figure["provocative_question"])
+            if source_metadata.get("agora_verdict"):
+                body_parts.extend(["VITA", source_metadata["agora_verdict"]])
+            if len(source_refs) > 1:
+                body_parts.append("További megerősítő források")
+                body_parts.extend(
+                    f"{entry.get('publisher') or 'Forrás'}: {entry.get('url')}"
+                    for entry in source_refs[1:] if safe_source_url(entry.get("url"))
+                )
+            body = "\n\n".join(str(part).strip() for part in body_parts if str(part or "").strip())
+
         plain.extend([title, "-" * min(len(title), 50), summary, ""])
-        if image_url:
-            plain.extend([f"Kép: {image_url}", ""])
-        plain.extend([body, ""])
         if source_name or source_url:
-            source_line = "Forrás: " + source_name
+            source_line = "Elsődleges hírforrás: " + source_name
             if source_url:
                 source_line += (" – " if source_name else "") + source_url
             plain.extend([source_line, ""])
+        if image_url:
+            plain.extend([f"Kép: {image_url}", ""])
+        plain.extend([body, ""])
 
         body_paragraphs = "".join(
             f'<p style="margin:0 0 14px;line-height:1.65;white-space:pre-line;">{html.escape(part)}</p>'
@@ -247,7 +275,7 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             '<article style="margin:0 0 26px;padding:0 0 18px;border-bottom:1px solid #e6e1d8;">'
             f'<h3 style="margin:0 0 8px;color:#182538;font-size:19px;">{html.escape(title)}</h3>'
             f'<p style="margin:0 0 14px;color:#555;font-style:italic;line-height:1.5;">{html.escape(summary)}</p>'
-            f'{image_html}{body_paragraphs}{source_html}{rating_html}</article>'
+            f'{image_html}{source_html}{body_paragraphs}{rating_html}</article>'
         )
 
         agora_note = item.get("editor_note") if section_code == "research_frontier" else None
