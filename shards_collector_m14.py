@@ -318,14 +318,19 @@ def is_unsolved_candidate(page):
     ):
         return False
 
+    abstract_math_topics = (
+        "existence and mass gap",
+        "millennium prize problem",
+        "riemann hypothesis",
+        "p vs np problem",
+        "navier-stokes existence",
+        "hodge conjecture",
+        "birch and swinnerton-dyer",
+    )
+    if any(term in normalized_title for term in abstract_math_topics):
+        return False
+
     rejected_title_patterns = (
-        r"\\bexistence and mass gap\\b",
-        r"\\bmillennium prize problem\\b",
-        r"^riemann hypothesis$",
-        r"^p vs np problem$",
-        r"\\bnavier.stokes existence\\b",
-        r"\\bhodge conjecture\\b",
-        r"\\bbirch and swinnerton.dyer\\b",
         r"^unexplained phenomena$",
         r"^unidentified flying object$",
         r"^the unexplained files$",
