@@ -1616,10 +1616,17 @@ Szigorú WORLD SHARDS-szerkesztő vagy. Minősítsd az elkészült Unsolved cikk
 A rovat célja: NAPONTA EGYETLEN KONKRÉT, MÁIG MEGOLDATLAN REJTÉLY bemutatása.
 Nem a rejtélyek általános jelenségéről, nem rejtélylistáról és nem egy korszak áttekintéséről kell írni.
 Csak akkor fogadd el, ha egy konkrét esetet vizsgál, egyetlen központi és lényegi megválaszolatlan kérdés köré szerveződik, az eset ma is megoldatlan, a tényeket elkülöníti a hipotézisektől, és a központi kérdés elgondolkodtató. Az eset részleteit, bizonyítékait és hipotéziseit feltáró további kérdések vagy kérdő mondatok megengedettek: ezek nem jelentenek több különálló rejtélyt. A one_clear_open_question mező a cikk központi témájáról szóló értékelés, nem önálló elutasítási feltétel; ne utasítsd el a cikket pusztán a rész-kérdések vagy kérdőjelek száma miatt. A cikknek legyen egy világosan megfogalmazott központi, ma is megválaszolatlan kérdése. A bizonyítékok, eltérő magyarázatok és részproblémák bemutatásakor további kérdő mondatok is megengedettek; ezek önmagukban nem jelentenek több különálló rejtélyt. A minősítés a tartalmi fókuszt és a ténybeli megalapozottságot vizsgálja, nem a kérdőjelek számát.
-A forrás kivonata nem bizonyítja önmagában, hogy egy ügy ma is megoldatlan: a modell tudását is használd a státusz ellenőrzésére, de ne találj ki új bizonyítékot vagy szakértői konszenzust.
+A forrás kivonata nem bizonyítja önmagában, hogy egy ügy ma is megoldatlan: a modell tudását is használd, de ne találj ki új bizonyítékot vagy szakértői konszenzust.
+KÖTELEZŐ TARTALMI HATÁR:
+- Ne fogadj el önmagában matematikai sejtést, tételt, bizonyítási feladatot, Millenniumi Problémát vagy általános elméleti fizikai kérdést. Ezek kutatási problémák, nem a rovat konkrét rejtélyei.
+- A témának egy azonosítható valós esetnek kell lennie: például eltűnt járat/személy/hajó, azonosítatlan elkövető vagy tárgy, konkrét régészeti lelet/kézirat eredete, illetve konkrét mérési vagy megfigyelési anomália.
+- Az elsődleges kérdés legyen világos és szűk. A cikk mutasson be legalább két konkrét, forrásban szereplő bizonyítékot vagy körülményt, és különítse el a tényt a hipotézistől.
+- Egy általános szócikkben szereplő mellékes „ismeretlen szerző/eredet” mondat önmagában nem teszi az egész szócikket Unsolved-témává.
+- Friss áttörésre, AI-megoldásra, új bizonyításra vagy 2026-os eseményre vonatkozó állítást ne fogadj el pusztán a forrás állítása alapján; ha a forrás nem támasztja alá függetlenül, utasítsd el vagy jelezd a bizonytalanságot.
 Ha az ügyet később megoldották, vagy csak legenda/spekuláció áll mögötte, utasítsd el.
 Ha bármelyik feltétel nem teljesül, utasítsd el. Kétség esetén is utasítsd el. Ne a cím alapján dönts.
 Forráscím: {source.get("title", "")}
+Forrásmetaadat: {json.dumps({key: (source.get("metadata") or {}).get(key) for key in ("note", "search_query", "candidate_review_required")}, ensure_ascii=False)}
 Forrásszöveg: {build_source_text(source)}
 Generált cím: {generated.get("title", "")}
 Összefoglaló: {generated.get("summary", "")}
@@ -2444,26 +2451,31 @@ def process_item(supabase, item):
         ACTIVE_AI_PROVIDER = "gemini_primary"
 
 def is_usable_unsolved_candidate(candidate):
-    """Reject broad topics, lists and media categories before spending an AI generation."""
-    title = re.sub(r"\s+", " ", str(candidate.get("title") or "").casefold()).strip()
+    """Reject abstract proof problems and broad topics before spending an AI generation."""
+    title = " ".join(str(candidate.get("title") or "").casefold().split())
     body = str(candidate.get("body") or "")
+    metadata = candidate.get("metadata") or {}
+    search_query = str(metadata.get("search_query") or "").casefold()
     if len(body.strip()) < 250:
         return False
-    rejected_title_patterns = (
-        r"^list of\b",
-        r"^unexplained phenomena$",
-        r"^unidentified flying object$",
-        r"^the unexplained files$",
-        r"^unsolved history$",
-        r"^mystery (?:film|fiction)$",
-        r"^theory of everything$",
-        r"^millennium prize problems$",
-        r"^modern physics$",
-        r"^people who (?:disappeared|vanished)",
-        r"^list of people who",
-        r"^list of unsolved",
+
+    abstract_math_terms = (
+        "navier", "millennium prize", "riemann hypothesis", "p vs np",
+        "yang-mills", "hodge conjecture", "birch and swinnerton-dyer",
+        "existence and smoothness", "existence and mass gap",
+        "modern physics", "theory of everything",
     )
-    return not any(re.search(pattern, title) for pattern in rejected_title_patterns)
+    if any(term in title for term in abstract_math_terms):
+        return False
+    if search_query == "unsolved problems in physics":
+        return False
+
+    rejected_titles = {
+        "unexplained phenomena", "unidentified flying object",
+        "the unexplained files", "unsolved history", "mystery film",
+        "mystery fiction", "millennium prize problems",
+    }
+    return title not in rejected_titles and not title.startswith("list of ")
 
 
 def select_next_unsolved_candidate(supabase, edition_id, edition_item_id, rejected_content_id):
