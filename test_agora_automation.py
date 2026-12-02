@@ -182,7 +182,7 @@ class AutomatedAgoraQualityTests(unittest.TestCase):
     def test_concise_multi_sentence_commentary_is_accepted(self):
         self.assertTrue(_long_form_ok(
             "A döntés a hatalmi egyensúlyt érinti, mert új mozgásteret ad a végrehajtó szereplőknek. "
-            "A valódi kérdés az, ki ellenőrzi ezt a többlethatalmat a következő hónapokban, és milyen eszközökkel."
+            "A valódi kérdés az, ki ellenőrzi ezt a többlethatalmat a következő hónapokban, milyen eszközökkel, és milyen következménnyel jár, ha az ellenőrzés elmarad."
         ))
 
     def test_retry_stage_recovers_after_transient_failure(self):
