@@ -129,7 +129,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         }
         records.append({
             "section_code": "research_frontier",
-            "title": f"{label} – {edition_date}",
+            "title": title,
             "summary": str(summary)[:1000],
             "body": "\n\n".join(part for part in body if part is not None and str(part).strip()),
             "source_name": label,
