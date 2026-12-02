@@ -154,6 +154,18 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertEqual(providers_seen, ["gemini_primary", "gemini_secondary"])
         self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
 
+    def test_parser_accepts_python_dict_style_model_output_safely(self):
+        raw = "{'title': 'Doktori vizsgálat', 'summary': 'Egy rövid, de teljes összefoglaló szöveg.', 'body': 'Ez egy megfelelő hosszúságú magyar vicc.'}"
+        parsed = edition_processor.parse_generated_content(raw, section_code="closing")
+        self.assertEqual(parsed["title"], "Doktori vizsgálat")
+        self.assertIn("magyar vicc", parsed["body"])
+
+    def test_cloudflare_default_model_is_shared_by_provider_chain(self):
+        self.assertEqual(
+            edition_processor.CLOUDFLARE_DEFAULT_MODEL,
+            "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

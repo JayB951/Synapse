@@ -2,6 +2,7 @@
 import os
 import re
 import json
+import ast
 import time
 import html
 import logging
@@ -43,6 +44,7 @@ RETRY_DELAYS = {
 
 MAX_OUTPUT_TOKENS = 4096
 MAX_SOURCE_LENGTH = 12000
+CLOUDFLARE_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
 RESEARCH_FRONTIER_SCHEMA = {
     "type": "OBJECT",
@@ -140,7 +142,7 @@ def call_cloudflare_text_fallback(prompt):
 
     model_name = os.getenv(
         "CLOUDFLARE_TEXT_MODEL",
-        "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        CLOUDFLARE_DEFAULT_MODEL,
     ).strip()
     url = (
         f"https://api.cloudflare.com/client/v4/accounts/{account_id}"
@@ -1199,39 +1201,33 @@ Ne használj Markdown kódblokkot a JSON körül.
 # RESPONSE PARSING
 # ============================================================
 
-def parse_generated_content(generated_text, section_code=None):
-
-    text = generated_text.strip()
-
-    text = re.sub(
-        r"^```(?:json)?\s*",
-        "",
-        text,
-        flags=re.IGNORECASE
-    )
-
-    text = re.sub(
-        r"\s*```$",
-        "",
-        text
-    )
+def parse_ai_json_object(raw_text, context="AI-válasz"):
+    """Parse strict JSON, with a safe Python-literal fallback for model dict output."""
+    text = str(raw_text or "").strip()
+    text = re.sub(r"^\x60\x60\x60(?:json)?\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s*\x60\x60\x60$", "", text).strip()
 
     try:
-
         data = json.loads(text)
-
-    except json.JSONDecodeError as error:
-
-        raise RuntimeError(
-            "A Gemini JSON válasza hibás: "
-            f"{error}. Válasz eleje: {text[:500]}"
-        )
+    except json.JSONDecodeError as json_error:
+        try:
+            # Some models incorrectly emit Python dicts (single-quoted keys/strings).
+            # literal_eval accepts only Python literals; it cannot execute code.
+            data = ast.literal_eval(text)
+        except (ValueError, SyntaxError, TypeError) as literal_error:
+            raise RuntimeError(
+                f"{context}: sem érvényes JSON, sem biztonságosan értelmezhető "
+                f"objektum ({json_error}; {literal_error}). Válasz eleje: {text[:500]}"
+            ) from literal_error
 
     if not isinstance(data, dict):
+        raise RuntimeError(f"{context}: a modell válasza nem objektum.")
+    return data
 
-        raise RuntimeError(
-            "A Gemini válasza nem JSON objektum."
-        )
+
+def parse_generated_content(generated_text, section_code=None):
+
+    data = parse_ai_json_object(generated_text, "A generált tartalom JSON-válasza")
 
     required_fields = (
         ["title", "summary", "novelty", "challenge", "synthesis"]
@@ -1405,7 +1401,7 @@ A reason mezőben nevezd meg konkrétan a hibát, vagy röviden indokold az elfo
 """
     raw = call_gemini(prompt, response_schema=schema)
     try:
-        return json.loads(raw)
+        return parse_ai_json_object(raw, "AI-szerkesztői bírálat")
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"A Battlefield AI-szerkesztői bírálata nem értelmezhető: {error}")
 
@@ -1496,7 +1492,7 @@ A reason mezőben konkrétan nevezd meg a hibát, vagy röviden indokold az elfo
 """
     raw = call_gemini(prompt, response_schema=schema)
     try:
-        return json.loads(raw)
+        return parse_ai_json_object(raw, "AI-szerkesztői bírálat")
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"A The Thinker AI-szerkesztői bírálata nem értelmezhető: {error}")
 
@@ -1566,7 +1562,7 @@ A reason mezőben röviden indokold az esetleges elutasítást.
 """
     raw = call_gemini(prompt, response_schema=schema)
     try:
-        verdict = json.loads(raw)
+        verdict = parse_ai_json_object(raw, "AI-szerkesztői bírálat")
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"A Fundamentals AI-bírálat nem értelmezhető: {error}")
     return verdict
@@ -1632,7 +1628,7 @@ A question mezőben add meg a pontos megválaszolatlan kérdést; elutasításko
 """
     raw = call_gemini(prompt, response_schema=schema)
     try:
-        return json.loads(raw)
+        return parse_ai_json_object(raw, "AI-szerkesztői bírálat")
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"Az Unsolved AI-bírálat nem értelmezhető: {error}")
 
@@ -1714,7 +1710,7 @@ A reason mezőben röviden és konkrétan nevezd meg a hibát, vagy az elfogadá
 """
     raw = call_gemini(prompt, response_schema=schema)
     try:
-        verdict = json.loads(raw)
+        verdict = parse_ai_json_object(raw, "AI-szerkesztői bírálat")
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"Az Art of the Day szerkesztői bírálata nem értelmezhető: {error}")
     return verdict
@@ -1805,7 +1801,7 @@ A reason mezőben röviden nevezd meg a hibát, vagy írd le, miért megfelelő.
 """
     raw = call_gemini(prompt, response_schema=schema)
     try:
-        return json.loads(raw)
+        return parse_ai_json_object(raw, "AI-szerkesztői bírálat")
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"A JokeAPI fordításellenőrzése nem értelmezhető: {error}")
 
@@ -2370,7 +2366,7 @@ def process_item(supabase, item):
     providers = (
         ("gemini_primary", MODEL_NAME),
         ("gemini_secondary", FALLBACK_MODEL_NAME),
-        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", "@cf/zai-org/glm-4.7-flash").strip()),
+        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
     )
     last_error = None
     try:
