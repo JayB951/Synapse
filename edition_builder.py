@@ -1,6 +1,7 @@
 
 import os
 import logging
+import math
 from collections import Counter
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -11,7 +12,7 @@ VERSION = "0.1.0"
 TIMEZONE = ZoneInfo("Europe/Budapest")
 
 SECTION_LIMITS = {
-    "research_frontier": 6,
+    "research_frontier": 3,
     "art_of_the_day": 1,
     "the_thinker": 1,
     "battlefield": 1,
@@ -22,7 +23,7 @@ SECTION_LIMITS = {
 }
 
 CLOSING_LIMIT = 2
-# Both AGORA sections are required for every new 17-item edition.
+# Both AGORA sections are required for every new 14-item edition.
 AGORA_SECTION_LIMITS = {
     "agora_hungary": 1,
     "agora_world": 1,
@@ -112,17 +113,77 @@ def research_topic_keys(item):
     return values
 
 
-def choose_research_candidates(candidates, limit=5):
-    """Select high-readiness papers while avoiding a single-topic daily issue."""
+def research_quality_score(item):
+    """Combine editorial readiness with normalized scholarly-quality signals when available."""
+    metadata = item.get("metadata") or {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+    synapse = metadata.get("synapse_metadata") or {}
+    if not isinstance(synapse, dict):
+        synapse = {}
+
+    for source in (metadata, synapse):
+        if source.get("is_retracted") is True or source.get("is_paratext") is True:
+            return -1000.0
+
+    score = float(item.get("relevance_score") or 0)
+    fwci = synapse.get("fwci", metadata.get("fwci"))
+    try:
+        if fwci is not None:
+            score += min(12.0, max(0.0, float(fwci)) * 3.0)
+    except (TypeError, ValueError):
+        pass
+
+    percentile = synapse.get(
+        "citation_normalized_percentile",
+        metadata.get("citation_normalized_percentile"),
+    )
+    if isinstance(percentile, dict):
+        percentile_value = percentile.get("value")
+        if percentile.get("is_in_top_1_percent") is True:
+            score += 10.0
+        elif percentile.get("is_in_top_10_percent") is True:
+            score += 5.0
+    else:
+        percentile_value = percentile
+    try:
+        if percentile_value is not None:
+            score += min(12.0, max(0.0, float(percentile_value)) * 0.12)
+    except (TypeError, ValueError):
+        pass
+
+    cited_by = synapse.get("cited_by_count", metadata.get("cited_by_count"))
+    year = metadata.get("publication_year") or synapse.get("publication_year")
+    try:
+        if cited_by is not None:
+            current_year = datetime.now(TIMEZONE).year
+            age = max(1, current_year - int(year)) if year else 1
+            score += min(8.0, math.log1p(max(0.0, float(cited_by)) / age) * 2.0)
+    except (TypeError, ValueError):
+        pass
+
+    quartile = str(
+        synapse.get("journal_quartile")
+        or metadata.get("journal_quartile")
+        or synapse.get("sjr_quartile")
+        or metadata.get("sjr_quartile")
+        or ""
+    ).strip().upper()
+    score += {"Q1": 8.0, "Q2": 4.0, "Q3": 1.0}.get(quartile, 0.0)
+    return score
+
+
+def choose_research_candidates(candidates, limit=3):
+    """Choose the strongest available papers, balancing quality and topic diversity."""
     remaining = list(candidates)
     chosen = []
     topic_counts = Counter()
     while remaining and len(chosen) < limit:
         def selection_key(item):
             topics = research_topic_keys(item)
-            score = float(item.get("relevance_score") or 0)
+            quality = research_quality_score(item)
             primary_count = topic_counts[topics[0]] if topics else 0
-            return (score - primary_count * 12, score)
+            return (quality - primary_count * 12, quality, float(item.get("relevance_score") or 0))
         best = max(remaining, key=selection_key)
         remaining.remove(best)
         chosen.append(best)
@@ -640,13 +701,78 @@ def add_research_to_existing_edition(supabase, edition):
         if item.get("section_code") == "research_frontier"
         and item.get("editor_note") not in AGORA_EDITOR_NOTES.values()
     ]
-    if len(existing_research) >= SECTION_LIMITS["research_frontier"]:
-        if len(existing_research) > SECTION_LIMITS["research_frontier"]:
-            raise RuntimeError("A meglévő draftban a Research Frontier rovat elemszáma meghaladja a hatot.")
-        logger.info("A draft Research Frontier rovata már hat publikációt tartalmaz.")
+    research_limit = SECTION_LIMITS["research_frontier"]
+    if len(existing_research) > research_limit:
+        existing_ids = [
+            item.get("content_item_id")
+            for item in existing_research
+            if item.get("content_item_id")
+        ]
+        content_response = (
+            supabase.table("shard_content_items")
+            .select(CONTENT_FIELDS)
+            .in_("id", existing_ids)
+            .execute()
+        )
+        content_by_id = {
+            item["id"]: item for item in (content_response.data or [])
+        }
+        ranked_existing = [
+            content_by_id[item["content_item_id"]]
+            for item in existing_research
+            if item.get("content_item_id") in content_by_id
+        ]
+        if len(ranked_existing) < research_limit:
+            raise RuntimeError(
+                "A meglévő draft Research Frontier rekordjai nem tölthetők be; "
+                "a kiadványt biztonsági okból nem módosítottam."
+            )
+        keep_ids = {
+            item["id"]
+            for item in choose_research_candidates(ranked_existing, limit=research_limit)
+        }
+        remove_links = [
+            item for item in existing_research
+            if item.get("content_item_id") not in keep_ids
+        ]
+        remove_link_ids = [item["id"] for item in remove_links if item.get("id")]
+        removed_content_ids = [
+            item["content_item_id"]
+            for item in remove_links
+            if item.get("content_item_id")
+        ]
+        if remove_link_ids:
+            supabase.table("shard_edition_items").delete().in_("id", remove_link_ids).execute()
+        if removed_content_ids:
+            supabase.table("shard_content_items").update(
+                {"status": "candidate"}
+            ).in_("id", removed_content_ids).execute()
+        existing_items = [
+            item for item in existing_items
+            if item.get("id") not in set(remove_link_ids)
+        ]
+        existing_research = [
+            item for item in existing_research
+            if item.get("content_item_id") in keep_ids
+        ]
+        metadata = edition.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        metadata["planned_item_count"] = len(existing_items)
+        supabase.table("shard_editions").update(
+            {"metadata": metadata}
+        ).eq("id", edition["id"]).execute()
+        logger.info(
+            "A meglévő draftból %s gyengébb Research Frontier rekord kikerült; "
+            "a 3 legjobb maradt.",
+            len(remove_links),
+        )
+
+    if len(existing_research) == research_limit:
+        logger.info("A draft Research Frontier rovata már három publikációt tartalmaz.")
         return
 
-    missing_count = SECTION_LIMITS["research_frontier"] - len(existing_research)
+    missing_count = research_limit - len(existing_research)
     existing_ids = {
         item.get("content_item_id") for item in existing_items
         if item.get("content_item_id")
