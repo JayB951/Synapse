@@ -54,6 +54,53 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
 
         self.assertEqual(providers_seen, ["gemini_primary", "gemini_secondary"])
 
+
+    def test_cloudflare_extracts_glm_chat_completion_content(self):
+        class FakeResponse:
+            status_code = 200
+            def json(self):
+                return {
+                    "success": True,
+                    "result": {
+                        "choices": [
+                            {"message": {"content": '{"title":"Teszt","summary":"Rövid","body":"Tartalom"}'}}
+                        ]
+                    },
+                }
+
+        with (
+            patch.dict(os.environ, {
+                "CLOUDFLARE_ACCOUNT_ID": "test-account",
+                "CLOUDFLARE_API_TOKEN": "test-token",
+                "CLOUDFLARE_TEXT_MODEL": "@cf/zai-org/glm-4.7-flash",
+            }),
+            patch.object(edition_processor.requests, "post", return_value=FakeResponse()) as post,
+        ):
+            result = edition_processor.call_cloudflare_text_fallback("Írj JSON-t.")
+
+        self.assertEqual(
+            result,
+            '{"title":"Teszt","summary":"Rövid","body":"Tartalom"}',
+        )
+        self.assertEqual(post.call_count, 1)
+
+    def test_cloudflare_keeps_legacy_response_shape(self):
+        class FakeResponse:
+            status_code = 200
+            def json(self):
+                return {"success": True, "result": {"response": '{"ok":true}'}}
+
+        with (
+            patch.dict(os.environ, {
+                "CLOUDFLARE_ACCOUNT_ID": "test-account",
+                "CLOUDFLARE_API_TOKEN": "test-token",
+            }),
+            patch.object(edition_processor.requests, "post", return_value=FakeResponse()),
+        ):
+            result = edition_processor.call_cloudflare_text_fallback("Írj JSON-t.")
+
+        self.assertEqual(result, '{"ok":true}')
+
     def test_cloudflare_missing_credentials_is_skipped_after_two_gemini_failures(self):
         providers_seen = []
 
