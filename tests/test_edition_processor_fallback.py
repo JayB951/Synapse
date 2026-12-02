@@ -1,81 +1,77 @@
+import os
 import unittest
 from unittest.mock import patch
 
 import edition_processor
 
 
-class FakeResponse:
-    def __init__(self, status_code, payload=None, text=""):
-        self.status_code = status_code
-        self._payload = payload or {}
-        self.text = text
+class EditionProcessorSectionFallbackTests(unittest.TestCase):
+    def test_section_retries_complete_attempt_gemini_then_gemini_then_cloudflare(self):
+        providers_seen = []
 
-    def json(self):
-        return self._payload
+        def attempt(_supabase, _item):
+            providers_seen.append(edition_processor.ACTIVE_AI_PROVIDER)
+            if edition_processor.ACTIVE_AI_PROVIDER != "cloudflare":
+                raise RuntimeError("A teljes rovatpróbálkozás sikertelen")
+            return None
 
-
-class EditionProcessorCloudflareFallbackTests(unittest.TestCase):
-    def test_gemini_503_uses_cloudflare_json_text_fallback(self):
-        gemini_error = FakeResponse(503, text="temporarily unavailable")
-        cloudflare_ok = FakeResponse(
-            200,
-            {
-                "success": True,
-                "result": {
-                    "response": '{"title":"Teszt","summary":"Rövid összefoglaló","body":"Magyar szöveg."}'
-                },
-            },
-        )
         with (
-            patch.object(edition_processor, "GEMINI_API_KEY", "test-gemini-key"),
             patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
-            patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-fallback"),
-            patch.dict("os.environ", {
+            patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
+            patch.dict(os.environ, {
+                "CLOUDFLARE_ACCOUNT_ID": "test-account",
+                "CLOUDFLARE_API_TOKEN": "test-token",
+                "CLOUDFLARE_TEXT_MODEL": "@cf/zai-org/glm-4.7-flash",
+            }),
+            patch.object(edition_processor, "_process_item_once", side_effect=attempt),
+        ):
+            edition_processor.process_item(None, {"section_code": "research_frontier"})
+
+        self.assertEqual(
+            providers_seen,
+            ["gemini_primary", "gemini_secondary", "cloudflare"],
+        )
+        self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
+
+    def test_cloudflare_is_not_used_when_second_gemini_succeeds(self):
+        providers_seen = []
+
+        def attempt(_supabase, _item):
+            providers_seen.append(edition_processor.ACTIVE_AI_PROVIDER)
+            if edition_processor.ACTIVE_AI_PROVIDER == "gemini_primary":
+                raise RuntimeError("Első Gemini-próba elbukott")
+
+        with (
+            patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
+            patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
+            patch.dict(os.environ, {
                 "CLOUDFLARE_ACCOUNT_ID": "test-account",
                 "CLOUDFLARE_API_TOKEN": "test-token",
             }),
-            patch.object(
-                edition_processor.requests,
-                "post",
-                side_effect=[gemini_error, gemini_error, cloudflare_ok],
-            ) as post,
+            patch.object(edition_processor, "_process_item_once", side_effect=attempt),
         ):
-            result = edition_processor.call_gemini("Készíts JSON szerkesztett tartalmat.")
+            edition_processor.process_item(None, {"section_code": "agora"})
 
-        self.assertIn('"title":"Teszt"', result)
-        self.assertEqual(post.call_count, 3)
-        self.assertIn("@cf/zai-org/glm-4.7-flash", post.call_args.args[0])
+        self.assertEqual(providers_seen, ["gemini_primary", "gemini_secondary"])
 
-    def test_gemini_429_uses_cloudflare_json_text_fallback(self):
-        gemini_quota_error = FakeResponse(429, text="RESOURCE_EXHAUSTED")
-        cloudflare_ok = FakeResponse(
-            200,
-            {
-                "success": True,
-                "result": {
-                    "response": '{"title":"Kvótateszt","summary":"Rövid összefoglaló","body":"Magyar tartalom."}'
-                },
-            },
-        )
+    def test_cloudflare_missing_credentials_is_skipped_after_two_gemini_failures(self):
+        providers_seen = []
+
+        def attempt(_supabase, _item):
+            providers_seen.append(edition_processor.ACTIVE_AI_PROVIDER)
+            raise RuntimeError("Próba sikertelen")
+
         with (
-            patch.object(edition_processor, "GEMINI_API_KEY", "test-gemini-key"),
             patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
-            patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-fallback"),
-            patch.dict("os.environ", {
-                "CLOUDFLARE_ACCOUNT_ID": "test-account",
-                "CLOUDFLARE_API_TOKEN": "test-token",
-            }),
-            patch.object(
-                edition_processor.requests,
-                "post",
-                side_effect=[gemini_quota_error, gemini_quota_error, cloudflare_ok],
-            ) as post,
+            patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
+            patch.dict(os.environ, {}, clear=True),
+            patch.object(edition_processor, "_process_item_once", side_effect=attempt),
         ):
-            result = edition_processor.call_gemini("Készíts JSON szerkesztett tartalmat.")
+            with self.assertRaisesRegex(RuntimeError, "egyik AI-szolgáltatóval sem"):
+                edition_processor.process_item(None, {"section_code": "battlefield"})
 
-        self.assertIn('"title":"Kvótateszt"', result)
-        self.assertEqual(post.call_count, 3)
-        self.assertIn("@cf/zai-org/glm-4.7-flash", post.call_args.args[0])
+        self.assertEqual(providers_seen, ["gemini_primary", "gemini_secondary"])
+        self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
 
 
 if __name__ == "__main__":
