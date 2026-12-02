@@ -84,7 +84,7 @@ Először azonosítsd a film valódi, ikonikus fordulópontját vagy kulcsdönt�
 amelynek megváltoztatása a legnagyobb dominóhatást indítaná el. Ne kérj a
 felhasználótól megadott fordulatot: te válaszd ki a filmből a legjobb, konkrét
 pillanatot, majd változtasd meg egyetlen apró döntéssel vagy eseménnyel.
-Írj magyarul egy eredeti, filmszerű alternatív történetet, amely legfeljebb 200 SZÓ
+Írj magyarul egy eredeti, filmszerű alternatív történetet, amely legfeljebb 180 SZÓ
 (200 szó abszolút felső határ). A változásból logikusan, de bátran vezesd le a
 következményeket: boruljon fel a szereplők sorsa, a világ rendje, akár a műfaj
 vagy a teljes univerzum is. Legyen meghökkentő, szórakoztató, ütős, kreatív,
@@ -117,8 +117,9 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             point = str(result.get("turning_point") or "").strip()
             story = str(result.get("story") or "").strip()
             words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
-            if not point or len(words) < 35 or len(words) > 200:
-                raise RuntimeError(f"WHAT IF szöveg érvénytelen: fordulat={bool(point)}, szószám={len(words)}.")
+            total_words = len(re.findall(r"\\S+", point + " " + story))
+            if not point or len(words) < 35 or total_words > 200:
+                raise RuntimeError(f"WHAT IF szöveg érvénytelen: fordulat={bool(point)}, teljes szószám={total_words}.")
             return point, story
         except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
             error = exc
