@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 from agora_automation import (
     _long_form_ok,
+    automated_quality_gate,
     get_recent_agora_events,
     get_recent_agora_figures,
     retry_stage,
@@ -160,6 +161,67 @@ class RecentAgoraRotationTests(unittest.TestCase):
         db = FakeSupabase([])
         get_recent_agora_figures(db)
         self.assertEqual(db.last_query.filters.get("status"), "published")
+
+
+class AutomatedAgoraPublicationGateTests(unittest.TestCase):
+    def _fixture(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+        position = ("A szabályozás tényleges hatása attól függ, melyik piaci szereplő viseli a költséget, "
+            "és melyik képes az új feltételeket az árakban érvényesíteni. A kiskereskedelmi lánc, "
+            "a beszállító és a fogyasztó érdeke nem azonos, ezért az intézkedés célját és a kivezetés "
+            "következményét külön kell vizsgálni. A hírben nem szereplő szándékot nem lehet tényként kezelni.")
+        verdict = ("Az első álláspont helyesen nevezi meg a közvetlen piaci mechanizmust, de túl messzire megy, "
+            "ha bizonyíték nélkül szándékot tulajdonít a döntéshozóknak. A második érvelés erősebb, "
+            "mert a fogyasztói hatást tényleges árakon és versenyen kéri számon.")
+        daily = {}
+        groups = []
+        for scope, event_id, prefix in (("hungary", "hu", "hu"), ("international", "world", "world")):
+            articles = [
+                {"source_code": prefix + "_a", "source_name": "Forrás A", "url": "https://a.example/news",
+                 "summary": "Ellenőrzött hírösszefoglaló.", "published_at": now.isoformat()},
+                {"source_code": prefix + "_b", "source_name": "Forrás B", "url": "https://b.example/news",
+                 "summary": "Megerősítő hírösszefoglaló.", "published_at": now.isoformat()},
+            ]
+            event = {"event_id": event_id, "scope": scope, "representative_title": "Napi esemény",
+                "latest_published_at": now.isoformat(), "articles": articles}
+            if scope == "international":
+                event["hungarian_translation"] = {"language": "hu", "event_title": "Magyar cím",
+                    "articles": [{"title": "Cím A", "summary": "Összefoglaló A"},
+                                 {"title": "Cím B", "summary": "Összefoglaló B"}]}
+            groups.append(event)
+            figures = [{"figure_id": prefix + "_one"}, {"figure_id": prefix + "_two"}]
+            briefs = [{"figure_id": prefix + "_one", "figure_name": "Első személy",
+                "position": position, "provocative_question": "Ki viseli a költséget, ha a döntés után sem változnak az árak?",
+                "evidence_notes": ["A hír közli az intézkedés célját."],
+                "historical_source_urls": ["https://history.example/person"],
+                "news_source_urls": ["https://a.example/news"]},
+                {"figure_id": prefix + "_two", "figure_name": "Második személy",
+                "position": position, "provocative_question": "Milyen bizonyíték igazolja, hogy a fogyasztók járnak jobban?",
+                "evidence_notes": ["A hír közli a kivezetés indokát."],
+                "historical_source_urls": ["https://history.example/other"],
+                "news_source_urls": ["https://b.example/news"]}]
+            daily[scope] = {"news_selection": {"status": "selected", "selected_event_id": event_id},
+                "historical_selection": {"event_id": event_id, "figures": figures},
+                "commentary_package": {"figure_count": 2, "commentary_count": 2, "debate_count": 1,
+                    "briefs": briefs, "verdict": verdict}}
+        return {"groups": groups}, {"daily_editorial": daily}, now
+
+    def test_approves_two_distinct_positions_per_scope_and_short_verdict(self):
+        pipeline, editorial, now = self._fixture()
+        result = automated_quality_gate(pipeline, editorial, now=now)
+        self.assertTrue(result["approved"])
+        self.assertEqual(result["summary"]["hungary"]["historical_figure_count"], 2)
+        self.assertEqual(result["summary"]["international"]["commentary_count"], 2)
+
+    def test_rejects_three_person_legacy_package(self):
+        pipeline, editorial, now = self._fixture()
+        item = editorial["daily_editorial"]["hungary"]
+        item["historical_selection"]["figures"].append({"figure_id": "hu_three"})
+        item["commentary_package"]["briefs"].append(dict(item["commentary_package"]["briefs"][0], figure_id="hu_three"))
+        item["commentary_package"].update({"figure_count": 3, "commentary_count": 3})
+        with self.assertRaises(RuntimeError):
+            automated_quality_gate(pipeline, editorial, now=now)
 
 
 class AutomatedAgoraQualityTests(unittest.TestCase):
