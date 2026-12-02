@@ -2,12 +2,13 @@ const sections = [
   ["01","research_frontier","RESEARCH FRONTIER","A tudomány legfrissebb felismerései"],
   ["02","art_of_the_day","ART OF THE DAY","Egy alkotás, amely megérdemli a figyelmet"],
   ["03","the_thinker","THE THINKER","Eszmék és gondolatok a világról"],
-  ["04","battlefield","BATTLEFIELD","Konfliktusok, stratégiák, történelem"],
-  ["05","fundamentals","FUNDAMENTALS","A világ működésének alapjai"],
-  ["06","world_explorer","WORLD EXPLORER","Egy úti cél, egy különleges élőlény és egy távoli világ"],
-  ["07","unsolved","UNSOLVED","Nyitott kérdések és megfejtetlen rejtélyek"],
-  ["08","music_of_the_day","MUSIC OF THE DAY","Önálló zenei ajánló és felfedezés"],
-  ["09","closing","CLOSING","Egy könnyedebb lezárás: képregény és humor"]
+  ["04","fundamentals","FUNDAMENTALS – ALAPOK","A napi gondolat tudományos és gyakorlati háttere"],
+  ["05","battlefield","BATTLEFIELD","Konfliktusok, stratégiák, történelem"],
+  ["06","what_if","WHAT IF – MI LETT VOLNA, HA?","Népszerű filmek alternatív történetei"],
+  ["07","world_explorer","WORLD EXPLORER","Egy úti cél, egy különleges élőlény és egy távoli világ"],
+  ["08","unsolved","UNSOLVED","Nyitott kérdések és megfejtetlen rejtélyek"],
+  ["09","music_of_the_day","MUSIC OF THE DAY","Önálló zenei ajánló és felfedezés"],
+  ["10","closing","CLOSING","Egy könnyedebb lezárás: képregény és humor"]
 ];
 
 const feed = document.querySelector("#article-feed");
@@ -442,6 +443,9 @@ function openArticle(item, sectionName) {
     } else if (item.section_code === "battlefield") {
       const image = makeSectionImage(source, item.display_title, "reader-battle-image", "A csata történelmi ábrázolása");
       if (image) readerImage.append(image);
+    } else if (item.section_code === "what_if") {
+      const image = makeSectionImage(source, item.display_title, "reader-what-if-image", "A film plakátja vagy illusztrációja");
+      if (image) readerImage.append(image);
     } else if (item.section_code === "closing" && source?.source_name === "xkcd") {
       const image = makeSectionImage(source, item.display_title, "reader-xkcd-image", "xkcd képregény", getXkcdAltText(item.display_body) || `xkcd: ${item.display_title || "képregény"}`);
       if (image) readerImage.append(image);
@@ -866,6 +870,8 @@ function renderArticles(items = []) {
         sectionImage = makeSectionImage(source, item.display_title, "article-place-image", "A bemutatott helyszín");
       } else if (code === "battlefield") {
         sectionImage = makeSectionImage(source, item.display_title, "article-battle-image", "A csata történelmi ábrázolása");
+      } else if (code === "what_if") {
+        sectionImage = makeSectionImage(source, item.display_title, "article-what-if-image", "A film plakátja vagy illusztrációja");
       } else if (code === "closing" && source?.source_name === "xkcd") {
         sectionImage = makeSectionImage(source, item.display_title, "article-xkcd-image", "xkcd képregény", getXkcdAltText(item.display_body) || `xkcd: ${item.display_title || "képregény"}`);
       }
