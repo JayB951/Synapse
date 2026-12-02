@@ -15,7 +15,7 @@ from resilient_storage import create_resilient_client
 # Version: 0.4.1
 # ============================================================
 
-VERSION = "0.4.2"  # Gemini primary/fallback model support
+VERSION = "0.4.3"  # Gemini + Cloudflare three-level model fallback
 
 MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 FALLBACK_MODEL_NAME = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
@@ -136,7 +136,7 @@ def call_cloudflare_text_fallback(prompt):
 
     model_name = os.getenv(
         "CLOUDFLARE_TEXT_MODEL",
-        "@cf/meta/llama-3.1-8b-instruct",
+        "@cf/zai-org/glm-4.7-flash",
     ).strip()
     url = (
         f"https://api.cloudflare.com/client/v4/accounts/{account_id}"
@@ -181,7 +181,7 @@ def call_cloudflare_text_fallback(prompt):
     if not generated_text:
         raise RuntimeError("A Cloudflare Workers AI fallback üres választ adott.")
     logger.warning(
-        "Gemini 503 miatt Cloudflare Workers AI tartalékmodell használva: %s",
+        "Gemini modellek átmeneti hibája/kvótakorlátja miatt Cloudflare Workers AI fallback használva: %s",
         model_name,
     )
     return generated_text
@@ -190,7 +190,10 @@ def call_cloudflare_text_fallback(prompt):
 def call_gemini(prompt, response_schema=None):
 
     if not GEMINI_API_KEY:
-        raise RuntimeError("Hiányzó GEMINI_API_KEY.")
+        if os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip():
+            logger.warning("Hiányzó Gemini API-kulcs; közvetlen Cloudflare Workers AI fallback indul.")
+            return call_cloudflare_text_fallback(prompt)
+        raise RuntimeError("Hiányzik a GEMINI_API_KEY és a Cloudflare Workers AI fallback hitelesítése.")
 
     headers = {
         "Content-Type": "application/json",
@@ -250,7 +253,11 @@ def call_gemini(prompt, response_schema=None):
                     model_name, models[model_index + 1]
                 )
                 continue
-            raise RuntimeError(f"Gemini hálózati hiba: {error}") from error
+            logger.warning(
+                "A Gemini modellek hálózati hibája után Cloudflare Workers AI fallback indul: %s",
+                error,
+            )
+            return call_cloudflare_text_fallback(prompt)
 
         if candidate_response.status_code in RETRY_DELAYS and model_index < len(models) - 1:
             logger.warning(
@@ -272,24 +279,13 @@ def call_gemini(prompt, response_schema=None):
             f"Válasz: {response.text[:1000]}"
         )
 
-    if response.status_code == 429:
-
-        raise RuntimeError(
-            "Gemini API 429: kvótakorlát vagy túl sok kérés."
-        )
-
-    if response.status_code == 503:
+    if response.status_code in RETRY_DELAYS:
         logger.warning(
-            "Gemini API 503 a fallback modelleken is; Cloudflare Workers AI tartalékmodell indul."
+            "A Gemini modell-lánc HTTP %s hibával nem elérhető; "
+            "Cloudflare Workers AI harmadik szintű fallback indul.",
+            response.status_code,
         )
         return call_cloudflare_text_fallback(prompt)
-
-    if response.status_code in RETRY_DELAYS:
-
-        raise RuntimeError(
-            f"Gemini API {response.status_code}: "
-            f"{response.text[:1000]}"
-        )
 
     if response.status_code in (401, 403):
 
