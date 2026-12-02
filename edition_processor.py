@@ -1814,8 +1814,27 @@ def is_jokeapi_source(source):
     )
 
 
-def joke_translation_passes(source, generated, verdict):
+def validate_joke_translation(source, generated):
+    """Use deterministic completeness checks; do not spend another AI call judging a joke."""
     metadata = source.get("metadata") or {}
+    if not isinstance(generated, dict):
+        raise RuntimeError("A vicc magyar változata nem objektum.")
+    for field in ("title", "summary", "body"):
+        value = generated.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise RuntimeError(f"A vicc magyar változatából hiányzik a(z) {field} mező.")
+    body = generated["body"].strip()
+    if metadata.get("joke_type") == "twopart":
+        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
+        if len(paragraphs) != 2:
+            raise RuntimeError(
+                "A kétrészes vicc felvezetésének és csattanójának két külön bekezdésben kell megmaradnia."
+            )
+    return True
+
+
+def joke_translation_passes(source, generated, verdict):
+    """Backward-compatible helper for the legacy AI review tests."""
     if not isinstance(verdict, dict):
         return False
     checks = (
@@ -1824,13 +1843,10 @@ def joke_translation_passes(source, generated, verdict):
     )
     if not all(verdict.get(key) is True for key in checks):
         return False
-    body = generated.get("body", "").strip()
-    if not body:
+    try:
+        return validate_joke_translation(source, generated)
+    except RuntimeError:
         return False
-    if metadata.get("joke_type") == "twopart":
-        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
-        return len(paragraphs) == 2
-    return True
 
 
 # ============================================================
@@ -2168,31 +2184,13 @@ def _process_item_once(
         validate_xkcd_translation(source, generated_content)
 
     if is_jokeapi_source(source):
-        verdict = review_joke_translation(source, generated_content)
-        if not joke_translation_passes(source, generated_content, verdict):
-            logger.warning(
-                "JokeAPI fordítási minőségellenőrzése javítást kért: %s",
-                verdict.get("reason", "Nem megfelelő fordítás."),
-            )
-            repair_prompt = build_prompt(item["section_code"], source) + f"""
+        # The translation prompt already protects meaning and punchline. A second
+        # model-based judge was inconsistent, quota-expensive, and could reject
+        # a good translation while explaining that it was acceptable. Validate
+        # only objective completeness and the two-part paragraph structure.
+        validate_joke_translation(source, generated_content)
+        logger.info("JokeAPI magyar fordítás teljességi és szerkezeti ellenőrzése sikeres.")
 
-FORDÍTÁSI MINŐSÉGJAVÍTÁS:
-Az előző magyar változatot a szerkesztő elutasította: {verdict.get("reason", "A poén vagy a magyar megfogalmazás nem megfelelő.")}
-Készíts új fordítást. Őrizd meg a teljes jelentést és a csattanó logikáját, használj természetes magyar humort,
-és tartsd be a kétrészes vicc két bekezdéses szerkezetét. A cím és az összefoglaló ne ismételje a viccet.
-"""
-            repaired_text = call_gemini(repair_prompt)
-            generated_content = parse_generated_content(
-                repaired_text,
-                section_code=item["section_code"]
-            )
-            verdict = review_joke_translation(source, generated_content)
-            if not joke_translation_passes(source, generated_content, verdict):
-                raise RuntimeError(
-                    "A JokeAPI fordítás a javítás után sem ment át a minőségi ellenőrzésen: "
-                    + str(verdict.get("reason", "Nem megfelelő magyarítás vagy elveszett csattanó."))
-                )
-        logger.info("JokeAPI magyar fordítás minőségi ellenőrzése sikeres.")
 
     if item["section_code"] == "fundamentals":
         try:
