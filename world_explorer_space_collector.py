@@ -200,7 +200,9 @@ def generate_editorial(kind, facts):
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("A GBIF/NASA rovat szövegírásához hiányzik a GEMINI_API_KEY.")
-    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
+    models = [model] + ([fallback_model] if fallback_model and fallback_model != model else [])
     if kind == "life":
         instructions = (
             "Írj magyar, magazinszínvonalú fajbemutatót, ne találj ki biológiai tényt. "
@@ -226,16 +228,23 @@ def generate_editorial(kind, facts):
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.5},
     }
     last_error = None
-    for attempt in range(3):
-        try:
-            response = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                params={"key": api_key}, json=payload, headers=HEADERS, timeout=90,
-            )
-            if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
-                time.sleep(2 ** attempt)
-                continue
-            response.raise_for_status()
+    for model_index, active_model in enumerate(models):
+        for attempt in range(5):
+            try:
+                response = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{active_model}:generateContent",
+                    params={"key": api_key}, json=payload, headers=HEADERS, timeout=90,
+                )
+                if response.status_code in (429, 500, 502, 503, 504):
+                    last_error = RuntimeError(f"Gemini HTTP {response.status_code}: {response.text[:500]}")
+                    if model_index < len(models) - 1:
+                        LOGGER.warning("World Explorer Gemini modell %s nem elérhető (HTTP %s); fallback: %s", active_model, response.status_code, models[model_index + 1])
+                        break
+                    if attempt < 4:
+                        time.sleep(min(2 ** attempt, 20))
+                        continue
+                    break
+                response.raise_for_status()
             data = response.json()
             raw = "".join(
                 part.get("text", "")
@@ -254,10 +263,12 @@ def generate_editorial(kind, facts):
             if missing:
                 raise RuntimeError("Hiányos Gemini-szerkesztői válasz: " + ", ".join(missing))
             return result
-        except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
-            last_error = exc
-            if attempt < 2:
-                time.sleep(2 ** attempt)
+            except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
+                last_error = exc
+                if attempt < 4:
+                    time.sleep(min(2 ** attempt, 20))
+                    continue
+                break
     raise RuntimeError(f"A Gemini nem készített teljes Világjáró-szöveget: {last_error}")
 
 
