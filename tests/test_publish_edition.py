@@ -84,7 +84,7 @@ class PublishEditionSafetyTests(unittest.TestCase):
         supabase.table.return_value.update.return_value.in_.assert_called_once_with("id", content_ids)
 
     def test_linked_source_status_sync_rejects_missing_content_ids(self):
-        with self.assertRaisesRegex(RuntimeError, "16"):
+        with self.assertRaisesRegex(RuntimeError, "17"):
             publish_edition.mark_linked_content_published(
                 MagicMock(), [{"content_item_id": "only-one"}]
             )
