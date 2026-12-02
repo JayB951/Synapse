@@ -285,8 +285,8 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
       "selection_policy":{"method":"event_specific_contrastive_documented_profile","recent_figure_ids_considered":sorted(recent),"political_affinity_used":False,"forced_fill":False},"status":"matched"}
 
 def _validate_agora_position(text, figure_name):
-    sentences=[x.strip() for x in re.split(r"(?<=[.!?])\\s+",str(text or "").strip()) if len(x.split())>=4]
-    words=len(re.findall(r"\\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\\b",str(text or "")))
+    sentences=[x.strip() for x in re.split(r"(?<=[.!?])\s+",str(text or "").strip()) if len(x.split())>=4]
+    words=len(re.findall(r"\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b",str(text or "")))
     if not 2<=len(sentences)<=5 or not 35<=words<=120:
         raise GeminiError(f"{figure_name}: 2–5 mondat és 35–120 szó szükséges (mondat: {len(sentences)}, szó: {words}).")
 
@@ -347,7 +347,7 @@ def build_inter_persona_debate(event, briefs, profiles, client):
       "illetve miben van igaza a másiknak. Ne kényszeríts középutat, és ne állíts nem bizonyított tényt. Csak JSON.")
     result=client.generate_json(system,{"news":_event_payload(event),"positions":[{"figure_id":b.get("figure_id"),"name":b.get("figure_name"),"core_ideas":(b.get("historical_basis") or {}).get("core_ideas",[]),"position":b.get("position")} for b in briefs]},DEBATE_SCHEMA)
     verdict=str(result.get("verdict") or "").strip()
-    sentences=[x for x in re.split(r"(?<=[.!?])\\s+",verdict) if x.strip()]
+    sentences=[x for x in re.split(r"(?<=[.!?])\s+",verdict) if x.strip()]
     if not 2<=len(sentences)<=3 or not 25<=len(verdict.split())<=70: raise GeminiError("A VITA zárásnak 2–3 mondatból és 25–70 szóból kell állnia.")
     return verdict
 
