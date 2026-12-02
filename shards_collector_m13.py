@@ -651,7 +651,7 @@ def fetch_commons_gallery_images(place_title):
 def get_existing_content(supabase, source_url):
     result = (
         supabase.table("shard_content_items")
-        .select("id,image_url")
+        .select("id,image_url,status")
         .eq("source_url", source_url)
         .limit(1)
         .execute()
@@ -728,104 +728,143 @@ def collect_section(supabase, section_code):
         return collect_fundamentals(supabase)
 
     config = SECTION_CONFIG[section_code]
-    search_query = get_daily_query(section_code)
-
-    logging.info(
-        "%s: searching Wikipedia for '%s'",
-        config["name"],
-        search_query,
-    )
-
-    pages = fetch_wikipedia_pages(search_query)
+    daily_query = get_daily_query(section_code)
+    # Start with the rotating daily query, then broaden automatically through
+    # every configured query until a healthy reserve of candidates exists.
+    queries = [daily_query] + [
+        query for query in config["queries"] if query != daily_query
+    ]
 
     collected = 0
+    available = 0
     skipped = 0
+    seen_pages = set()
+    attempted_queries = 0
 
-    for page in pages:
-        if collected >= ITEMS_PER_SECTION:
+    for search_query in queries:
+        if available >= ITEMS_PER_SECTION:
+            break
+        if WIKIMEDIA_BLOCKED:
+            logging.warning(
+                "%s fallback search stopped: Wikimedia access is blocked.",
+                config["name"],
+            )
             break
 
-        if not is_valid_article(page):
-            skipped += 1
-            continue
-
-        if section_code == "world_explorer" and not is_valid_world_explorer_article(page):
-            skipped += 1
-            logging.info(
-                "World Explorer: '%s' skipped; not a specific, mappable geographic place.",
-                page.get("title", ""),
-            )
-            continue
-
-        if section_code == "the_thinker" and not is_valid_thinker_article(page):
-            skipped += 1
-            logging.info(
-                "The Thinker: '%s' skipped; not a specific philosophical subject.",
-                page.get("title", ""),
-            )
-            continue
-
-        if section_code == "battlefield" and not is_valid_battle_article(page):
-            skipped += 1
-            logging.info("Battlefield: '%s' skipped; not a specific military event.", page.get("title", ""))
-            continue
-
-        if section_code == "fundamentals" and not is_valid_fundamentals_article(page):
-            skipped += 1
-            logging.info("Fundamentals: '%s' skipped; not a concrete basic concept.", page.get("title", ""))
-            continue
-
-        record = build_record(section_code, page, search_query)
-
-        # A World Explorer-helyszín csak tényleges képpel kerülhet be.
-        if section_code in ("world_explorer", "battlefield") and not record.get("image_url"):
-            skipped += 1
-            logging.info(
-                "%s: '%s' kihagyva, mert nincs elérhető kép.",
-                config["name"], record["title"],
-            )
-            continue
-
-        existing = get_existing_content(supabase, record["source_url"])
-
-        if existing:
-            # Korábban gyűjtött helyszínek képének utólagos pótlása.
-            if (
-                section_code in ("world_explorer", "battlefield")
-                and not existing.get("image_url")
-                and record.get("image_url")
-            ):
-                supabase.table("shard_content_items").update({
-                    "image_url": record["image_url"]
-                }).eq("id", existing["id"]).execute()
-                logging.info(
-                    "%s kép pótolva: '%s'",
-                    config["name"], record["title"],
-                )
-            skipped += 1
-            continue
-
-        supabase.table("shard_content_items").insert(record).execute()
-
-        collected += 1
-
+        attempted_queries += 1
         logging.info(
-            "%s: saved '%s'",
+            "%s: search pass %s/%s: '%s' (reserve %s/%s)",
             config["name"],
-            record["title"],
+            attempted_queries,
+            len(queries),
+            search_query,
+            available,
+            ITEMS_PER_SECTION,
         )
 
+        try:
+            pages = fetch_wikipedia_pages(search_query)
+        except WikimediaPolicyBlock:
+            raise
+        except Exception as error:
+            logging.warning(
+                "%s search pass failed; trying the next configured query: %s",
+                config["name"],
+                error,
+            )
+            continue
+
+        for page in pages:
+            page_id = page.get("pageid") or page.get("fullurl") or page.get("title")
+            if page_id in seen_pages:
+                continue
+            seen_pages.add(page_id)
+
+            if not is_valid_article(page):
+                skipped += 1
+                continue
+
+            if section_code == "world_explorer" and not is_valid_world_explorer_article(page):
+                skipped += 1
+                logging.info(
+                    "World Explorer: '%s' skipped; not a specific, mappable geographic place.",
+                    page.get("title", ""),
+                )
+                continue
+
+            if section_code == "the_thinker" and not is_valid_thinker_article(page):
+                skipped += 1
+                logging.info(
+                    "The Thinker: '%s' skipped; not a specific philosophical subject.",
+                    page.get("title", ""),
+                )
+                continue
+
+            if section_code == "battlefield" and not is_valid_battle_article(page):
+                skipped += 1
+                logging.info(
+                    "Battlefield: '%s' skipped; not a specific military event.",
+                    page.get("title", ""),
+                )
+                continue
+
+            record = build_record(section_code, page, search_query)
+
+            # These sections require a real image; never weaken this quality rule.
+            if section_code in ("world_explorer", "battlefield") and not record.get("image_url"):
+                skipped += 1
+                logging.info(
+                    "%s: '%s' skipped because no usable image is available.",
+                    config["name"],
+                    record["title"],
+                )
+                continue
+
+            existing = get_existing_content(supabase, record["source_url"])
+            if existing:
+                if (
+                    section_code in ("world_explorer", "battlefield")
+                    and not existing.get("image_url")
+                    and record.get("image_url")
+                ):
+                    supabase.table("shard_content_items").update({
+                        "image_url": record["image_url"]
+                    }).eq("id", existing["id"]).execute()
+                if existing.get("status") == "candidate":
+                    available += 1
+                else:
+                    skipped += 1
+                continue
+
+            supabase.table("shard_content_items").insert(record).execute()
+            collected += 1
+            available += 1
+            logging.info(
+                "%s: saved '%s' (reserve %s/%s)",
+                config["name"],
+                record["title"],
+                available,
+                ITEMS_PER_SECTION,
+            )
+
+            if available >= ITEMS_PER_SECTION:
+                break
+
     logging.info(
-        "%s finished: %s saved, %s skipped",
+        "%s finished: %s new, %s available candidates, %s skipped; %s search passes.",
         config["name"],
         collected,
+        available,
         skipped,
+        attempted_queries,
     )
 
     return {
         "section": section_code,
         "saved": collected,
+        "available": available,
         "skipped": skipped,
+        "search_passes": attempted_queries,
     }
 
 
