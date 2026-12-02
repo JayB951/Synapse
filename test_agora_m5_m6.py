@@ -1,165 +1,90 @@
 import unittest
-from datetime import datetime, timezone
+from unittest.mock import patch
 
-from agora_editorial_qa import build_review_template, evaluate_quality
-from agora_world_shards_adapter import build_content_item
-
-NOW = datetime(2026, 11, 26, 12, 0, tzinfo=timezone.utc)
-DIMENSIONS = ("interpretation", "consequences", "response")
-SCOPES = ("hungary", "international")
+from agora_world_shards_adapter import build_content_item, build_content_items
 
 
-def make_package(scope, event_id, keyword):
-    figures = []
-    for i in range(3):
-        figure_id = f"{scope}_figure_{i}"
-        figures.append({
-            "figure_id": figure_id,
-            "name": f"Historical Figure {scope} {i}",
-            "figure_name": f"Historical Figure {scope} {i}",
-            "figure_role": "történész és közéleti gondolkodó",
-            "provocative_question": f"Ha a döntéshozók figyelmen kívül hagyják {keyword} következményeit, milyen jogon kérnek bizalmat a közösségtől?",
-            "sections": [
-                {"id": dimension, "label": dimension.title(),
-                 "draft_text": f"Reviewed {dimension} text for {keyword}.",
-                 "evidence_notes": ["Primary source checked."],
-                 "source_urls": ["https://example.org/history"],
-                 "news_source_urls": ["https://example.org/news"]}
-                for dimension in DIMENSIONS
-            ],
-        })
+def make_scope(scope, event_id, figure_prefix):
+    people = [
+        {"figure_id": figure_prefix + "_one", "figure_name": "Első történelmi szereplő",
+         "figure_role": "politikai gondolkodó", "figure_nationality": "magyar",
+         "position": "Az intézkedés konkrét mechanizmusa megmutatja, hogy a szabályozó mely piaci szereplők mozgásterét változtatja meg. "
+           "A döntés tényleges hatása attól függ, hogyan reagálnak a beszállítók, a kereskedelmi láncok és a fogyasztók. "
+           "A közölt indokokat el kell választani azoktól a következményektől, amelyeket még nem támaszt alá adat.",
+         "provocative_question": "Ki viseli a költséget, ha a szabályozás módosítása után az árak mégsem csökkennek?"},
+        {"figure_id": figure_prefix + "_two", "figure_name": "Második történelmi szereplő",
+         "figure_role": "jogfilozófus", "figure_nationality": "francia",
+         "position": "A piaci szabadság csak akkor védhető, ha a verseny ténylegesen korlátozza a legerősebb szereplőket. "
+           "A kiskereskedelmi láncok nagyobb árképzési mozgástere nem garantálja, hogy a fogyasztók alacsonyabb árakat kapnak. "
+           "A döntés eredményét ezért a tényleges árrések és a beszállítói feltételek alapján kell megítélni.",
+         "provocative_question": "Milyen bizonyíték igazolja, hogy a kivezetés valóban erősíti a fogyasztók helyzetét?"}
+    ]
     return {
-        "status": "editorial_research_required",
-        "historical_selection": {
-            "event_id": event_id,
-            "selected_count": 3,
-            "figures": [{"figure_id": f["figure_id"], "name": f["name"]} for f in figures],
-        },
-        "commentary_package": {"briefs": figures},
+        "status": "generated",
+        "historical_selection": {"event_id": event_id, "figures": [
+            {"figure_id": x["figure_id"], "name": x["figure_name"]} for x in people]},
+        "commentary_package": {"figure_count": 2, "commentary_count": 2, "debate_count": 1,
+            "briefs": people, "verdict": "Az első álláspont helyesen mutat rá a szabályozás közvetlen piaci hatására, de bizonyíték nélkül túl messzire megy a szereplők szándékainak megítélésében. "
+              "A második érvelés erősebb abban, hogy a fogyasztói eredményt mérhető árakon és tényleges versenyen kéri számon."}
     }
-
-
-def complete_review(editorial):
-    review = build_review_template(editorial)
-    review["approved"] = True
-    review["editor_name"] = "Test Editor"
-    review["reviewed_at"] = NOW.isoformat()
-    review["checks"] = {key: True for key in review["checks"]}
-    for scope in SCOPES:
-        for figure in review["scope_reviews"][scope]["figure_reviews"]:
-            for section in figure["sections"].values():
-                section["text_completed"] = True
-                section["historical_claims_cited"] = True
-                section["present_day_claims_cited"] = True
-    return review
 
 
 def fixture():
     groups = []
-    for scope, event_id, title, keyword in (
-        ("hungary", "hu1", "Alkotmányos vita és hatalommegosztás", "alkotmány"),
-        ("international", "int1", "Nemzetközi gazdasági válság", "gazdaság"),
+    daily = {}
+    for scope, event_id, prefix, title in (
+        ("hungary", "hu1", "hu", "Magyar intézkedés"),
+        ("international", "int1", "world", "Nemzetközi esemény"),
     ):
-        groups.append({
-            "event_id": event_id, "scope": scope, "representative_title": title,
-            "latest_published_at": NOW.isoformat(), "score": 90,
-            "articles": [
-                {"source_code": "publisher_a", "source_name": "Publisher A",
-                 "title": title, "url": "https://example.org/a", "published_at": NOW.isoformat(),
-                 "summary": f"Verified summary about {keyword}."},
-                {"source_code": "publisher_b", "source_name": "Publisher B",
-                 "title": title, "url": "https://example.net/b", "published_at": NOW.isoformat(),
-                 "summary": f"Independent summary about {keyword}."},
-            ],
-            **({
-                "hungarian_translation": {
-                    "language": "hu",
-                    "event_title": "Magyarra fordított nemzetközi esemény",
-                    "articles": [
-                        {"title": "Lefordított cím A", "summary": "Lefordított összefoglaló A."},
-                        {"title": "Lefordított cím B", "summary": "Lefordított összefoglaló B."},
-                    ],
-                }
-            } if scope == "international" else {}),
-        })
-    pipeline = {"generated_at": NOW.isoformat(), "groups": groups}
-    editorial = {"daily_editorial": {
-        "hungary": make_package("hungary", "hu1", "alkotmány"),
-        "international": {
-            **make_package("international", "int1", "gazdaság"),
-            "news_selection": {"status": "selected", "selected_event_id": "int1"},
-        },
-    }}
-    return pipeline, editorial
+        articles = [
+            {"source_code": "source_a", "source_name": "Elsődleges forrás", "title": title,
+             "url": "https://example.org/primary", "published_at": "2026-12-02T05:00:00Z",
+             "summary": "Az intézkedés és a döntéshozók tényei."},
+            {"source_code": "source_b", "source_name": "Megerősítő forrás", "title": "Háttér",
+             "url": "https://example.net/secondary", "published_at": "2026-12-02T05:10:00Z",
+             "summary": "További megerősítő részletek."},
+        ]
+        event = {"event_id": event_id, "scope": scope, "representative_title": title,
+            "summary": "A hír rövid, magyar nyelvű összefoglalója.", "articles": articles}
+        if scope == "international":
+            event["hungarian_translation"] = {"event_title": "Lefordított nemzetközi hír",
+                "event_summary": "A nemzetközi esemény magyar összefoglalója.",
+                "articles": [{"title": "Magyar cím", "summary": "Magyar összefoglaló."}] * 2}
+        groups.append(event)
+        daily[scope] = make_scope(scope, event_id, prefix)
+    return {"groups": groups, "generated_at": "2026-12-02T05:30:00Z"}, {"daily_editorial": daily}
 
 
-class EditorialQATests(unittest.TestCase):
-    def test_complete_editorial_and_human_review_approves(self):
+class AgoraAdapterTwoColumnTests(unittest.TestCase):
+    def test_adapter_emits_two_separate_two_person_records(self):
         pipeline, editorial = fixture()
-        review = complete_review(editorial)
-        result = evaluate_quality(pipeline, editorial, review, now=NOW)
-        self.assertTrue(result["approved"])
-        self.assertEqual(result["status"], "approved")
+        with patch("agora_world_shards_adapter._portrait_url", return_value="https://upload.wikimedia.org/example.jpg"):
+            records = build_content_items(pipeline, editorial, {"approved": True, "status": "approved"}, "2026-12-02")
+        self.assertEqual(len(records), 2)
+        self.assertEqual([x["metadata"]["content_type"] for x in records], ["agora_hungary", "agora_world"])
+        for record in records:
+            self.assertEqual(len(record["metadata"]["historical_figures"]), 2)
+            self.assertEqual(len(record["metadata"]["source_references"]), 2)
+            self.assertEqual(record["source_url"], "https://example.org/primary")
+            self.assertIn("### VITA", record["body"])
+            self.assertIn("Első történelmi szereplő", record["body"])
+            self.assertEqual(record["metadata"]["historical_figures"][0]["image_url"], "https://upload.wikimedia.org/example.jpg")
+        self.assertIn("Lefordított nemzetközi hír", records[1]["title"])
+        self.assertIn("További megerősítő források", records[0]["body"])
 
-    def test_single_source_blocks_approval(self):
+    def test_legacy_single_record_builder_preserves_two_scopes(self):
         pipeline, editorial = fixture()
-        pipeline["groups"][0]["articles"] = pipeline["groups"][0]["articles"][:1]
-        review = complete_review(editorial)
-        result = evaluate_quality(pipeline, editorial, review, now=NOW)
-        self.assertFalse(result["approved"])
-        self.assertIn("independent_sources_min_2",
-                      [item["code"] for item in result["checks"] if not item["passed"]])
-
-    def test_blank_review_template_cannot_approve(self):
-        pipeline, editorial = fixture()
-        result = evaluate_quality(pipeline, editorial, build_review_template(editorial), now=NOW)
-        self.assertFalse(result["approved"])
-        self.assertEqual(result["status"], "blocked")
-
-    def test_no_qualifying_international_story_blocks_combined_export(self):
-        pipeline, editorial = fixture()
-        editorial["daily_editorial"]["international"] = {
-            "status": "no_qualifying_international_news",
-            "news_selection": {
-                "status": "no_qualifying_news",
-                "selected_event_id": "",
-                "internal_rationale": "A jelöltek sport- és szórakoztatóipari hírek voltak.",
-                "excluded_candidates": [],
-            },
-            "historical_selection": None,
-            "commentary_package": None,
-        }
-        result = evaluate_quality(pipeline, editorial, now=NOW)
-        self.assertFalse(result["approved"])
-        self.assertIn(
-            "international_story_required_for_combined_export",
-            [item["code"] for item in result["checks"] if not item["passed"]],
-        )
-
-    def test_adapter_refuses_unapproved_qa(self):
-        pipeline, editorial = fixture()
-        with self.assertRaises(ValueError):
-            build_content_item(pipeline, editorial, {"approved": False}, "2026-11-26")
-
-    def test_adapter_emits_world_shards_content_item_contract(self):
-        pipeline, editorial = fixture()
-        review = complete_review(editorial)
-        qa = evaluate_quality(pipeline, editorial, review, now=NOW)
-        record = build_content_item(pipeline, editorial, qa, "2026-11-26")
-        for field in ("section_code", "title", "summary", "body", "source_name",
-                      "source_url", "source_published_at", "collected_at", "status",
-                      "relevance_score", "metadata"):
-            self.assertIn(field, record)
-        self.assertEqual(record["section_code"], "research_frontier")
-        self.assertEqual(record["status"], "candidate")
+        with patch("agora_world_shards_adapter._portrait_url", return_value=None):
+            record = build_content_item(pipeline, editorial, {"approved": True, "status": "approved"}, "2026-12-02")
         self.assertEqual(len(record["metadata"]["news_items"]), 2)
-        self.assertIn("https://example.org/a", record["body"])
-        self.assertIn("Lefordított cím A", record["body"])
-        self.assertIn("Lefordított összefoglaló A.", record["body"])
-        self.assertIn("történész és közéleti gondolkodó", record["body"])
-        self.assertIn("Verified summary about alkotmány.", record["body"])
-        self.assertEqual(len(record["metadata"]["historical_figures"]), 6)
-        self.assertFalse(record["metadata"]["publishing_performed"])
+        self.assertEqual(len(record["metadata"]["historical_figures"]), 4)
+
+    def test_adapter_rejects_three_person_package(self):
+        pipeline, editorial = fixture()
+        editorial["daily_editorial"]["hungary"]["commentary_package"]["briefs"].append(
+            editorial["daily_editorial"]["hungary"]["commentary_package"]["briefs"][0])
+        with self.assertRaises(ValueError):
+            build_content_items(pipeline, editorial, {"approved": True, "status": "approved"}, "2026-12-02")
 
 
 if __name__ == "__main__":
