@@ -286,7 +286,7 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
 
 def _validate_agora_position(text, figure_name):
     sentences=[x.strip() for x in re.split(r"(?<=[.!?])\s+",str(text or "").strip()) if len(x.split())>=4]
-    words=len(re.findall(r"\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b",str(text or "")))
+    words=len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b",str(text or "")))
     if not 2<=len(sentences)<=5 or not 35<=words<=120:
         raise GeminiError(f"{figure_name}: 2–5 mondat és 35–120 szó szükséges (mondat: {len(sentences)}, szó: {words}).")
 
