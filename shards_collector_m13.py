@@ -447,17 +447,27 @@ def collect_fundamentals(supabase):
 
 
 def is_valid_world_explorer_article(page):
-    """Accept a specific, mappable geographic place rather than a broad topic."""
+    """Accept individually identifiable places with usable map coordinates."""
     title = clean_text(page.get("title", ""))
     extract = clean_text(page.get("extract", ""))
     if not title or len(extract) < 250:
         return False
-    normalized_title = re.sub(r"\s+", " ", title.casefold()).strip()
-    if normalized_title.startswith(("list of ", "category:", "outline of ")) or normalized_title in {
-        "geography", "physical geography", "natural environment", "natural wonder",
-        "natural wonders", "national parks", "mountains", "rivers", "lakes", "islands", "deserts",
+
+    normalized_title = re.sub(r"\\s+", " ", title.casefold()).strip()
+    # Reject collections, broad subjects and generic designation pages.
+    if normalized_title.startswith(("list of ", "category:", "outline of ")):
+        return False
+    if normalized_title in {
+        "geography", "physical geography", "natural environment",
+        "natural wonder", "natural wonders", "national parks",
+        "mountains", "rivers", "lakes", "islands", "deserts",
+        "national historic landmark", "national natural landmark",
+        "national historic landmarks", "national natural landmarks",
     }:
         return False
+    if re.search(r"\\b(list of|overview of|geography of|tourism in)\\b", normalized_title):
+        return False
+
     coordinates = page.get("coordinates") or []
     if not isinstance(coordinates, list) or not coordinates or not isinstance(coordinates[0], dict):
         return False
@@ -468,13 +478,12 @@ def is_valid_world_explorer_article(page):
         return False
     if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
         return False
-    features = r"\b(mountain|mount|peak|range|volcano|island|archipelago|lake|river|waterfall|falls|canyon|gorge|cave|cavern|glacier|fjord|reef|desert|dune|valley|plateau|basin|peninsula|bay|coast|forest|national park|reserve|geyser|hot spring|crater|rock formation|cliff|wetland)\b"
-    if not (re.search(features, title, re.I) or re.search(features, extract[:2500], re.I)):
-        return False
-    if re.search(r"\b(list of|overview of|geography of|tourism in)\b", title, re.I):
-        return False
-    return True
 
+    # Coordinates plus a substantive, individually named Wikipedia article
+    # are sufficient to establish mappability. Do not require English
+    # landform keywords: that incorrectly rejects proper names, plural forms,
+    # parks, monuments, island groups and places in other languages.
+    return True
 
 def get_coordinates(page):
     coordinates = page.get("coordinates", [])
