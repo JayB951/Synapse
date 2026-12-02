@@ -154,6 +154,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertEqual(providers_seen, ["gemini_primary", "gemini_secondary"])
         self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
 
+    # Regression: model responses can be Python dict literals instead of strict JSON.
     def test_parser_accepts_python_dict_style_model_output_safely(self):
         raw = "{'title': 'Doktori vizsgálat', 'summary': 'Egy rövid, de teljes összefoglaló szöveg.', 'body': 'Ez egy megfelelő hosszúságú magyar vicc.'}"
         parsed = edition_processor.parse_generated_content(raw, section_code="closing")
