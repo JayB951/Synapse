@@ -123,6 +123,7 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
 
     def test_daily_edition_reserves_three_papers_and_sixteen_items(self):
         self.assertEqual(builder.SECTION_LIMITS["research_frontier"], 3)
+        self.assertEqual(builder.SECTION_LIMITS["world_explorer"], 3)
         self.assertEqual(builder.BASE_EXPECTED_ITEMS, 14)
         self.assertEqual(builder.EXPECTED_ITEMS, 16)
 
