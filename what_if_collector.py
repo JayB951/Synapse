@@ -81,16 +81,20 @@ def generate_story(title, year):
 Te vagy a WORLD SHARDS WHAT IF rovatának vakmerő, szellemes alternatívtörténet-írója.
 Film: {title} ({year}).
 Először azonosítsd a film valódi, ikonikus fordulópontját vagy kulcsdöntését,
-amelynek megváltoztatása a legnagyobb dominóhatást indítaná el. Ne kérj a
-felhasználótól megadott fordulatot: te válaszd ki a filmből a legjobb, konkrét
-pillanatot, majd változtasd meg egyetlen apró döntéssel vagy eseménnyel.
-Írj magyarul egy eredeti, filmszerű alternatív történetet, amely legfeljebb 180 SZÓ
-(200 szó abszolút felső határ). A változásból logikusan, de bátran vezesd le a
-következményeket: boruljon fel a szereplők sorsa, a világ rendje, akár a műfaj
-vagy a teljes univerzum is. Legyen meghökkentő, szórakoztató, ütős, kreatív,
-helyenként abszurd, de a film világához és szereplőihez felismerhetően hű.
-Ne a film cselekményét foglald össze, hanem az alternatív következményeket meséld el.
-Ne legyen óvatos, általános vagy didaktikus lezárás. Ne idézz a filmből, ne másolj
+amelynek megváltoztatása a legnagyobb, a film történetéből természetesen következő
+dominóhatást indítaná el. Te válaszd ki a filmből a legjobb, konkrét pillanatot,
+majd változtass meg egyetlen hihető döntést vagy eseményt.
+Írj magyarul eredeti, filmszerű alternatív történetet, legfeljebb 180 szóban
+(200 szó abszolút felső határ). A következményeket bátran és izgalmasan vezesd le,
+de minden fordulatnak legyen világos oka és kapcsolata az eredeti történettel.
+Maradj hű a film szereplőihez, korszakához, világának szabályaihoz és műfajához.
+A történet lehet meglepő, feszült, drámai vagy ironikus, de ne legyen öncélúan
+abszurd, parodisztikus vagy komolytalan. Ne változtasd át más műfajjá a filmet,
+ne hozz be oda nem illő szereplőket, modern technológiát vagy idegen univerzumot.
+A lezárás az adott film központi konfliktusából, tétjéből és hangulatából következzen;
+ne legyen általános tanulság, de ne is legyen oda nem illő poén.
+Ne a film cselekményét foglald össze, hanem az egyetlen megváltoztatott fordulat
+hihető, mégis eredeti következményeit meséld el. Ne idézz a filmből, ne másolj
 forgatókönyvet vagy párbeszédet; minden mondat legyen új, saját szöveg.
 A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid, ütős megnevezése","story":"az alternatív történet legfeljebb 200 szóban"}}.
 """
