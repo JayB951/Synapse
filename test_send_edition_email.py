@@ -214,7 +214,7 @@ class EditionEmailTests(unittest.TestCase):
         voter = str(uuid.uuid4())
         now = datetime(2026, 11, 26, tzinfo=timezone.utc)
         links = build_rating_links(
-            self.items[:1],
+            self.items[2:3],
             "https://example.supabase.co",
             secret,
             voter,
@@ -231,14 +231,14 @@ class EditionEmailTests(unittest.TestCase):
     def test_email_renders_five_rating_links(self):
         secret = "test-signing-secret-that-is-long-enough-123456"
         links = build_rating_links(
-            self.items[:1],
+            self.items[2:3],
             "https://example.supabase.co",
             secret,
             str(uuid.uuid4()),
             now=datetime(2026, 11, 26, tzinfo=timezone.utc),
         )
         _, rendered, _ = build_email_bodies(
-            self.edition, self.items[:1], {}, links
+            self.edition, self.items[2:3], {}, links
         )
         self.assertEqual(rendered.count('aria-label="1 csillag"'), 1)
         self.assertIn("A választás a megnyíló oldalon külön megerősítést igényel.", rendered)
