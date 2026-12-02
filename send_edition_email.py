@@ -33,6 +33,7 @@ EXPECTED_COUNTS = {
     "world_explorer": 3,
     "unsolved": 1,
     "music_of_the_day": 1,
+    "monster_hunt": 1,
     "closing": 2,
 }
 EXPECTED_TOTAL = sum(EXPECTED_COUNTS.values())
@@ -46,6 +47,7 @@ SECTION_NAMES = {
     "world_explorer": "Világjáró",
     "unsolved": "Megoldatlan rejtély",
     "music_of_the_day": "A nap zenéje",
+    "monster_hunt": "Napi szörnyvadászat",
     "closing": "Lezárás",
 }
 MAGAZINE_URL = "https://jayb951.github.io/Synapse/"
@@ -217,6 +219,41 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
                     for entry in source_refs[1:] if safe_source_url(entry.get("url"))
                 )
             body = "\n\n".join(str(part).strip() for part in body_parts if str(part or "").strip())
+
+        if section_code == "monster_hunt":
+            game = source_metadata.get("monster_hunt") or {}
+            classes = game.get("classes") or {}
+            winners = game.get("winners") or {}
+            game_parts = [
+                "JÁTÉK MENETE",
+                "Válassz Harcost, Mágust vagy Tolvajt, majd dobj egy valódi hatoldalú kockával. "
+                "A dobás eredményét a weboldalon rögzítheted; a játék logikája a betöltés után offline működik.",
+                "A KASZTOK HAT-HAT ÁLLANDÓ TÁMADÁSA",
+            ]
+            for class_key in ("warrior", "mage", "thief"):
+                class_data = classes.get(class_key) or {}
+                class_name = class_data.get("name") or class_key
+                game_parts.append(class_name)
+                for attack in class_data.get("attacks") or []:
+                    game_parts.append(
+                        "• " + str(attack.get("name") or "Támadás")
+                        + (": " + str(attack.get("description")) if attack.get("description") else "")
+                    )
+            game_parts.append("A MAI NYERŐ TÁMADÁSOK ÉS DOBÁSÉRTÉKEK")
+            for class_key in ("warrior", "mage", "thief"):
+                class_data = classes.get(class_key) or {}
+                winner = winners.get(class_key) or {}
+                attack = next(
+                    (entry for entry in class_data.get("attacks") or []
+                     if entry.get("id") == winner.get("attack_id")),
+                    {},
+                )
+                game_parts.append(
+                    str(class_data.get("name") or class_key)
+                    + ": " + str(winner.get("roll") or "?")
+                    + " – " + str(attack.get("name") or "ismeretlen támadás")
+                )
+            body = body + "\n\n" + "\n\n".join(game_parts)
 
         plain.extend([title, "-" * min(len(title), 50), summary, ""])
         if source_name or source_url:

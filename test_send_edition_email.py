@@ -25,6 +25,7 @@ class EditionEmailTests(unittest.TestCase):
             "world_explorer": 3,
             "unsolved": 1,
             "music_of_the_day": 1,
+            "monster_hunt": 1,
             "closing": 2,
         }
         self.items = []
@@ -76,7 +77,7 @@ class EditionEmailTests(unittest.TestCase):
             with patch.dict(os.environ, {"WORLD_SHARDS_ARCHIVE_DIR": directory}):
                 edition, items, sources = load_local_archive()
         self.assertEqual(edition["edition_date"], today)
-        self.assertEqual(len(items), 17)
+        self.assertEqual(len(items), 18)
         self.assertEqual(sources, {})
 
     def test_delivery_receipt_is_written_after_success(self):
@@ -123,10 +124,10 @@ class EditionEmailTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             validate_edition(self.edition, broken)
 
-    def test_email_contains_all_seventeen_full_bodies(self):
+    def test_email_contains_all_eighteen_full_bodies(self):
         plain, rendered, date_label = build_email_bodies(self.edition, self.items, {})
         self.assertEqual(date_label, "2026. 11. 26.")
-        for number in range(1, 18):
+        for number in range(1, 19):
             self.assertIn(f"Teljes szöveg {number}", plain)
             self.assertIn(f"Teljes szöveg {number}", rendered)
 
