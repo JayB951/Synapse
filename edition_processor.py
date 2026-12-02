@@ -140,7 +140,7 @@ def call_cloudflare_text_fallback(prompt):
 
     model_name = os.getenv(
         "CLOUDFLARE_TEXT_MODEL",
-        "@cf/zai-org/glm-4.7-flash",
+        "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     ).strip()
     url = (
         f"https://api.cloudflare.com/client/v4/accounts/{account_id}"
