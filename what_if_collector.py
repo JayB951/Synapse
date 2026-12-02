@@ -38,7 +38,7 @@ FILMS = [
     ("Everything Everywhere All at Once", 2022), ("Top Gun: Maverick", 2022),
     ("Poor Things", 2023), ("The Substance", 2024), ("Superman", 2025),
 ]
-FILMS = [(title, year) for title, year in FILMS if 1990 <= year <= 2026]
+FILMS = list(dict.fromkeys((title, year) for title, year in FILMS if 1990 <= year <= 2026))
 
 
 def request_json(url, params, timeout=30):
