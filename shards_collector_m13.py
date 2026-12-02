@@ -453,7 +453,7 @@ def is_valid_world_explorer_article(page):
     if not title or len(extract) < 250:
         return False
 
-    normalized_title = re.sub(r"\\s+", " ", title.casefold()).strip()
+    normalized_title = re.sub(r"\s+", " ", title.casefold()).strip()
     # Reject collections, broad subjects and generic designation pages.
     if normalized_title.startswith(("list of ", "category:", "outline of ")):
         return False
@@ -465,7 +465,7 @@ def is_valid_world_explorer_article(page):
         "national historic landmarks", "national natural landmarks",
     }:
         return False
-    if re.search(r"\\b(list of|overview of|geography of|tourism in)\\b", normalized_title):
+    if re.search(r"\b(list of|overview of|geography of|tourism in)\b", normalized_title):
         return False
 
     coordinates = page.get("coordinates") or []
