@@ -58,8 +58,8 @@ def gbif_species_candidate(used_life):
     })
     candidates = {}
     for occurrence in data.get("results", []):
-        key = occurrence.get("speciesKey") or occurrence.get("taxonKey")
-        scientific = occurrence.get("species") or occurrence.get("scientificName")
+        key = occurrence.get("speciesKey")
+        scientific = occurrence.get("species")
         if not key or not scientific or scientific.casefold() in used_life:
             continue
         for media in occurrence.get("media") or []:
