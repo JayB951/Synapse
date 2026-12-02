@@ -67,11 +67,14 @@ def get_candidates(supabase, section_code, limit=100, edition_date=None, content
             metadata_filter["content_type"] = content_type
         query = query.contains("metadata", metadata_filter)
 
-    fetch_limit = (
-        limit * 3
-        if section_code == AGORA_DB_SECTION_CODE and content_type is None
-        else limit
-    )
+    # Keep a substantial candidate reserve for every section. The edition
+    # selector applies cross-edition deduplication after retrieval, so fetching
+    # only the requested item count can leave a section empty when its first
+    # candidate was already published.
+    if content_type is not None or section_code == "music_of_the_day":
+        fetch_limit = limit
+    else:
+        fetch_limit = max(limit * 25, 100)
     response = (
         query
         .order("relevance_score", desc=True)
@@ -86,7 +89,7 @@ def get_candidates(supabase, section_code, limit=100, edition_date=None, content
             item for item in items
             if (item.get("metadata") or {}).get("content_type") not in AGORA_SECTION_LIMITS
         ]
-    return items[:limit]
+    return items
 
 
 def research_topic_keys(item):
