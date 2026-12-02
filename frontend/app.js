@@ -434,6 +434,11 @@ function openArticle(item, sectionName) {
     } else if (item.section_code === "world_explorer") {
       const image = makeSectionImage(source, item.display_title, "reader-place-image", "A bemutatott helyszín");
       if (image) readerImage.append(image);
+      else if (source?.metadata?.world_explorer_type === "exoplanet") {
+        const planetArt = makeElement("div", "article-exoplanet-art");
+        planetArt.append(makeElement("span", "article-exoplanet-label", "SEMATIKUS ILLUSZTRÁCIÓ"));
+        readerImage.append(planetArt);
+      }
     } else if (item.section_code === "battlefield") {
       const image = makeSectionImage(source, item.display_title, "reader-battle-image", "A csata történelmi ábrázolása");
       if (image) readerImage.append(image);
