@@ -121,10 +121,10 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
         self.assertEqual(result["scanned"], 3)
         self.assertEqual(requested_ranges, [(0, 1), (2, 3)])
 
-    def test_daily_edition_reserves_six_papers_and_seventeen_items(self):
-        self.assertEqual(builder.SECTION_LIMITS["research_frontier"], 6)
-        self.assertEqual(builder.BASE_EXPECTED_ITEMS, 15)
-        self.assertEqual(builder.EXPECTED_ITEMS, 17)
+    def test_daily_edition_reserves_three_papers_and_fourteen_items(self):
+        self.assertEqual(builder.SECTION_LIMITS["research_frontier"], 3)
+        self.assertEqual(builder.BASE_EXPECTED_ITEMS, 12)
+        self.assertEqual(builder.EXPECTED_ITEMS, 14)
 
     def test_deduplication_uses_doi_even_when_landing_urls_differ(self):
         client = FakeClient("10.1234/same-paper")
@@ -169,6 +169,32 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
         ]
         chosen = builder.choose_research_candidates(candidates, limit=3)
         self.assertEqual([item["id"] for item in chosen], ["a", "c", "d"])
+
+    def test_research_quality_score_prefers_normalized_impact_and_excludes_retractions(self):
+        baseline = {
+            "relevance_score": 50,
+            "metadata": {"publication_year": 2026, "synapse_metadata": {}},
+        }
+        stronger = {
+            "relevance_score": 45,
+            "metadata": {
+                "publication_year": 2026,
+                "synapse_metadata": {
+                    "fwci": 4.0,
+                    "citation_normalized_percentile": {"value": 90},
+                    "journal_quartile": "Q1",
+                },
+            },
+        }
+        retracted = {
+            "relevance_score": 100,
+            "metadata": {"synapse_metadata": {"is_retracted": True}},
+        }
+        self.assertGreater(
+            builder.research_quality_score(stronger),
+            builder.research_quality_score(baseline),
+        )
+        self.assertLess(builder.research_quality_score(retracted), 0)
 
     def test_research_topic_parser_accepts_openalex_topic_objects(self):
         item = {
