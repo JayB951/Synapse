@@ -66,6 +66,7 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 # Per-section provider stage; each section gets a complete attempt per provider.
 ACTIVE_AI_PROVIDER = "gemini_primary"
+ACTIVE_AI_MODEL = MODEL_NAME
 
 
 # ============================================================
@@ -1856,7 +1857,7 @@ def save_processed_content(
         "processed_at": datetime.now(
             timezone.utc
         ).isoformat(),
-        "model_name": MODEL_NAME
+        "model_name": ACTIVE_AI_MODEL
     }
 
     (
@@ -2296,7 +2297,7 @@ A cikk 5–7 tartalmas magyar bekezdés legyen, egyetlen központi megoldatlan k
 
 def process_item(supabase, item):
     """Run a complete section attempt with Gemini primary, Gemini secondary, then Cloudflare."""
-    global ACTIVE_AI_PROVIDER
+    global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL
     providers = (
         ("gemini_primary", MODEL_NAME),
         ("gemini_secondary", FALLBACK_MODEL_NAME),
@@ -2315,6 +2316,7 @@ def process_item(supabase, item):
                 logger.warning("Cloudflare tartalék hitelesítése hiányzik; ez a szint kimarad.")
                 continue
             ACTIVE_AI_PROVIDER = provider
+            ACTIVE_AI_MODEL = model
             logger.warning(
                 "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: %s | %s | %s",
                 item.get("section_code"),
