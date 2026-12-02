@@ -53,7 +53,7 @@ def existing_titles(client):
 
 def gbif_species_candidate(used_life):
     data = request_json(f"{GBIF}/occurrence/search", {
-        "mediaType": "StillImage", "hasCoordinate": "true", "limit": 100, "offset": 0
+        "mediaType": "StillImage", "hasCoordinate": "true", "limit": 300, "offset": 0
     })
     candidates = {}
     for occurrence in data.get("results", []):
@@ -276,7 +276,7 @@ def make_planet_record(edition_date, used_planets):
         "metadata": {
             "world_explorer_type": "exoplanet", "edition_date": edition_date,
             "nasa_parameters": facts, "editorial": editorial,
-            "image_source": "Wikipedia page image; artist concept where available",
+            "image_source": "WORLD SHARDS sematikus illusztráció; nem tényleges bolygófelvétel",
         },
     }
 
