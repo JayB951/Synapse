@@ -70,6 +70,13 @@ function getSourceRecord(item) {
     : item.shard_content_items;
 }
 
+function isXkcdSource(source) {
+  const metadata = source?.metadata && typeof source.metadata === "object" ? source.metadata : {};
+  return String(source?.source_name || "").trim().toLowerCase() === "xkcd"
+    || metadata.source_provider === "xkcd"
+    || Number.isFinite(Number(metadata.comic_number));
+}
+
 function getXkcdAltText(displayBody) {
   const body = String(displayBody || "");
   const match = body.match(/^KÉP LEÍRÁSA:\s*([\s\S]*?)(?=\n\s*\nÁTIRAT:|$)/i);
@@ -575,14 +582,14 @@ function openArticle(item, sectionName) {
         image.loading = "lazy";
         readerImage.append(image);
       }
-    } else if (item.section_code === "closing" && source?.source_name === "xkcd") {
+    } else if (item.section_code === "closing" && isXkcdSource(source)) {
       const image = makeSectionImage(source, item.display_title, "reader-xkcd-image", "xkcd képregény", getXkcdAltText(item.display_body) || `xkcd: ${item.display_title || "képregény"}`);
       if (image) readerImage.append(image);
     }
   }
   if (item.section_code === "monster_hunt") {
     renderMonsterHunt(readerBody, item, source);
-  } else if (item.section_code === "closing" && source?.source_name === "xkcd") {
+  } else if (item.section_code === "closing" && isXkcdSource(source)) {
     renderXkcdBody(readerBody, item.display_body);
   } else if (item.section_code === "research_frontier") {
     renderResearchFrontierBody(readerBody, item.display_body);
@@ -919,8 +926,13 @@ function renderAgora(items = []) {
             image.src = figure.image_url;
             image.alt = `${figure.name} portréja`;
             image.loading = "lazy";
-            image.addEventListener("error", () => image.remove(), { once: true });
+            image.addEventListener("error", () => {
+              image.remove();
+              card.classList.add("agora-speaker-no-image");
+            }, { once: true });
             card.append(image);
+          } else {
+            card.classList.add("agora-speaker-no-image");
           }
           const copy = makeElement("div", "agora-speaker-copy");
           copy.append(makeElement("h4", "agora-speaker-name", figure.name));
@@ -1026,7 +1038,7 @@ function renderArticles(items = []) {
           sectionImage.loading = "lazy";
           sectionImage.decoding = "async";
         }
-      } else if (code === "closing" && source?.source_name === "xkcd") {
+      } else if (code === "closing" && isXkcdSource(source)) {
         sectionImage = makeSectionImage(source, item.display_title, "article-xkcd-image", "xkcd képregény", getXkcdAltText(item.display_body) || `xkcd: ${item.display_title || "képregény"}`);
       }
       if (sectionImage) card.append(sectionImage);
