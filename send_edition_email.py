@@ -2,7 +2,7 @@
 
 This script is read-only with respect to Supabase. It sends only today's
 Budapest-local edition after confirming its published status and all 16
-processed content records, including both AGORA sections.
+processed content records, including both AGORA sections and the WHAT IF feature.
 """
 import base64
 import hashlib
@@ -29,6 +29,7 @@ EXPECTED_COUNTS = {
     "the_thinker": 1,
     "battlefield": 1,
     "fundamentals": 1,
+    "what_if": 1,
     "world_explorer": 3,
     "unsolved": 1,
     "music_of_the_day": 1,
@@ -41,6 +42,7 @@ SECTION_NAMES = {
     "the_thinker": "A gondolkodó",
     "battlefield": "Csatatér",
     "fundamentals": "Alapok",
+    "what_if": "WHAT IF – Mi lett volna, ha?",
     "world_explorer": "Világjáró",
     "unsolved": "Megoldatlan rejtély",
     "music_of_the_day": "A nap zenéje",
