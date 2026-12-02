@@ -24,7 +24,7 @@ class WhatIfCollectorTests(unittest.TestCase):
             }]}}]}
             with patch.object(what_if_collector.time, "sleep"):
                 with self.assertRaisesRegex(RuntimeError, "teljes szószám=205"):
-                    what_if_collector.generate_story("The Matrix", 1999, "Neo másik döntése")
+                    what_if_collector.generate_story("The Matrix", 1999)
 
     def test_record_contains_film_year_image_and_story_metadata(self):
         with patch.object(
