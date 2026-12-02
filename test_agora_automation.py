@@ -163,6 +163,66 @@ class RecentAgoraRotationTests(unittest.TestCase):
         self.assertEqual(db.last_query.filters.get("status"), "published")
 
 
+
+class AgoraReissuePersistenceTests(unittest.TestCase):
+    def test_reissue_inserts_new_candidate_without_overwriting_published_history(self):
+        class Query:
+            def __init__(self, client):
+                self.client = client
+                self.filters = []
+                self.inserted = None
+
+            def select(self, *args, **kwargs):
+                return self
+
+            def eq(self, field, value):
+                self.filters.append((field, value))
+                return self
+
+            def contains(self, field, value):
+                self.filters.append((field, value))
+                return self
+
+            def limit(self, value):
+                return self
+
+            def insert(self, record):
+                self.inserted = record
+                return self
+
+            def execute(self):
+                if self.inserted is not None:
+                    self.client.inserted_records.append(self.inserted)
+                    return SimpleNamespace(data=[{"id": "new-agora-id"}])
+                if ("status", "candidate") in self.filters:
+                    return SimpleNamespace(data=[])
+                return SimpleNamespace(data=[{"id": "old-agora-id", "status": "published"}])
+
+        class Client:
+            def __init__(self):
+                self.inserted_records = []
+
+            def table(self, name):
+                return Query(self)
+
+        client = Client()
+        record = {
+            "section_code": "research_frontier",
+            "title": "MAGYAR AGORA – 2026-12-02",
+            "status": "candidate",
+            "metadata": {
+                "edition_date": "2026-12-02",
+                "content_type": "agora_hungary",
+            },
+        }
+        with patch.dict("os.environ", {"AGORA_REISSUE_MODE": "true"}):
+            from agora_automation import save_content_item
+            saved_id = save_content_item(client, record)
+
+        self.assertEqual(saved_id, "new-agora-id")
+        self.assertEqual(len(client.inserted_records), 1)
+        self.assertEqual(client.inserted_records[0]["status"], "candidate")
+
 class AutomatedAgoraPublicationGateTests(unittest.TestCase):
     def _fixture(self):
         from datetime import datetime, timezone

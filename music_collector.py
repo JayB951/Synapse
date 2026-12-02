@@ -339,11 +339,19 @@ def build_music_record(selection, edition_date):
 
 
 def music_record_exists_for_date(supabase, edition_date):
-    response = (
+    query = (
         supabase.table("shard_content_items")
         .select("id,title,status,source_url,metadata")
         .eq("section_code", "music_of_the_day")
-        .neq("status", "rejected")
+    )
+    if os.getenv("WORLD_SHARDS_FORCE_REGENERATE", "").strip().lower() == "true":
+        # A published track belongs to the superseded edition; during its
+        # replacement, look only for an already-created candidate.
+        query = query.eq("status", "candidate")
+    else:
+        query = query.neq("status", "rejected")
+    response = (
+        query
         .contains("metadata", {"edition_date": edition_date})
         .limit(1)
         .execute()

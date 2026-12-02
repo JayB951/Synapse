@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from music_collector import (
     build_music_record,
@@ -80,6 +80,54 @@ class MusicCollectorTests(unittest.TestCase):
 
     def test_uses_hungarian_itunes_catalogue(self):
         self.assertEqual(ITUNES_COUNTRY, "HU")
+
+
+    def test_reissue_ignores_published_track_for_the_superseded_edition(self):
+        class FakeResponse:
+            data = []
+
+        class FakeQuery:
+            def __init__(self):
+                self.calls = []
+
+            def select(self, value):
+                self.calls.append(("select", value))
+                return self
+
+            def eq(self, key, value):
+                self.calls.append(("eq", key, value))
+                return self
+
+            def neq(self, key, value):
+                self.calls.append(("neq", key, value))
+                return self
+
+            def contains(self, key, value):
+                self.calls.append(("contains", key, value))
+                return self
+
+            def limit(self, value):
+                self.calls.append(("limit", value))
+                return self
+
+            def execute(self):
+                return FakeResponse()
+
+        class FakeSupabase:
+            def __init__(self):
+                self.query = FakeQuery()
+
+            def table(self, name):
+                self.table_name = name
+                return self.query
+
+        client = FakeSupabase()
+        with patch.dict("os.environ", {"WORLD_SHARDS_FORCE_REGENERATE": "true"}):
+            result = music_record_exists_for_date(client, "2026-12-02")
+
+        self.assertIsNone(result)
+        self.assertIn(("eq", "status", "candidate"), client.query.calls)
+        self.assertNotIn(("neq", "status", "rejected"), client.query.calls)
 
     def test_flag_code_catalogue_entry_is_not_selected(self):
         flag_track = dict(

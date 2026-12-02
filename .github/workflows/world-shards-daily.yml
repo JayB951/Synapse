@@ -134,15 +134,16 @@ jobs:
           python -m unittest test_monster_hunt.py -v
 
       - name: Music of the Day gyujtese
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          WORLD_SHARDS_FORCE_REGENERATE: ${{ steps.restore.outputs.force_regenerate }}
         run: python music_collector.py
 
       - name: AGORA magyar es nemzetkozi tartalom teljes automatizalasa
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
         continue-on-error: true
         timeout-minutes: 12
         env:
@@ -150,6 +151,8 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3.5-flash-lite
+          AGORA_REISSUE_MODE: ${{ steps.restore.outputs.force_regenerate }}
+          AGORA_FORCE_UPDATE_EXISTING: ${{ steps.restore.outputs.force_regenerate }}
         run: python agora_automation.py
 
       - name: Világjáró – GBIF élőlény és NASA exobolygó

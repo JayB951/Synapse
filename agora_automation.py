@@ -232,10 +232,17 @@ def save_content_item(supabase, record):
     section_code = record["section_code"]
     content_type = record["metadata"]["content_type"]
     edition_date = record["metadata"]["edition_date"]
-    existing = (
+    existing_query = (
         supabase.table("shard_content_items")
         .select("id,status")
         .eq("section_code", section_code)
+    )
+    if os.getenv("AGORA_REISSUE_MODE", "").strip().lower() == "true":
+        # Keep the previously published AGORA item as deduplication history;
+        # only update an already-created replacement candidate, or insert one.
+        existing_query = existing_query.eq("status", "candidate")
+    existing = (
+        existing_query
         .contains("metadata", {"edition_date": edition_date, "content_type": content_type})
         .limit(1)
         .execute()
