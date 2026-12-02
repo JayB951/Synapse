@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import time
 from datetime import datetime
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -189,23 +190,45 @@ def generate_editorial(kind, facts):
             "ne állítsd, hogy életet találtunk. JSON mezők: intro (2-3 mondat), facts (3-4), "
             "environment (2-3), inference (2), alien (3-4), uncertainty (1-2 mondat)."
         )
-    response = requests.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-        params={"key": api_key},
-        json={
-            "contents": [{"parts": [{"text": instructions + "\nForrásadatok: " +
-                                      json.dumps(facts, ensure_ascii=False)}]}],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.5},
-        }, headers=HEADERS, timeout=90,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    raw = "".join(part.get("text", "") for part in payload["candidates"][0]["content"]["parts"]
-                  if part.get("text"))
-    result = json.loads(raw)
-    if not isinstance(result, dict):
-        raise RuntimeError("A Gemini szerkesztői válasza nem JSON objektum.")
-    return result
+    payload = {
+        "contents": [{"parts": [{"text": instructions + "\\nForrásadatok: " +
+                                  json.dumps(facts, ensure_ascii=False)}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.5},
+    }
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                params={"key": api_key}, json=payload, headers=HEADERS, timeout=90,
+            )
+            if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+                time.sleep(2 ** attempt)
+                continue
+            response.raise_for_status()
+            data = response.json()
+            raw = "".join(
+                part.get("text", "")
+                for part in data["candidates"][0]["content"]["parts"]
+                if part.get("text")
+            )
+            result = json.loads(raw)
+            if not isinstance(result, dict):
+                raise RuntimeError("A Gemini szerkesztői válasza nem JSON objektum.")
+            required = (
+                ("intro", "special", "known", "uncertainty")
+                if kind == "life"
+                else ("intro", "facts", "environment", "inference", "alien", "uncertainty")
+            )
+            missing = [field for field in required if not str(result.get(field) or "").strip()]
+            if missing:
+                raise RuntimeError("Hiányos Gemini-szerkesztői válasz: " + ", ".join(missing))
+            return result
+        except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
+            last_error = exc
+            if attempt < 2:
+                time.sleep(2 ** attempt)
+    raise RuntimeError(f"A Gemini nem készített teljes Világjáró-szöveget: {last_error}")
 
 
 def make_life_record(edition_date, used_life):
