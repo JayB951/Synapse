@@ -16,7 +16,7 @@ from resilient_storage import create_resilient_client
 # Version: 0.4.1
 # ============================================================
 
-VERSION = "0.4.3"  # Gemini + Cloudflare three-level model fallback
+VERSION = "0.4.4"  # Stable AI JSON parsing and low-friction joke translation validation
 
 MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 FALLBACK_MODEL_NAME = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
