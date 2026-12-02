@@ -15,7 +15,7 @@ from resilient_storage import create_resilient_client
 # Version: 0.4.1
 # ============================================================
 
-VERSION = "0.4.1"
+VERSION = "0.4.2"  # Gemini primary/fallback model support
 
 MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 FALLBACK_MODEL_NAME = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
