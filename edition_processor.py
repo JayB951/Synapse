@@ -181,9 +181,43 @@ def call_cloudflare_text_fallback(prompt):
             "Cloudflare Workers AI fallback hiba: "
             + json.dumps(payload.get("errors") or payload, ensure_ascii=False)[:1200]
         )
-    generated_text = (payload.get("result") or {}).get("response", "").strip()
+    result_data = payload.get("result") or {}
+    generated_text = result_data.get("response") or ""
+
+    # GLM-4.7-Flash returns the chat-completions shape:
+    # result.choices[0].message.content. Keep the legacy Workers AI
+    # result.response shape for compatibility with older models.
     if not generated_text:
-        raise RuntimeError("A Cloudflare Workers AI fallback üres választ adott.")
+        choices = result_data.get("choices") or payload.get("choices") or []
+        if choices and isinstance(choices[0], dict):
+            message = choices[0].get("message") or {}
+            generated_text = message.get("content") or choices[0].get("text") or ""
+
+    if not generated_text:
+        generated_text = (
+            result_data.get("text")
+            or result_data.get("output")
+            or payload.get("response")
+            or ""
+        )
+
+    if isinstance(generated_text, list):
+        generated_text = "\\n".join(
+            part.get("text", "") if isinstance(part, dict) else str(part)
+            for part in generated_text
+        )
+    generated_text = str(generated_text).strip()
+
+    if not generated_text:
+        response_shape = {
+            "top_level_keys": sorted(payload.keys()),
+            "result_keys": sorted(result_data.keys()) if isinstance(result_data, dict) else [],
+            "model": model_name,
+        }
+        raise RuntimeError(
+            "A Cloudflare Workers AI fallback nem tartalmazott kinyerhető szöveget: "
+            + json.dumps(response_shape, ensure_ascii=False)
+        )
     logger.warning(
         "Gemini modellek átmeneti hibája/kvótakorlátja miatt Cloudflare Workers AI fallback használva: %s",
         model_name,
