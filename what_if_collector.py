@@ -117,7 +117,7 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             point = str(result.get("turning_point") or "").strip()
             story = str(result.get("story") or "").strip()
             words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
-            total_words = len(re.findall(r"\\S+", point + " " + story))
+            total_words = len(re.findall(r"\S+", point + " " + story))
             if not point or len(words) < 35 or total_words > 200:
                 raise RuntimeError(f"WHAT IF szöveg érvénytelen: fordulat={bool(point)}, teljes szószám={total_words}.")
             return point, story
