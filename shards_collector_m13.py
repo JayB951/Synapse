@@ -463,6 +463,7 @@ def is_valid_world_explorer_article(page):
         "mountains", "rivers", "lakes", "islands", "deserts",
         "national historic landmark", "national natural landmark",
         "national historic landmarks", "national natural landmarks",
+        "world heritage", "world heritage site", "world heritage sites",
     }:
         return False
     if re.search(r"\b(list of|overview of|geography of|tourism in)\b", normalized_title):
