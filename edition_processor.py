@@ -1522,7 +1522,7 @@ def review_unsolved_content(source, generated):
 Szigorú WORLD SHARDS-szerkesztő vagy. Minősítsd az elkészült Unsolved cikket.
 A rovat célja: NAPONTA EGYETLEN KONKRÉT, MÁIG MEGOLDATLAN REJTÉLY bemutatása.
 Nem a rejtélyek általános jelenségéről, nem rejtélylistáról és nem egy korszak áttekintéséről kell írni.
-Csak akkor fogadd el, ha egy konkrét esetet vizsgál, egyetlen központi és lényegi megválaszolatlan kérdés köré szerveződik, az eset ma is megoldatlan, a tényeket elkülöníti a hipotézisektől, és a központi kérdés elgondolkodtató. Fontos különbség: az eset részleteit feltáró, bizonyítékokra és hipotézisekre vonatkozó rész-kérdések nem jelentenek több különálló rejtélyt. A one_clear_open_question mező azt értékelje, hogy a cikknek egyetlen központi megoldatlan kérdése van-e, ne a kérdőjelek vagy a rész-kérdések számát. A javítás után a teljes cikkben pontosan egy kérdőjeles mondat szerepeljen, kizárólag az utolsó bekezdés végén; minden más mondat kijelentő legyen.
+Csak akkor fogadd el, ha egy konkrét esetet vizsgál, egyetlen központi és lényegi megválaszolatlan kérdés köré szerveződik, az eset ma is megoldatlan, a tényeket elkülöníti a hipotézisektől, és a központi kérdés elgondolkodtató. Az eset részleteit, bizonyítékait és hipotéziseit feltáró további kérdések vagy kérdő mondatok megengedettek: ezek nem jelentenek több különálló rejtélyt. A one_clear_open_question mező a cikk központi témájáról szóló értékelés, nem önálló elutasítási feltétel; ne utasítsd el a cikket pusztán a rész-kérdések vagy kérdőjelek száma miatt. A javítás után a teljes cikkben pontosan egy kérdőjeles mondat szerepeljen, kizárólag az utolsó bekezdés végén; minden más mondat kijelentő legyen.
 A forrás kivonata nem bizonyítja önmagában, hogy egy ügy ma is megoldatlan: a modell tudását is használd a státusz ellenőrzésére, de ne találj ki új bizonyítékot vagy szakértői konszenzust.
 Ha az ügyet később megoldották, vagy csak legenda/spekuláció áll mögötte, utasítsd el.
 Ha bármelyik feltétel nem teljesül, utasítsd el. Kétség esetén is utasítsd el. Ne a cím alapján dönts.
@@ -1545,7 +1545,6 @@ def unsolved_content_passes(verdict, generated=None):
         return False
     checks = (
         "specific_case",
-        "one_clear_open_question",
         "still_unresolved",
         "thought_provoking",
     )
