@@ -2454,9 +2454,15 @@ def process_edition(
 
         if not pending_items:
 
-            logger.warning(
-                "Nincs pending vagy failed rekord, "
-                "de a kiadvány még nem teljes."
+            status_counts = {}
+            for current_item in all_items:
+                status = str(current_item.get("processing_status") or "NULL")
+                status_counts[status] = status_counts.get(status, 0) + 1
+
+            raise RuntimeError(
+                "A kiadvány nem teljes, de nincs feldolgozható pending/failed rekord. "
+                f"Állapotok: {status_counts}. "
+                "A feldolgozás leállt, hogy ne várakozzon 60 percig üres ciklusban."
             )
 
         for item in pending_items:
