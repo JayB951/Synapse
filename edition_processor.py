@@ -1220,7 +1220,16 @@ def parse_generated_content(generated_text, section_code=None):
             f"legalább {minimum_body_length} szükséges."
         )
 
-    if section_code != "closing" and len([p for p in re.split(r"\n\s*\n", body) if p.strip()]) < 2:
+    if section_code == "unsolved":
+        # Gemini sometimes separates paragraphs with single newlines inside JSON.
+        # Treat those as paragraph boundaries so formatting alone cannot trigger
+        # repeated regeneration of an otherwise complete article.
+        body = re.sub(r"\\r\\n?", "\\n", body).strip()
+        if len([p for p in re.split(r"\\n\\s*\\n", body) if p.strip()]) < 2 and body.count("\\n") >= 4:
+            body = re.sub(r"(?<!\\n)\\n(?!\\n)", "\\n\\n", body)
+        data["body"] = body
+
+    if section_code != "closing" and len([p for p in re.split(r"\\n\\s*\\n", data["body"]) if p.strip()]) < 2:
         raise RuntimeError("A magazincikk legalább két külön bekezdésből kell álljon.")
 
     return data
@@ -2379,6 +2388,16 @@ def process_edition(
                     )
 
                 error_text = str(error)
+
+                # A definitive editorial rejection is not a transient API failure.
+                # Retrying the same source every minute cannot improve it and used
+                # to consume the entire 60-minute processing window.
+                if "Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen" in error_text:
+                    logger.error(
+                        "Az Unsolved forrás tartalmilag alkalmatlan. "
+                        "A kiadást azonnal leállítjuk; ugyanazt a hibás forrást nem próbáljuk újra."
+                    )
+                    return False
 
                 if "Gemini API 429" in error_text:
 
