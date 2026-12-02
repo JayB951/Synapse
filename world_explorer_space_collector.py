@@ -274,7 +274,7 @@ def make_planet_record(edition_date, used_planets):
         "summary": editorial.get("intro", "")[:450], "body": body,
         "source_name": "NASA Exoplanet Archive",
         "source_url": f"https://exoplanetarchive.ipac.caltech.edu/overview/{quote(name, safe='')}",
-        "source_language": "en", "image_url": planet_image(name),
+        "source_language": "en", "image_url": None,
         "status": "candidate", "relevance_score": 100,
         "metadata": {
             "world_explorer_type": "exoplanet", "edition_date": edition_date,
