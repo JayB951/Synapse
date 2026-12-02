@@ -56,7 +56,7 @@ RESEARCH_FRONTIER_SCHEMA = {
     "propertyOrdering": ["title", "summary", "novelty", "challenge", "synthesis"],
 }
 
-EXPECTED_ITEMS = 16
+EXPECTED_ITEMS = 17
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
@@ -403,6 +403,11 @@ SECTION_STYLES = {
             "ne puszta eseményfelsorolással. Ha a forrás nem támaszt alá egy részletet, "
             "hagyd ki vagy jelezd a bizonytalanságot."
         )
+    },
+
+    "what_if": {
+        "name": "WHAT IF – Mi lett volna, ha?",
+        "description": "Népszerű filmek merész, alternatív történetei egyetlen sorsfordító változásból kiindulva."
     },
 
     "fundamentals": {
@@ -2055,6 +2060,7 @@ def process_item(
     if (
         metadata.get("content_type") in {"agora_hungary", "agora_world"}
         or metadata.get("world_explorer_type") in {"life", "exoplanet"}
+        or item["section_code"] == "what_if"
     ):
         # AGORA and the GBIF/NASA World Explorer features are already AI-edited
         # upstream with their source-specific factual/speculative structure.
