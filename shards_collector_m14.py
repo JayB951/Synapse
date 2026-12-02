@@ -236,7 +236,7 @@ def save_record(supabase, record):
 
 def get_daily_unsolved_queries(scope_level=0):
     """Return a deterministic query set; higher scopes broaden discovery."""
-    queries = get_daily_unsolved_queries() if scope_level == 0 else UNSOLVED_QUERY_SCOPES.get(scope_level, UNSOLVED_QUERIES)
+    queries = UNSOLVED_QUERY_SCOPES.get(scope_level, UNSOLVED_QUERIES) if scope_level else UNSOLVED_QUERIES
     index = date.today().toordinal() % len(queries)
     return [
         queries[(index + offset) % len(queries)]
@@ -386,7 +386,7 @@ def build_unsolved_record(page, search_query):
 
 
 def collect_unsolved(supabase, scope_level=0):
-    queries = get_daily_unsolved_queries(scope_level=scope_level)
+    queries = get_daily_unsolved_queries() if scope_level == 0 else get_daily_unsolved_queries(scope_level=scope_level)
     logging.info("UNSOLVED: discovery scope %s (%s queries).", scope_level, len(queries))
     saved = 0
     skipped = 0
