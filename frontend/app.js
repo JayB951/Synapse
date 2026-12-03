@@ -9,7 +9,9 @@ const sections = [
   ["08","unsolved","UNSOLVED","Nyitott kérdések és megfejtetlen rejtélyek"],
   ["09","music_of_the_day","MUSIC OF THE DAY","Önálló zenei ajánló és felfedezés"],
   ["10","monster_hunt","NAPI SZÖRNYVADÁSZAT","Válassz kasztot, dobj egyet, és próbáld legyőzni a mai szörnyet"],
-  ["11","closing","CLOSING","Egy könnyedebb lezárás: képregény és humor"]
+  ["11","vs","VS.","Két ismert karakter, kiegyensúlyozott összecsapás – győztes nélkül"],
+  ["12","captain_bridge","KAPITÁNY A HÍDON","Nehéz döntés egy sci-fi parancsnoki székéből"],
+  ["13","closing","CLOSING","Egy könnyedebb lezárás: képregény és humor"]
 ];
 
 const feed = document.querySelector("#article-feed");
@@ -431,6 +433,29 @@ function renderResearchFrontierBody(container, body) {
   }
 }
 
+function renderStructuredFeatureBody(container, body) {
+  container.replaceChildren();
+  const headings = new Set([
+    "MIÉRT ÉRDEKES A PÁROSÍTÁS?", "FELTÉTELEK", "AZ ÖSSZECSAPÁS", "NYITOTT KÉRDÉS",
+    "ALAPHELYZET", "ELSŐ DÖNTÉSI PONT", "VÁRATLAN FEJLEMÉNY",
+    "MÁSODIK DÖNTÉSI PONT", "NYITOTT VÉG"
+  ]);
+  const blocks = String(body || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+  blocks.forEach(block => {
+    const split = block.indexOf("\n");
+    const heading = split >= 0 ? block.slice(0, split).trim() : "";
+    const content = split >= 0 ? block.slice(split + 1).trim() : block;
+    if (headings.has(heading)) {
+      const section = makeElement("section", "feature-editorial-block");
+      section.append(makeElement("h3", "feature-editorial-heading", heading));
+      content.split(/\n+/).map(x => x.trim()).filter(Boolean)
+        .forEach(x => section.append(makeElement("p", "reader-paragraph", x)));
+      container.append(section);
+    } else container.append(makeElement("p", "reader-paragraph", block));
+  });
+  if (!container.children.length) renderArticleBody(container, body);
+}
+
 function renderMonsterHunt(container, item, source) {
   const game = source?.metadata?.monster_hunt;
   if (!game || !game.classes || !game.winners) {
@@ -593,6 +618,8 @@ function openArticle(item, sectionName) {
     renderXkcdBody(readerBody, item.display_body);
   } else if (item.section_code === "research_frontier") {
     renderResearchFrontierBody(readerBody, item.display_body);
+  } else if (item.section_code === "vs" || item.section_code === "captain_bridge") {
+    renderStructuredFeatureBody(readerBody, item.display_body);
   } else {
     renderArticleBody(readerBody, item.display_body, item.section_code === "world_explorer" ? source?.gallery_images : []);
   }
@@ -1177,7 +1204,7 @@ async function loadEdition(edition) {
     const formatted = formatEditionDate(edition.edition_date);
     if (dateNode) dateNode.textContent = formatted.toLocaleUpperCase("hu-HU");
     if (headerDate) headerDate.textContent = formatted.toLocaleUpperCase("hu-HU");
-    if (countNode) countNode.textContent = `${items.length} TARTALOM · 11 ROVAT`;
+    if (countNode) countNode.textContent = `${items.length} TARTALOM · 13 ROVAT`;
     showStatus(edition.title || "A kiadás elérhető", edition.introduction || "A kiválasztott kiadás betöltődött.", `PUBLISHED · ${items.length} ITEMS`);
     renderAgora(items);
     renderArticles(items);
@@ -1225,7 +1252,7 @@ async function loadPublishedEdition() {
       showStatus("Jelenleg nincs publikált napi kiadás", "A rendszer kapcsolata él. Amint egy kiadás published státuszt kap, itt automatikusan megjelenik. A piszkozatok nem nyilvánosak.", "SUPABASE · CONNECTED");
       renderAgora([]);
       renderArticles();
-      if (countNode) countNode.textContent = "— TARTALOM · 12 ROVAT";
+      if (countNode) countNode.textContent = "— TARTALOM · 13 ROVAT";
       return;
     }
 
