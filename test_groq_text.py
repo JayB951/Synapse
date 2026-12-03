@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import groq_text
@@ -10,9 +11,7 @@ import groq_text
 class FakeResponse:
     status_code = 200
     text = ""
-
-    def raise_for_status(self):
-        return None
+    headers = {}
 
     def json(self):
         return {
@@ -25,7 +24,7 @@ class GroqTextTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.marker = groq_text.QUOTA_MARKER
-        groq_text.QUOTA_MARKER = __import__("pathlib").Path(self.temp.name) / "quota.json"
+        groq_text.QUOTA_MARKER = Path(self.temp.name) / "quota.json"
 
     def tearDown(self):
         groq_text.QUOTA_MARKER = self.marker
@@ -56,9 +55,43 @@ class GroqTextTests(unittest.TestCase):
             text = "Rate limit reached: tokens per day quota exceeded"
 
         post.return_value = RateLimited()
-        with self.assertRaisesRegex(RuntimeError, "Groq HTTP 429"):
+        with self.assertRaisesRegex(RuntimeError, "Groq napi kvótakorlát"):
             groq_text.generate_text("hello")
         self.assertTrue(groq_text.quota_exhausted())
+
+    @patch.dict(os.environ, {"GROQ_API_KEY": "test-key"})
+    @patch("groq_text.time.sleep")
+    @patch("groq_text.requests.post")
+    def test_tpm_429_waits_and_retries_without_daily_marker(self, post, sleep):
+        class RateLimited(FakeResponse):
+            status_code = 429
+            text = "Rate limit reached on tokens per minute (TPM). Try again in 2.0s."
+
+        post.side_effect = [RateLimited(), FakeResponse()]
+        result = groq_text.generate_text("hello")
+        self.assertIn("Teszt", result)
+        self.assertEqual(post.call_count, 2)
+        sleep.assert_called_once_with(2.5)
+        self.assertFalse(groq_text.quota_exhausted())
+
+    @patch.dict(os.environ, {"GROQ_API_KEY": "test-key"})
+    @patch("groq_text.requests.post", return_value=FakeResponse())
+    def test_groq_completion_limit_is_capped(self, post):
+        groq_text.generate_text("hello", max_tokens=4096)
+        self.assertEqual(
+            post.call_args.kwargs["json"]["max_completion_tokens"],
+            groq_text.GROQ_MAX_COMPLETION_TOKENS,
+        )
+
+    def test_legacy_false_tpm_marker_does_not_block_today(self):
+        groq_text.QUOTA_MARKER.write_text(
+            json.dumps({
+                "date": groq_text.datetime.now(groq_text.TZ).date().isoformat(),
+                "detail": "Rate limit reached on tokens per minute (TPM)",
+            }),
+            encoding="utf-8",
+        )
+        self.assertFalse(groq_text.quota_exhausted())
 
     @patch.dict(os.environ, {}, clear=True)
     def test_missing_key_fails_without_network_call(self):
