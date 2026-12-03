@@ -1506,6 +1506,80 @@ A reason mezőben nevezd meg konkrétan a hibát, vagy röviden indokold az elfo
         raise RuntimeError(f"A Battlefield AI-szerkesztői bírálata nem értelmezhető: {error}")
 
 
+def reconcile_positive_review_contradiction(section_code, source, generated, verdict, boolean_fields):
+    """Re-check only contradictory reviews: positive prose paired with one or more false flags."""
+    if not isinstance(verdict, dict):
+        return verdict
+    failed = [key for key in boolean_fields if verdict.get(key) is not True]
+    if not failed:
+        return verdict
+    reason = str(verdict.get("reason") or "").casefold()
+    negative_markers = (
+        "nem felel", "nem teljes", "nem megfelelő", "hiányzik", "elutasít",
+        "not meet", "does not meet", "fails", "missing", "inaccurate",
+    )
+    if any(marker in reason for marker in negative_markers):
+        return verdict
+    positive_markers = (
+        "megfelel minden", "minden kritérium", "minden feltétel", "teljesíti az összes",
+        "a cikk megfelel", "a cikk minden", "satisfies all", "meets all",
+        "all criteria", "all requirements", "fully meets", "no issues",
+    )
+    if not any(marker in reason for marker in positive_markers):
+        return verdict
+    properties = {}
+    required = []
+    for key, value in verdict.items():
+        required.append(key)
+        properties[key] = {"type": "BOOLEAN"} if isinstance(value, bool) else {"type": "STRING"}
+    schema = {"type": "OBJECT", "properties": properties, "required": required, "propertyOrdering": required}
+    prompt = f"""
+A korábbi AI-szerkesztői bírálat ellentmondásos: a reason mező elfogadást állít,
+miközben ezek a kötelező boolean mezők false értékűek: {", ".join(failed)}.
+Vizsgáld felül a cikket a tényleges tartalma alapján, önállóan.
+A JSON mezőknek és a reason szövegnek kötelezően összhangban kell lenniük:
+ha minden követelmény teljesül, minden boolean true és a reason elfogadást mond;
+ha bármelyik nem teljesül, az érintett boolean false és a reason nevezze meg a hibát.
+Ne változtasd meg a követelményeket, és ne fogadj el forrás nélküli tényt.
+ROVAT: {section_code}
+FORRÁSCÍM: {source.get("title", "")}
+FORRÁS: {build_source_text(source)}
+CIKK CÍME: {generated.get("title", "")}
+ÖSSZEFOGLALÓ: {generated.get("summary", "")}
+CIKK:
+{generated.get("body", "")}
+ELŐZŐ BÍRÁLAT:
+{json.dumps(verdict, ensure_ascii=False)}
+Kizárólag a megadott mezőket tartalmazó JSON objektumot adj vissza.
+"""
+    try:
+        revised = parse_ai_json_object(
+            call_gemini(prompt, response_schema=schema),
+            f"{section_code} ellentmondásos AI-bírálatának felülvizsgálata",
+        )
+        if all(key in revised and isinstance(revised[key], type(verdict[key])) for key in required):
+            logger.warning(
+                "%s ellentmondásos bírálat felülvizsgálva; korábbi hibás mezők: %s; új hibás mezők: %s",
+                section_code, failed, [key for key in boolean_fields if revised.get(key) is not True],
+            )
+            return revised
+    except Exception as error:
+        logger.warning("%s bírálati konzisztencia-ellenőrzése nem sikerült: %s", section_code, error)
+    return verdict
+
+
+def review_failure_details(verdict, boolean_fields, generated=None):
+    if not isinstance(verdict, dict):
+        return "értelmezhetetlen AI-bírálat"
+    failed = [key for key in boolean_fields if verdict.get(key) is not True]
+    details = [f"hibás/elutasított feltétel: {', '.join(failed)}"] if failed else []
+    if isinstance(generated, dict):
+        paragraphs = [p for p in re.split(r"\\n\\s*\\n", str(generated.get("body") or "")) if p.strip()]
+        details.append(f"bekezdések: {len(paragraphs)}")
+        details.append(f"szavak: {len(str(generated.get('body') or '').split())}")
+    return "; ".join(details) or "a helyi szerkezeti feltétel nem teljesült"
+
+
 def battlefield_content_passes(verdict, generated=None):
     if not isinstance(verdict, dict):
         return False
@@ -2052,12 +2126,14 @@ def generate_content_with_retries(
             if attempt <= retry_limit:
 
                 prompt += (
-                    "\n\nJAVÍTSD A KIMENETET: kizárólag érvényes JSON-t adj vissza. "
-                    "A Research Frontier esetén pontosan title, summary, novelty, "
-                    "challenge és synthesis mezőket használj. Kétrészes JokeAPI-viccnél "
-                    "pontosan title, summary, setup és delivery mezőket adj vissza, "
-                    "külön felvezetés- és csattanómezővel. Más rovatnál maradjon a "
-                    "title, summary, body struktúra. Ne írj a JSON elé vagy mögé semmit."
+                    "\n\nJAVÍTSD A KIMENETET. Az előző válasz konkrét validációs hibája: "
+                    + str(error) + ". Kizárólag érvényes JSON-t adj vissza. "
+                    "Research Frontier esetén a summary pontosan EGY teljes magyar mondat legyen; "
+                    "a novelty 4–5, a challenge 1–3, a synthesis pontosan 1 mondat. "
+                    "Pontosan title, summary, novelty, challenge és synthesis mezőket használj. "
+                    "Kétrészes JokeAPI-viccnél pontosan title, summary, setup és delivery mezőket adj vissza. "
+                    "Más rovatnál maradjon a title, summary, body struktúra. "
+                    "Ne írj a JSON elé vagy mögé semmit."
                 )
 
     raise RuntimeError(
@@ -2351,6 +2427,12 @@ def _process_item_once(
             verdict = review_fundamentals_content(source, generated_content)
         except RuntimeError as error:
             verdict = {"reason": str(error)}
+        verdict = reconcile_positive_review_contradiction(
+            "fundamentals", source, generated_content, verdict,
+            ("one_specific_concept", "definition_accurate", "mechanism_explained",
+             "worked_example_present", "misconception_addressed",
+             "limits_and_applications_explained", "no_unsupported_specifics"),
+        )
         if not fundamentals_content_passes(verdict, generated_content):
             reason = fundamentals_rejection_reason(verdict)
             logger.warning("Fundamentals minőségellenőrzése javítást kért: %s", reason)
@@ -2381,7 +2463,22 @@ Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
 
     if item["section_code"] == "battlefield":
         verdict = review_battlefield_content(source, generated_content)
+        verdict = reconcile_positive_review_contradiction(
+            "battlefield", source, generated_content, verdict,
+            ("specific_historical_event", "date_and_location_grounded",
+             "belligerents_and_objectives_clear", "military_analysis_substantive",
+             "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+             "uncertainty_and_source_limits_respected", "no_invented_facts",
+             "substantive_hungarian_article"),
+        )
         if not battlefield_content_passes(verdict, generated_content):
+            logger.warning("Battlefield elutasítás részletei: %s", review_failure_details(
+                verdict, ("specific_historical_event", "date_and_location_grounded",
+                          "belligerents_and_objectives_clear", "military_analysis_substantive",
+                          "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+                          "uncertainty_and_source_limits_respected", "no_invented_facts",
+                          "substantive_hungarian_article"), generated_content
+            ))
             reason = verdict.get("reason", "A cikk nem felelt meg a hadtörténeti szerkesztési feltételeknek.") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat."
             logger.warning("Battlefield minőségellenőrzése javítást kért: %s", reason)
             repair_prompt = build_prompt(item["section_code"], source) + f"""
@@ -2407,6 +2504,13 @@ Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
 
     if item["section_code"] == "the_thinker":
         verdict = review_thinker_content(source, generated_content)
+        verdict = reconcile_positive_review_contradiction(
+            "the_thinker", source, generated_content, verdict,
+            ("specific_philosophical_subject", "central_question_explained",
+             "reasoning_reconstructed", "positions_fairly_distinguished",
+             "counterargument_present", "contemporary_relevance_reasoned",
+             "factual_and_historical_grounding", "substantive_hungarian_article"),
+        )
         if not thinker_content_passes(verdict, generated_content):
             logger.warning(
                 "The Thinker minőségellenőrzése javítást kért: %s",
@@ -2438,6 +2542,11 @@ A mai párhuzam legyen konkrét és indokolt. Tartsd be az 5–7 bekezdéses sze
 
     if item["section_code"] == "art_of_the_day":
         verdict = review_art_content(source, generated_content)
+        verdict = reconcile_positive_review_contradiction(
+            "art_of_the_day", source, generated_content, verdict,
+            ("source_fidelity", "artist_context_grounded", "creation_and_technique_grounded",
+             "visual_analysis_responsible", "significance_explained", "specific_and_substantive"),
+        )
         if not art_content_passes(verdict):
             logger.warning(
                 "Art of the Day minőségellenőrzése javítást kért: %s",
@@ -2478,6 +2587,10 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
             )
         try:
             verdict = review_unsolved_content(source, generated_content)
+            verdict = reconcile_positive_review_contradiction(
+                "unsolved", source, generated_content, verdict,
+                ("specific_case", "one_clear_open_question", "still_unresolved", "thought_provoking"),
+            )
         except Exception as review_error:
             raise RuntimeError(f"Unsolved AI-bírálat nem futott le: {review_error}") from review_error
 
