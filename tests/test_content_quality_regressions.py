@@ -259,7 +259,7 @@ def test_unsolved_ai_verdict_requires_well_typed_complete_decision():
         "question": "What caused the signal?",
         "reason": "A specific unresolved case.",
     }
-    paragraph = " ".join(["dokumentált bizonyíték és történeti körülmény"] * 32)
+    paragraph = " ".join(["bizonyított körülmény"] * 32)
     article = {"body": paragraph + "\n\n" + paragraph}
     assert processor.unsolved_content_passes(valid, article)
     assert not processor.unsolved_content_passes([], article)
