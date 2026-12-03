@@ -1,6 +1,9 @@
 name: WORLD SHARDS - Daily Automatic Edition
 
 on:
+  push:
+    paths:
+      - ".world-shards-manual-dispatch"
   schedule:
     # Több óránkénti próbálkozás ad tartalékot: a napi első érdemi futás
     # 02:00 Budapest körül indul, a későbbi próbák a reggeli 06:00-s határidő előtt segítenek helyreállni.
@@ -37,7 +40,7 @@ jobs:
 
   daily-edition:
     needs: schedule-gate
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || needs.schedule-gate.outputs.run == 'true'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'WORLD SHARDS MANUAL DISPATCH 2026-12-03') || needs.schedule-gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
