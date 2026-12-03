@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 from resilient_storage import create_resilient_client
+from gemini_budget import mark_quota_exhausted, quota_exhausted
 
 LOGGER = logging.getLogger("world-shards-monster-hunt")
 TIMEZONE = ZoneInfo("Europe/Budapest")
@@ -63,10 +64,37 @@ def _request_json(url, *, headers=None, payload=None, timeout=90):
     return data
 
 
+def _offline_monster_story(edition_date):
+    seed = int(hashlib.sha256(edition_date.encode("utf-8")).hexdigest()[:8], 16)
+    names = ("Ködbe Zárt", "Hamuszívű", "Üvegerdői", "Fekete Derengésű", "Holdtalan")
+    creatures = ("vándor", "őrző", "árnyjáró", "mélységlakó", "harangfaló")
+    name = f"{names[seed % len(names)]} {creatures[(seed // 7) % len(creatures)]}"
+    return {
+        "title": name,
+        "summary": "A régi határkövek között valami minden éjjel közelebb húzza az elnémult harangok hangját.",
+        "story": (
+            "A hegyek közötti ösvényen egykor minden falunak saját harangja szólt, mígnem egy tél után "
+            "mindegyik egyszerre elnémult. Azóta a ködös estéken lépések hallatszanak a kövek mögül, "
+            "de a nyomok mindig visszavezetnek ugyanahhoz az üres harangtoronyhoz. A lény nem vadászik "
+            "azokra, akik eltévednek: inkább emlékeket gyűjt, és minden elvett emlékkel egyre pontosabban "
+            "utánozza az emberi hangokat. Aki meghallja benne egy régen elveszített szerette hangját, "
+            "annak különösen nehéz felismernie, mikor szólítja már a köd túloldaláról. Hajnalban a torony "
+            "ismét üres, de a harang kötelén friss, sáros kéznyom marad."
+        ),
+        "image_prompt": (
+            f"An original dark fantasy bestiary creature called {name}, solitary mysterious humanoid "
+            "shadow creature near an abandoned stone bell tower in dense mountain fog, eerie muted "
+            "moonlight, intricate organic details, cinematic painterly realism, highly detailed, "
+            "single creature, no text, no letters, no watermark, square composition."
+        ),
+    }
+
+
 def generate_monster_story(edition_date):
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("Hiányzik a GEMINI_API_KEY a napi szörny történetéhez.")
+    if quota_exhausted() or not api_key:
+        LOGGER.warning("Gemini nem használható; offline szörnytörténet készül.")
+        return _offline_monster_story(edition_date)
     prompt = f"""
 Készíts egy teljesen új, magyar nyelvű napi szörnyet a WORLD SHARDS fantasy minijátékához.
 Dátum: {edition_date}
@@ -95,11 +123,20 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
             },
         },
     }
-    response = _request_json(
-        url,
-        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-        payload=payload,
-    )
+    try:
+        response = _request_json(
+            url,
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            payload=payload,
+        )
+    except RuntimeError as error:
+        detail = str(error)
+        if "429" in detail:
+            if any(marker in detail.lower() for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")):
+                mark_quota_exhausted(detail)
+            LOGGER.warning("Gemini 429; offline szörnytörténet következik, újrapróbálkozás nincs.")
+            return _offline_monster_story(edition_date)
+        raise
     text = "".join(
         part.get("text", "")
         for part in response["candidates"][0]["content"]["parts"]
