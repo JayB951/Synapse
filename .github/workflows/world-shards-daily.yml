@@ -346,6 +346,7 @@ jobs:
             world-shards-fallback.sqlite3.gpg
             .world-shards-gemini-quota-exhausted
             .world-shards-groq-quota-exhausted
+            .world-shards-cloudflare-quota-exhausted
           if-no-files-found: ignore
           retention-days: 90
 
