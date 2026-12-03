@@ -23,6 +23,7 @@ const statusTitle = document.querySelector("#edition-status-title");
 const statusText = document.querySelector("#edition-status-text");
 const statusCode = document.querySelector("#edition-status-code");
 const manualDispatchButton = document.querySelector("#manual-dispatch-button");
+const manualPartialPublishButton = document.querySelector("#manual-partial-publish-button");
 const dateNode = document.querySelector("#edition-date");
 const headerDate = document.querySelector("#header-date");
 const yearNode = document.querySelector("#year");
@@ -1108,7 +1109,7 @@ function renderArchive(editions) {
     button.setAttribute("aria-pressed", String(edition.id === activeEditionId));
     const date = makeElement("span", "archive-entry-date", formatEditionDate(edition.edition_date));
     const title = makeElement("strong", "archive-entry-title", edition.title || "WORLD SHARDS – napi kiadás");
-    const label = makeElement("span", "archive-entry-label", index === 0 ? "LEGFRISSEBB KIADÁS" : "KIADÁS MEGNYITÁSA");
+    const label = makeElement("span", "archive-entry-label", edition.metadata?.publication_mode === "partial" ? "RÉSZLEGES KIADÁS" : (index === 0 ? "LEGFRISSEBB KIADÁS" : "KIADÁS MEGNYITÁSA"));
     button.append(date, title, label);
     button.addEventListener("click", () => loadEdition(edition));
     archiveList.append(button);
@@ -1129,7 +1130,7 @@ async function loadEdition(edition) {
     // PostgREST's nested relationship expansion, which can fail independently
     // of the edition table and leave the page showing only the AGORA shell.
     const itemsResponse = await fetch(
-      `${supabaseUrl}/rest/v1/shard_edition_items?select=id,content_item_id,section_code,editor_note,position,display_title,display_summary,display_body,processing_status&edition_id=eq.${encodeURIComponent(edition.id)}&order=position.asc`,
+      `${supabaseUrl}/rest/v1/shard_edition_items?select=id,content_item_id,section_code,editor_note,position,display_title,display_summary,display_body,processing_status&edition_id=eq.${encodeURIComponent(edition.id)}${edition.metadata?.publication_mode === "partial" ? "&processing_status=eq.completed" : ""}&order=position.asc`,
       { headers }
     );
     if (!itemsResponse.ok) throw new Error(`Tartalomlekérdezés: HTTP ${itemsResponse.status}`);
@@ -1204,8 +1205,18 @@ async function loadEdition(edition) {
     const formatted = formatEditionDate(edition.edition_date);
     if (dateNode) dateNode.textContent = formatted.toLocaleUpperCase("hu-HU");
     if (headerDate) headerDate.textContent = formatted.toLocaleUpperCase("hu-HU");
-    if (countNode) countNode.textContent = `${items.length} TARTALOM · 13 ROVAT`;
-    showStatus(edition.title || "A kiadás elérhető", edition.introduction || "A kiválasztott kiadás betöltődött.", `PUBLISHED · ${items.length} ITEMS`);
+    const isPartial = edition.metadata?.publication_mode === "partial";
+    const expectedCount = Number(edition.metadata?.expected_count || 20);
+    if (countNode) countNode.textContent = isPartial
+      ? `${items.length}/${expectedCount} TARTALOM · RÉSZLEGES KIADÁS`
+      : `${items.length} TARTALOM · 13 ROVAT`;
+    showStatus(
+      isPartial ? "Részleges vészkiadás publikálva" : (edition.title || "A kiadás elérhető"),
+      isPartial
+        ? `${items.length}/${expectedCount} elkészült rovat jelent meg. A kvótakimerülés miatt hiányzó tartalmak nem kerültek publikálásra.`
+        : (edition.introduction || "A kiválasztott kiadás betöltődött."),
+      isPartial ? `PARTIAL PUBLISHED · ${items.length}/${expectedCount}` : `PUBLISHED · ${items.length} ITEMS`
+    );
     renderAgora(items);
     renderArticles(items);
     renderArchive(publishedEditions);
@@ -1238,7 +1249,7 @@ async function loadPublishedEdition() {
   try {
     showStatus("Kapcsolódás a kiadásokhoz", "A publikált lapszámok ellenőrzése folyamatban…");
     const editionsResponse = await fetch(
-      `${supabaseUrl}/rest/v1/shard_editions?select=id,edition_date,title,introduction,status&status=eq.published&order=edition_date.desc&limit=365`,
+      `${supabaseUrl}/rest/v1/shard_editions?select=id,edition_date,title,introduction,status,metadata&status=eq.published&order=edition_date.desc&limit=365`,
       {
         headers: { ...headers, "Cache-Control": "no-cache", Pragma: "no-cache" },
         cache: "no-store"
@@ -1272,6 +1283,74 @@ if (reader) {
   reader.addEventListener("click", event => {
     if (event.target === reader) reader.close();
   });
+}
+
+async function refreshPartialPublishAvailability() {
+  if (!manualPartialPublishButton) return;
+  const config = window.WORLD_SHARDS_CONFIG || {};
+  const supabaseUrl = (config.supabaseUrl || "").replace(/\/$/, "");
+  const anonKey = config.supabaseAnonKey || "";
+  if (!supabaseUrl || !anonKey) {
+    manualPartialPublishButton.hidden = true;
+    return;
+  }
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manual-partial-publish`, {
+      method: "GET",
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, Accept: "application/json" },
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const state = await response.json();
+    const available = state.eligible === true;
+    manualPartialPublishButton.hidden = !available;
+    if (available) {
+      manualPartialPublishButton.disabled = false;
+      manualPartialPublishButton.textContent =
+        `ELKÉSZÜLT KIADÁS KÉZI PUBLIKÁLÁSA · ${state.completedCount}/${state.expectedCount}`;
+    }
+  } catch (error) {
+    console.warn("WORLD SHARDS partial publish status unavailable:", error);
+    manualPartialPublishButton.hidden = true;
+  }
+}
+
+async function startManualPartialPublish() {
+  if (!manualPartialPublishButton || manualPartialPublishButton.disabled) return;
+  const confirmed = window.confirm(
+    "A Groq, a Gemini és a Cloudflare AI napi kvótája is kimerült. Kézzel publikálod a már elkészült rovatokat? A hiányzó elemek nem generálódnak újra."
+  );
+  if (!confirmed) return;
+
+  const config = window.WORLD_SHARDS_CONFIG || {};
+  const supabaseUrl = (config.supabaseUrl || "").replace(/\/$/, "");
+  const anonKey = config.supabaseAnonKey || "";
+  manualPartialPublishButton.disabled = true;
+  manualPartialPublishButton.textContent = "KÉZI PUBLIKÁLÁS INDÍTÁSA…";
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manual-partial-publish`, {
+      method: "POST",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        "Content-Type": "application/json"
+      },
+      body: "{}",
+      cache: "no-store"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `A kézi publikálás nem indítható (HTTP ${response.status}).`);
+    manualPartialPublishButton.textContent = "A KÉZI PUBLIKÁLÁS ELINDULT";
+    showStatus(
+      "Részleges kiadás publikálása folyamatban",
+      `${result.completedCount || "Az elkészült"} / ${result.expectedCount || 20} rovat publikálása indul. A hiányzó tartalmak nem kerülnek újragenerálásra.`,
+      "MANUAL PARTIAL PUBLISH · DISPATCHED"
+    );
+  } catch (error) {
+    manualPartialPublishButton.disabled = false;
+    await refreshPartialPublishAvailability();
+    showStatus("A kézi vészpublikálás nem indult el", error.message || "Ismeretlen hiba.", "MANUAL PARTIAL PUBLISH · ERROR");
+  }
 }
 
 async function startManualEdition() {
@@ -1331,6 +1410,11 @@ async function startManualEdition() {
 
 if (manualDispatchButton) {
   manualDispatchButton.addEventListener("click", startManualEdition);
+}
+if (manualPartialPublishButton) {
+  manualPartialPublishButton.addEventListener("click", startManualPartialPublish);
+  refreshPartialPublishAvailability();
+  window.setInterval(refreshPartialPublishAvailability, 45000);
 }
 
 if (yearNode) yearNode.textContent = new Date().getFullYear();
