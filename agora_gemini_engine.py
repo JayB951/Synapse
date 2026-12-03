@@ -457,6 +457,45 @@ SIMULATION_SCHEMA = {
  "required":["position","evidence_notes","source_titles","provocative_question","historical_disclosure","direct_quote_used"]}
 
 
+def _simulation_result_is_valid(result, figure_name):
+    if not isinstance(result, dict):
+        return False
+    position = str(result.get("position") or "").strip()
+    question = str(result.get("provocative_question") or "").strip()
+    if not position or not question.endswith("?") or len(question.split()) < 6:
+        return False
+    if result.get("direct_quote_used") is True:
+        return False
+    try:
+        _validate_agora_position(position, figure_name)
+    except GeminiError:
+        return False
+    return True
+
+
+def _fallback_historical_simulation(event, profile, source_titles):
+    """Last-resort, explicitly disclosed reconstruction when a model omits required fields."""
+    name = str(profile.get("name") or "A történelmi vitapartner")
+    core = profile.get("core_ideas") or []
+    documented_basis = str(core[0] if core else profile.get("role") or "dokumentált történelmi szerep")
+    event_title = str(event.get("representative_title") or event.get("title") or "a közölt esemény")
+    position = (
+        f"{name} dokumentált történelmi szerepéből és nézeteiből ({documented_basis}) kiindulva "
+        "a hírben szereplő döntésnél a hatalom, az intézményi felelősség és a következmények viszonyát kell vizsgálni. "
+        f"A hír címe: {event_title}. Ez önmagában nem bizonyítja a döntéshozók szándékát; "
+        "a közölt tényeket és az intézkedés tényleges hatását külön kell mérlegelni."
+    )
+    return {
+        "position": position,
+        "provocative_question": "Milyen ellenőrizhető tény igazolja a közölt indokot, és ki ellenőrzi a döntéshozót?",
+        "evidence_notes": ["A tartalék a hírben közölt címre és a történelmi profil dokumentált alapelveire támaszkodik; nem állít nem közölt tényt."],
+        "source_titles": [source_titles[0]] if source_titles else [],
+        "historical_disclosure": "A modell hiányos válasza miatt dokumentált történelmi profilból készült hipotetikus szerkesztői rekonstrukció.",
+        "direct_quote_used": False,
+        "deterministic_fallback": True,
+    }
+
+
 def simulate_historical_figure(event, profile, client):
     allowed=profile.get("works",[])
     titles=[x.get("title") for x in allowed if x.get("title")]
@@ -468,15 +507,45 @@ def simulate_historical_figure(event, profile, client):
       "TILOS tényt, motivációt vagy oksági kapcsolatot kitalálni. Különítsd el a közölt tényt, értelmezést és feltételes kockázatot. "
       "A történelmi személy dokumentált elveiből indulj ki; legyen karakteres, konkrét és provokatív, ne mai pártpolitikai szócső. "
       "Kerüld az üres AI-közhelyeket és a másik vitapartner álláspontjának ismétlését. Egy éles, konkrét kérdést külön mezőben adj meg. "
-      "Ne használj szó szerinti idézetet; csak a megadott történeti forrásokat használd. A szöveg hipotetikus rekonstrukció. Csak JSON.")
+      "Ne használj szó szerinti idézetet; csak a megadott történeti forrásokat használd. A szöveg hipotetikus rekonstrukció. "
+      "Minden kötelező mezőt tölts ki; a provocative_question legalább hat szóból álló, kérdőjellel záruló kérdés legyen. Csak JSON.")
     payload={"news":_event_payload(event),"historical_person":{"id":profile.get("id"),"name":profile.get("name"),"role":profile.get("role"),"nationality":profile.get("nationality"),"lifespan":profile.get("lifespan"),"domains":profile.get("domains",[]),"topics":profile.get("topics",[]),"documented_core_ideas":profile.get("core_ideas",[]),"documented_works":allowed,"historical_limits":profile.get("limits")},"required_analysis":["pontos intézkedés és mechanizmus","döntéshozók és időrend, ha ismert","eredeti cél és mostani indok, ha közölt","érintett szereplők és ütköző érdekek","a személy saját dokumentált elveiből fakadó ítélet"],"allowed_historical_source_titles":titles}
-    result=client.generate_json(system,payload,SIMULATION_SCHEMA)
+    try:
+        result=client.generate_json(system,payload,SIMULATION_SCHEMA)
+    except GeminiError as exc:
+        LOGGER.warning("AGORA %s első kommentárgenerálása nem sikerült: %s",profile.get("name"),exc)
+        result={}
+
+    if not _simulation_result_is_valid(result,profile.get("name")):
+        LOGGER.warning("AGORA %s hiányos kommentárt adott; egyetlen célzott javítóhívás indul.",profile.get("name"))
+        repair_system=(
+            "Javítsd ki az előző AGORA-választ. A position mező kötelező: 2–5 magyar mondat, 35–120 szó. "
+            "A provocative_question mező kötelező: legalább hat magyar szó és kérdőjel a végén. "
+            "Az evidence_notes és source_titles is legyen kitöltve, historical_disclosure legyen rövid, "
+            "direct_quote_used=false. Ne találj ki tényt, és ne használj szó szerinti idézetet. Kizárólag teljes JSON objektumot adj."
+        )
+        repair_payload={**payload,"incomplete_previous_response":result,"repair_task":"Minden kötelező mező hiánytalan kitöltése."}
+        try:
+            repaired=client.generate_json(repair_system,repair_payload,SIMULATION_SCHEMA)
+            if _simulation_result_is_valid(repaired,profile.get("name")):
+                result=repaired
+            else:
+                LOGGER.warning("AGORA %s javítóhívása is hiányos; determinisztikus tartalék következik.",profile.get("name"))
+                result=_fallback_historical_simulation(event,profile,titles)
+        except GeminiError as exc:
+            LOGGER.warning("AGORA %s javítóhívása hibázott: %s; determinisztikus tartalék következik.",profile.get("name"),exc)
+            result=_fallback_historical_simulation(event,profile,titles)
+
     position=str(result.get("position") or "").strip()
     question=str(result.get("provocative_question") or "").strip()
     notes=result.get("evidence_notes")
     cited=result.get("source_titles")
-    if result.get("direct_quote_used") is True: raise GeminiError(f"{profile.get('name')}: tiltott szó szerinti idézet.")
-    if not position or not question.endswith("?") or len(question.split())<6: raise GeminiError(f"{profile.get('name')}: hiányzik az álláspont vagy a konkrét kérdés.")
+    if result.get("direct_quote_used") is True:
+        result=_fallback_historical_simulation(event,profile,titles)
+        position=result["position"]
+        question=result["provocative_question"]
+        notes=result["evidence_notes"]
+        cited=result["source_titles"]
     _validate_agora_position(position,profile.get("name"))
     if not titles: raise GeminiError(f"{profile.get('name')}: nincs dokumentált katalógusforrás.")
     if not isinstance(cited,list) or not cited or any(x not in titles for x in cited): cited=[titles[0]]
@@ -491,7 +560,10 @@ def simulate_historical_figure(event, profile, client):
       "position":position,"provocative_question":question,"evidence_notes":[str(x).strip() for x in notes if str(x).strip()],
       "historical_source_urls":sorted(set(urls)),"news_source_urls":news_urls,
       "historical_disclosure":result.get("historical_disclosure") or "Dokumentált történelmi nézetek alapján készült hipotetikus rekonstrukció.",
+      "deterministic_fallback":bool(result.get("deterministic_fallback",False)),
       "publication_status":"awaiting_automated_quality_gate"}
+
+
 
 
 DEBATE_SCHEMA={"type":"OBJECT","properties":{"verdict":{"type":"STRING"}},"required":["verdict"]}
