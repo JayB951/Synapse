@@ -115,5 +115,29 @@ class CloudflareProviderTests(unittest.TestCase):
         groq.assert_called_once()
 
 
+    @patch.dict(os.environ, {"GEMINI_API_KEY": "test-gemini", "GROQ_API_KEY": "test-groq"}, clear=False)
+    def test_agora_invalid_gemini_json_falls_through_to_cloudflare(self):
+        class Response:
+            status_code = 200
+            text = ""
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"candidates": [{"content": {"parts": [{"text": "not valid json"}]}}]}
+
+        class Session:
+            def post(self, *args, **kwargs):
+                return Response()
+
+        client = GeminiClient(api_key="test-gemini", model="gemini-primary", fallback_model="", session=Session())
+        cloudflare_result = {"provider": "cloudflare"}
+        with patch("agora_gemini_engine.gemini_quota_exhausted", return_value=False), \
+             patch.object(client, "_generate_cloudflare_json", return_value=cloudflare_result) as cloudflare, \
+             patch.object(client, "_generate_groq_json", side_effect=AssertionError("Cloudflare must be tried first")):
+            result = client.generate_json("system", {"input": "test"}, {"type": "OBJECT"})
+        self.assertEqual(result["provider"], "cloudflare")
+        cloudflare.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
