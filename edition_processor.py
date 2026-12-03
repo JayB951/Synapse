@@ -1,3 +1,4 @@
+# WORLD SHARDS DAILY PIPELINE RETRY TRIGGER — 2026-12-03
 
 import os
 import re
