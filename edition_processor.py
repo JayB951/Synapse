@@ -334,7 +334,10 @@ def call_gemini(prompt, response_schema=None):
             model=ACTIVE_AI_MODEL,
             max_tokens=(UNSOLVED_GROQ_MAX_TOKENS if ACTIVE_AI_SECTION == "unsolved" else MAX_OUTPUT_TOKENS),
             temperature=0.2,
-            json_mode=True,
+            # GPT-OSS constrained JSON validation has returned empty/invalid
+            # completions for the compact Unsolved schema; its prompt still
+            # requires one JSON object and the local parser validates it.
+            json_mode=(ACTIVE_AI_SECTION != "unsolved"),
             timeout=120,
         )
 
