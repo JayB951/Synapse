@@ -15,6 +15,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from gemini_budget import mark_quota_exhausted, quota_exhausted
+
 DEFAULT_MODEL = "gemini-3.8-flash"
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 TIMEOUT_SECONDS = 90
@@ -48,6 +50,8 @@ class GeminiClient:
             raise GeminiError("Hiányzó GEMINI_API_KEY környezeti változó.")
 
     def generate_json(self, system_instruction, payload, response_schema):
+        if quota_exhausted():
+            raise GeminiError("A mai futásban a Gemini napi kvótája már kimerült; új API-kérés tiltva.")
         models = [self.model]
         if self.fallback_model and self.fallback_model not in models:
             models.append(self.fallback_model)
@@ -80,6 +84,7 @@ class GeminiClient:
                             for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
                         )
                         if quota_exhausted:
+                            mark_quota_exhausted(detail)
                             raise GeminiError(
                                 "A Gemini napi kvótája kimerült; további modellpróbát nem indítok."
                             )
