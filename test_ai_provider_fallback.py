@@ -115,7 +115,7 @@ class CloudflareProviderTests(unittest.TestCase):
         groq.assert_called_once()
 
 
-    @patch.dict(os.environ, {"GEMINI_API_KEY": "test-gemini", "GROQ_API_KEY": "test-groq"}, clear=False)
+    @patch.dict(os.environ, {"GEMINI_API_KEY": "test-gemini", "GROQ_API_KEY": "test-groq", "CLOUDFLARE_ACCOUNT_ID": "test-account", "CLOUDFLARE_API_TOKEN": "test-token"}, clear=False)
     def test_agora_invalid_gemini_json_falls_through_to_cloudflare(self):
         class Response:
             status_code = 200
