@@ -46,12 +46,88 @@ class GeminiClient:
         self.session = session or requests.Session()
         self.sleep = sleep
         self.last_used_model = None
-        if not self.api_key:
-            raise GeminiError("Hiányzó GEMINI_API_KEY környezeti változó.")
+        self.cloudflare_account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+        self.cloudflare_api_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+        self.cloudflare_model = os.getenv(
+            "CLOUDFLARE_TEXT_MODEL",
+            "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        ).strip()
+        if not self.api_key and not (self.cloudflare_account_id and self.cloudflare_api_token):
+            raise GeminiError(
+                "Sem Gemini API-kulcs, sem Cloudflare Workers AI tartalék-hitelesítés nincs beállítva."
+            )
+
+    def _generate_cloudflare_json(self, system_instruction, payload):
+        if not self.cloudflare_account_id or not self.cloudflare_api_token:
+            raise GeminiError(
+                "A Gemini nem használható, és a Cloudflare Workers AI tartalék-hitelesítése hiányzik."
+            )
+        url = (
+            f"https://api.cloudflare.com/client/v4/accounts/{self.cloudflare_account_id}"
+            f"/ai/run/{self.cloudflare_model}"
+        )
+        request_payload = {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        system_instruction
+                        + "\n\nReturn exactly one valid JSON object. "
+                        "Do not use Markdown fences or add commentary."
+                    ),
+                },
+                {"role": "user", "content": _safe_json(payload)},
+            ],
+            "max_tokens": 8192,
+            "temperature": 0.2,
+            "response_format": {"type": "json_object"},
+        }
+        try:
+            response = self.session.post(
+                url,
+                headers={
+                    "Authorization": f"Bearer {self.cloudflare_api_token}",
+                    "Content-Type": "application/json",
+                },
+                json=request_payload,
+                timeout=TIMEOUT_SECONDS,
+            )
+            response.raise_for_status()
+            data = response.json()
+        except requests.RequestException as exc:
+            raise GeminiError(f"Cloudflare Workers AI tartalékmodell hálózati/API-hibája: {exc}") from exc
+        if data.get("success") is False:
+            raise GeminiError(
+                "Cloudflare Workers AI tartalékmodell-hiba: "
+                + _safe_json(data.get("errors") or data)[:1200]
+            )
+        result = data.get("result") or {}
+        choices = result.get("choices") or data.get("choices") or []
+        raw = result.get("response") or result.get("text") or result.get("output") or ""
+        if not raw and choices and isinstance(choices[0], dict):
+            message = choices[0].get("message") or {}
+            raw = message.get("content") or message.get("reasoning_content") or choices[0].get("text") or ""
+        if isinstance(raw, list):
+            raw = "\n".join(
+                part.get("text", "") if isinstance(part, dict) else str(part)
+                for part in raw
+            )
+        raw = str(raw).strip()
+        raw = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw, flags=re.IGNORECASE)
+        try:
+            parsed = json.loads(raw)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise GeminiError(f"Cloudflare Workers AI nem érvényes JSON-t adott: {exc}") from exc
+        if not isinstance(parsed, dict):
+            raise GeminiError("A Cloudflare Workers AI JSON-válaszának objektumnak kell lennie.")
+        self.last_used_model = f"cloudflare:{self.cloudflare_model}"
+        LOGGER.warning("AGORA Cloudflare Workers AI tartalékmodellre váltott: %s", self.cloudflare_model)
+        return parsed
 
     def generate_json(self, system_instruction, payload, response_schema):
-        if gemini_quota_exhausted():
-            raise GeminiError("A mai futásban a Gemini napi kvótája már kimerült; új API-kérés tiltva.")
+        if not self.api_key or gemini_quota_exhausted():
+            LOGGER.warning("AGORA: Gemini nem használható; Cloudflare Workers AI tartalékmodell indul.")
+            return self._generate_cloudflare_json(system_instruction, payload)
         models = [self.model]
         if self.fallback_model and self.fallback_model not in models:
             models.append(self.fallback_model)
@@ -85,9 +161,10 @@ class GeminiClient:
                         )
                         if quota_exhausted:
                             mark_quota_exhausted(detail)
-                            raise GeminiError(
-                                "A Gemini napi kvótája kimerült; további modellpróbát nem indítok."
+                            LOGGER.warning(
+                                "AGORA: Gemini napi kvóta kimerült; Cloudflare Workers AI tartalékmodell indul."
                             )
+                            return self._generate_cloudflare_json(system_instruction, payload)
                         if model_index == 0 and len(models) > 1 and status in (429, 503, 504):
                             LOGGER.warning(
                                 "Gemini primary model %s unavailable (HTTP %s); switching to %s.",
