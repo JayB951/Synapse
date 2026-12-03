@@ -1348,6 +1348,23 @@ def parse_ai_json_object(raw_text, context="AI-válasz"):
     return data
 
 
+def editorial_sentence_count(value):
+    """Count sentences without treating common Hungarian/English abbreviations as endings."""
+    text = " ".join(str(value or "").split())
+    text = re.sub(
+        r"\b(?:pl|stb|kb|dr|prof|ifj|id|u|v|etc|e\.g|i\.e)\.\s+",
+        lambda match: match.group(0).replace(".", "\u0000", 1),
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(r"(?<=\d)\.(?=\d)", "\u0000", text)
+    return len([
+        part for part in re.split(
+            r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ0-9])", text.strip()
+        ) if part.strip()
+    ])
+
+
 def normalize_article_paragraphs(body):
     """Restore readable paragraph breaks when a model returns a long article as one block."""
     normalized = re.sub(r"\r\n?", "\n", str(body or "")).strip()
@@ -1445,16 +1462,13 @@ def parse_generated_content(generated_text, section_code=None, source=None):
         if len(data["synthesis"]) < 25 or len(data["synthesis"]) > 300:
             raise RuntimeError("A szintézis 25–300 karakter közötti legyen.")
 
-        def sentence_count(value):
-            return len([part for part in re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ0-9])", value.strip()) if part])
-
-        if sentence_count(summary) != 1:
+        if editorial_sentence_count(summary) != 1:
             raise RuntimeError("A kutatás jelentősége pontosan egy mondat legyen.")
-        if not 4 <= sentence_count(data["novelty"]) <= 5:
+        if not 4 <= editorial_sentence_count(data["novelty"]) <= 5:
             raise RuntimeError("Az újdonság bemutatása 4–5 mondat legyen.")
-        if not 1 <= sentence_count(data["challenge"]) <= 3:
+        if not 1 <= editorial_sentence_count(data["challenge"]) <= 3:
             raise RuntimeError("A kritikai kihívás 1–3 mondat legyen.")
-        if sentence_count(data["synthesis"]) != 1:
+        if editorial_sentence_count(data["synthesis"]) != 1:
             raise RuntimeError("A szintézis pontosan egy mondat legyen.")
         return data
 
