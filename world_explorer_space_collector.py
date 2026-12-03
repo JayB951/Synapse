@@ -373,7 +373,7 @@ def generate_editorial(kind, facts):
     if groq_configured() and not groq_quota_exhausted():
         try:
             groq_result = groq_generate_json(
-                instructions + "\\nForrásadatok: " + json.dumps(facts, ensure_ascii=False),
+                instructions + "\nForrásadatok: " + json.dumps(facts, ensure_ascii=False),
                 system_prompt="Írj pontos, tényalapú magyar magazinszöveget. Csak a kért JSON objektumot add vissza.",
                 max_tokens=3000, temperature=0.5, timeout=90,
             )
