@@ -16,7 +16,7 @@ class FakeResponse:
 
     def json(self):
         return {
-            "choices": [{"message": {"content": "{\\"title\\": \\"Teszt\\", \\"body\\": \\"Működik.\\"}"}}],
+            "choices": [{"message": {"content": '{"title": "Teszt", "body": "Működik."}'}}],
             "usage": {"prompt_tokens": 12, "completion_tokens": 8, "total_tokens": 20},
         }
 
