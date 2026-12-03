@@ -1,7 +1,8 @@
 import unittest
+from unittest.mock import patch
 
 from agora_gemini_engine import (
-    GeminiError, build_gemini_commentary_package, select_historical_figures,
+    GeminiClient, GeminiError, build_gemini_commentary_package, select_historical_figures,
     simulate_historical_figure, translate_event_to_hungarian,
 )
 
@@ -123,6 +124,65 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         result = translate_event_to_hungarian(event, FakeClient([response]))
         self.assertEqual(result["language"], "hu")
         self.assertEqual(len(result["articles"]), 2)
+
+
+class CloudflareQuotaFallbackTests(unittest.TestCase):
+    def test_existing_quota_breaker_routes_agora_to_cloudflare_without_gemini_call(self):
+        class Response:
+            status_code = 200
+            text = ""
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"success": True, "result": {"response": '{"selected_figure_ids":["machiavelli","montesquieu"],"internal_rationale":"Two distinct perspectives."}'}}
+
+        class Session:
+            def __init__(self):
+                self.calls = []
+
+            def post(self, url, **kwargs):
+                self.calls.append((url, kwargs))
+                return Response()
+
+        session = Session()
+        with patch.dict("os.environ", {
+            "CLOUDFLARE_ACCOUNT_ID": "test-account",
+            "CLOUDFLARE_API_TOKEN": "test-token",
+            "CLOUDFLARE_TEXT_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        }), patch("agora_gemini_engine.gemini_quota_exhausted", return_value=True):
+            client = GeminiClient(api_key="test-gemini-key", session=session)
+            result = client.generate_json("Return JSON.", {"topic": "test"}, {"type": "OBJECT"})
+
+        self.assertEqual(result["selected_figure_ids"], ["machiavelli", "montesquieu"])
+        self.assertEqual(len(session.calls), 1)
+        self.assertIn("/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast", session.calls[0][0])
+        self.assertTrue(session.calls[0][1]["headers"]["Authorization"].startswith("Bearer "))
+        self.assertTrue(client.last_used_model.startswith("cloudflare:"))
+
+    def test_cloudflare_can_run_when_gemini_key_is_missing(self):
+        class Response:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"success": True, "result": {"response": '{"ok":true}'}}
+
+        class Session:
+            def post(self, url, **kwargs):
+                return Response()
+
+        with patch.dict("os.environ", {
+            "GEMINI_API_KEY": "",
+            "CLOUDFLARE_ACCOUNT_ID": "test-account",
+            "CLOUDFLARE_API_TOKEN": "test-token",
+        }):
+            client = GeminiClient(api_key="", session=Session())
+            self.assertEqual(
+                client.generate_json("Return JSON.", {}, {"type": "OBJECT"}),
+                {"ok": True},
+            )
 
 
 if __name__ == "__main__":
