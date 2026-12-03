@@ -12,6 +12,7 @@ import requests
 import shards_collector_m14
 
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_text as groq_generate_text
@@ -62,7 +63,7 @@ def cloudflare_quota_exhausted():
     """Return True after Cloudflare's daily free Workers AI allocation is exhausted."""
     try:
         marker = json.loads(CLOUDFLARE_QUOTA_MARKER.read_text(encoding="utf-8"))
-        return marker.get("date") == datetime.now(timezone.utc).date().isoformat()
+        return marker.get("date") == datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
     except (OSError, ValueError, TypeError):
         return False
 
