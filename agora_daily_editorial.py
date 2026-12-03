@@ -17,14 +17,87 @@ from agora_gemini_engine import (
     GeminiClient,
     build_gemini_commentary_package,
     select_historical_figures as gemini_select_historical_figures,
+    simulate_historical_figure,
 )
 from agora_news_selection import (
     select_hungarian_news_event,
     select_international_news_event,
 )
 
-ENGINE_VERSION = "AGORA_DAILY_EDITORIAL_M4.5"
+ENGINE_VERSION = "AGORA_DAILY_EDITORIAL_M4.6"
+
 LOGGER = logging.getLogger(__name__)
+
+EMERGENCY_PERSONA_IDS = {
+    "hungary": ("rejto_jeno", "orkeny_istvan"),
+    "international": ("john_f_kennedy", "gandhi"),
+}
+
+
+def _emergency_persona_selection(event, catalog, scope):
+    """Fixed, scope-specific safety pair; intentionally bypasses rotation/deduplication."""
+    by_id = {item.get("id"): item for item in catalog.get("figures", [])}
+    ids = EMERGENCY_PERSONA_IDS[scope]
+    missing = [figure_id for figure_id in ids if figure_id not in by_id]
+    if missing:
+        raise ValueError(
+            "Az AGORA vészhelyzeti személyiségpár hiányzik a katalógusból: "
+            + ", ".join(missing)
+        )
+    figures = [{**by_id[figure_id], "figure_id": figure_id} for figure_id in ids]
+    return {
+        "event_id": event.get("event_id"),
+        "candidate_count": len(catalog.get("figures", [])),
+        "selected_count": 2,
+        "figures": figures,
+        "selection_policy": {
+            "method": "fixed_emergency_persona_pair",
+            "forced_fill": True,
+            "recent_figure_rotation_enabled": False,
+            "duplicate_filter_enabled": False,
+            "rotation_and_duplicate_filters_bypassed": True,
+            "reason": "A normál AI-személyválasztás nem adott használható eredményt.",
+        },
+        "status": "emergency_fixed_pair",
+    }
+
+
+def _build_emergency_commentary_package(event, historical, client):
+    """Generate each fixed persona's comment; use disclosed deterministic text if AI is unavailable."""
+    profiles = historical.get("figures") or []
+    briefs = [simulate_historical_figure(event, profile, client) for profile in profiles]
+    names = [str(profile.get("name") or "A történelmi vitapartner") for profile in profiles]
+    if len(names) != 2 or len(briefs) != 2:
+        raise ValueError("Az AGORA vészhelyzeti kommentárhoz pontosan két személy szükséges.")
+    if event.get("scope") == "hungary":
+        verdict = (
+            f"{names[0]} és {names[1]} irodalmi nézőpontja a hatalmi abszurditást és a hétköznapi "
+            "ember kiszolgáltatottságát világítja meg, de nem tekinthető tőlük származó történelmi "
+            "állásfoglalásnak. A döntés megítéléséhez a hírben közölt tényeket és a tényleges "
+            "következményeket külön kell ellenőrizni."
+        )
+    else:
+        verdict = (
+            f"{names[0]} államférfiúi, illetve {names[1]} erőszakmentes politikai-etikai nézőpontja "
+            "eltérő eszközökkel vizsgálja a hatalom és a felelősség kérdését. Egyik történelmi "
+            "nézőpont sem helyettesíti a hírben közölt tények, az érintettek és a következmények "
+            "ellenőrzését."
+        )
+    return {
+        "engine": "AGORA_EMERGENCY_FIXED_PERSONA_PAIR_M1.0",
+        "event_id": event.get("event_id"),
+        "event_title": event.get("representative_title") or event.get("title"),
+        "figure_count": 2,
+        "commentary_count": 2,
+        "debate_count": 1,
+        "debate_enabled": True,
+        "briefs": briefs,
+        "verdict": verdict,
+        "status": "awaiting_automated_quality_gate",
+        "emergency_personality_fallback": True,
+        "deterministic_verdict_fallback": True,
+        "publishing": False,
+    }
 
 
 def _preferred_source_event(groups, scope, source_code):
@@ -168,17 +241,41 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
             raise ValueError(f"A kiválasztott esemény nem található a pipeline-ban: {event_id}")
 
         if gemini_client is not None:
-            historical = gemini_select_historical_figures(
-                event, catalog, gemini_client,
-                excluded_figure_ids=used_figure_ids,
-                prefer_hungarian=(scope == "hungary"),
-                recent_figure_ids=recent_figure_ids,
-            )
-            selected_ids = {item.get("figure_id") for item in historical.get("figures", [])}
-            if selected_ids & used_figure_ids:
-                raise ValueError("Az AGORA ugyanazt a történelmi személyt két hírhez is kiválasztotta.")
-            used_figure_ids.update(selected_ids)
-            package = build_gemini_commentary_package(event, historical, gemini_client)
+            emergency_persona_fallback = False
+            try:
+                historical = gemini_select_historical_figures(
+                    event, catalog, gemini_client,
+                    excluded_figure_ids=used_figure_ids,
+                    prefer_hungarian=(scope == "hungary"),
+                    recent_figure_ids=recent_figure_ids,
+                )
+                selected_ids = {item.get("figure_id") for item in historical.get("figures", [])}
+                if selected_ids & used_figure_ids:
+                    raise ValueError("Az AGORA ugyanazt a történelmi személyt két hírhez is kiválasztotta.")
+                package = build_gemini_commentary_package(event, historical, gemini_client)
+            except Exception as error:
+                LOGGER.exception(
+                    "AGORA %s normál személyválasztása vagy kommentárgenerálása elakadt; "
+                    "a rögzített vészhelyzeti személypár következik: %s",
+                    scope, error,
+                )
+                historical = _emergency_persona_selection(event, catalog, scope)
+                emergency_persona_fallback = True
+                try:
+                    package = build_gemini_commentary_package(event, historical, gemini_client)
+                except Exception as emergency_error:
+                    LOGGER.exception(
+                        "AGORA %s vészhelyzeti AI-kommentárja sem készült el; "
+                        "a dokumentált profilokra épülő determinisztikus kommentár következik: %s",
+                        scope, emergency_error,
+                    )
+                    package = _build_emergency_commentary_package(
+                        event, historical, gemini_client
+                    )
+            if not emergency_persona_fallback:
+                used_figure_ids.update(
+                    item.get("figure_id") for item in historical.get("figures", [])
+                )
             status = package["status"]
         else:
             historical = select_historical_figures(event, catalog, limit=figure_limit)
@@ -208,7 +305,7 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
             "one_event_specific_position_per_figure": 1,
             "concise_commentary_required": True,
             "two_persona_verdict_required": True,
-            "recent_figure_rotation_enabled": True,
+            "recent_figure_rotation_enabled": True,\n            "emergency_persona_fallback_enabled": True,\n            "emergency_persona_rotation_and_duplicate_filters_bypassed": True,
             "hypothetical_reconstruction_disclosure_required": True,
             "direct_quotes_must_be_verified": True,
             "human_editorial_review_required": False,
