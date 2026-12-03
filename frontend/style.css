@@ -216,3 +216,11 @@
 .feature-editorial-heading{margin:0 0 12px;color:var(--gold);font:500 10px 'DM Mono',monospace;letter-spacing:1.5px;text-transform:uppercase}
 .feature-editorial-block .reader-paragraph{margin:0 0 12px}
 .feature-editorial-block .reader-paragraph:last-child{margin-bottom:0}
+
+
+/* Kézi, kvótakimerüléshez kötött részleges vészpublikálás */
+.manual-partial-publish-button{flex:none;padding:13px 18px;border:1px solid rgba(208,125,91,.72);background:rgba(208,125,91,.12);color:#f0b29b;font:10px 'DM Mono',monospace;letter-spacing:.65px;cursor:pointer;transition:background .2s,border-color .2s}
+.manual-partial-publish-button:hover:not(:disabled){background:rgba(208,125,91,.22);border-color:#e6a188}
+.manual-partial-publish-button:disabled{opacity:.62;cursor:default}
+.manual-partial-publish-button[hidden]{display:none}
+@media(max-width:760px){.manual-partial-publish-button{width:100%;order:4}.status-code{order:5}}
