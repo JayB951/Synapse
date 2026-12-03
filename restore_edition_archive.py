@@ -66,12 +66,9 @@ def restore_today_archive():
     force_marker = Path(".world-shards-force-regenerate-2026-12-02.flag")
     force_override = os.getenv("WORLD_SHARDS_FORCE_REGENERATE")
     force_regenerate = (
-        today == "2026-12-02"
-        and (
-            force_override.strip().lower() == "true"
-            if force_override is not None
-            else force_marker.is_file()
-        )
+        force_override.strip().lower() == "true"
+        if force_override is not None
+        else today == "2026-12-02" and force_marker.is_file()
     )
     if force_regenerate:
         LOGGER.warning(
