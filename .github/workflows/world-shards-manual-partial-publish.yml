@@ -57,6 +57,14 @@ jobs:
           python -m unittest test_send_edition_email.py -v
           python send_edition_email.py
 
+      - name: Sikertelen kézi próbálkozás újrapróbálhatóvá tétele
+        if: failure()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          EDITION_DATE: ${{ inputs.edition_date }}
+        run: python mark_partial_publish_failed.py
+
       - name: Privát archívum titkosítása
         if: always()
         env:
