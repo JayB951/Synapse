@@ -154,11 +154,12 @@ def fetch_feed(source, session=None):
     fetched_at = datetime.now(timezone.utc).isoformat()
 
     output = []
-    for item in items:
+    for feed_position, item in enumerate(items):
         output.append({
             "candidate_id": candidate_id(source["code"], item),
             "source_code": source["code"],
             "source_name": source["name"],
+            "feed_position": feed_position,
             "scope": source["scope"],
             "language": source["language"],
             "title": item["title"],
