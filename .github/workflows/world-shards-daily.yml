@@ -4,7 +4,7 @@ on:
   schedule:
     # Több óránkénti próbálkozás ad tartalékot: a napi első érdemi futás
     # 02:00 Budapest körül indul, a későbbi próbák a reggeli 06:00-s határidő előtt segítenek helyreállni.
-    - cron: "0 22-23,0-5 * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,7 @@ jobs:
           # the edition builder is idempotent and skips an already-published date.
           # The UTC schedule spans both DST offsets and starts at local midnight, then retries hourly.
           # Repeated runs are safe because edition_builder is idempotent.
-          print(f"run={'true' if now.hour < 6 else 'false'}")
+          print(f"run={'true' if now.hour < 24 else 'false'}")
           PY
 
   daily-edition:
