@@ -456,6 +456,22 @@ def make_planet_record(edition_date, used_planets):
     }
 
 
+def existing_daily_feature(client, kind, edition_date):
+    """Return a previously saved daily feature without regenerating its research or AI text."""
+    response = (
+        client.table("shard_content_items")
+        .select("id,title")
+        .eq("section_code", "world_explorer")
+        .contains("metadata", {
+            "world_explorer_type": kind,
+            "edition_date": edition_date,
+        })
+        .limit(1)
+        .execute()
+    )
+    return response.data[0] if response.data else None
+
+
 def save_daily_feature(client, record):
     kind = record["metadata"]["world_explorer_type"]
     date = record["metadata"]["edition_date"]
@@ -474,10 +490,21 @@ def main():
     edition_date = os.getenv("EDITION_DATE") or datetime.now(TIMEZONE).date().isoformat()
     client = get_supabase()
     used_life, used_planets = existing_titles(client)
-    life = make_life_record(edition_date, used_life)
-    planet = make_planet_record(edition_date, used_planets)
-    save_daily_feature(client, life)
-    save_daily_feature(client, planet)
+
+    existing_life = existing_daily_feature(client, "life", edition_date)
+    if existing_life:
+        LOGGER.info("World Explorer life feature reused: %s", existing_life.get("title"))
+    else:
+        life = make_life_record(edition_date, used_life)
+        save_daily_feature(client, life)
+
+    existing_planet = existing_daily_feature(client, "exoplanet", edition_date)
+    if existing_planet:
+        LOGGER.info("World Explorer exoplanet feature reused: %s", existing_planet.get("title"))
+    else:
+        planet = make_planet_record(edition_date, used_planets)
+        save_daily_feature(client, planet)
+
     LOGGER.info("World Explorer daily extension complete for %s.", edition_date)
 
 
