@@ -31,6 +31,21 @@ def main():
     if not base or not key:
         raise RuntimeError("A napi AI-kvótaállapot nem menthető: hiányzik a Supabase-konfiguráció.")
 
+    existing_response = requests.get(
+        base + "/rest/v1/shard_ai_quota_status",
+        params={"select": "groq_exhausted,gemini_exhausted,cloudflare_exhausted", "edition_date": "eq." + TODAY, "limit": "1"},
+        headers={"apikey": key, "Authorization": "Bearer " + key, "Accept": "application/json"},
+        timeout=20,
+    )
+    if not existing_response.ok:
+        raise RuntimeError(f"A korábbi AI-kvótaállapot nem olvasható (HTTP {existing_response.status_code}).")
+    previous = (existing_response.json() or [{}])[0]
+    # Daily exhaustion is monotonic: a later retry must never erase a quota
+    # exhaustion already observed earlier on the same Budapest-local day.
+    groq_ok = groq_ok or previous.get("groq_exhausted") is True
+    gemini_ok = gemini_ok or previous.get("gemini_exhausted") is True
+    cloudflare_ok = cloudflare_ok or previous.get("cloudflare_exhausted") is True
+
     payload = {
         "edition_date": TODAY,
         "groq_exhausted": groq_ok,
