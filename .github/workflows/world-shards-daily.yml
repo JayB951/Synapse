@@ -277,6 +277,7 @@ jobs:
           path: |
             world-shards-archive/*.gpg
             world-shards-fallback.sqlite3.gpg
+            .world-shards-gemini-quota-exhausted
           if-no-files-found: ignore
           retention-days: 90
 
