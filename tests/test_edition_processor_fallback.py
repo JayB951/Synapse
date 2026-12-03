@@ -311,6 +311,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         ):
             edition_processor.call_gemini("UNSOLVED PROMPT")
         self.assertEqual(groq.call_args.kwargs["max_tokens"], 1800)
+        self.assertFalse(groq.call_args.kwargs["json_mode"])
 
     # Regression: model responses can be Python dict literals instead of strict JSON.
     def test_parser_accepts_python_dict_style_model_output_safely(self):
