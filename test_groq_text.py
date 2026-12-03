@@ -42,6 +42,12 @@ class GroqTextTests(unittest.TestCase):
         self.assertEqual(kwargs["json"]["model"], "openai/gpt-oss-120b")
         self.assertEqual(kwargs["json"]["response_format"], {"type": "json_object"})
 
+    @patch.dict(os.environ, {"GROQ_API_KEY": "test-key", "GROQ_MODEL": "gpt-oss-120b"})
+    @patch("groq_text.requests.post", return_value=FakeResponse())
+    def test_unqualified_gpt_oss_model_is_normalized(self, post):
+        groq_text.generate_text("hello")
+        self.assertEqual(post.call_args.kwargs["json"]["model"], "openai/gpt-oss-120b")
+
     @patch.dict(os.environ, {"GROQ_API_KEY": "test-key"})
     @patch("groq_text.requests.post")
     def test_daily_quota_429_is_persisted(self, post):
