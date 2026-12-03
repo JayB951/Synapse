@@ -61,6 +61,34 @@ def write_outputs(**values):
             output.write(f"{key}={str(value).lower() if isinstance(value, bool) else value}\n")
 
 
+def restore_quota_markers(bundle, run_date, today, target_dir=None):
+    """Restore provider quota markers only from runs on today's Budapest-local date."""
+    if run_date != today:
+        return
+    target_dir = Path(target_dir or ".")
+    for quota_filename, provider_label in (
+        (".world-shards-gemini-quota-exhausted", "Gemini"),
+        (".world-shards-groq-quota-exhausted", "Groq"),
+        (".world-shards-cloudflare-quota-exhausted", "Cloudflare Workers AI"),
+    ):
+        quota_member = next(
+            (name for name in bundle.namelist() if Path(name).name == quota_filename),
+            None,
+        )
+        if quota_member:
+            quota_flag = target_dir / quota_filename
+            if not quota_flag.exists():
+                quota_flag.write_text(
+                    bundle.read(quota_member).decode("utf-8", errors="replace")[:1000],
+                    encoding="utf-8",
+                )
+                LOGGER.warning(
+                    "A mai korábbi futás %s-kvótakorlátját visszaállítottam; "
+                    "a további %s API-kérések ma tiltva lesznek.",
+                    provider_label, provider_label,
+                )
+
+
 def restore_today_archive():
     today = datetime.now(TIMEZONE).date().isoformat()
     force_marker = Path(".world-shards-force-regenerate-2026-12-02.flag")
@@ -133,29 +161,7 @@ def restore_today_archive():
                 try:
                     archive_bytes = api_get(artifact["archive_download_url"], token)
                     with ZipFile(io.BytesIO(archive_bytes)) as bundle:
-                        for quota_filename, provider_label in (
-                            (".world-shards-gemini-quota-exhausted", "Gemini"),
-                            (".world-shards-groq-quota-exhausted", "Groq"),
-                        ):
-                            quota_member = next(
-                                (
-                                    name for name in bundle.namelist()
-                                    if Path(name).name == quota_filename
-                                ),
-                                None,
-                            )
-                            if quota_member:
-                                quota_flag = Path(quota_filename)
-                                if not quota_flag.exists():
-                                    quota_flag.write_text(
-                                        bundle.read(quota_member).decode("utf-8", errors="replace")[:1000],
-                                        encoding="utf-8",
-                                    )
-                                    LOGGER.warning(
-                                        "A korábbi napi futás %s-kvótakorlátját visszaállítottam; "
-                                        "a további %s API-kérések ma tiltva lesznek.",
-                                        provider_label, provider_label,
-                                    )
+                        restore_quota_markers(bundle, run_date, today)
                         if not sqlite_restored:
                             sqlite_member = next(
                                 (
