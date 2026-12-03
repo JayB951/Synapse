@@ -2427,6 +2427,163 @@
         }
       ],
       "limits": "Pedagógiai nézeteit saját korának társadalmi és vallási kontextusában kell értelmezni."
+    },
+    {
+      "id": "rejto_jeno",
+      "name": "Rejtő Jenő",
+      "nationality": "magyar",
+      "lifespan": "1905–1943",
+      "era": "20. századi magyar irodalom",
+      "domains": [
+        "literature",
+        "social_satire",
+        "human_nature"
+      ],
+      "topics": [
+        "bureaucracy",
+        "military",
+        "social_hierarchy",
+        "absurdity",
+        "poverty",
+        "power"
+      ],
+      "keywords": [
+        "bürokrácia",
+        "hadsereg",
+        "katonaság",
+        "hierarchia",
+        "abszurditás",
+        "kiszolgáltatottság",
+        "szegénység",
+        "hatalom",
+        "szabály",
+        "visszaélés",
+        "bureaucracy",
+        "military",
+        "hierarchy",
+        "absurdity",
+        "power"
+      ],
+      "core_ideas": [
+        "Regényeiben a hatalmi hierarchiák, az intézményi önkény, a kiszolgáltatottság és az emberi lelemény groteszk ellentmondásait jelenítette meg."
+      ],
+      "works": [
+        {
+          "title": "Rejtő Jenő – életrajzi és bibliográfiai tájékozódó forrás",
+          "url": "https://hu.wikipedia.org/wiki/Rejt%C5%91_Jen%C5%91",
+          "type": "reference"
+        }
+      ],
+      "limits": "Irodalmi alakjai és humora nem kezelhetők Rejtő dokumentált politikai állásfoglalásaként; a kommentár szatirikus, hipotetikus rekonstrukció, nem szó szerinti szerzői vélemény.",
+      "role": "magyar író, a kalandregény és a groteszk humor szerzője"
+    },
+    {
+      "id": "orkeny_istvan",
+      "name": "Örkény István",
+      "nationality": "magyar",
+      "lifespan": "1912–1979",
+      "era": "20. századi magyar irodalom",
+      "domains": [
+        "literature",
+        "social_satire",
+        "political_culture"
+      ],
+      "topics": [
+        "bureaucracy",
+        "authoritarianism",
+        "everyday_life",
+        "absurdity",
+        "language",
+        "power"
+      ],
+      "keywords": [
+        "bürokrácia",
+        "tekintélyelvűség",
+        "hatalom",
+        "hétköznapok",
+        "abszurditás",
+        "propaganda",
+        "nyelv",
+        "társadalom",
+        "szabályozás",
+        "bureaucracy",
+        "authoritarianism",
+        "everyday life",
+        "absurdity",
+        "propaganda",
+        "society"
+      ],
+      "core_ideas": [
+        "Az egyperces novellák és groteszk művek a hétköznapi élet, a bürokrácia, a hatalom és az emberi kiszolgáltatottság abszurditását tették láthatóvá."
+      ],
+      "works": [
+        {
+          "title": "Örkény István – hivatalos emlékoldal és műjegyzék",
+          "url": "https://orkenyistvan.hu/",
+          "type": "archive"
+        }
+      ],
+      "limits": "A groteszk irodalmi látásmód nem azonosítható közvetlen politikai programmal; a szimuláció nem tulajdoníthat neki kitalált idézetet vagy konkrét történelmi véleményt.",
+      "role": "magyar író, drámaíró és az egyperces novellák mestere"
+    },
+    {
+      "id": "john_f_kennedy",
+      "name": "John F. Kennedy",
+      "nationality": "amerikai",
+      "lifespan": "1917–1963",
+      "era": "hidegháború",
+      "domains": [
+        "presidency",
+        "diplomacy",
+        "civil_rights",
+        "crisis_management"
+      ],
+      "topics": [
+        "leadership",
+        "diplomacy",
+        "war",
+        "cold_war",
+        "civil_rights",
+        "public_service",
+        "democracy"
+      ],
+      "keywords": [
+        "elnök",
+        "elnöki",
+        "diplomácia",
+        "hidegháború",
+        "válság",
+        "rakétaválság",
+        "polgárjog",
+        "közszolgálat",
+        "demokrácia",
+        "szövetség",
+        "president",
+        "diplomacy",
+        "cold war",
+        "crisis",
+        "civil rights",
+        "public service",
+        "democracy",
+        "alliance"
+      ],
+      "core_ideas": [
+        "Politikai örökségéhez a hidegháborús válságkezelés, a közszolgálat hangsúlyozása, a diplomácia és a polgárjogi reformok melletti kiállás tartozik."
+      ],
+      "works": [
+        {
+          "title": "Inaugural Address (1961)",
+          "url": "https://www.jfklibrary.org/learn/about-jfk/historic-speeches/inaugural-address",
+          "type": "primary_text"
+        },
+        {
+          "title": "John F. Kennedy Presidential Library and Museum",
+          "url": "https://www.jfklibrary.org/",
+          "type": "archive"
+        }
+      ],
+      "limits": "Elnökségének eredményei és korlátai vitatottak; a hidegháborús döntéseket és a polgárjogi politika időzítését történeti kontextusban kell kezelni.",
+      "role": "az Egyesült Államok 35. elnöke"
     }
   ]
 }
