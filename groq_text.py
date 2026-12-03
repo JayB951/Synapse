@@ -182,17 +182,24 @@ def generate_text(
         choices = data.get("choices") or []
         if not choices:
             raise RuntimeError("Groq nem adott vissza választ.")
-        content = (choices[0].get("message") or {}).get("content")
+        message = choices[0].get("message") or {}
+        content = message.get("content")
         if isinstance(content, list):
             content = "\n".join(
                 part.get("text", "") if isinstance(part, dict) else str(part)
                 for part in content
             )
         content = str(content or "").strip()
-        if not content:
-            raise RuntimeError("Groq üres választ adott.")
-
         usage = data.get("usage") or {}
+        if not content:
+            finish_reason = choices[0].get("finish_reason") or "unknown"
+            raise RuntimeError(
+                "Groq üres választ adott "
+                f"(finish_reason={finish_reason}, "
+                f"completion_tokens={usage.get('completion_tokens', 'unknown')}, "
+                f"message_keys={','.join(sorted(message.keys()))})."
+            )
+
         LOGGER.info(
             "AI_USAGE provider=groq model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s",
             model_name,
