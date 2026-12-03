@@ -18,7 +18,7 @@ import requests
 DEFAULT_MODEL = "gemini-3.8-flash"
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 TIMEOUT_SECONDS = 90
-MAX_ATTEMPTS = 5
+MAX_ATTEMPTS = 1
 DIMENSIONS = ("position",)
 LOGGER = logging.getLogger(__name__)
 
@@ -73,7 +73,16 @@ class GeminiClient:
                     )
                     status = response.status_code
                     if status in (429, 500, 502, 503, 504):
-                        last_error = f"Gemini átmeneti HTTP-hiba: {status}"
+                        detail = (response.text or "")[:1200]
+                        last_error = f"Gemini átmeneti HTTP-hiba: {status}: {detail}"
+                        quota_exhausted = status == 429 and any(
+                            marker in detail.lower()
+                            for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
+                        )
+                        if quota_exhausted:
+                            raise GeminiError(
+                                "A Gemini napi kvótája kimerült; további modellpróbát nem indítok."
+                            )
                         if model_index == 0 and len(models) > 1 and status in (429, 503, 504):
                             LOGGER.warning(
                                 "Gemini primary model %s unavailable (HTTP %s); switching to %s.",
@@ -257,6 +266,9 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     excluded = set(excluded_figure_ids or [])
     recent = set(recent_figure_ids or []) | excluded
     figures = [x for x in (catalog.get("figures") or []) if x.get("id") not in excluded]
+    fresh_figures = [x for x in figures if x.get("id") not in recent]
+    if len(fresh_figures) >= 2:
+        figures = fresh_figures
     profiles = [{k:x.get(k) for k in ("id","name","role","nationality","hungarian_tradition","lifespan","domains","topics","core_ideas","works","limits")} for x in figures]
     system = ("Válassz pontosan KÉT különböző történelmi személyt a katalógusból az AGORA konkrét híréhez. "
       "A két személynek eltérő, akár ütköző, dokumentált gondolkodásmódot kell képviselnie. "
@@ -273,12 +285,7 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     if not isinstance(ids,list) or len(ids)!=2 or len(set(ids))!=2 or any(x not in by_id for x in ids):
         raise GeminiError("Az AGORA szereplőválasztójának pontosan két különböző katalógusszemélyt kell választania.")
     if set(ids)&recent and len([x for x in figures if x["id"] not in recent])>=2:
-        retry={**payload,"historical_catalogue":[x for x in profiles if x["id"] not in recent],"excluded_figure_ids":sorted(recent)}
-        rotated=client.generate_json(system+" Kötelezően két friss, releváns személyt válassz.",retry,SELECTION_SCHEMA)
-        rid=rotated.get("selected_figure_ids")
-        if not isinstance(rid,list) or len(rid)!=2 or len(set(rid))!=2 or set(rid)&recent or any(x not in by_id for x in rid):
-            raise GeminiError("A két szereplő rotációja nem teljesült.")
-        result,ids=rotated,rid
+        raise GeminiError("A friss történelmi személyek kiválasztása nem teljesült; költséges második AI-kérést nem indítok.")
     selected=[by_id[x] for x in ids]
     return {"event_id":event.get("event_id"),"candidate_count":len(figures),"selected_count":2,
       "figures":[{"figure_id":x["id"],"name":x["name"],"role":x.get("role"),"nationality":x.get("nationality"),"core_ideas":x.get("core_ideas",[]),"works":x.get("works",[]),"limits":x.get("limits"),"selection_rationale_internal":result.get("internal_rationale","")} for x in selected],
