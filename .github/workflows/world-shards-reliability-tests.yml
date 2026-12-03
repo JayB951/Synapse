@@ -38,6 +38,8 @@ on:
       - "agora_automation.py"
       - "agora_gemini_engine.py"
       - "test_agora_gemini_engine.py"
+      - "shards_collector_m13.py"
+      - "test_shards_collector_m13.py"
       - "test_music_collector.py"
       - "test_content_deduplication.py"
       - "test_agora_automation.py"
@@ -121,6 +123,9 @@ jobs:
 
       - name: Compile Python sources
         run: python -m compileall -q .
+
+      - name: Recent Wikimedia backfill scope tests
+        run: python -m unittest test_shards_collector_m13.py -v
 
       - name: VS. and Captain on the Bridge offline feature tests
         run: |
