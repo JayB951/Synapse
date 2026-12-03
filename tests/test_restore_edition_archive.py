@@ -92,6 +92,31 @@ class RestoreEditionArchiveTests(unittest.TestCase):
         self.assertEqual(restored["edition"]["edition_date"], today)
         return result, outputs
 
+    def test_quota_markers_restore_only_from_same_day_and_include_cloudflare(self):
+        today = datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
+        previous_day = (datetime.now(ZoneInfo("Europe/Budapest")).date() - timedelta(days=1)).isoformat()
+        buffer = io.BytesIO()
+        with ZipFile(buffer, "w") as bundle:
+            bundle.writestr(".world-shards-gemini-quota-exhausted", "Gemini quota")
+            bundle.writestr(".world-shards-groq-quota-exhausted", json.dumps({"date": today, "detail": "Groq quota"}))
+            bundle.writestr(".world-shards-cloudflare-quota-exhausted", json.dumps({"date": today, "detail": "Cloudflare quota"}))
+
+        with tempfile.TemporaryDirectory() as directory:
+            with ZipFile(io.BytesIO(buffer.getvalue())) as bundle:
+                restore_edition_archive.restore_quota_markers(bundle, previous_day, today, directory)
+            self.assertEqual(os.listdir(directory), [])
+
+            with ZipFile(io.BytesIO(buffer.getvalue())) as bundle:
+                restore_edition_archive.restore_quota_markers(bundle, today, today, directory)
+            self.assertEqual(
+                set(os.listdir(directory)),
+                {
+                    ".world-shards-gemini-quota-exhausted",
+                    ".world-shards-groq-quota-exhausted",
+                    ".world-shards-cloudflare-quota-exhausted",
+                },
+            )
+
     def test_artifact_redirect_does_not_forward_github_bearer_token(self):
         handler = restore_edition_archive.SafeGitHubRedirectHandler()
         request = Request(
