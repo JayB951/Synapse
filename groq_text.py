@@ -120,6 +120,11 @@ def generate_text(
     }
     if json_mode:
         body["response_format"] = {"type": "json_object"}
+    # GPT-OSS spends part of its completion budget on hidden reasoning.
+    # Low reasoning leaves enough of the free-tier completion budget for the
+    # actual structured editorial JSON, especially for the compact Unsolved item.
+    if "gpt-oss" in model_name.lower():
+        body["reasoning_effort"] = "low"
 
     json_mode_retry_used = False
     for attempt in range(TPM_RETRIES + 2):
