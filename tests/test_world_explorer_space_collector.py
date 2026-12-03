@@ -44,6 +44,23 @@ class WorldExplorerSpaceCollectorTests(unittest.TestCase):
         self.assertEqual(selected["image_url"], "https://images.example/alpha.jpg")
 
 
+    def test_gbif_without_licensed_photos_returns_fact_only_candidate_instead_of_failing(self):
+        payload = {"results": [{
+            "speciesKey": 303,
+            "species": "Species without reusable image",
+            "key": 9303,
+            "vernacularName": "Kép nélküli faj",
+            "media": [{
+                "identifier": "https://images.example/restricted.jpg",
+                "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+            }],
+        }]}
+        with patch.object(collector, "request_json", return_value=payload):
+            selected = collector.gbif_species_candidate(set())
+        self.assertEqual(selected["taxon_key"], 303)
+        self.assertIsNone(selected["image_url"])
+        self.assertIsNone(selected["media"])
+
     def test_gbif_details_ignores_plain_string_vernacular_entries(self):
         candidate = {
             "taxon_key": 123,
