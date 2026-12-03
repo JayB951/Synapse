@@ -124,6 +124,9 @@ jobs:
       - name: Compile Python sources
         run: python -m compileall -q .
 
+      - name: AGORA news selection output recovery tests
+        run: python -m unittest test_agora_news_selection.py -v
+
       - name: Recent Wikimedia backfill scope tests
         run: python -m unittest test_shards_collector_m13.py -v
 
