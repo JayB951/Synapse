@@ -74,6 +74,15 @@ Csak JSON: {{"title":"rövid cím","situation":"alaphelyzet","first_decision":"e
    LOGGER.info("AI_USAGE section=captain_bridge provider=gemini model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s duration_seconds=%s",model,metrics["prompt_tokens"],metrics["output_tokens"],metrics["total_tokens"],metrics["duration_seconds"])
    return result,metrics
   except Exception as exc: errors.append(f"{model}:{type(exc).__name__}:{exc}"); LOGGER.warning("Kapitány a hídon modellhiba (%s): %s",model,exc)
+ if cloudflare_configured():
+  try:
+   generated=cloudflare_generate_json(prompt,system_prompt="A WORLD SHARDS Kapitány a hídon magyar sci-fi szerzője vagy. Csak JSON objektumot adj vissza.",max_tokens=1400,temperature=0.95,timeout=90)
+   generated=validate_story(generated)
+   metrics={"provider":"cloudflare","model":os.getenv("CLOUDFLARE_TEXT_MODEL","@cf/meta/llama-3.3-70b-instruct-fp8-fast"),"prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
+   LOGGER.warning("Kapitány a hídon Cloudflare fallback sikeres.")
+   return generated,metrics
+  except Exception as exc:
+   errors.append("cloudflare:"+str(exc)); LOGGER.warning("Kapitány a hídon Cloudflare fallback sikertelen; Groq következik: %s",exc)
  if groq_configured() and not groq_quota_exhausted():
   try:
    generated=groq_generate_json(prompt,system_prompt="A WORLD SHARDS Kapitány a hídon magyar sci-fi szerzője vagy. Csak JSON objektumot adj vissza.",max_tokens=1400,temperature=0.95,timeout=60)
