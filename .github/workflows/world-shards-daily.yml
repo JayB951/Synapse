@@ -100,8 +100,17 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python skip_published_edition.py
 
-      - name: Alap tartalmak gyujtese
+      - name: Napi tartalmak folytatási állapotának ellenőrzése
+        id: checkpoint
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          EDITION_DATE: ${{ env.EDITION_DATE }}
+        run: python edition_stage_checkpoint.py
+
+      - name: Alap tartalmak gyujtese
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_core != 'true'
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -109,7 +118,7 @@ jobs:
         run: python shards_collector.py
 
       - name: M1.3 rovatok gyujtese
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_m13 != 'true'
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -119,7 +128,7 @@ jobs:
       - name: M1.4 Unsolved es Closing gyujtes
         # Even a controlled edition regeneration needs fresh Unsolved/Joke candidates;
         # the other collectors remain skipped to preserve the verified source set.
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_m14 != 'true'
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -134,7 +143,7 @@ jobs:
           python -m unittest test_monster_hunt.py -v
 
       - name: Music of the Day gyujtese
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_music != 'true'
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -143,7 +152,7 @@ jobs:
         run: python music_collector.py
 
       - name: AGORA magyar es nemzetkozi tartalom teljes automatizalasa
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_agora != 'true'
         continue-on-error: true
         timeout-minutes: 12
         env:
@@ -160,7 +169,7 @@ jobs:
         run: python agora_automation.py
 
       - name: Világjáró – GBIF élőlény és NASA exobolygó
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_world_explorer_space != 'true'
         timeout-minutes: 8
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -171,7 +180,7 @@ jobs:
         run: python world_explorer_space_collector.py
 
       - name: WHAT IF – alternatív filmtörténet előállítása
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_what_if != 'true'
         timeout-minutes: 8
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -182,7 +191,7 @@ jobs:
         run: python what_if_collector.py
 
       - name: Napi szörnyvadászat – történet, dobáskiosztás és AI-kép
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_monster_hunt != 'true'
         timeout-minutes: 10
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -196,7 +205,7 @@ jobs:
         run: python monster_hunt_collector.py
 
       - name: VS. – napi sci-fi összecsapás
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_vs != 'true'
         continue-on-error: true
         timeout-minutes: 5
         env:
@@ -208,7 +217,7 @@ jobs:
         run: python vs_collector.py
 
       - name: Kapitány a hídon – napi parancsnoki dilemma
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_captain_bridge != 'true'
         continue-on-error: true
         timeout-minutes: 5
         env:
