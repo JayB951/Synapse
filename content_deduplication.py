@@ -1,13 +1,25 @@
-"""Cross-section, 365-day publication deduplication for WORLD SHARDS."""
+"""Cross-section, 365-day publication deduplication for WORLD SHARDS.
+
+Only content linked to an edition whose status is actually published is
+eligible for the historical exclusion list. Candidate/selected rows and
+orphaned content records are never treated as publication history.
+"""
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from urllib.parse import urlsplit, urlunsplit
 
 HISTORY_DAYS = 365
-HISTORY_PAGE_SIZE = 1000
+HISTORY_PAGE_SIZE = 500
 HISTORY_LIMIT = 10000
-TRACKING_PARAMS = {"fbclid", "gclid", "mc_cid", "mc_eid", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"}
+IDENTIFIER_BATCH_SIZE = 200
+MIN_TITLE_MATCH_LENGTH = 24
+TRACKING_PARAMS = {
+    "fbclid", "gclid", "mc_cid", "mc_eid",
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+}
+LOGGER = logging.getLogger("world-shards-content-deduplication")
 
 
 def canonical_url(value):
@@ -40,23 +52,29 @@ def _identifiers(item):
     if not isinstance(nested, dict):
         nested = {}
     values = set()
+    provider = str(
+        metadata.get("source_provider") or item.get("source_name") or ""
+    ).strip().casefold()
+
     for source in (metadata, nested):
         for key in ("doi", "DOI", "track_id"):
             value = source.get(key)
             if value is not None and str(value).strip():
-                values.add((key.lower(), str(value).strip().lower()))
-        for key in ("artwork_id", "article_id", "story_id", "external_id", "publication_id"):
+                normalized = str(value).strip().lower()
+                if key.lower() == "doi":
+                    normalized = re.sub(
+                        r"^https?://(dx\\.)?doi\\.org/", "", normalized, flags=re.I
+                    )
+                values.add((key.lower(), normalized))
+
+        for key in (
+            "artwork_id", "article_id", "story_id", "external_id",
+            "publication_id", "wikipedia_page_id", "joke_id", "comic_number",
+        ):
             value = source.get(key)
             if value is not None and str(value).strip():
-                provider = str(metadata.get("source_provider") or item.get("source_name") or "").lower()
                 values.add((key.lower(), f"{provider}:{str(value).strip().lower()}"))
-    doi = item.get("doi") or metadata.get("doi") or nested.get("doi")
-    if doi:
-        values.add(("doi", re.sub(r"^https?://(dx\.)?doi\.org/", "", str(doi), flags=re.I).lower()))
-    provider = str(metadata.get("source_provider") or item.get("source_name") or "").lower()
-    comic = metadata.get("comic_number")
-    if comic is not None:
-        values.add(("comic_identity", f"{provider}:{comic}"))
+
     return values
 
 
@@ -68,50 +86,148 @@ def is_duplicate(candidate, history):
     candidate_url = canonical_url(candidate.get("source_url"))
     candidate_ids = _identifiers(candidate)
     candidate_title = _title_key(candidate.get("title"))
+    candidate_section = str(candidate.get("section_code") or "")
+
     for previous in history:
         if candidate.get("id") and str(candidate.get("id")) == str(previous.get("id")):
             continue
+
         previous_url = canonical_url(previous.get("source_url"))
         if candidate_url and previous_url and candidate_url == previous_url:
             return True
+
         previous_ids = _identifiers(previous)
         if candidate_ids and candidate_ids.intersection(previous_ids):
             return True
-        previous_title = _title_key(previous.get("title"))
-        if candidate_title and previous_title:
-            if candidate_title == previous_title:
-                return True
-            if len(candidate_title) >= 24 and len(previous_title) >= 24:
-                if SequenceMatcher(None, candidate_title, previous_title).ratio() >= 0.97:
+
+        # Titles are a weak identity signal. A short/generic title such as
+        # "Justice" must never act as a global cross-section identity.
+        previous_section = str(previous.get("section_code") or "")
+        if candidate_section and candidate_section == previous_section:
+            previous_title = _title_key(previous.get("title"))
+            if (
+                len(candidate_title) >= MIN_TITLE_MATCH_LENGTH
+                and len(previous_title) >= MIN_TITLE_MATCH_LENGTH
+            ):
+                if candidate_title == previous_title:
+                    return True
+                if (
+                    len(candidate_title) >= 40
+                    and len(previous_title) >= 40
+                    and SequenceMatcher(None, candidate_title, previous_title).ratio() >= 0.97
+                ):
                     return True
     return False
 
 
-def load_recently_published(supabase, now=None):
-    """Page through content that was actually published in the previous 365 days."""
-    now = now or datetime.now(timezone.utc)
-    cutoff = (now - timedelta(days=HISTORY_DAYS)).isoformat()
-    history = []
+def _read_pages(query_factory, page_size=HISTORY_PAGE_SIZE, max_rows=HISTORY_LIMIT):
+    rows = []
     offset = 0
-    while offset < HISTORY_LIMIT:
-        response = (
-            supabase.table("shard_content_items")
-            .select("id,section_code,title,summary,source_name,source_url,collected_at,status,metadata")
-            .eq("status", "published")
-            .gte("collected_at", cutoff)
-            .order("collected_at", desc=True)
-            .range(offset, offset + HISTORY_PAGE_SIZE - 1)
-            .execute()
-        )
+    while offset < max_rows:
+        response = query_factory().range(
+            offset, min(offset + page_size - 1, max_rows - 1)
+        ).execute()
         page = response.data or []
-        history.extend(page)
-        if len(page) < HISTORY_PAGE_SIZE:
+        rows.extend(page)
+        if len(page) < page_size:
             break
-        offset += HISTORY_PAGE_SIZE
-    return history
+        offset += page_size
+    return rows
+
+
+def _chunks(values, size=IDENTIFIER_BATCH_SIZE):
+    values = list(values)
+    for start in range(0, len(values), size):
+        yield values[start:start + size]
+
+
+def load_recently_published(supabase, now=None):
+    """Load content linked to a published edition during the previous 365 days.
+
+    Read from remote Supabase when available. SQLite's pending-write overlay can
+    contain stale status values, so it is not proof of publication. If remote
+    history cannot be verified, fail open rather than suppress fresh content.
+    """
+    now = now or datetime.now(timezone.utc)
+    cutoff = (now - timedelta(days=HISTORY_DAYS)).date().isoformat()
+    remote = getattr(supabase, "remote", supabase)
+    if remote is None:
+        LOGGER.warning(
+            "A globális duplikációs előzmény nem ellenőrizhető (nincs távoli adatbázis); "
+            "a téves kizárás elkerülésére az előzménylista üres."
+        )
+        return []
+
+    try:
+        editions = _read_pages(
+            lambda: (
+                remote.table("shard_editions")
+                .select("id,edition_date,status")
+                .eq("status", "published")
+                .gte("edition_date", cutoff)
+                .order("edition_date", desc=True)
+            )
+        )
+        edition_ids = [
+            str(row["id"]) for row in editions
+            if row.get("id") is not None and row.get("status") == "published"
+        ]
+        if not edition_ids:
+            return []
+
+        edition_item_rows = []
+        for batch in _chunks(edition_ids):
+            response = (
+                remote.table("shard_edition_items")
+                .select("edition_id,content_item_id")
+                .in_("edition_id", batch)
+                .execute()
+            )
+            edition_item_rows.extend(response.data or [])
+
+        content_ids = list(dict.fromkeys(
+            str(row["content_item_id"])
+            for row in edition_item_rows
+            if row.get("content_item_id") is not None
+        ))
+        if not content_ids:
+            return []
+
+        published_content = []
+        for batch in _chunks(content_ids):
+            response = (
+                remote.table("shard_content_items")
+                .select(
+                    "id,section_code,title,summary,source_name,source_url,"
+                    "collected_at,status,metadata"
+                )
+                .in_("id", batch)
+                .execute()
+            )
+            published_content.extend(response.data or [])
+
+        # The edition-item relation is the publication proof. Do not require
+        # content_items.status='published': older successful editions may have
+        # stale content statuses while their edition links remain authoritative.
+        by_id = {
+            str(row.get("id")): row
+            for row in published_content
+            if row.get("id") is not None
+        }
+        return [by_id[item_id] for item_id in content_ids if item_id in by_id]
+
+    except Exception as error:
+        LOGGER.warning(
+            "A 365 napos publikációs előzmény nem ellenőrizhető; "
+            "a téves tartalomkizárás elkerülése érdekében nem alkalmazok "
+            "bizonytalan előzménylistát: %s",
+            error,
+        )
+        return []
+
 
 def filter_recent_duplicates(candidates, history):
-    """Return fresh candidates and the records excluded as cross-edition repeats."""
+    """Return fresh candidates and true repeats, also deduplicating within the batch."""
     fresh, duplicates = [], []
     seen = list(history or [])
     for item in candidates:
