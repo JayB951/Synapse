@@ -68,6 +68,54 @@ def _write_all(run=True):
         _output(name, not run)
 
 
+def readiness_from_rows(rows, edition_date):
+    """Return stage-level readiness using only persisted candidate content."""
+    counts = Counter(row.get("section_code") for row in rows)
+    core_ready = counts["research_frontier"] >= 3 and counts["art_of_the_day"] >= 1
+    m13_ready = all(
+        _count(rows, section, lambda row, meta: (
+            section not in {"world_explorer", "battlefield"} or bool(row.get("image_url"))
+        )) >= 5
+        for section in ("the_thinker", "battlefield", "fundamentals", "world_explorer")
+    )
+    unsolved_ready = _count(rows, "unsolved") >= 1
+    closing = [row for row in rows if row.get("section_code") == "closing"]
+    comic_ready = any((row.get("metadata") or {}).get("comic_number") is not None for row in closing)
+    jokes_ready = sum(1 for row in closing if (row.get("metadata") or {}).get("joke_id") is not None)
+    closing_ready = (comic_ready and jokes_ready >= 1) or (not comic_ready and jokes_ready >= 2)
+    music_ready = any(
+        row.get("section_code") == "music_of_the_day"
+        and (row.get("metadata") or {}).get("edition_date") == edition_date
+        for row in rows
+    )
+    agora_hu = _daily(rows, "research_frontier", "agora_hungary", edition_date)
+    agora_world = _daily(rows, "research_frontier", "agora_world", edition_date)
+    life_ready = any(
+        row.get("section_code") == "world_explorer"
+        and (row.get("metadata") or {}).get("edition_date") == edition_date
+        and (row.get("metadata") or {}).get("world_explorer_type") == "life"
+        for row in rows
+    )
+    planet_ready = any(
+        row.get("section_code") == "world_explorer"
+        and (row.get("metadata") or {}).get("edition_date") == edition_date
+        and (row.get("metadata") or {}).get("world_explorer_type") == "exoplanet"
+        for row in rows
+    )
+    return {
+        "core": core_ready,
+        "m13": m13_ready,
+        "m14": unsolved_ready and closing_ready,
+        "music": music_ready,
+        "agora": bool(agora_hu and agora_world),
+        "world_explorer_space": life_ready and planet_ready,
+        "what_if": any(row.get("section_code") == "what_if" and (row.get("metadata") or {}).get("edition_date") == edition_date for row in rows),
+        "monster_hunt": any(row.get("section_code") == "monster_hunt" and (row.get("metadata") or {}).get("edition_date") == edition_date for row in rows),
+        "vs": any(row.get("section_code") == "vs" and (row.get("metadata") or {}).get("edition_date") == edition_date for row in rows),
+        "captain_bridge": any(row.get("section_code") == "captain_bridge" and (row.get("metadata") or {}).get("edition_date") == edition_date for row in rows),
+    }
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     edition_date = os.getenv("EDITION_DATE") or datetime.now(TZ).date().isoformat()
@@ -105,59 +153,7 @@ def main():
                 return
 
         rows = _records(client)
-        counts = Counter(row.get("section_code") for row in rows)
-
-        core_ready = counts["research_frontier"] >= 3 and counts["art_of_the_day"] >= 1
-
-        m13_ready = all(
-            _count(rows, section, lambda row, meta: (
-                section not in {"world_explorer", "battlefield"} or bool(row.get("image_url"))
-            )) >= 5
-            for section in ("the_thinker", "battlefield", "fundamentals", "world_explorer")
-        )
-
-        unsolved_ready = _count(rows, "unsolved") >= 1
-        closing = [row for row in rows if row.get("section_code") == "closing"]
-        comic_ready = any((row.get("metadata") or {}).get("comic_number") is not None for row in closing)
-        jokes_ready = sum(1 for row in closing if (row.get("metadata") or {}).get("joke_id") is not None)
-        closing_ready = (comic_ready and jokes_ready >= 1) or (not comic_ready and jokes_ready >= 2)
-        m14_ready = unsolved_ready and closing_ready
-
-        music_ready = bool(_daily(rows, "music_of_the_day", None, edition_date)) or any(
-            row.get("section_code") == "music_of_the_day"
-            and (row.get("metadata") or {}).get("edition_date") == edition_date
-            for row in rows
-        )
-
-        agora_hu = _daily(rows, "research_frontier", "agora_hungary", edition_date)
-        agora_world = _daily(rows, "research_frontier", "agora_world", edition_date)
-        agora_ready = bool(agora_hu and agora_world)
-
-        life_ready = any(
-            row.get("section_code") == "world_explorer"
-            and (row.get("metadata") or {}).get("edition_date") == edition_date
-            and (row.get("metadata") or {}).get("world_explorer_type") == "life"
-            for row in rows
-        )
-        planet_ready = any(
-            row.get("section_code") == "world_explorer"
-            and (row.get("metadata") or {}).get("edition_date") == edition_date
-            and (row.get("metadata") or {}).get("world_explorer_type") == "exoplanet"
-            for row in rows
-        )
-
-        what_if_ready = any(row.get("section_code") == "what_if" and (row.get("metadata") or {}).get("edition_date") == edition_date for row in rows)
-        monster_ready = any(row.get("section_code") == "monster_hunt" and (row.get("metadata") or {}).get("edition_date") == edition_date for row in rows)
-        vs_ready = any(row.get("section_code") == "vs" and (row.get("metadata") or {}).get("edition_date") == edition_date for row in rows)
-        captain_ready = any(row.get("section_code") == "captain_bridge" and (row.get("metadata") or {}).get("edition_date") == edition_date for row in rows)
-
-        readiness = {
-            "core": core_ready, "m13": m13_ready, "m14": m14_ready,
-            "music": music_ready, "agora": agora_ready,
-            "world_explorer_space": life_ready and planet_ready,
-            "what_if": what_if_ready, "monster_hunt": monster_ready,
-            "vs": vs_ready, "captain_bridge": captain_ready,
-        }
+        readiness = readiness_from_rows(rows, edition_date)
         LOGGER.info("Mai tartalom-ellenőrzés (%s): %s", edition_date, readiness)
         _output("skip_all_collectors", False)
         for key, ready in readiness.items():
