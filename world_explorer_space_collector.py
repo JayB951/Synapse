@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 from resilient_storage import create_resilient_client
-from gemini_budget import mark_quota_exhausted, quota_exhausted
+from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
 
 LOGGER = logging.getLogger("world-explorer-space")
 GBIF = "https://api.gbif.org/v1"
@@ -265,7 +265,7 @@ def generate_editorial(kind, facts):
     if not api_key:
         LOGGER.warning("Gemini-kulcs hiányzik; a Világjáró tényalapú offline szerkesztői sablont használ.")
         return _offline_editorial(kind, facts)
-    if quota_exhausted():
+    if gemini_quota_exhausted():
         LOGGER.warning("A napi Gemini-kvóta korábban kimerült; a Világjáró offline szöveget használ.")
         return _offline_editorial(kind, facts)
     model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
