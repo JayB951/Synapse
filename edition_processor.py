@@ -12,6 +12,7 @@ import shards_collector_m14
 
 from datetime import datetime, timezone
 from resilient_storage import create_resilient_client
+from gemini_budget import mark_quota_exhausted, quota_exhausted
 # ============================================================
 # WORLD SHARDS - EDITION PROCESSOR
 # Version: 0.4.1
@@ -278,6 +279,8 @@ def call_cloudflare_text_fallback(prompt):
 
 def call_gemini(prompt, response_schema=None):
     """Call only the provider assigned to the current section-level attempt."""
+    if ACTIVE_AI_PROVIDER != "cloudflare" and quota_exhausted():
+        raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
     if ACTIVE_AI_PROVIDER == "cloudflare":
         return call_cloudflare_text_fallback(prompt)
 
@@ -329,9 +332,15 @@ def call_gemini(prompt, response_schema=None):
         raise RuntimeError(f"Gemini hálózati hiba ({model_name}): {error}") from error
 
     if response.status_code >= 400:
+        detail = response.text[:1500]
+        if response.status_code == 429 and any(
+            marker in detail.lower()
+            for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
+        ):
+            mark_quota_exhausted(detail)
         raise RuntimeError(
             f"Gemini API hiba ({response.status_code}, {model_name}): "
-            f"{response.text[:1500]}"
+            f"{detail}"
         )
 
     try:
@@ -2469,6 +2478,9 @@ def process_item(supabase, item):
     last_error = None
     try:
         for provider, model in providers:
+            if provider in ("gemini_primary", "gemini_secondary") and quota_exhausted():
+                logger.warning("Gemini napi kvótakorlát aktív; a következő rovat közvetlenül Cloudflare-re vált.")
+                continue
             if provider == "gemini_secondary" and not model:
                 logger.warning("A második Gemini-modell nincs konfigurálva; ez a szint kimarad.")
                 continue
