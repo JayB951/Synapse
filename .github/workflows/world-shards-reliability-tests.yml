@@ -11,6 +11,7 @@ on:
       - "tests/test_skip_published_edition.py"
       - "send_edition_email.py"
       - "publish_partial_edition.py"
+      - "mark_partial_publish_failed.py"
       - "record_ai_quota_status.py"
       - ".github/workflows/world-shards-manual-partial-publish.yml"
       - "shards_collector.py"
