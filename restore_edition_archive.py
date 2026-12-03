@@ -145,7 +145,10 @@ def restore_today_archive():
         for run in runs.get("workflow_runs", []):
             if str(run.get("id")) == str(current_run):
                 continue
-            run_date = str(run.get("created_at") or "")[:10]
+            created_at = datetime.fromisoformat(
+                str(run.get("created_at") or "").replace("Z", "+00:00")
+            )
+            run_date = created_at.astimezone(TIMEZONE).date().isoformat()
             artifacts_url = (
                 f"{API_ROOT}/repos/{repository}/actions/runs/"
                 f"{run['id']}/artifacts?per_page=100"
