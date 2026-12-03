@@ -21,12 +21,12 @@ import re
 import html
 import logging
 import time
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import quote
 
 import requests
 from resilient_storage import create_resilient_client
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 REQUEST_TIMEOUT = 30
 MIN_REQUEST_INTERVAL = 10.0
@@ -504,9 +504,12 @@ def backfill_world_explorer_images(supabase):
     """Fill image_url for existing World Explorer records using Wikipedia pageimages."""
     result = (
         supabase.table("shard_content_items")
-        .select("id,title,image_url,gallery_images")
+        .select("id,title,image_url,gallery_images,collected_at")
         .eq("section_code", "world_explorer")
-        .limit(500)
+        .eq("status", "candidate")
+        .gte("collected_at", (datetime.now(timezone.utc) - timedelta(hours=36)).isoformat())
+        .order("collected_at", desc=True)
+        .limit(12)
         .execute()
     )
     rows = result.data or []
@@ -577,9 +580,12 @@ def backfill_battlefield_images(supabase):
     """Populate lead images for existing Battlefield source records."""
     result = (
         supabase.table("shard_content_items")
-        .select("id,title,image_url")
+        .select("id,title,image_url,collected_at")
         .eq("section_code", "battlefield")
-        .limit(500)
+        .eq("status", "candidate")
+        .gte("collected_at", (datetime.now(timezone.utc) - timedelta(hours=36)).isoformat())
+        .order("collected_at", desc=True)
+        .limit(100)
         .execute()
     )
     rows = result.data or []
