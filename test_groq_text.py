@@ -82,6 +82,10 @@ class GroqTextTests(unittest.TestCase):
             post.call_args.kwargs["json"]["max_completion_tokens"],
             groq_text.GROQ_MAX_COMPLETION_TOKENS,
         )
+        self.assertEqual(
+            post.call_args.kwargs["json"]["reasoning_effort"],
+            "low",
+        )
 
     def test_legacy_false_tpm_marker_does_not_block_today(self):
         groq_text.QUOTA_MARKER.write_text(
