@@ -12,6 +12,7 @@ import requests
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
+from ai_provider_fallback import configured as cloudflare_configured, generate_json as cloudflare_generate_json
 
 LOGGER = logging.getLogger("world-shards-monster-hunt")
 TIMEZONE = ZoneInfo("Europe/Budapest")
