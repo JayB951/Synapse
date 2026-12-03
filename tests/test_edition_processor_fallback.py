@@ -1,11 +1,52 @@
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import edition_processor
+import groq_text
 
 
 class EditionProcessorSectionFallbackTests(unittest.TestCase):
+    def test_positive_review_reason_with_false_flags_gets_one_consistency_review(self):
+        previous = {
+            "specific_historical_event": False,
+            "date_and_location_grounded": True,
+            "reason": "A cikk minden kritériumnak megfelel, a tények pontosak.",
+        }
+        corrected = {
+            "specific_historical_event": True,
+            "date_and_location_grounded": True,
+            "reason": "A cikk megfelel minden követelménynek.",
+        }
+        with (
+            patch.object(edition_processor, "build_source_text", return_value="Grounded source text"),
+            patch.object(edition_processor, "call_gemini", return_value=__import__("json").dumps(corrected)),
+        ):
+            result = edition_processor.reconcile_positive_review_contradiction(
+                "battlefield", {"title": "A csata", "body": "Forrás"},
+                {"title": "Cikk", "summary": "Összefoglaló", "body": "Szöveg"},
+                previous, ("specific_historical_event", "date_and_location_grounded"),
+            )
+        self.assertEqual(result, corrected)
+
+    def test_groq_retries_json_validation_error_without_constrained_json_mode(self):
+        first = Mock(status_code=400, text='{"error":{"code":"json_validate_failed"}}')
+        second = Mock(
+            status_code=200,
+            json=lambda: {"choices": [{"message": {"content": '{"title":"ok"}'}}]},
+        )
+        with (
+            patch.dict(os.environ, {"GROQ_API_KEY": "test-key", "GROQ_MODEL": "openai/gpt-oss-120b"}),
+            patch.object(groq_text, "quota_exhausted", return_value=False),
+            patch.object(groq_text.requests, "post", side_effect=[first, second]) as post,
+        ):
+            result = groq_text.generate_text("Return a JSON object", max_tokens=100)
+        self.assertEqual(result, '{"title":"ok"}')
+        self.assertEqual(post.call_count, 2)
+        self.assertIn("response_format", post.call_args_list[0].kwargs["json"])
+        self.assertNotIn("response_format", post.call_args_list[1].kwargs["json"])
+
+
     def test_section_retries_complete_attempt_gemini_then_gemini_then_cloudflare(self):
         providers_seen = []
 
