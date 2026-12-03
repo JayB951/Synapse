@@ -52,6 +52,10 @@ on:
       - "tests/test_restore_edition_archive.py"
       - "test_send_edition_email.py"
       - "tests/test_publish_edition.py"
+      - "vs_collector.py"
+      - "captain_bridge_collector.py"
+      - "test_vs_collector.py"
+      - "test_captain_bridge_collector.py"
       - ".github/workflows/world-shards-reliability-tests.yml"
   pull_request:
     branches:
@@ -87,6 +91,10 @@ on:
       - "tests/test_restore_edition_archive.py"
       - "test_send_edition_email.py"
       - "tests/test_publish_edition.py"
+      - "vs_collector.py"
+      - "captain_bridge_collector.py"
+      - "test_vs_collector.py"
+      - "test_captain_bridge_collector.py"
       - ".github/workflows/world-shards-reliability-tests.yml"
   workflow_dispatch:
 
@@ -113,6 +121,11 @@ jobs:
 
       - name: Compile Python sources
         run: python -m compileall -q .
+
+      - name: VS. and Captain on the Bridge offline feature tests
+        run: |
+          python -m unittest test_vs_collector.py -v
+          python -m unittest test_captain_bridge_collector.py -v
 
       - name: Offline monster hunt game-data tests
         run: python -m unittest test_monster_hunt.py -v
