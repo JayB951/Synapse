@@ -92,7 +92,7 @@ class EditionEmailTests(unittest.TestCase):
             with patch.dict(os.environ, {"WORLD_SHARDS_ARCHIVE_DIR": directory}):
                 edition, items, sources = load_local_archive()
         self.assertEqual(edition["edition_date"], today)
-        self.assertEqual(len(items), 18)
+        self.assertEqual(len(items), 20)
         self.assertEqual(sources, {})
 
     def test_delivery_receipt_is_written_after_success(self):
@@ -139,7 +139,7 @@ class EditionEmailTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             validate_edition(self.edition, broken)
 
-    def test_email_contains_all_eighteen_full_bodies(self):
+    def test_email_contains_all_twenty_full_bodies(self):
         plain, rendered, date_label = build_email_bodies(self.edition, self.items, {})
         self.assertEqual(date_label, "2026. 11. 26.")
         for number in range(1, 21):
