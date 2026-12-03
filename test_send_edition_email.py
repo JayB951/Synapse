@@ -53,6 +53,19 @@ class EditionEmailTests(unittest.TestCase):
     def test_accepts_complete_published_edition(self):
         validate_edition(self.edition, self.items)
 
+    def test_accepts_manual_partial_published_edition_and_labels_it(self):
+        partial_edition = dict(self.edition, metadata={
+            "publication_mode": "partial",
+            "completed_count": 16,
+            "expected_count": 20,
+            "missing_positions": [4, 8, 12, 19],
+        })
+        partial_items = [dict(item) for item in self.items if item["position"] not in {4, 8, 12, 19}]
+        validate_edition(partial_edition, partial_items)
+        plain, rendered, _ = build_email_bodies(partial_edition, partial_items, {})
+        self.assertIn("16/20 elkészült tartalom", plain)
+        self.assertIn("A hiányzó rovatok nem készültek el", plain)
+
     def test_rejects_draft_edition(self):
         draft = dict(self.edition, status="draft")
         with self.assertRaises(RuntimeError):
