@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import requests
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted
+from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 
 LOGGER = logging.getLogger("world-shards-monster-hunt")
 TIMEZONE = ZoneInfo("Europe/Budapest")
@@ -92,9 +93,7 @@ def _offline_monster_story(edition_date):
 
 def generate_monster_story(edition_date):
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if quota_exhausted() or not api_key:
-        LOGGER.warning("Gemini nem használható; offline szörnytörténet készül.")
-        return _offline_monster_story(edition_date)
+    gemini_available = bool(api_key) and not quota_exhausted()
     prompt = f"""
 Készíts egy teljesen új, magyar nyelvű napi szörnyet a WORLD SHARDS fantasy minijátékához.
 Dátum: {edition_date}
@@ -124,6 +123,8 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
         },
     }
     try:
+        if not gemini_available:
+            raise RuntimeError("Gemini nincs konfigurálva vagy a napi kvóta kimerült.")
         response = _request_json(
             url,
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
@@ -134,9 +135,21 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
         if "429" in detail:
             if any(marker in detail.lower() for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")):
                 mark_quota_exhausted(detail)
-            LOGGER.warning("Gemini 429; offline szörnytörténet következik, újrapróbálkozás nincs.")
-            return _offline_monster_story(edition_date)
-        raise
+            LOGGER.warning("Gemini 429; Groq tartalék következik.")
+        else:
+            LOGGER.warning("Gemini hiba; Groq tartalék következik: %s", error)
+        if groq_configured() and not groq_quota_exhausted():
+            result = groq_generate_json(
+                prompt,
+                system_prompt="Készíts eredeti magyar fantasy bestiárium-szöveget. Csak JSON objektumot adj vissza.",
+                max_tokens=1200, temperature=0.9, timeout=90,
+            )
+            for field in ("title", "summary", "story", "image_prompt"):
+                if not isinstance(result.get(field), str) or not result[field].strip():
+                    raise RuntimeError(f"A Groq szörnyadata hiányos: {field}")
+            LOGGER.warning("Napi szörnyvadászat: Groq fallback sikeres.")
+            return result
+        return _offline_monster_story(edition_date)
     text = "".join(
         part.get("text", "")
         for part in response["candidates"][0]["content"]["parts"]
