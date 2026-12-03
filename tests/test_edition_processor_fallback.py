@@ -17,6 +17,15 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertIn("specific_historical_event", details)
         self.assertIn("bekezdések: 2", details)
 
+    def test_single_block_article_is_split_without_losing_sentences(self):
+        body = " ".join(
+            f"Ez a {index}. mondat a témáról szól." for index in range(1, 11)
+        )
+        normalized = edition_processor.normalize_article_paragraphs(body)
+        paragraphs = [part for part in normalized.split("\n\n") if part.strip()]
+        self.assertEqual(len(paragraphs), 5)
+        self.assertEqual(normalized.replace("\n\n", " ").split(), body.split())
+
     def test_positive_review_reason_with_false_flags_gets_one_consistency_review(self):
         previous = {
             "specific_historical_event": False,
