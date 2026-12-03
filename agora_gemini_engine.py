@@ -377,8 +377,6 @@ def translate_event_to_hungarian(event, client):
     if not isinstance(translated, list) or len(translated) != len(articles):
         raise GeminiError("A nemzetközi hír fordítása hiányos: a cikkek száma nem egyezik.")
     title = str(result.get("event_title_hu") or "").strip()
-    if not title:
-        raise GeminiError("A nemzetközi hír magyar címe hiányzik.")
     clean_articles = []
     for original, translated_article in zip(articles, translated):
         translated_title = str(translated_article.get("title_hu") or "").strip()
@@ -389,6 +387,22 @@ def translate_event_to_hungarian(event, client):
             "title": translated_title,
             "summary": translated_summary,
         })
+
+    # Some otherwise usable model responses omit only the event-level headline.
+    # Reuse the first translated article headline rather than discarding the
+    # entire AGORA package and leaving the daily edition two items short.
+    if not title:
+        title = next((item["title"] for item in clean_articles if item.get("title")), "")
+        if title:
+            LOGGER.warning(
+                "A fordító nem adott külön eseménycímet; az első lefordított cikkcím lett használva."
+            )
+        else:
+            title = "Nemzetközi hírek"
+            LOGGER.warning(
+                "A fordító nem adott eseménycímet; semleges magyar AGORA-cím lett használva."
+            )
+
     return {"event_title": title, "articles": clean_articles, "language": "hu"}
 
 
