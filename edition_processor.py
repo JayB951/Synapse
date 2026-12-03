@@ -977,18 +977,23 @@ FORRÁSLINK: {source_url}
 FORRÁSANYAG:
 {source_text}
 
-KÖTELEZŐ TANÍTÁSI ÍV:
-1. Indíts egy hétköznapi, konkrét jelenséggel vagy kérdéssel, amelyből természetesen
-   következik a fogalom; ne üres definícióval kezdj.
-2. Add meg a fogalom pontos, egyszerű definícióját, majd bontsd részekre:
-   mi történik, milyen feltételek mellett, és miért úgy működik.
-3. Mutass be legalább egy végigvezetett, konkrét példát. Ha számítás vagy képlet
-   tartozik hozzá, magyarázd el a változókat és a lépéseket; ne találj ki
-   tudományos adatot vagy hamis pontosságot.
-4. Nevezz meg legalább egy gyakori félreértést, és magyarázd el, miért téves.
-5. Mutasd be, hol használható a fogalom, és hol vannak a magyarázó erejének
-   határai. Ne állítsd, hogy egy modell minden helyzetet lefed.
-6. Zárd azzal, milyen új összefüggést lát meg az olvasó, ha megérti ezt az elvet.
+KÖTELEZŐ TANÍTÁSI ÍV – MINDEN PONT KÜLÖN, ÉRDEMI KIFEJTÉST KAPJON:
+1. Első bekezdés: egy hétköznapi jelenségből vezesd be és NEVEZD MEG azt az
+   egyetlen konkrét alapfogalmat, amelyet a cikk megtanít.
+2. Második bekezdés: adj pontos definíciót, és határold el két közeli fogalomtól,
+   ha ez a félreértés veszélyét hordozza.
+3. Harmadik bekezdés: magyarázd el lépésenként a fogalom működését: mi váltja ki,
+   milyen részek vagy feltételek szükségesek, mi történik és miért.
+4. Negyedik bekezdés: adj valóban végigvezetett példát, amelyben az olvasó
+   követheti a kiinduló helyzetet, a lépéseket és a következtetést. Az analógia
+   önmagában NEM számít kidolgozott példának. Ha a fogalomhoz nem illik számítás,
+   használj konkrét, minőségi példát kitalált mérési adatok nélkül.
+5. Ötödik bekezdés: nevezz meg egy gyakori tévhitet, majd a működés alapján
+   magyarázd el, pontosan miért téves.
+6. Hatodik bekezdés: mutasd be a fogalom egy valós alkalmazását és legalább
+   egy korlátját; zárd azzal, mit ért meg másképp az olvasó.
+A cím lehet tágabb, de a cikk első bekezdésében rögzítsd az egyetlen tanított
+fogalmat. Ne taníts egyszerre egy teljes tudományterületet vagy több fogalmat.
 
 TÉNYBELI FEGYELEM:
 - A forrásban szereplő definíciót és tényeket őrizd meg.
@@ -1412,6 +1417,12 @@ def editorial_sentence_count(value):
     ])
 
 
+def first_editorial_sentence(value):
+    """Keep the first complete sentence when a single-sentence editorial field overruns."""
+    sentences = split_editorial_sentences(value)
+    return sentences[0].strip() if sentences else " ".join(str(value or "").split())
+
+
 def split_editorial_sentences(value):
     """Split prose into sentences while protecting common abbreviations and quoted endings."""
     text = re.sub(r"\s+", " ", str(value or "")).strip()
@@ -1519,7 +1530,8 @@ def parse_generated_content(generated_text, section_code=None, source=None):
     # Validate its compact sections before composing the legacy display_body field.
     if section_code == "research_frontier":
         title = data["title"]
-        data["summary"] = " ".join(data["summary"].split())
+        data["summary"] = first_editorial_sentence(data["summary"])
+        data["synthesis"] = first_editorial_sentence(data["synthesis"])
         summary = data["summary"]
         for field in ("novelty", "challenge", "synthesis"):
             data[field] = " ".join(clean_display_text(data[field]).split())
@@ -1876,12 +1888,15 @@ def review_fundamentals_content(source, generated):
     prompt = f"""
 Szigorú, de tárgyszerű WORLD SHARDS szerkesztő vagy. Bíráld el a Fundamentals cikket.
 A rovat célja egyetlen alapfogalom valódi megtanítása, nem lexikonszócikk készítése.
-Akkor fogadd el, ha a definíció pontos, a működés érthetően kibontott, van konkrét
-végigvezetett példa, egy gyakori félreértést helyretesz, az alkalmazási területet
-és a korlátokat is bemutatja, és nem tartalmaz forrás nélküli konkrét adatot.
-Az analógia ne legyen összetéveszthető a szó szerinti működéssel. A cikk 5–7
-tartalmas bekezdésből álljon. Kétség esetén utasítsd el, de ne követelj
-felesleges matematikai példát olyan fogalomtól, amelyhez az nem illik.
+Akkor fogadd el, ha a cikk az első bekezdésben egyetlen konkrét fogalmat
+azonosít, pontos definíciót és oksági/működési magyarázatot ad, legalább egy
+valóban végigvezetett példát mutat be (nem elég egy hasonlat), egy gyakori
+félreértést helyretesz, az alkalmazási területet és legalább egy korlátot
+bemutatja, és nem tartalmaz forrás nélküli konkrét adatot.
+Az analógia nem helyettesíti a működés magyarázatát. A cikk 5–7 tartalmas
+bekezdésből álljon. Kétség esetén a konkrét tartalmi hiányt nevezd meg a reason
+mezőben; ne általános „nem elég mély” indoklást adj. Ne követelj felesleges
+matematikai példát olyan fogalomtól, amelyhez az nem illik.
 Forráscím: {source.get("title", "")}
 Forrásanyag: {build_source_text(source)}
 Generált cím: {generated.get("title", "")}
@@ -2581,7 +2596,13 @@ def _process_item_once(
         try:
             verdict = review_fundamentals_content(source, generated_content)
         except RuntimeError as error:
-            verdict = {"reason": str(error)}
+            logger.error(
+                "Fundamentals AI-bírálat nem érhető el; ezt nem kezeljük tartalmi elutasításként: %s",
+                error,
+            )
+            raise RuntimeError(
+                f"Fundamentals AI-bírálat technikailag nem futott le: {error}"
+            ) from error
         verdict = reconcile_positive_review_contradiction(
             "fundamentals", source, generated_content, verdict,
             ("one_specific_concept", "definition_accurate", "mechanism_explained",
@@ -2590,16 +2611,29 @@ def _process_item_once(
         )
         if not fundamentals_content_passes(verdict, generated_content):
             reason = fundamentals_rejection_reason(verdict)
-            logger.warning("Fundamentals minőségellenőrzése javítást kért: %s", reason)
+            checks = (
+                "one_specific_concept", "definition_accurate", "mechanism_explained",
+                "worked_example_present", "misconception_addressed",
+                "limits_and_applications_explained", "no_unsupported_specifics",
+            )
+            failed_checks = [key for key in checks if verdict.get(key) is not True]
+            logger.warning(
+                "Fundamentals minőségellenőrzése javítást kért: reason=%s; failed_checks=%s",
+                reason, failed_checks,
+            )
             repair_prompt = build_prompt(item["section_code"], source) + f"""
 
-FUNDAMENTALS SZERKESZTŐI JAVÍTÁS:
-Az előző változatot a második szerkesztő elutasította: {reason}
-Írd újra úgy, hogy valóban megtanítson egyetlen konkrét fogalmat.
-Pontosítsd a definíciót és a működés magyarázatát, adj végigvezetett konkrét
-példát, tisztázz egy gyakori félreértést, és mutasd be az alkalmazás határait.
+FUNDAMENTALS CÉLZOTT SZERKESZTŐI JAVÍTÁS:
+A bíráló konkrét indoka: {reason}
+Nem teljesült feltétel(ek): {", ".join(failed_checks) or "a bíráló indoklása alapján pontosítandó"}
+Ne csak általánosságban írd át: az első bekezdésben nevezd meg az egyetlen
+tanított fogalmat; a definíciót, a működést és a példát egymástól elkülönítve
+fejtsd ki. A példa tartalmazzon kiinduló helyzetet, legalább két magyarázott
+lépést és egy levont következtetést; puszta hasonlat nem elég.
+A félreértést konkrét állításként nevezd meg, majd cáfold meg a működés alapján.
+A végén nevezz meg egy valós alkalmazást és egy korlátot.
 Ne találj ki adatot, kísérletet, kutatót vagy történeti részletet.
-Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
+Tartsd be az 5–7 tartalmas bekezdést és az 1400 karakteres minimumot.
 """
             repaired_text = call_gemini(repair_prompt)
             generated_content = parse_generated_content(
@@ -2608,7 +2642,14 @@ Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
             try:
                 verdict = review_fundamentals_content(source, generated_content)
             except RuntimeError as error:
-                verdict = {"reason": str(error)}
+                logger.error(
+                    "Fundamentals javítás utáni AI-bírálat technikailag nem futott le; "
+                    "nem indítunk újabb tartalomgenerálást: %s",
+                    error,
+                )
+                raise RuntimeError(
+                    f"Fundamentals javítás utáni AI-bírálat nem érhető el: {error}"
+                ) from error
             verdict = reconcile_positive_review_contradiction(
                 "fundamentals", source, generated_content, verdict,
                 ("one_specific_concept", "definition_accurate", "mechanism_explained",
