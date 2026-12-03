@@ -125,6 +125,29 @@ def retry_stage(stage_name, operation, attempts=3):
     ) from last_error
 
 
+def source_preserving_translation_fallback(event, error):
+    """Return a transparent Hungarian wrapper when every translation provider is unavailable."""
+    articles = []
+    for article in event.get("articles") or []:
+        original_title = str(article.get("title") or "Cím nem érhető el").strip()
+        original_summary = str(article.get("summary") or "").strip()
+        articles.append({
+            "title": "Eredeti cím: " + original_title,
+            "summary": (
+                "A magyar fordítási szolgáltatás átmenetileg nem érhető el. "
+                "Az eredeti forrásösszefoglaló: "
+                + (original_summary or "A forrás nem közölt külön összefoglalót.")
+            ),
+        })
+    return {
+        "event_title": "Nemzetközi hír – a magyar fordítás átmenetileg nem érhető el",
+        "articles": articles,
+        "language": "hu",
+        "translation_mode": "source_preserving_fallback",
+        "translation_error": str(error)[:500],
+    }
+
+
 def get_recent_agora_figures(
     supabase, edition_limit=3, exclude_edition_date=None,
     include_candidate_history=False,
@@ -334,29 +357,9 @@ def run(edition_date=None):
         # Translation is an enhancement, not a publication dependency. Preserve
         # every source title and summary and clearly disclose the unavailable
         # translation instead of losing both otherwise-complete AGORA records.
-        original_articles = international_event.get("articles") or []
-        fallback_articles = []
-        for article in original_articles:
-            original_title = str(article.get("title") or "Cím nem érhető el").strip()
-            original_summary = str(article.get("summary") or "").strip()
-            fallback_articles.append({
-                "title": "Eredeti cím: " + original_title,
-                "summary": (
-                    "A magyar fordítási szolgáltatás átmenetileg nem érhető el. "
-                    "Az eredeti forrásösszefoglaló: "
-                    + (original_summary or "A forrás nem közölt külön összefoglalót.")
-                ),
-            })
-        fallback_title = (
-            "Nemzetközi hír – a magyar fordítás átmenetileg nem érhető el"
+        international_event["hungarian_translation"] = (
+            source_preserving_translation_fallback(international_event, error)
         )
-        international_event["hungarian_translation"] = {
-            "event_title": fallback_title,
-            "articles": fallback_articles,
-            "language": "hu",
-            "translation_mode": "source_preserving_fallback",
-            "translation_error": str(error)[:500],
-        }
         LOGGER.exception(
             "A nemzetközi AGORA fordítása nem érhető el; átlátható, "
             "eredeti szöveget megőrző tartalék-megjelenítés készül."
