@@ -366,24 +366,31 @@ def is_valid_fundamentals_article(page):
 
 
 def existing_candidate_reserve(supabase, section_code):
-    """Count reusable candidates before issuing any new Wikimedia requests."""
-    response = (
-        supabase.table("shard_content_items")
-        .select("id,image_url,metadata")
-        .eq("section_code", section_code)
-        .eq("status", "candidate")
-        .limit(ITEMS_PER_SECTION)
-        .execute()
-    )
-    rows = response.data or []
-    if section_code in {"world_explorer", "battlefield"}:
-        rows = [row for row in rows if row.get("image_url")]
-    if section_code == "world_explorer":
-        rows = [
-            row for row in rows
-            if (row.get("metadata") or {}).get("world_explorer_type") not in {"life", "exoplanet"}
-        ]
-    return len(rows)
+    """Count reusable candidates before issuing new Wikimedia requests; fail open in tests/offline mode."""
+    try:
+        response = (
+            supabase.table("shard_content_items")
+            .select("id,image_url,metadata")
+            .eq("section_code", section_code)
+            .eq("status", "candidate")
+            .limit(ITEMS_PER_SECTION)
+            .execute()
+        )
+        rows = response.data or []
+        if section_code in {"world_explorer", "battlefield"}:
+            rows = [row for row in rows if row.get("image_url")]
+        if section_code == "world_explorer":
+            rows = [
+                row for row in rows
+                if (row.get("metadata") or {}).get("world_explorer_type") not in {"life", "exoplanet"}
+            ]
+        return len(rows)
+    except Exception as error:
+        logging.warning(
+            "%s: a mentett jelöltek ellenőrzése nem érhető el; a gyűjtést engedélyezem: %s",
+            section_code, error,
+        )
+        return 0
 
 
 def collect_fundamentals(supabase):
