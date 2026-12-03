@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 from resilient_storage import create_resilient_client
+from gemini_budget import mark_quota_exhausted, quota_exhausted
 
 LOGGER = logging.getLogger("world-shards-what-if")
 TIMEZONE = ZoneInfo("Europe/Budapest")
@@ -72,7 +73,24 @@ def get_image(title):
     return None
 
 
+def _offline_story(title, year):
+    turning_point = "A döntő pillanatban a főhős elhalasztja a megszokott választ."
+    story = (
+        f"A {title} ({year}) világában ez az apró késlekedés nem oldja fel az eredeti konfliktust, "
+        "hanem új irányba tereli. A szereplőknek most nem egyetlen látványos döntés következményeivel, "
+        "hanem a bizonytalanság lassú terjedésével kell szembenézniük. Ami korábban egyértelmű szövetségnek "
+        "tűnt, feltételes együttműködéssé válik; a bizalom helyét számítás veszi át. A történet tétje így "
+        "nem pusztán az, hogy ki győz, hanem hogy a szereplők képesek-e közös célt találni, mielőtt a "
+        "késlekedés önálló erővé válik. Ez egy alternatív, nem kanonikus gondolatkísérlet, nem a film "
+        "eredeti cselekményének állítása."
+    )
+    return turning_point, story
+
+
 def generate_story(title, year):
+    if quota_exhausted():
+        LOGGER.warning("A Gemini-kvóta korábban kimerült; a WHAT IF offline alternatív változatot használ.")
+        return _offline_story(title, year)
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("WHAT IF rovat: hiányzik a GEMINI_API_KEY.")
@@ -103,14 +121,20 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.95},
     }
     error = None
-    for attempt in range(3):
+    for attempt in range(2):
         try:
             response = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                 params={"key": api_key}, json=payload, headers=HEADERS, timeout=90,
             )
-            if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
-                time.sleep(2 ** attempt)
+            if response.status_code == 429:
+                detail = (response.text or "")[:1200]
+                if any(marker in detail.lower() for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")):
+                    mark_quota_exhausted(detail)
+                LOGGER.warning("WHAT IF Gemini 429; nincs újrapróbálkozás, offline szöveg következik.")
+                return _offline_story(title, year)
+            if response.status_code in (500, 502, 503, 504) and attempt < 1:
+                time.sleep(2)
                 continue
             response.raise_for_status()
             data = response.json()
