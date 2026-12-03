@@ -58,6 +58,9 @@ def generate_text(
         raise RuntimeError("A Groq napi kvótája ebben a budapesti naptári napon már kimerült.")
 
     model_name = (model or os.getenv("GROQ_MODEL") or DEFAULT_MODEL).strip()
+    # Groq requires the provider namespace for GPT-OSS model IDs.
+    if model_name == "gpt-oss-120b":
+        model_name = "openai/gpt-oss-120b"
     body = {
         "model": model_name,
         "messages": [
