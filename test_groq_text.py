@@ -87,6 +87,23 @@ class GroqTextTests(unittest.TestCase):
             "low",
         )
 
+    @patch.dict(os.environ, {"GROQ_API_KEY": "test-key"})
+    @patch("groq_text.requests.post")
+    def test_empty_completion_reports_finish_reason(self, post):
+        class EmptyResponse(FakeResponse):
+            def json(self):
+                return {
+                    "choices": [{
+                        "message": {"content": None},
+                        "finish_reason": "length",
+                    }],
+                    "usage": {"completion_tokens": 1800},
+                }
+
+        post.return_value = EmptyResponse()
+        with self.assertRaisesRegex(RuntimeError, "finish_reason=length"):
+            groq_text.generate_text("Írj rövid JSON-t.")
+
     def test_legacy_false_tpm_marker_does_not_block_today(self):
         groq_text.QUOTA_MARKER.write_text(
             json.dumps({
