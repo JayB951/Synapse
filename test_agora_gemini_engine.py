@@ -87,11 +87,25 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertNotIn("sections", result)
         self.assertTrue(result["historical_source_urls"])
 
-    def test_simulator_rejects_unsubstantiated_or_short_question(self):
-        response = position_response()
-        response["provocative_question"] = "Miért?"
-        with self.assertRaises(GeminiError):
-            simulate_historical_figure(EVENT, PROFILE, FakeClient([response]))
+    def test_simulator_repairs_incomplete_question_once(self):
+        invalid = position_response()
+        invalid["provocative_question"] = "Miért?"
+        valid = position_response("A döntés intézményi következményeit kell vizsgálni. "
+            "A szereplők érdekei és a végrehajtás módja eltérhet a hivatalos indokoktól. "
+            "A tényleges hatás csak ellenőrizhető adatok alapján ítélhető meg.")
+        client = FakeClient([invalid, valid])
+        result = simulate_historical_figure(EVENT, PROFILE, client)
+        self.assertEqual(len(client.calls), 2)
+        self.assertEqual(result["provocative_question"], valid["provocative_question"])
+        self.assertFalse(result["deterministic_fallback"])
+
+    def test_simulator_uses_disclosed_fallback_when_repair_is_still_invalid(self):
+        invalid = position_response()
+        invalid["provocative_question"] = "Miért?"
+        result = simulate_historical_figure(EVENT, PROFILE, FakeClient([invalid, invalid]))
+        self.assertTrue(result["deterministic_fallback"])
+        self.assertIn("ellenőrizhető", result["provocative_question"])
+        self.assertIn("hipotetikus", result["historical_disclosure"])
 
     def test_package_contains_two_positions_and_one_short_verdict(self):
         selection = {"figures": [
