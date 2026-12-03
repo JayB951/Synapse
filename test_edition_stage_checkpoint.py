@@ -9,6 +9,7 @@ def record(section, metadata=None, image_url=None, body="A saved daily item"):
         "status": "candidate",
         "body": body,
         "image_url": image_url,
+        "source_url": "https://source.example/item" if section == "music_of_the_day" else None,
         "metadata": metadata or {},
     }
 
@@ -21,13 +22,13 @@ class EditionStageCheckpointTests(unittest.TestCase):
             record("art_of_the_day"),
         ]
         for section in ("the_thinker", "battlefield", "fundamentals"):
-            rows.extend(record(section) for _ in range(5))
+            rows.extend(record(section, image_url="https://img.example/battle.jpg" if section == "battlefield" else None) for _ in range(5))
         rows.extend(record("world_explorer", image_url="https://img.example/place.jpg") for _ in range(5))
         rows.extend([
             record("unsolved"),
             record("closing", {"comic_number": 3332}),
             record("closing", {"joke_id": 123}),
-            record("music_of_the_day", {"edition_date": "2026-12-03"}),
+            record("music_of_the_day", {"edition_date": "2026-12-03", "track_name": "Song", "artist_name": "Artist"}),
             record("research_frontier", {"edition_date": "2026-12-03", "content_type": "agora_hungary"}),
             record("research_frontier", {"edition_date": "2026-12-03", "content_type": "agora_world"}),
             record("world_explorer", {"edition_date": "2026-12-03", "world_explorer_type": "life"}),
