@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import requests
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted
+from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 LOGGER=logging.getLogger("world-shards-captain-bridge"); TZ=ZoneInfo("Europe/Budapest")
 URL="https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 HEADERS={"User-Agent":"WORLD-SHARDS/1.0 (https://github.com/JayB951/Synapse)"}
@@ -54,13 +55,12 @@ def offline_story(s):
  "second_decision":"A parancsnoknak most már nemcsak a mentés és a küldetés között kell választania. A személyzet bizalmát is meg kell őriznie, miközben a rendelkezésre álló idő és erőforrás egyre fogy.",
  "closing_question":"Ön a kapitány. Mi a parancsa?"}
 def generate_story(s):
- if quota_exhausted() or not os.getenv("GEMINI_API_KEY","").strip(): return offline_story(s),{"provider":"offline","model":"deterministic-template","prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
  prompt=f"""A WORLD SHARDS „Kapitány a hídon” rovatának eredeti sci-fi írója vagy.
 Világ: {s['universe']}; hajó/állomás: {s['vessel']}; olvasói szerep: {s['role']}.
 Kiinduló helyzet: {s['seed']}
 Írj magyarul 160–240 szavas, önálló, filmszerű történetet. Tartsd tiszteletben a világ alapvető szabályait, de ne másolj ismert epizódot. A helyzet legyen nehéz, de megoldható. Kötelező ív: alaphelyzet; első döntési pont legalább két hihető lehetőséggel; váratlan fejlemény, amely élezi az emberi/morális/stratégiai dilemmát; még nehezebb második döntési pont. Ne oldd meg a helyzetet, ne válassz a kapitány helyett, ne értékeld a parancsot. Ne legyen kvíz vagy rajongói tudáspróba. A zárókérdés pontosan: „Ön a kapitány. Mi a parancsa?”
 Csak JSON: {{"title":"rövid cím","situation":"alaphelyzet","first_decision":"első döntési pont","twist":"váratlan fejlemény","second_decision":"második döntési pont","closing_question":"Ön a kapitány. Mi a parancsa?"}}"""
- models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])); errors=[]
+ models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])) if os.getenv("GEMINI_API_KEY","").strip() and not quota_exhausted() else []; errors=[]
  for model in models:
   if not model: continue
   started=time.monotonic()
@@ -73,6 +73,14 @@ Csak JSON: {{"title":"rövid cím","situation":"alaphelyzet","first_decision":"e
    LOGGER.info("AI_USAGE section=captain_bridge provider=gemini model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s duration_seconds=%s",model,metrics["prompt_tokens"],metrics["output_tokens"],metrics["total_tokens"],metrics["duration_seconds"])
    return result,metrics
   except Exception as exc: errors.append(f"{model}:{type(exc).__name__}:{exc}"); LOGGER.warning("Kapitány a hídon modellhiba (%s): %s",model,exc)
+ if groq_configured() and not groq_quota_exhausted():
+  try:
+   generated=groq_generate_json(prompt,system_prompt="A WORLD SHARDS Kapitány a hídon magyar sci-fi szerzője vagy. Csak JSON objektumot adj vissza.",max_tokens=1400,temperature=0.95,timeout=60)
+   generated=validate_story(generated)
+   metrics={"provider":"groq","model":os.getenv("GROQ_MODEL","openai/gpt-oss-120b"),"prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
+   LOGGER.warning("Kapitány a hídon Groq fallback sikeres.")
+   return generated,metrics
+  except Exception as exc: errors.append("groq:"+str(exc)); LOGGER.warning("Kapitány a hídon Groq fallback sikertelen: %s",exc)
  LOGGER.warning("Kapitány a hídon offline tartalék indul: %s"," | ".join(errors[-2:]))
  return offline_story(s),{"provider":"offline","model":"deterministic-template","prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
 def build_record(date,scenario,generated=None,usage=None):
