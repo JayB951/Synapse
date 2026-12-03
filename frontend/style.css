@@ -209,3 +209,10 @@
 .monster-hunt-spoiler-content{padding-top:10px}
 .monster-hunt-spoiler-line{margin:7px 0;font:13px/1.5 Manrope,sans-serif}
 @media(max-width:600px){.monster-hunt-class-picker{grid-template-columns:1fr}.monster-hunt-attack-list{grid-template-columns:1fr}.monster-hunt-dice{gap:5px}.monster-hunt-die{padding:12px 2px}.article-monster-image{height:210px}}
+
+
+/* VS. and Captain on the Bridge editorial blocks */
+.feature-editorial-block{margin:0 0 28px;padding:20px 22px;border:1px solid rgba(121,184,198,.18);background:rgba(255,255,255,.018)}
+.feature-editorial-heading{margin:0 0 12px;color:var(--gold);font:500 10px 'DM Mono',monospace;letter-spacing:1.5px;text-transform:uppercase}
+.feature-editorial-block .reader-paragraph{margin:0 0 12px}
+.feature-editorial-block .reader-paragraph:last-child{margin-bottom:0}
