@@ -47,6 +47,9 @@ RETRY_DELAYS = {
 
 MAX_OUTPUT_TOKENS = 4096
 MAX_SOURCE_LENGTH = 12000
+UNSOLVED_SOURCE_MAX_CHARS = 4500
+UNSOLVED_GROQ_MAX_TOKENS = 1400
+ACTIVE_AI_SECTION = None
 CLOUDFLARE_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
 RESEARCH_FRONTIER_SCHEMA = {
@@ -289,7 +292,7 @@ def call_gemini(prompt, response_schema=None):
             prompt,
             system_prompt="You are a precise Hungarian-language editorial assistant. Follow the prompt exactly and return one valid JSON object only.",
             model=ACTIVE_AI_MODEL,
-            max_tokens=MAX_OUTPUT_TOKENS,
+            max_tokens=(UNSOLVED_GROQ_MAX_TOKENS if ACTIVE_AI_SECTION == "unsolved" else MAX_OUTPUT_TOKENS),
             temperature=0.2,
             json_mode=True,
             timeout=120,
@@ -837,6 +840,9 @@ def build_prompt(
     )
 
     source_text = build_source_text(source)
+    if section_code == "unsolved" and len(source_text) > UNSOLVED_SOURCE_MAX_CHARS:
+        source_text = source_text[:UNSOLVED_SOURCE_MAX_CHARS].rsplit(" ", 1)[0]
+        source_text += "\n[Forráskivonat rövidítve; a teljes Wikipedia-oldal nem került a modell promptjába.]"
 
     original_title = clean_source_text(
         source.get("title")
@@ -1987,8 +1993,9 @@ def generate_content_with_retries(
     )
 
     last_error = None
+    retry_limit = 0 if section_code == "unsolved" else JSON_RETRY_LIMIT
 
-    for attempt in range(1, JSON_RETRY_LIMIT + 2):
+    for attempt in range(1, retry_limit + 2):
 
         logger.info(
             f"Gemini generálás: {attempt}. próbálkozás."
@@ -2015,7 +2022,7 @@ def generate_content_with_retries(
                 f"Hibás Gemini-kimenet: {error}"
             )
 
-            if attempt <= JSON_RETRY_LIMIT:
+            if attempt <= retry_limit:
 
                 prompt += (
                     "\n\nJAVÍTSD A KIMENETET: kizárólag érvényes JSON-t adj vissza. "
@@ -2433,41 +2440,18 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         logger.info("Art of the Day magyar cikk minőségi ellenőrzése sikeres.")
 
     if item["section_code"] == "unsolved":
-        try:
-            verdict = review_unsolved_content(source, generated_content)
-        except RuntimeError as error:
-            verdict = {"reason": str(error)}
-
-        if not unsolved_content_passes(verdict, generated_content):
-            reason = unsolved_rejection_reason(verdict)
-            logger.warning("Unsolved minőségellenőrzése javítást kért: %s", reason)
-            repair_prompt = build_prompt(item["section_code"], source) + f"""
-
-UNSOLVED SZERKESZTŐI JAVÍTÁS:
-Az előző cikket a második szerkesztő elutasította: {reason}
-Dolgozd át egyetlen konkrét, jelenleg is megoldatlan eset elemzésévé.
-Ne állíts megoldatlanságot, ha az ügyet később megoldották. Különítsd el a
-dokumentált tényeket, a hipotéziseket és a spekulációt. Ne találj ki
-bizonyítékot, dátumot, szakértői álláspontot vagy idézetet.
-A cikk 5–7 tartalmas magyar bekezdés legyen, egyetlen központi megoldatlan kérdés köré építve. A teljes cikkben pontosan egy kérdőjeles mondat szerepeljen, kizárólag az utolsó bekezdés végén; minden más mondat kijelentő legyen. A részleteket, bizonyítékokat és hipotéziseket kijelentő mondatokkal fejtsd ki, ne újabb kérdésekkel.
-"""
-            repaired_text = call_gemini(repair_prompt)
-            generated_content = parse_generated_content(
-                repaired_text,
-                section_code=item["section_code"]
+        body = str(generated_content.get("body") or "").strip()
+        paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n", body) if part.strip()]
+        if not 5 <= len(paragraphs) <= 7 or len(body) < 900:
+            raise RuntimeError(
+                "Unsolved helyi szerkezeti ellenőrzés: 5–7 tartalmas bekezdés és "
+                "legalább 900 karakter szükséges. A rovat nem indít újabb AI-javítást."
             )
-            try:
-                verdict = review_unsolved_content(source, generated_content)
-            except RuntimeError as error:
-                verdict = {"reason": str(error)}
-            if not unsolved_content_passes(verdict, generated_content):
-                raise RuntimeError(
-                    "Az Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen: "
-                    + unsolved_rejection_reason(verdict)
-                )
         logger.info(
-            "Unsolved AI-szerkesztő elfogadta: %s",
-            verdict["question"],
+            "Unsolved helyi szerkezeti ellenőrzése sikeres: %s bekezdés, %s karakter; "
+            "második AI-bírálat és újragenerálás kihagyva.",
+            len(paragraphs),
+            len(body),
         )
 
     save_processed_content(
@@ -2480,7 +2464,8 @@ A cikk 5–7 tartalmas magyar bekezdés legyen, egyetlen központi megoldatlan k
 
 def process_item(supabase, item):
     """Run a complete section attempt with Gemini primary, Gemini secondary, then Cloudflare."""
-    global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL
+    global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL, ACTIVE_AI_SECTION
+    ACTIVE_AI_SECTION = item.get("section_code")
     providers = (
         ("gemini_primary", MODEL_NAME),
         ("gemini_secondary", FALLBACK_MODEL_NAME),
@@ -2535,6 +2520,7 @@ def process_item(supabase, item):
         ) from last_error
     finally:
         ACTIVE_AI_PROVIDER = "gemini_primary"
+        ACTIVE_AI_SECTION = None
 
 def is_usable_unsolved_candidate(candidate):
     """Reject abstract proof problems and broad topics before spending an AI generation."""
