@@ -257,7 +257,11 @@ class GeminiClient:
                             LOGGER.warning(
                                 "AGORA: Gemini napi kvóta kimerült; Cloudflare Workers AI tartalékmodell indul."
                             )
-                            return self._generate_cloudflare_json(system_instruction, payload)
+                            try:
+                                return self._generate_cloudflare_json(system_instruction, payload)
+                            except Exception as cloudflare_error:
+                                LOGGER.warning("AGORA Cloudflare quota-fallback hiba; Groq következik: %s", cloudflare_error)
+                                return self._generate_groq_json(system_instruction, payload)
                         if model_index == 0 and len(models) > 1 and status in (429, 503, 504):
                             LOGGER.warning(
                                 "Gemini primary model %s unavailable (HTTP %s); switching to %s.",
