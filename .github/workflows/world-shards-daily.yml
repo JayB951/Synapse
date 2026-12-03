@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
-      publication_confirmed: ${{ steps.publish.outputs.published == 'true' || steps.published_check.outputs.already_published == 'true' }}
+      publication_confirmed: ${{ steps.publish.outputs.published == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true' }}
 
     steps:
       - name: Repository letoltese
@@ -248,7 +248,7 @@ jobs:
           fi
 
       - name: Teljes napi kiadás e-mailben
-        if: success() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
+        if: success() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
