@@ -286,28 +286,25 @@ class GeminiClient:
                     if model != self.model:
                         LOGGER.warning("Gemini fallback model used successfully: %s", model)
                     return parsed
+                except (GeminiError, ValueError) as exc:
+                    last_error = f"Gemini válasz-/JSON-hiba ({model}): {exc}"
+                    LOGGER.warning("AGORA Gemini-válaszhiba; következő modell vagy failover: %s", last_error)
+                    break
                 except requests.HTTPError as exc:
                     status = exc.response.status_code if exc.response is not None else "unknown"
                     detail = (exc.response.text[:500] if exc.response is not None else str(exc))
-                    if model_index == 0 and len(models) > 1 and status in (429, 503, 504):
-                        last_error = f"Gemini primary model HTTP-hiba ({status}): {detail}"
-                        LOGGER.warning(
-                            "Gemini primary model %s unavailable; switching to %s.",
-                            model, models[1],
-                        )
-                        break
-                    raise GeminiError(f"Gemini HTTP-hiba ({status}): {detail}") from exc
-                except requests.RequestException as exc:
-                    last_error = f"Gemini hálózati/API-hiba: {exc}"
+                    last_error = f"Gemini HTTP-hiba ({status}): {detail}"
                     if model_index == 0 and len(models) > 1:
                         LOGGER.warning(
-                            "Gemini primary model %s network error; switching to %s: %s",
-                            model, models[1], exc,
+                            "Gemini primary model %s unavailable (HTTP %s); switching to %s.",
+                            model, status, models[1],
                         )
-                        break
-                    if attempt < MAX_ATTEMPTS - 1:
-                        self.sleep(2 ** attempt)
-                        continue
+                    else:
+                        LOGGER.warning("AGORA Gemini HTTP-hiba; Cloudflare/Groq failover következik: %s", last_error)
+                    break
+                except requests.RequestException as exc:
+                    last_error = f"Gemini hálózati/API-hiba: {exc}"
+                    LOGGER.warning("AGORA Gemini hálózati hiba; következő modell vagy failover: %s", last_error)
                     break
         if self.cloudflare_account_id and self.cloudflare_api_token:
             LOGGER.warning(
