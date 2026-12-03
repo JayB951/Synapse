@@ -229,5 +229,41 @@ class CloudflareQuotaFallbackTests(unittest.TestCase):
             )
 
 
+class CloudflareJsonRecoveryTests(unittest.TestCase):
+    def _parse_cloudflare(self, raw):
+        class Response:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"success": True, "result": {"response": raw}}
+        class Session:
+            def post(self, url, **kwargs):
+                return Response()
+        with patch.dict("os.environ", {
+            "CLOUDFLARE_ACCOUNT_ID": "test-account",
+            "CLOUDFLARE_API_TOKEN": "test-token",
+        }), patch("agora_gemini_engine.gemini_quota_exhausted", return_value=True):
+            client = GeminiClient(api_key="test-gemini-key", session=Session())
+            return client.generate_json("Return one JSON object.", {}, {"type": "OBJECT"})
+
+    def test_recovers_python_single_quoted_dictionary(self):
+        raw = "{'selected_figure_ids': ['machiavelli', 'montesquieu'], 'internal_rationale': 'Two perspectives.'}"
+        result = self._parse_cloudflare(raw)
+        self.assertEqual(result["selected_figure_ids"], ["machiavelli", "montesquieu"])
+
+    def test_extracts_json_from_markdown_and_surrounding_text(self):
+        fence = chr(96) * 3
+        raw = "Result follows:\\n" + fence + "json\\n" + "{\\"selected_figure_ids\\":[\\"machiavelli\\",\\"montesquieu\\"],\\"internal_rationale\\":\\"Two perspectives.\\"}" + "\\n" + fence + "\\nDone."
+        result = self._parse_cloudflare(raw)
+        self.assertEqual(result["internal_rationale"], "Two perspectives.")
+
+    def test_recovers_unquoted_keys_and_single_quoted_values(self):
+        raw = "{selected_figure_ids: ['machiavelli', 'montesquieu'], internal_rationale: 'Two perspectives.'}"
+        result = self._parse_cloudflare(raw)
+        self.assertEqual(len(result["selected_figure_ids"]), 2)
+        self.assertEqual(result["internal_rationale"], "Two perspectives.")
+
+
+
 if __name__ == "__main__":
     unittest.main()
