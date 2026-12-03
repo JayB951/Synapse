@@ -1031,7 +1031,7 @@ FORRÁSANYAG:
 KÖTELEZŐ TARTALMI ÍV:
 1. Azonosítsd az eseményt, időpontját, helyszínét, a szemben álló feleket és céljaikat.
 2. Mutasd be az előzményeket és a hadműveleti helyzetet annyira, amennyire a forrás alátámasztja.
-3. Elemezd a döntéseket, erőviszonyokat, terepet, utánpótlást vagy hadműveleti tervet.
+3. Elemezd a taktikai, hadműveleti és stratégiai szintet, a döntéseket, erőviszonyokat, terepet, utánpótlást vagy a hadműveleti tervet.
 4. Vezesd végig az események fő szakaszait, és magyarázd el a fordulópont katonai okát.
 5. Értékeld az eredményt és a következményeket; a vitatott adatokat jelöld bizonytalanként.
 
