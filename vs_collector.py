@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import requests
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted
+from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 
 LOGGER=logging.getLogger("world-shards-vs")
 TZ=ZoneInfo("Europe/Budapest")
@@ -51,13 +52,12 @@ def offline_duel(d):
  "encounter_beats":[f"{d['a']} a saját ismert erősségeire és a terep gyors felmérésére támaszkodik, miközben {d['b']} megpróbálja megtörni ezt a ritmust.","A fedezékek, a látótávolság és a mozgástér mindkét fél számára lehetőséget és kockázatot teremtenek.",f"{d['b']} olyan ellenlépést választ, amely kihasználja a saját eszköztárát, de közben egy új sebezhető pontot is feltár.",f"{d['a']} alkalmazkodik; a következő pillanatban már az információ és a kockázatvállalás kerül előtérbe.","A jelenet nyitva marad: mindkét félnek van még használható eszköze, és egyik következő döntés sem következmények nélküli."],
  "closing_question":"Te kire fogadnál? Ki nyerné ezt az összecsapást?"}
 def generate_duel(d):
- if quota_exhausted() or not os.getenv("GEMINI_API_KEY","").strip(): return offline_duel(d),{"provider":"offline","model":"deterministic-template","prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
  prompt=f"""A WORLD SHARDS VS. rovatának szerkesztője vagy. Írj magyarul legfeljebb 220 szavas, eredeti, kiegyensúlyozott összecsapást.
 A fél: {d['a']} — {d['av']}; B fél: {d['b']} — {d['bv']}.
 Helyszín: {d['arena']}; felkészülés: {d['prep']}; korlátok: {d['limits']}.
 A verziókat ne keverd. Minden prózai szöveg magyarul készüljön. A korlátok mezőben felsorolt felszerelést kezeld szigorú engedélyezett listaként: ne találj ki más fegyvert, technológiát vagy képességet. Ha valamely eszköz nem szerepel biztosan az adott változatban, ne említsd. Mindkét félnek adj reális esélyt, legalább négy konkrét taktikai fordulattal. Ne hirdess győztest, ne adj valószínűségi ítéletet, ne zárd le a vitát. Ne másolj ismert jelenetet vagy párbeszédet. A zárókérdés hagyja az olvasóra, ki nyerne.
 Csak JSON: {{"why_interesting":"2 mondat","encounter_beats":["4-6 konkrét jelenetütem"],"closing_question":"egy kérdés"}}"""
- models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])); errors=[]
+ models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])) if os.getenv("GEMINI_API_KEY","").strip() and not quota_exhausted() else []; errors=[]
  for model in models:
   if not model: continue
   started=time.monotonic()
@@ -70,6 +70,14 @@ Csak JSON: {{"why_interesting":"2 mondat","encounter_beats":["4-6 konkrét jelen
    LOGGER.info("AI_USAGE section=vs provider=gemini model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s duration_seconds=%s",model,metrics["prompt_tokens"],metrics["output_tokens"],metrics["total_tokens"],metrics["duration_seconds"])
    return result,metrics
   except Exception as exc: errors.append(f"{model}:{type(exc).__name__}:{exc}"); LOGGER.warning("VS. modellhiba (%s): %s",model,exc)
+ if groq_configured() and not groq_quota_exhausted():
+  try:
+   generated=groq_generate_json(prompt,system_prompt="A WORLD SHARDS VS. magyar szerkesztője vagy. Csak JSON objektumot adj vissza.",max_tokens=1200,temperature=0.85,timeout=60)
+   generated=validate_duel_result(generated)
+   metrics={"provider":"groq","model":os.getenv("GROQ_MODEL","openai/gpt-oss-120b"),"prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
+   LOGGER.warning("VS. Groq fallback sikeres.")
+   return generated,metrics
+  except Exception as exc: errors.append("groq:"+str(exc)); LOGGER.warning("VS. Groq fallback sikertelen: %s",exc)
  LOGGER.warning("VS. offline tartalék indul: %s"," | ".join(errors[-2:]))
  return offline_duel(d),{"provider":"offline","model":"deterministic-template","prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
 def build_record(date,duel,generated=None,usage=None):
