@@ -365,8 +365,33 @@ def is_valid_fundamentals_article(page):
     return bool(concept and definition)
 
 
+def existing_candidate_reserve(supabase, section_code):
+    """Count reusable candidates before issuing any new Wikimedia requests."""
+    response = (
+        supabase.table("shard_content_items")
+        .select("id,image_url,metadata")
+        .eq("section_code", section_code)
+        .eq("status", "candidate")
+        .limit(ITEMS_PER_SECTION)
+        .execute()
+    )
+    rows = response.data or []
+    if section_code in {"world_explorer", "battlefield"}:
+        rows = [row for row in rows if row.get("image_url")]
+    if section_code == "world_explorer":
+        rows = [
+            row for row in rows
+            if (row.get("metadata") or {}).get("world_explorer_type") not in {"life", "exoplanet"}
+        ]
+    return len(rows)
+
+
 def collect_fundamentals(supabase):
     """Search the rotating concept pool until a reserve of fresh candidates exists."""
+    existing = existing_candidate_reserve(supabase, "fundamentals")
+    if existing >= ITEMS_PER_SECTION:
+        logging.info("Fundamentals: %s mentett jelölt újrafelhasználható; Wikipedia-keresés kihagyva.", existing)
+        return {"section": "fundamentals", "saved": 0, "available": existing, "skipped": 0, "queries_checked": 0, "successful_queries": 0}
     config = SECTION_CONFIG["fundamentals"]
     queries = config["queries"]
     day_number = date.today().toordinal()
@@ -755,6 +780,14 @@ def build_record(section_code, page, search_query):
 def collect_section(supabase, section_code):
     if section_code == "fundamentals":
         return collect_fundamentals(supabase)
+
+    existing = existing_candidate_reserve(supabase, section_code)
+    if existing >= ITEMS_PER_SECTION:
+        logging.info(
+            "%s: %s mentett jelölt újrafelhasználható; Wikipedia-keresés kihagyva.",
+            section_code, existing,
+        )
+        return {"section": section_code, "saved": 0, "skipped": 0, "available": existing}
 
     config = SECTION_CONFIG[section_code]
     daily_query = get_daily_query(section_code)
