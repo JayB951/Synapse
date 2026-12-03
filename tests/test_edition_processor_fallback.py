@@ -64,7 +64,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertNotIn("response_format", snapshots[1])
 
 
-    def test_section_retries_complete_attempt_gemini_then_gemini_then_cloudflare(self):
+    def test_section_retries_groq_before_cloudflare_after_gemini(self):
         providers_seen = []
 
         def attempt(_supabase, _item):
@@ -76,7 +76,9 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         with (
             patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
             patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
+            patch.object(edition_processor, "groq_quota_exhausted", return_value=False),
             patch.dict(os.environ, {
+                "GROQ_API_KEY": "test-groq-key",
                 "CLOUDFLARE_ACCOUNT_ID": "test-account",
                 "CLOUDFLARE_API_TOKEN": "test-token",
                 "CLOUDFLARE_TEXT_MODEL": "@cf/zai-org/glm-4.7-flash",
@@ -87,7 +89,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
 
         self.assertEqual(
             providers_seen,
-            ["gemini_primary", "gemini_secondary", "cloudflare"],
+            ["gemini_primary", "gemini_secondary", "groq", "cloudflare"],
         )
         self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
 
