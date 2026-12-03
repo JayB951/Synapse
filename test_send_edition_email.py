@@ -27,6 +27,8 @@ class EditionEmailTests(unittest.TestCase):
             "music_of_the_day": 1,
             "monster_hunt": 1,
             "closing": 2,
+            "vs": 1,
+            "captain_bridge": 1,
         }
         self.items = []
         position = 1
@@ -127,7 +129,7 @@ class EditionEmailTests(unittest.TestCase):
     def test_email_contains_all_eighteen_full_bodies(self):
         plain, rendered, date_label = build_email_bodies(self.edition, self.items, {})
         self.assertEqual(date_label, "2026. 11. 26.")
-        for number in range(1, 19):
+        for number in range(1, 21):
             self.assertIn(f"Teljes szöveg {number}", plain)
             self.assertIn(f"Teljes szöveg {number}", rendered)
 
