@@ -1,0 +1,72 @@
+import unittest
+
+from edition_stage_checkpoint import readiness_from_rows
+
+
+def record(section, metadata=None, image_url=None, body="A saved daily item"):
+    return {
+        "section_code": section,
+        "status": "candidate",
+        "body": body,
+        "image_url": image_url,
+        "metadata": metadata or {},
+    }
+
+
+class EditionStageCheckpointTests(unittest.TestCase):
+    def test_complete_saved_sections_are_reusable_without_regeneration(self):
+        rows = [
+            record("research_frontier") for _ in range(3)
+        ] + [
+            record("art_of_the_day"),
+        ]
+        for section in ("the_thinker", "battlefield", "fundamentals"):
+            rows.extend(record(section) for _ in range(5))
+        rows.extend(record("world_explorer", image_url="https://img.example/place.jpg") for _ in range(5))
+        rows.extend([
+            record("unsolved"),
+            record("closing", {"comic_number": 3332}),
+            record("closing", {"joke_id": 123}),
+            record("music_of_the_day", {"edition_date": "2026-12-03"}),
+            record("research_frontier", {"edition_date": "2026-12-03", "content_type": "agora_hungary"}),
+            record("research_frontier", {"edition_date": "2026-12-03", "content_type": "agora_world"}),
+            record("world_explorer", {"edition_date": "2026-12-03", "world_explorer_type": "life"}),
+            record("world_explorer", {"edition_date": "2026-12-03", "world_explorer_type": "exoplanet"}),
+            record("what_if", {"edition_date": "2026-12-03"}),
+            record("monster_hunt", {"edition_date": "2026-12-03"}),
+            record("vs", {"edition_date": "2026-12-03"}),
+            record("captain_bridge", {"edition_date": "2026-12-03"}),
+        ])
+        readiness = readiness_from_rows(rows, "2026-12-03")
+        self.assertTrue(all(readiness.values()))
+
+    def test_missing_agora_scope_and_music_are_the_only_daily_gaps(self):
+        rows = [
+            record("research_frontier") for _ in range(3)
+        ] + [record("art_of_the_day")]
+        for section in ("the_thinker", "battlefield", "fundamentals"):
+            rows.extend(record(section) for _ in range(5))
+        rows.extend(record("world_explorer", image_url="https://img.example/place.jpg") for _ in range(5))
+        rows.extend([
+            record("unsolved"),
+            record("closing", {"comic_number": 3332}),
+            record("closing", {"joke_id": 123}),
+            record("research_frontier", {"edition_date": "2026-12-03", "content_type": "agora_hungary"}),
+            record("world_explorer", {"edition_date": "2026-12-03", "world_explorer_type": "life"}),
+            record("world_explorer", {"edition_date": "2026-12-03", "world_explorer_type": "exoplanet"}),
+            record("what_if", {"edition_date": "2026-12-03"}),
+            record("monster_hunt", {"edition_date": "2026-12-03"}),
+            record("vs", {"edition_date": "2026-12-03"}),
+            record("captain_bridge", {"edition_date": "2026-12-03"}),
+        ])
+        readiness = readiness_from_rows(rows, "2026-12-03")
+        self.assertTrue(readiness["core"])
+        self.assertTrue(readiness["m13"])
+        self.assertTrue(readiness["m14"])
+        self.assertFalse(readiness["music"])
+        self.assertFalse(readiness["agora"])
+        self.assertTrue(readiness["world_explorer_space"])
+
+
+if __name__ == "__main__":
+    unittest.main()
