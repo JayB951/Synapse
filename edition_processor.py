@@ -1574,7 +1574,7 @@ def review_failure_details(verdict, boolean_fields, generated=None):
     failed = [key for key in boolean_fields if verdict.get(key) is not True]
     details = [f"hibás/elutasított feltétel: {', '.join(failed)}"] if failed else []
     if isinstance(generated, dict):
-        paragraphs = [p for p in re.split(r"\\n\\s*\\n", str(generated.get("body") or "")) if p.strip()]
+        paragraphs = [p for p in re.split(r"\n\s*\n", str(generated.get("body") or "")) if p.strip()]
         details.append(f"bekezdések: {len(paragraphs)}")
         details.append(f"szavak: {len(str(generated.get('body') or '').split())}")
     return "; ".join(details) or "a helyi szerkezeti feltétel nem teljesült"
