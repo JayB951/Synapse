@@ -13,6 +13,7 @@ import shards_collector_m14
 from datetime import datetime, timezone
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted
+from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_text as groq_generate_text
 # ============================================================
 # WORLD SHARDS - EDITION PROCESSOR
 # Version: 0.4.1
@@ -279,10 +280,20 @@ def call_cloudflare_text_fallback(prompt):
 
 def call_gemini(prompt, response_schema=None):
     """Call only the provider assigned to the current section-level attempt."""
-    if ACTIVE_AI_PROVIDER != "cloudflare" and quota_exhausted():
+    if ACTIVE_AI_PROVIDER in ("gemini_primary", "gemini_secondary") and quota_exhausted():
         raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
     if ACTIVE_AI_PROVIDER == "cloudflare":
         return call_cloudflare_text_fallback(prompt)
+    if ACTIVE_AI_PROVIDER == "groq":
+        return groq_generate_text(
+            prompt,
+            system_prompt="You are a precise Hungarian-language editorial assistant. Follow the prompt exactly and return one valid JSON object only.",
+            model=ACTIVE_AI_MODEL,
+            max_tokens=MAX_OUTPUT_TOKENS,
+            temperature=0.2,
+            json_mode=True,
+            timeout=120,
+        )
 
     if not GEMINI_API_KEY:
         raise RuntimeError("Hiányzik a GEMINI_API_KEY; a Gemini-próbálkozás nem indítható.")
@@ -2474,6 +2485,7 @@ def process_item(supabase, item):
         ("gemini_primary", MODEL_NAME),
         ("gemini_secondary", FALLBACK_MODEL_NAME),
         ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
+        ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
     )
     last_error = None
     try:
@@ -2489,6 +2501,9 @@ def process_item(supabase, item):
                 and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
             ):
                 logger.warning("Cloudflare tartalék hitelesítése hiányzik; ez a szint kimarad.")
+                continue
+            if provider == "groq" and (not groq_configured() or groq_quota_exhausted()):
+                logger.warning("Groq nincs konfigurálva vagy a napi kvótája kimerült; ez a szint kimarad.")
                 continue
             ACTIVE_AI_PROVIDER = provider
             ACTIVE_AI_MODEL = model
