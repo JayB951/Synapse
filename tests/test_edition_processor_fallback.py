@@ -211,6 +211,43 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
         )
 
+    def test_unsolved_editorial_gate_requires_specific_open_case_and_exact_length(self):
+        verdict = {
+            "specific_case": True,
+            "still_unresolved": True,
+            "thought_provoking": True,
+            "question": "Mi történt a legénységgel?",
+            "one_clear_open_question": True,
+            "reason": "",
+        }
+        body = " ".join(["bizonyított körülmény"] * 65)
+        generated = {"body": body + "\\n\\n" + body}
+        self.assertTrue(edition_processor.unsolved_content_passes(verdict, generated))
+        self.assertFalse(
+            edition_processor.unsolved_content_passes(
+                {**verdict, "still_unresolved": False}, generated
+            )
+        )
+        self.assertFalse(
+            edition_processor.unsolved_content_passes(
+                verdict, {"body": "Rövid szöveg.\\n\\nMásodik rövid bekezdés."}
+            )
+        )
+
+    def test_unsolved_prompt_sets_compact_article_requirements(self):
+        prompt = edition_processor.build_prompt(
+            "unsolved",
+            {
+                "title": "Mary Celeste",
+                "summary": "A hajó rejtélye",
+                "body": "A" * 100,
+                "source_url": "https://en.wikipedia.org/wiki/Mary_Celeste",
+                "metadata": {},
+            },
+        )
+        self.assertIn("120–160 magyar szó", prompt)
+        self.assertIn("2–3 tartalmas bekezdés", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
