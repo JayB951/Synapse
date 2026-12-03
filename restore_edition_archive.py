@@ -133,6 +133,24 @@ def restore_today_archive():
                 try:
                     archive_bytes = api_get(artifact["archive_download_url"], token)
                     with ZipFile(io.BytesIO(archive_bytes)) as bundle:
+                        quota_member = next(
+                            (
+                                name for name in bundle.namelist()
+                                if Path(name).name == ".world-shards-gemini-quota-exhausted"
+                            ),
+                            None,
+                        )
+                        if quota_member:
+                            quota_flag = Path(".world-shards-gemini-quota-exhausted")
+                            if not quota_flag.exists():
+                                quota_flag.write_text(
+                                    bundle.read(quota_member).decode("utf-8", errors="replace")[:1000],
+                                    encoding="utf-8",
+                                )
+                                LOGGER.warning(
+                                    "A korábbi napi futás Gemini-kvótakorlátját visszaállítottam; "
+                                    "a további AI API-kérések ma tiltva lesznek."
+                                )
                         if not sqlite_restored:
                             sqlite_member = next(
                                 (
