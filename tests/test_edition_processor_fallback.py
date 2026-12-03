@@ -220,8 +220,8 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             "one_clear_open_question": True,
             "reason": "",
         }
-        body = " ".join(["bizonyított körülmény"] * 65)
-        generated = {"body": body + "\\n\\n" + body}
+        body = " ".join(["bizonyított körülmény"] * 32)
+        generated = {"body": body + "\n\n" + body}
         self.assertTrue(edition_processor.unsolved_content_passes(verdict, generated))
         self.assertFalse(
             edition_processor.unsolved_content_passes(
@@ -230,7 +230,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         )
         self.assertFalse(
             edition_processor.unsolved_content_passes(
-                verdict, {"body": "Rövid szöveg.\\n\\nMásodik rövid bekezdés."}
+                verdict, {"body": "Rövid szöveg.\n\nMásodik rövid bekezdés."}
             )
         )
 
