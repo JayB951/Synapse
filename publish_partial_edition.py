@@ -26,6 +26,8 @@ def output(**values):
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     target_date = os.getenv("EDITION_DATE") or datetime.now(TZ).date().isoformat()
+    if target_date != datetime.now(TZ).date().isoformat():
+        raise RuntimeError("A kézi vészpublikálás kizárólag a mai budapesti kiadásra engedélyezett.")
     db = create_resilient_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SECRET_KEY"))
 
     quota = (
