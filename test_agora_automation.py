@@ -9,6 +9,7 @@ from agora_automation import (
     get_recent_agora_events,
     get_recent_agora_figures,
     retry_stage,
+    source_preserving_translation_fallback,
 )
 
 
@@ -44,6 +45,24 @@ class FakeSupabase:
     def table(self, name):
         self.last_query = FakeQuery(self.rows)
         return self.last_query
+
+
+class TranslationFailureFallbackTests(unittest.TestCase):
+    def test_translation_outage_preserves_original_articles_and_discloses_fallback(self):
+        event = {"articles": [
+            {"title": "Global climate agreement", "summary": "Countries agreed to new targets."},
+            {"title": "Central bank decision", "summary": "The bank held its benchmark rate."},
+        ]}
+        result = source_preserving_translation_fallback(
+            event, RuntimeError("Cloudflare HTTP 429")
+        )
+        self.assertEqual(result["language"], "hu")
+        self.assertEqual(result["translation_mode"], "source_preserving_fallback")
+        self.assertIn("fordítás átmenetileg nem érhető el", result["event_title"])
+        self.assertEqual(len(result["articles"]), 2)
+        self.assertEqual(result["articles"][0]["title"], "Eredeti cím: Global climate agreement")
+        self.assertIn("Countries agreed to new targets.", result["articles"][0]["summary"])
+        self.assertIn("Cloudflare HTTP 429", result["translation_error"])
 
 
 class RecentAgoraRotationTests(unittest.TestCase):
