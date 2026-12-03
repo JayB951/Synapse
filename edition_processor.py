@@ -75,7 +75,7 @@ JOKE_TWOPART_SCHEMA = {
 
 
 # One-time controlled regeneration trigger for the 2026-12-02 edition; rebuild from the verified stored candidate set.
-EXPECTED_ITEMS = 18
+EXPECTED_ITEMS = 20
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
@@ -2270,9 +2270,9 @@ def _process_item_once(
 
     metadata = source.get("metadata") or {}
     if (
-        metadata.get("content_type") in {"agora_hungary", "agora_world", "monster_hunt"}
+        metadata.get("content_type") in {"agora_hungary", "agora_world", "monster_hunt", "vs", "captain_bridge"}
         or metadata.get("world_explorer_type") in {"life", "exoplanet"}
-        or item["section_code"] == "what_if"
+        or item["section_code"] in {"what_if", "vs", "captain_bridge"}
     ):
         # AGORA and the GBIF/NASA World Explorer features are already AI-edited
         # upstream with their source-specific factual/speculative structure.
