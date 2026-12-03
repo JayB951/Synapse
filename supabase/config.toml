@@ -2,3 +2,6 @@ project_id = "kfihibtnjymrfskygrcy"
 
 [functions.email-rating]
 verify_jwt = false
+
+[functions.manual-partial-publish]
+verify_jwt = false
