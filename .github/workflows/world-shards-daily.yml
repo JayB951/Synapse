@@ -308,7 +308,7 @@ jobs:
     needs:
       - schedule-gate
       - daily-edition
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.schedule-gate.result != 'success' || needs.schedule-gate.outputs.run == 'true') && needs.daily-edition.outputs.publication_confirmed != 'true' }}
+    if: ${{ always() && (needs.daily-edition.result != 'skipped' || needs.schedule-gate.result != 'success') && needs.daily-edition.outputs.publication_confirmed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
