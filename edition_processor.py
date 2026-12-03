@@ -33,7 +33,10 @@ REQUEST_TIMEOUT = 60
 
 MAX_PROCESSING_MINUTES = 60
 ROUND_WAIT_SECONDS = 60
-MAX_UNSOLVED_DISCOVERY_ROUNDS = 3
+MAX_UNSOLVED_DISCOVERY_ROUNDS = 2
+UNSOLVED_AI_SELECTION_LIMIT = 20
+UNSOLVED_WORD_MIN = 120
+UNSOLVED_WORD_MAX = 160
 
 JSON_RETRY_LIMIT = 2
 
@@ -567,8 +570,8 @@ SECTION_STYLES = {
             "zárult le az ügy. Ne kelts hamis rejtélyt: ha az esetet időközben megoldották, "
             "vagy a forrás csak vitatott legendát ismertet, ne állítsd máig megoldatlannak. "
             "Ne találj ki bizonyítékot, szakértői álláspontot, dátumot vagy idézetet. "
-            "A cikk 5–7 tartalmas magyar bekezdés legyen, egyetlen világos, elgondolkodtató "
-            "kérdés köré szervezve."
+            "A cikk 2–3 tartalmas magyar bekezdés és 120–160 szó legyen, egyetlen világos, "
+            "elgondolkodtató kérdés köré szervezve."
         )
     },
 
@@ -895,6 +898,29 @@ Kizárólag ezt a JSON-struktúrát add vissza:
   "title": "A képregény magyar címe",
   "summary": "Rövid magyar kedvcsináló",
   "body": {body_format}
+}}
+Ne használj Markdown kódblokkot.
+"""
+
+    if section_code == "unsolved":
+        return f"""
+A WORLD SHARDS magyar magazin Unsolved rovatának szerkesztője vagy.
+Egyetlen konkrét, dokumentált, MÁIG MEGOLDATLAN történelmi, régészeti vagy tudományos rejtélyről írj.
+A forrás alapján különítsd el a bizonyított tényeket és a hipotéziseket.
+Ne állítsd megoldatlannak, ha az ügyet azóta megoldották; ha a forrás nem támasztja alá a nyitott kérdést, ezt ne pótold találgatással.
+Mutasd be a konkrét esetet, a legfontosabb bizonyítékokat, a versengő magyarázatokat és azt, hogy pontosan mi maradt nyitva.
+Kizárólag a forrásban vagy megbízható, széles körben elfogadott háttértudásban alátámasztott tényeket használj.
+Ne találj ki bizonyítékot, szakértői konszenzust, dátumot, idézetet vagy új elméletet.
+A szöveg legyen 120–160 magyar szó, 2–3 tartalmas bekezdés.
+EREDETI CÍM: {original_title}
+FORRÁSLINK: {source_url}
+FORRÁSANYAG:
+{source_text}
+Kizárólag ezt a JSON-struktúrát add vissza:
+{{
+  "title": "Rövid, természetes magyar cím",
+  "summary": "Egy-két mondatos magyar felvezetés",
+  "body": "A 120–160 szavas magyar cikk, 2–3 bekezdésben"
 }}
 Ne használj Markdown kódblokkot.
 """
@@ -1730,7 +1756,8 @@ def unsolved_content_passes(verdict, generated=None):
     if generated is not None:
         body = generated.get("body", "") if isinstance(generated, dict) else ""
         paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
-        if not 5 <= len(paragraphs) <= 7:
+        words = len(body.split())
+        if not 2 <= len(paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= words <= UNSOLVED_WORD_MAX:
             return False
     return True
 
@@ -2447,11 +2474,48 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
                 "Unsolved helyi szerkezeti ellenőrzés: 5–7 tartalmas bekezdés és "
                 "legalább 900 karakter szükséges. A rovat nem indít újabb AI-javítást."
             )
+        words = len(body.split())
+        if not 2 <= len(paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= words <= UNSOLVED_WORD_MAX:
+            raise RuntimeError(
+                f"Unsolved helyi szerkezeti ellenőrzés: 2–3 bekezdés és "
+                f"{UNSOLVED_WORD_MIN}–{UNSOLVED_WORD_MAX} szó szükséges (kapott: "
+                f"{len(paragraphs)} bekezdés, {words} szó)."
+            )
+        try:
+            verdict = review_unsolved_content(source, generated_content)
+        except Exception as review_error:
+            raise RuntimeError(f"Unsolved AI-bírálat nem futott le: {review_error}") from review_error
+
+        if not unsolved_content_passes(verdict, generated_content):
+            reason = unsolved_rejection_reason(verdict)
+            logger.warning("Unsolved AI-bírálat javítást kér: %s", reason)
+            repair_prompt = build_prompt("unsolved", source) + f"""
+
+UNSOLVED SZERKESZTŐI JAVÍTÁS:
+Az első változatot a külön AI-szerkesztő elutasította: {reason}
+Javítsd a konkrét problémát. Maradjon egyetlen konkrét, ma is megoldatlan eset,
+a tényeket különítsd el a hipotézisektől, és ne adj hozzá forrás nélküli állítást.
+A kész szöveg 120–160 szó és 2–3 bekezdés legyen.
+"""
+            repaired_text = call_gemini(repair_prompt)
+            generated_content = parse_generated_content(repaired_text, section_code="unsolved")
+            repaired_body = str(generated_content.get("body") or "").strip()
+            repaired_paragraphs = [p.strip() for p in re.split(r"\n\s*\n", repaired_body) if p.strip()]
+            repaired_words = len(repaired_body.split())
+            if not 2 <= len(repaired_paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= repaired_words <= UNSOLVED_WORD_MAX:
+                raise RuntimeError(
+                    "Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen: "
+                    "hibás terjedelem vagy bekezdésszám."
+                )
+            verdict = review_unsolved_content(source, generated_content)
+            if not unsolved_content_passes(verdict, generated_content):
+                raise RuntimeError(
+                    "Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen: "
+                    + unsolved_rejection_reason(verdict)
+                )
         logger.info(
-            "Unsolved helyi szerkezeti ellenőrzése sikeres: %s bekezdés, %s karakter; "
-            "második AI-bírálat és újragenerálás kihagyva.",
-            len(paragraphs),
-            len(body),
+            "Unsolved helyi és külön AI-szerkesztői ellenőrzése sikeres: %s bekezdés, %s szó.",
+            len(paragraphs), words,
         )
 
     save_processed_content(
@@ -2548,6 +2612,101 @@ def is_usable_unsolved_candidate(candidate):
         "mystery fiction", "millennium prize problems",
     }
     return title not in rejected_titles and not title.startswith("list of ")
+
+
+def select_unsolved_candidate_with_ai(supabase, edition_id, edition_item_id):
+    """Last-resort AI ranking of a bounded pool of already collected, source-backed candidates."""
+    used_response = (
+        supabase.table("shard_edition_items").select("content_item_id")
+        .eq("edition_id", edition_id).execute()
+    )
+    used_ids = {str(row.get("content_item_id")) for row in (used_response.data or []) if row.get("content_item_id")}
+    response = (
+        supabase.table("shard_content_items")
+        .select("id,section_code,title,summary,body,source_name,source_url,source_language,metadata,status")
+        .eq("section_code", "unsolved").eq("status", "candidate")
+        .order("collected_at", desc=True).limit(100).execute()
+    )
+    candidates = [
+        row for row in (response.data or [])
+        if str(row.get("id")) not in used_ids and is_usable_unsolved_candidate(row)
+    ][:UNSOLVED_AI_SELECTION_LIMIT]
+    if not candidates:
+        return None
+
+    compact = []
+    for index, row in enumerate(candidates):
+        compact.append({
+            "index": index,
+            "title": row.get("title", ""),
+            "summary": row.get("summary", ""),
+            "source_excerpt": str(row.get("body") or "")[:900],
+            "source_url": row.get("source_url", ""),
+        })
+    prompt = (
+        "Válassz ki EGYET a World Shards Unsolved rovatába az alábbi, már létező "
+        "Wikipedia-forrású jelöltek közül. Csak konkrét, dokumentált, ma is nyitott "
+        "történelmi/régészeti/tudományos esetet válassz; ne általános témát, listát, "
+        "műalkotást vagy már megoldott ügyet. A forráskivonat alapján legyen világos "
+        "egy lényegi megválaszolatlan kérdés és legalább két konkrét bizonyíték/körülmény. "
+        "Ne találj ki jelöltet. Ha egyik sem megfelelő, index=-1. "
+        "JSON: {\"index\": integer, \"reason\": string}\nJelöltek:\n"
+        + json.dumps(compact, ensure_ascii=False)
+    )
+    last_error = None
+    raw = None
+    providers = (
+        ("gemini_primary", MODEL_NAME),
+        ("gemini_secondary", FALLBACK_MODEL_NAME),
+        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
+        ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
+    )
+    global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL, ACTIVE_AI_SECTION
+    previous_section = ACTIVE_AI_SECTION
+    try:
+        ACTIVE_AI_SECTION = "unsolved"
+        for provider, model in providers:
+            if provider.startswith("gemini") and quota_exhausted():
+                continue
+            if provider == "gemini_secondary" and not model:
+                continue
+            if provider == "cloudflare" and not (os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()):
+                continue
+            if provider == "groq" and (not groq_configured() or groq_quota_exhausted()):
+                continue
+            ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL = provider, model
+            try:
+                raw = call_gemini(prompt)
+                break
+            except Exception as error:
+                last_error = error
+                logger.warning("Unsolved AI-jelöltválasztás sikertelen (%s): %s", provider, error)
+        if raw is None:
+            raise RuntimeError(f"Unsolved AI-jelöltválasztás minden AI-szolgáltatónál sikertelen: {last_error}")
+    finally:
+        ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL = "gemini_primary", MODEL_NAME
+        ACTIVE_AI_SECTION = previous_section
+
+    verdict = parse_ai_json_object(raw, "Unsolved AI-jelöltválasztás")
+    try:
+        selected_index = int(verdict.get("index", -1))
+    except (TypeError, ValueError):
+        return None
+    if selected_index < 0 or selected_index >= len(candidates):
+        return None
+    replacement = candidates[selected_index]
+    (
+        supabase.table("shard_content_items").update({"status": "selected"})
+        .eq("id", replacement["id"]).execute()
+    )
+    (
+        supabase.table("shard_edition_items").update({
+            "content_item_id": replacement["id"], "processing_status": "pending",
+            "display_title": None, "display_summary": None, "display_body": None,
+            "processed_at": None, "model_name": None,
+        }).eq("id", edition_item_id).execute()
+    )
+    return replacement
 
 
 def select_next_unsolved_candidate(supabase, edition_id, edition_item_id, rejected_content_id):
@@ -2830,10 +2989,25 @@ def process_edition(
                     if replacement:
                         continue
 
+                    logger.warning(
+                        "A determinisztikus és tágított keresés után AI-alapú jelöltválasztás következik."
+                    )
+                    try:
+                        replacement = select_unsolved_candidate_with_ai(
+                            supabase, edition_id, item_id
+                        )
+                    except Exception as selection_error:
+                        logger.exception("Unsolved AI-jelöltválasztás hibázott: %s", selection_error)
+                        replacement = None
+                    if replacement:
+                        attempted_item_ids.discard(str(item_id))
+                        logger.warning("Unsolved AI által kiválasztott tartalékjelölt: %s", replacement.get("title"))
+                        continue
+
                     logger.error(
-                        "Az Unsolved jelöltek és a %s tágított keresési kör is elfogyott. "
-                        "A kötelező rovat nem hagyható ki; a kiadás nem publikálható.",
-                        MAX_UNSOLVED_DISCOVERY_ROUNDS,
+                        "Az Unsolved rovat minden determinisztikus, tágított és AI-alapú "
+                        "jelöltkeresési szintje kimerült. A kötelező rovat nem hagyható ki; "
+                        "a kiadás nem publikálható."
                     )
                     return False
 
