@@ -35,6 +35,8 @@ EXPECTED_COUNTS = {
     "music_of_the_day": 1,
     "monster_hunt": 1,
     "closing": 2,
+    "vs": 1,
+    "captain_bridge": 1,
 }
 EXPECTED_TOTAL = sum(EXPECTED_COUNTS.values())
 SECTION_NAMES = {
@@ -49,6 +51,8 @@ SECTION_NAMES = {
     "music_of_the_day": "A nap zenéje",
     "monster_hunt": "Napi szörnyvadászat",
     "closing": "Lezárás",
+    "vs": "VS. – Két karakter összecsapása",
+    "captain_bridge": "Kapitány a hídon",
 }
 MAGAZINE_URL = "https://jayb951.github.io/Synapse/"
 
@@ -64,14 +68,23 @@ def get_supabase_client():
 def validate_edition(edition, items, require_published=True):
     if not edition or (require_published and edition.get("status") != "published"):
         raise RuntimeError("Az e-mail nem küldhető: a napi kiadás nem published státuszú.")
-    if len(items) != EXPECTED_TOTAL:
-        raise RuntimeError(f"Az e-mail nem küldhető: {len(items)}/{EXPECTED_TOTAL} elem található.")
-    counts = Counter(item.get("section_code") for item in items)
-    if dict(counts) != EXPECTED_COUNTS:
-        raise RuntimeError(f"Az e-mail nem küldhető: hibás rovateloszlás: {dict(counts)}.")
-    positions = [item.get("position") for item in items]
-    if sorted(positions) != list(range(1, EXPECTED_TOTAL + 1)):
-        raise RuntimeError(f"Az e-mail nem küldhető: a pozíciók nem folytonosak 1–{EXPECTED_TOTAL} között.")
+    metadata = edition.get("metadata") if isinstance(edition.get("metadata"), dict) else {}
+    partial = metadata.get("publication_mode") == "partial"
+    if partial:
+        if not 1 <= len(items) < EXPECTED_TOTAL:
+            raise RuntimeError(f"Az e-mail nem küldhető: érvénytelen részleges elemszám ({len(items)}/{EXPECTED_TOTAL}).")
+        positions = [item.get("position") for item in items]
+        if len(positions) != len(set(positions)) or any(not isinstance(p, int) or p < 1 or p > EXPECTED_TOTAL for p in positions):
+            raise RuntimeError("Az e-mail nem küldhető: hibás vagy ismétlődő pozíció a részleges kiadásban.")
+    else:
+        if len(items) != EXPECTED_TOTAL:
+            raise RuntimeError(f"Az e-mail nem küldhető: {len(items)}/{EXPECTED_TOTAL} elem található.")
+        counts = Counter(item.get("section_code") for item in items)
+        if dict(counts) != EXPECTED_COUNTS:
+            raise RuntimeError(f"Az e-mail nem küldhető: hibás rovateloszlás: {dict(counts)}.")
+        positions = [item.get("position") for item in items]
+        if sorted(positions) != list(range(1, EXPECTED_TOTAL + 1)):
+            raise RuntimeError(f"Az e-mail nem küldhető: a pozíciók nem folytonosak 1–{EXPECTED_TOTAL} között.")
     for item in items:
         if (
             item.get("processing_status") != "completed"
@@ -148,9 +161,14 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
     date_label = datetime.strptime(edition["edition_date"], "%Y-%m-%d").strftime("%Y. %m. %d.")
     plain = [
         f"WORLD SHARDS – {date_label}",
-        edition.get("introduction") or "A napi WORLD SHARDS teljes kiadása.",
+        edition.get("introduction") or "A napi WORLD SHARDS kiadása.",
         "",
-        f"A kiadás mind a {EXPECTED_TOTAL} tartalma, rovatonként rendezve:",
+        (
+            f"FIGYELEM: kvótakimerülés miatt kézzel publikált részleges kiadás: "
+            f"{len(items)}/{EXPECTED_TOTAL} elkészült tartalom. A hiányzó rovatok nem készültek el."
+            if (edition.get("metadata") or {}).get("publication_mode") == "partial"
+            else f"A kiadás mind a {EXPECTED_TOTAL} tartalma, rovatonként rendezve:"
+        ),
         "",
     ]
     html_sections = []
@@ -396,7 +414,7 @@ def load_published_edition(supabase):
     edition_date = datetime.now(TIMEZONE).date().isoformat()
     edition_response = (
         supabase.table("shard_editions")
-        .select("id,edition_date,title,introduction,status")
+        .select("id,edition_date,title,introduction,status,metadata")
         .eq("edition_date", edition_date)
         .eq("status", "published")
         .limit(1)
@@ -417,6 +435,8 @@ def load_published_edition(supabase):
         .execute()
     )
     items = items_response.data or []
+    if (edition.get("metadata") or {}).get("publication_mode") == "partial":
+        items = [item for item in items if item.get("processing_status") == "completed"]
     validate_edition(edition, items)
 
     content_ids = list(dict.fromkeys(item["content_item_id"] for item in items if item.get("content_item_id")))
