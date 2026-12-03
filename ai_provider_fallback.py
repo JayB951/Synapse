@@ -4,9 +4,14 @@ import logging
 import os
 import re
 import requests
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 LOGGER = logging.getLogger("world-shards-ai-failover")
 DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+QUOTA_MARKER = Path(".world-shards-cloudflare-quota-exhausted")
+TZ = ZoneInfo("Europe/Budapest")
 
 
 def configured():
@@ -31,7 +36,22 @@ def generate_json(prompt, system_prompt=None, max_tokens=4096, temperature=0.2, 
     }
     response = requests.post(url, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}, json=payload, timeout=timeout)
     if response.status_code >= 400:
-        raise RuntimeError(f"Cloudflare Workers AI HTTP {response.status_code}: {(response.text or '')[:1200]}")
+        detail = (response.text or "")[:1200]
+        lowered = detail.lower()
+        if response.status_code == 429 and any(
+            marker in lowered for marker in (
+                "daily free allocation", "daily quota", "daily limit",
+                "neurons", "quota exceeded",
+            )
+        ):
+            try:
+                QUOTA_MARKER.write_text(json.dumps({
+                    "date": datetime.now(TZ).date().isoformat(),
+                    "detail": detail[:500],
+                }, ensure_ascii=False), encoding="utf-8")
+            except OSError as error:
+                LOGGER.warning("Cloudflare kvótajelző nem menthető: %s", error)
+        raise RuntimeError(f"Cloudflare Workers AI HTTP {response.status_code}: {detail}")
     data = response.json()
     if data.get("success") is False:
         raise RuntimeError("Cloudflare Workers AI hiba: " + json.dumps(data.get("errors") or data, ensure_ascii=False)[:1200])
