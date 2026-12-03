@@ -1,8 +1,11 @@
 """Gemini editorial gate for selecting genuinely newsworthy international events."""
 
 import json
+import logging
 
 from agora_gemini_engine import GeminiError
+
+LOGGER = logging.getLogger(__name__)
 
 
 NEWS_SELECTION_SCHEMA = {
@@ -94,6 +97,33 @@ VÁLASZTÁSI SZABÁLYOK:
 """.strip()
 
 
+def _normalize_selection_fields(result, allowed_ids, scope):
+    if not isinstance(result, dict):
+        raise GeminiError(f"A {scope} hírszerkesztő nem JSON-objektumot adott.")
+    selected_id = str(result.get("selected_event_id") or "").strip()
+    if selected_id and selected_id not in allowed_ids:
+        raise GeminiError(f"A {scope} hírszerkesztő a jelöltlistán kívüli eseményazonosítót választott.")
+    rationale = str(result.get("internal_rationale") or "").strip()
+    if not rationale:
+        rationale = "A kiválasztás a jelöltek ellenőrizhetősége, közérdekű jelentősége és forrásminősége alapján történt."
+    raw_excluded = result.get("excluded_candidates")
+    if not isinstance(raw_excluded, list):
+        LOGGER.warning(
+            "AGORA %s: a modell kizárási indoklásai hibás formátumúak; üres belső listával folytatom.",
+            scope,
+        )
+        raw_excluded = []
+    excluded = []
+    for item in raw_excluded:
+        if not isinstance(item, dict):
+            continue
+        event_id = str(item.get("event_id") or "").strip()
+        reason = str(item.get("reason") or "").strip()
+        if event_id in allowed_ids and reason:
+            excluded.append({"event_id": event_id, "reason": reason})
+    return selected_id, rationale, excluded
+
+
 def select_international_news_event(candidates, client, recent_events=None):
     """Select at most one qualifying event; an empty ID means publish no item."""
     candidates = [
@@ -139,15 +169,10 @@ def select_international_news_event(candidates, client, recent_events=None):
          "recent_agora_events": list(recent_events or [])},
         NEWS_SELECTION_SCHEMA,
     )
-    selected_id = str(result.get("selected_event_id") or "").strip()
-    if selected_id and selected_id not in allowed_ids:
-        raise GeminiError("A hírszerkesztő a jelöltlistán kívüli eseményazonosítót választott.")
-    excluded = result.get("excluded_candidates")
-    if not isinstance(excluded, list):
-        raise GeminiError("A hírszerkesztő kizárási indoklásai hibás formátumúak.")
+    selected_id, rationale, excluded = _normalize_selection_fields(result, allowed_ids, "nemzetközi")
     return {
         "selected_event_id": selected_id,
-        "internal_rationale": str(result.get("internal_rationale") or "").strip(),
+        "internal_rationale": rationale,
         "excluded_candidates": excluded,
         "candidate_count": len(compact),
         "status": "selected" if selected_id else "no_qualifying_news",
@@ -230,15 +255,10 @@ def select_hungarian_news_event(candidates, client, recent_events=None):
          "recent_agora_events": list(recent_events or [])},
         NEWS_SELECTION_SCHEMA,
     )
-    selected_id = str(result.get("selected_event_id") or "").strip()
-    if selected_id and selected_id not in allowed_ids:
-        raise GeminiError("A magyar hírszerkesztő a jelöltlistán kívüli eseményazonosítót választott.")
-    excluded = result.get("excluded_candidates")
-    if not isinstance(excluded, list):
-        raise GeminiError("A magyar hírszerkesztő kizárási indoklásai hibás formátumúak.")
+    selected_id, rationale, excluded = _normalize_selection_fields(result, allowed_ids, "magyar")
     return {
         "selected_event_id": selected_id,
-        "internal_rationale": str(result.get("internal_rationale") or "").strip(),
+        "internal_rationale": rationale,
         "excluded_candidates": excluded,
         "candidate_count": len(compact),
         "status": "selected" if selected_id else "no_qualifying_news",
