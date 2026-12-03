@@ -1001,7 +1001,8 @@ TÉNYBELI FEGYELEM:
   át a teljes tudományterület bemutatásába.
 
 TERJEDELEM ÉS STÍLUS:
-- A body 5–7 tartalmas magyar bekezdés legyen.
+- A body 5–7 tartalmas magyar bekezdés és legalább 1400 karakter legyen.
+- Minden bekezdés között külön bekezdéshatárt adj meg (JSON-stringben \\n\\n); ne egyetlen blokkban vagy 2–4 bekezdésben írd meg.
 - Legyen tanító jellegű, világos és mély, de ne tankönyvszerű vagy leereszkedő.
 - A summary 1–2 mondatban nevezze meg, mit fog megérteni az olvasó.
 - A title természetes, pontos magyar cím legyen.
@@ -1101,6 +1102,8 @@ KIMENETI KÖVETELMÉNYEK:
   a cikk teljes érvelését.
 - body: 5–7 tartalmas, egymásra épülő magyar bekezdés. A cikknek legyen
   világos gondolatmenete, ne ismételje ugyanazt többféleképpen.
+- Minden bekezdés között külön bekezdéshatárt adj meg (JSON-stringben \\n\\n);
+  ne egyetlen hosszú blokkot vagy 2–4 bekezdést adj vissza.
 - Ne használj üres, általános fordulatokat („az emberiség ősidők óta kérdezi”,
   „a kérdés ma is aktuális”) konkrét magyarázat nélkül.
 - Ne használj kitalált hivatkozásokat vagy lábjegyzeteket.
@@ -1429,19 +1432,25 @@ def normalize_article_paragraphs(body, section_code=None):
     """Restore paragraph breaks and match the paragraph count required by each editorial section."""
     normalized = re.sub(r"\r\n?", "\n", str(body or "")).strip()
     paragraphs = [part.strip() for part in re.split(r"\n\s*\n", normalized) if part.strip()]
-    if len(paragraphs) >= 2:
+    strict_sections = {"fundamentals", "battlefield", "the_thinker"}
+
+    # These three sections are reviewed against 5–7 paragraphs. Keep compliant
+    # model formatting, but repair both one-block output and 2–4 paragraph output.
+    if section_code in strict_sections and 5 <= len(paragraphs) <= 7:
+        return normalized
+    if section_code not in strict_sections and len(paragraphs) >= 2:
         return normalized
 
-    # Fundamentals, Battlefield and The Thinker are all reviewed against a
-    # strict 5–7 paragraph contract. The previous generic 2/3/5 split could
-    # create only three paragraphs from 6–9 sentences, guaranteeing rejection.
-    strict_sections = {"fundamentals", "battlefield", "the_thinker"}
-    sentences = split_editorial_sentences(normalized)
+    # Formatting-only recovery: preserve every sentence and its original order.
+    sentence_source = " ".join(paragraphs) if paragraphs else normalized
+    sentences = split_editorial_sentences(sentence_source)
     if len(sentences) < 4:
         return normalized
 
     if section_code in strict_sections:
-        target_paragraphs = min(7, max(5, min(6, len(sentences))))
+        if len(sentences) < 5:
+            return normalized
+        target_paragraphs = 5 if len(sentences) == 5 else 6
     else:
         target_paragraphs = 5 if len(sentences) >= 10 else 3 if len(sentences) >= 6 else 2
     target_paragraphs = min(target_paragraphs, len(sentences))
