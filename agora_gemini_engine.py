@@ -217,6 +217,12 @@ class GeminiClient:
                         self.sleep(2 ** attempt)
                         continue
                     break
+        if self.cloudflare_account_id and self.cloudflare_api_token:
+            LOGGER.warning(
+                "AGORA: a Gemini-modellek átmenetileg nem elérhetők; Cloudflare Workers AI tartalékmodell indul. Utolsó hiba: %s",
+                last_error or "ismeretlen Gemini-hiba",
+            )
+            return self._generate_cloudflare_json(system_instruction, payload)
         raise GeminiError(last_error or "Ismeretlen Gemini-hiba.")
 
 
