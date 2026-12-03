@@ -190,5 +190,87 @@ class PreferredSourceFallbackPriorityTests(unittest.TestCase):
         )
 
 
+
+class EmergencyPersonaFallbackTests(unittest.TestCase):
+    def test_fixed_four_person_fallback_ignores_recent_person_rotation(self):
+        from unittest.mock import patch
+
+        pipeline = {
+            "groups": [
+                {"event_id": "hu-emergency", "scope": "hungary",
+                 "representative_title": "Magyar közéleti esemény",
+                 "articles": [{"source_code": "ot", "url": "https://ot.hu/story"}]},
+                {"event_id": "world-emergency", "scope": "international",
+                 "representative_title": "Nemzetközi esemény",
+                 "articles": [{"source_code": "bbc_world", "url": "https://bbc.com/story"}]},
+            ],
+            "daily_selection": {
+                "hungary": {"event_id": "hu-emergency"},
+                "international": {"event_id": "world-emergency"},
+            },
+        }
+        package = {"status": "generated", "briefs": []}
+        recent = ["rejto_jeno", "orkeny_istvan", "john_f_kennedy", "gandhi"]
+        with patch("agora_daily_editorial.select_hungarian_news_event",
+                   return_value={"selected_event_id": "hu-emergency", "status": "selected"}), \
+             patch("agora_daily_editorial.select_international_news_event",
+                   return_value={"selected_event_id": "world-emergency", "status": "selected"}), \
+             patch("agora_daily_editorial.gemini_select_historical_figures",
+                   side_effect=RuntimeError("AI selector unavailable")), \
+             patch("agora_daily_editorial.build_gemini_commentary_package",
+                   return_value=package):
+            result = build_editorial_output(
+                pipeline, CATALOG, gemini_client=object(), recent_figure_ids=recent
+            )
+
+        daily = result["daily_editorial"]
+        hu = daily["hungary"]["historical_selection"]
+        world = daily["international"]["historical_selection"]
+        self.assertEqual([x["figure_id"] for x in hu["figures"]],
+                         ["rejto_jeno", "orkeny_istvan"])
+        self.assertEqual([x["figure_id"] for x in world["figures"]],
+                         ["john_f_kennedy", "gandhi"])
+        self.assertTrue(hu["selection_policy"]["rotation_and_duplicate_filters_bypassed"])
+        self.assertTrue(world["selection_policy"]["rotation_and_duplicate_filters_bypassed"])
+        self.assertEqual(daily["hungary"]["status"], "generated")
+        self.assertEqual(daily["international"]["status"], "generated")
+
+    def test_fixed_pair_has_deterministic_commentary_when_ai_package_fails(self):
+        from unittest.mock import patch
+
+        pipeline = {
+            "groups": [{"event_id": "hu", "scope": "hungary",
+                        "representative_title": "Közéleti esemény",
+                        "articles": [{"source_code": "ot", "url": "https://ot.hu/story"}]}],
+            "daily_selection": {"hungary": {"event_id": "hu"}},
+        }
+        brief = {
+            "figure_id": "fallback", "figure_name": "Történelmi személy",
+            "position": "A dokumentált történelmi alapelvek alapján a hírben közölt intézkedés "
+                        "hatását az érintettek és az intézményi felelősség szempontjából kell vizsgálni. "
+                        "A közölt információ önmagában nem igazolja a döntéshozók szándékát.",
+            "provocative_question": "Ki ellenőrzi a döntés tényleges következményeit?",
+            "historical_disclosure": "Hipotetikus rekonstrukció.",
+            "historical_source_urls": ["https://example.org/source"],
+        }
+        with patch("agora_daily_editorial.select_hungarian_news_event",
+                   return_value={"selected_event_id": "hu", "status": "selected"}), \
+             patch("agora_daily_editorial.gemini_select_historical_figures",
+                   side_effect=RuntimeError("AI selector unavailable")), \
+             patch("agora_daily_editorial.build_gemini_commentary_package",
+                   side_effect=RuntimeError("AI commentary unavailable")), \
+             patch("agora_daily_editorial.simulate_historical_figure",
+                   side_effect=[{**brief, "figure_id": "rejto_jeno"},
+                                {**brief, "figure_id": "orkeny_istvan"}]):
+            result = build_editorial_output(pipeline, CATALOG, gemini_client=object())
+
+        package = result["daily_editorial"]["hungary"]["commentary_package"]
+        self.assertTrue(package["emergency_personality_fallback"])
+        self.assertTrue(package["deterministic_verdict_fallback"])
+        self.assertEqual(package["commentary_count"], 2)
+        self.assertIn("Rejtő Jenő", package["verdict"])
+        self.assertIn("Örkény István", package["verdict"])
+
+
 if __name__ == "__main__":
     unittest.main()
