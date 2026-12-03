@@ -1,6 +1,6 @@
 import unittest
 
-from agora_daily_editorial import _has_source_url, build_editorial_output
+from agora_daily_editorial import _has_source_url, _preferred_source_event, build_editorial_output
 from agora_historical_figures_testdata import CATALOG
 
 
@@ -30,6 +30,33 @@ class IndependentCoverageTests(unittest.TestCase):
             {"source_code": "a", "title": "Cikk URL nélkül"},
         ]}
         self.assertFalse(_has_source_url(event))
+
+
+class PreferredSourceFallbackTests(unittest.TestCase):
+    def test_selects_first_ot_rss_item_even_when_it_is_not_the_highest_ranked_event(self):
+        groups = [
+            {"event_id": "ot-second", "scope": "hungary", "articles": [
+                {"source_code": "ot", "feed_position": 1, "url": "https://ot.hu/second"}]},
+            {"event_id": "ot-first", "scope": "hungary", "articles": [
+                {"source_code": "ot", "feed_position": 0, "url": "https://ot.hu/first"}]},
+        ]
+        selected = _preferred_source_event(groups, "hungary", "ot")
+        self.assertEqual(selected["event_id"], "ot-first")
+
+    def test_selects_first_bbc_world_rss_item(self):
+        groups = [
+            {"event_id": "bbc-later", "scope": "international", "articles": [
+                {"source_code": "bbc_world", "feed_position": 4, "url": "https://bbc.com/later"}]},
+            {"event_id": "bbc-first", "scope": "international", "articles": [
+                {"source_code": "bbc_world", "feed_position": 0, "url": "https://bbc.com/first"}]},
+        ]
+        selected = _preferred_source_event(groups, "international", "bbc_world")
+        self.assertEqual(selected["event_id"], "bbc-first")
+
+    def test_ignores_preferred_source_records_without_real_article_urls(self):
+        groups = [{"event_id": "bad", "scope": "hungary", "articles": [
+            {"source_code": "ot", "feed_position": 0, "url": "not-a-url"}]}]
+        self.assertIsNone(_preferred_source_event(groups, "hungary", "ot"))
 
 
 class DailyEditorialIntegrationTests(unittest.TestCase):
