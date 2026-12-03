@@ -32,6 +32,7 @@ on:
       - "edition_stage_checkpoint.py"
       - "test_edition_stage_checkpoint.py"
       - "edition_processor.py"
+      - "tests/test_edition_processor_fallback.py"
       - "ai_provider_fallback.py"
       - "test_ai_provider_fallback.py"
       - "groq_text.py"
