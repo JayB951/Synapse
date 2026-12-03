@@ -1039,7 +1039,7 @@ KÖTELEZŐ TARTALMI ÍV:
 5. Értékeld az eredményt és a következményeket; a vitatott adatokat jelöld bizonytalanként.
 
 TÉNYBELI KORLÁTOK:
-- Ne találj ki dátumot, létszámot, veszteségadatot, idézetet, parancsot vagy taktikai részletet.
+- Ne találj ki dátumot, létszámot, veszteségadatot, idézetet, parancsot vagy taktikai részletet; ne adj hamis pontosságot.
 - A forrás rövid kivonata nem jogosít fel nem közölt részletek tényként kezelésére.
 - Általános történelmi háttértudást használhatsz az értelmezéshez, de a bizonytalan adatokat jelezd.
 - A cikk minden bekezdése ugyanazt az egy eseményt elemezze.
