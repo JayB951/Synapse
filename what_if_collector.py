@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import requests
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted
+from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 
 LOGGER = logging.getLogger("world-shards-what-if")
 TIMEZONE = ZoneInfo("Europe/Budapest")
@@ -88,12 +89,7 @@ def _offline_story(title, year):
 
 
 def generate_story(title, year):
-    if quota_exhausted():
-        LOGGER.warning("A Gemini-kvóta korábban kimerült; a WHAT IF offline alternatív változatot használ.")
-        return _offline_story(title, year)
     api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("WHAT IF rovat: hiányzik a GEMINI_API_KEY.")
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     prompt = f"""
 Te vagy a WORLD SHARDS WHAT IF rovatának vakmerő, szellemes alternatívtörténet-írója.
@@ -121,7 +117,7 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.95},
     }
     error = None
-    for attempt in range(2):
+    for attempt in (range(2) if api_key and not quota_exhausted() else []):
         try:
             response = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -153,7 +149,23 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             error = exc
             if attempt < 2:
                 time.sleep(2 ** attempt)
-    raise RuntimeError(f"Gemini nem készített megfelelő WHAT IF történetet: {error}")
+    if groq_configured() and not groq_quota_exhausted():
+        try:
+            result = groq_generate_json(
+                prompt, system_prompt="A WORLD SHARDS WHAT IF magyar szerzője vagy. Csak JSON objektumot adj vissza.",
+                max_tokens=1200, temperature=0.95, timeout=90,
+            )
+            point = str(result.get("turning_point") or "").strip()
+            story = str(result.get("story") or "").strip()
+            words = re.findall(r"\\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű\'-]+\\b", story, flags=re.UNICODE)
+            total_words = len(re.findall(r"\\S+", point + " " + story))
+            if point and len(words) >= 35 and total_words <= 200:
+                LOGGER.warning("WHAT IF Groq fallback sikeres.")
+                return point, story
+            raise RuntimeError(f"Groq WHAT IF szöveg érvénytelen: {total_words} szó.")
+        except Exception as groq_error:
+            LOGGER.warning("WHAT IF Groq fallback sikertelen: %s", groq_error)
+    return _offline_story(title, year)
 
 
 def get_used_films(client):
