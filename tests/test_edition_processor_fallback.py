@@ -1,3 +1,4 @@
+import copy
 import os
 import unittest
 from unittest.mock import Mock, patch
@@ -38,13 +39,20 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         with (
             patch.dict(os.environ, {"GROQ_API_KEY": "test-key", "GROQ_MODEL": "openai/gpt-oss-120b"}),
             patch.object(groq_text, "quota_exhausted", return_value=False),
-            patch.object(groq_text.requests, "post", side_effect=[first, second]) as post,
+            patch.object(
+                groq_text.requests, "post",
+                side_effect=lambda *args, **kwargs: (
+                    snapshots.append(copy.deepcopy(kwargs["json"])),
+                    first if len(snapshots) == 1 else second,
+                )[1],
+            ),
         ):
+            snapshots = []
             result = groq_text.generate_text("Return a JSON object", max_tokens=100)
         self.assertEqual(result, '{"title":"ok"}')
-        self.assertEqual(post.call_count, 2)
-        self.assertIn("response_format", post.call_args_list[0].kwargs["json"])
-        self.assertNotIn("response_format", post.call_args_list[1].kwargs["json"])
+        self.assertEqual(len(snapshots), 2)
+        self.assertIn("response_format", snapshots[0])
+        self.assertNotIn("response_format", snapshots[1])
 
 
     def test_section_retries_complete_attempt_gemini_then_gemini_then_cloudflare(self):
