@@ -1348,6 +1348,33 @@ def parse_ai_json_object(raw_text, context="AI-válasz"):
     return data
 
 
+def normalize_article_paragraphs(body):
+    """Restore readable paragraph breaks when a model returns a long article as one block."""
+    normalized = re.sub(r"\r\n?", "\n", str(body or "")).strip()
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", normalized) if part.strip()]
+    if len(paragraphs) >= 2:
+        return normalized
+
+    # This is formatting-only: preserve every sentence and its original order.
+    sentences = [
+        part.strip()
+        for part in re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ0-9])", normalized)
+        if part.strip()
+    ]
+    if len(sentences) < 4:
+        return normalized
+
+    target_paragraphs = 5 if len(sentences) >= 10 else 3 if len(sentences) >= 6 else 2
+    base_size, remainder = divmod(len(sentences), target_paragraphs)
+    result = []
+    offset = 0
+    for index in range(target_paragraphs):
+        size = base_size + (1 if index < remainder else 0)
+        result.append(" ".join(sentences[offset:offset + size]))
+        offset += size
+    return "\n\n".join(result)
+
+
 def parse_generated_content(generated_text, section_code=None, source=None):
 
     data = parse_ai_json_object(generated_text, "A generált tartalom JSON-válasza")
@@ -1464,8 +1491,10 @@ def parse_generated_content(generated_text, section_code=None, source=None):
                 body = sentences[0].strip() + "\n\n" + " ".join(sentences[1:]).strip()
         data["body"] = body
 
-    if section_code not in {"closing", "unsolved"} and len([p for p in re.split(r"\n\s*\n", data["body"]) if p.strip()]) < 2:
-        raise RuntimeError("A magazincikk legalább két külön bekezdésből kell álljon.")
+    if section_code not in {"closing", "unsolved"}:
+        data["body"] = normalize_article_paragraphs(data["body"])
+        if len([p for p in re.split(r"\n\s*\n", data["body"]) if p.strip()]) < 2:
+            raise RuntimeError("A magazincikk legalább két külön bekezdésből kell álljon.")
 
     return data
 
