@@ -86,20 +86,9 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
             all_groups, scope, preferred_source_codes.get(scope, "")
         )
 
-        # Hungary always uses the first ÖT RSS item. International keeps its
-        # editorial selection, but falls back to the first BBC World item.
-        if scope == "hungary" and preferred_event is not None:
-            selection = {**selection, "event_id": preferred_event.get("event_id")}
-            news_selection = {
-                "selected_event_id": preferred_event.get("event_id"),
-                "internal_rationale": "Rögzített forrásszabály: az ÖT RSS-feed első cikke.",
-                "excluded_candidates": [],
-                "candidate_count": 1,
-                "status": "selected",
-                "selection_method": "preferred_source_first_feed_item",
-                "preferred_source": "ot",
-            }
-        elif gemini_client is not None:
+        # Preserve the complete editorial process as the primary path. Fixed-source
+        # RSS items are emergency fallbacks only when normal selection cannot proceed.
+        if gemini_client is not None:
             shortlist = pipeline.get("shortlists", {}).get(scope, {}).get("events")
             if shortlist is not None:
                 candidates = [
@@ -122,7 +111,10 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
             try:
                 news_selection = selector(candidates, gemini_client, recent_events=recent_events)
             except Exception as error:
-                LOGGER.warning("AGORA %s AI-hírválasztás sikertelen; forrásalapú tartalék következik: %s", scope, error)
+                LOGGER.warning(
+                    "AGORA %s AI-hírválasztás sikertelen; végső forrásalapú tartalék következik: %s",
+                    scope, error,
+                )
                 news_selection = {
                     "selected_event_id": "",
                     "internal_rationale": "Az AI-hírválasztás nem fejeződött be.",
@@ -138,18 +130,22 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
                 "editorial_review_required": False,
             }
 
-        # If the international AI selector rejects all stories or errors, use
-        # the first actual BBC World RSS item rather than leaving AGORA empty.
-        if scope == "international" and not selection.get("event_id") and preferred_event is not None:
+        selected_id = selection.get("event_id")
+        if (not selected_id or selected_id not in groups) and preferred_event is not None:
+            source_label = "ÖT" if scope == "hungary" else "BBC World"
+            source_code = preferred_source_codes.get(scope, "")
             selection = {**selection, "event_id": preferred_event.get("event_id")}
             news_selection = {
                 "selected_event_id": preferred_event.get("event_id"),
-                "internal_rationale": "Rögzített tartalékszabály: a BBC World RSS-feed első cikke.",
+                "internal_rationale": (
+                    f"Végső safety-tartalék: a normál AGORA-hírválasztás nem adott "
+                    f"használható eredményt; a {source_label} RSS-feed első érvényes cikke."
+                ),
                 "excluded_candidates": [],
                 "candidate_count": 1,
                 "status": "selected",
                 "selection_method": "preferred_source_first_feed_item",
-                "preferred_source": "bbc_world",
+                "preferred_source": source_code,
                 "ai_selection_fallback": True,
             }
 
