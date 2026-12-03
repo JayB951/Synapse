@@ -1453,7 +1453,7 @@ def normalize_article_paragraphs(body, section_code=None):
     if section_code in strict_sections:
         if len(sentences) < 5:
             return normalized
-        target_paragraphs = 5 if len(sentences) == 5 else 6
+        target_paragraphs = 5
     else:
         target_paragraphs = 5 if len(sentences) >= 10 else 3 if len(sentences) >= 6 else 2
     target_paragraphs = min(target_paragraphs, len(sentences))
