@@ -126,9 +126,9 @@ class GeminiClient:
             "CLOUDFLARE_TEXT_MODEL",
             "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
         ).strip()
-        if not self.api_key and not (self.cloudflare_account_id and self.cloudflare_api_token):
+        if not self.api_key and not (self.cloudflare_account_id and self.cloudflare_api_token) and not groq_configured():
             raise GeminiError(
-                "Sem Gemini API-kulcs, sem Cloudflare Workers AI tartalék-hitelesítés nincs beállítva."
+                "Sem Gemini-, sem Cloudflare-, sem Groq-hitelesítés nincs beállítva."
             )
 
     def _generate_cloudflare_json(self, system_instruction, payload):
