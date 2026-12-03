@@ -36,6 +36,8 @@ on:
       - "tests/test_content_quality_regressions.py"
       - "tests/test_research_frontier_selection.py"
       - "agora_automation.py"
+      - "agora_gemini_engine.py"
+      - "test_agora_gemini_engine.py"
       - "test_music_collector.py"
       - "test_content_deduplication.py"
       - "test_agora_automation.py"
@@ -161,6 +163,9 @@ jobs:
 
       - name: WHAT IF film feature tests
         run: python -m unittest discover -s tests -p "test_what_if_collector.py" -v
+
+      - name: AGORA Gemini and Cloudflare resilience tests
+        run: python -m unittest test_agora_gemini_engine.py -v
 
       - name: AGORA automation regression tests
         run: python -m unittest test_agora_automation.py -v
