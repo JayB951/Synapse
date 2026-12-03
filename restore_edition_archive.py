@@ -61,6 +61,12 @@ def write_outputs(**values):
             output.write(f"{key}={str(value).lower() if isinstance(value, bool) else value}\n")
 
 
+def budapest_run_date(created_at):
+    """Convert GitHub's UTC timestamp to the edition's Budapest-local calendar date."""
+    parsed = datetime.fromisoformat(str(created_at).replace("Z", "+00:00"))
+    return parsed.astimezone(TIMEZONE).date().isoformat()
+
+
 def restore_quota_markers(bundle, run_date, today, target_dir=None):
     """Restore provider quota markers only from runs on today's Budapest-local date."""
     if run_date != today:
@@ -145,10 +151,7 @@ def restore_today_archive():
         for run in runs.get("workflow_runs", []):
             if str(run.get("id")) == str(current_run):
                 continue
-            created_at = datetime.fromisoformat(
-                str(run.get("created_at") or "").replace("Z", "+00:00")
-            )
-            run_date = created_at.astimezone(TIMEZONE).date().isoformat()
+            run_date = budapest_run_date(run.get("created_at") or "")
             artifacts_url = (
                 f"{API_ROOT}/repos/{repository}/actions/runs/"
                 f"{run['id']}/artifacts?per_page=100"
