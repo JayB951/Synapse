@@ -259,6 +259,40 @@ def get_daily_unsolved_query():
     return get_daily_unsolved_queries()[0]
 
 
+def fetch_unsolved_seed_list_pages():
+    """Fetch named cases linked from Wikipedia's documented unsolved-history list."""
+    seed_title = "List of unsolved historical mysteries and proposed explanations"
+    seed = get_json_with_retry(WIKIPEDIA_API, params={
+        "action": "query", "titles": seed_title, "prop": "info",
+        "inprop": "url", "format": "json", "formatversion": 2,
+    })
+    seed_pages = seed.get("query", {}).get("pages", [])
+    if not seed_pages or seed_pages[0].get("missing"):
+        raise RuntimeError("The Wikipedia Unsolved historical mysteries seed list was not found.")
+    seed_page_id = seed_pages[0].get("pageid")
+    if not seed_page_id:
+        raise RuntimeError("The Wikipedia Unsolved seed list has no page ID.")
+
+    links_data = get_json_with_retry(WIKIPEDIA_API, params={
+        "action": "query", "pageids": seed_page_id, "prop": "links",
+        "plnamespace": 0, "pllimit": 100, "format": "json", "formatversion": 2,
+    })
+    linked_pages = links_data.get("query", {}).get("pages", [])
+    titles = [
+        link.get("title") for page in linked_pages
+        for link in page.get("links", [])
+        if link.get("title") and link.get("title") != seed_title
+    ]
+    if not titles:
+        return []
+    page_data = get_json_with_retry(WIKIPEDIA_API, params={
+        "action": "query", "titles": "|".join(titles[:100]),
+        "prop": "extracts|info", "exintro": 1, "explaintext": 1,
+        "inprop": "url", "format": "json", "formatversion": 2,
+    })
+    return page_data.get("query", {}).get("pages", [])
+
+
 def fetch_wikipedia_pages(search_query):
     params = {
         "action": "query",
@@ -427,6 +461,31 @@ def collect_unsolved(supabase, scope_level=0):
     successful_queries = 0
     failed_queries = []
     seen_urls = set()
+
+    # First tier: named cases linked from the established Wikipedia list.
+    # This avoids starting with broad free-text search results.
+    if scope_level == 0:
+        try:
+            seed_pages = fetch_unsolved_seed_list_pages()
+            logging.info("UNSOLVED: %s linked pages fetched from the seed list.", len(seed_pages))
+            for page in seed_pages:
+                if saved >= UNSOLVED_LIMIT:
+                    break
+                fetched += 1
+                if not is_unsolved_candidate(page):
+                    skipped += 1
+                    continue
+                record = build_unsolved_record(page, "seed-list:unsolved-historical-mysteries")
+                source_url = record["source_url"]
+                if source_url in seen_urls or content_exists_by_url(supabase, source_url):
+                    skipped += 1
+                    continue
+                seen_urls.add(source_url)
+                save_record(supabase, record)
+                saved += 1
+                logging.info("UNSOLVED: seed-list candidate saved '%s'.", record["title"])
+        except Exception as seed_error:
+            logging.warning("UNSOLVED: seed-list discovery failed; targeted search will continue: %s", seed_error)
 
     for search_query in queries:
         if saved >= UNSOLVED_LIMIT:
