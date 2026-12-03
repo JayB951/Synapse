@@ -92,6 +92,13 @@ class RestoreEditionArchiveTests(unittest.TestCase):
         self.assertEqual(restored["edition"]["edition_date"], today)
         return result, outputs
 
+    def test_github_run_date_is_converted_to_budapest_calendar_date(self):
+        # 23:30 UTC is already the following calendar day in Budapest during winter.
+        self.assertEqual(
+            restore_edition_archive.budapest_run_date("2026-12-03T23:30:00Z"),
+            "2026-12-04",
+        )
+
     def test_quota_markers_restore_only_from_same_day_and_include_cloudflare(self):
         today = datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
         previous_day = (datetime.now(ZoneInfo("Europe/Budapest")).date() - timedelta(days=1)).isoformat()
