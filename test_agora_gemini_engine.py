@@ -92,7 +92,9 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         invalid["provocative_question"] = "Miért?"
         valid = position_response("A döntés intézményi következményeit kell vizsgálni. "
             "A szereplők érdekei és a végrehajtás módja eltérhet a hivatalos indokoktól. "
-            "A tényleges hatás csak ellenőrizhető adatok alapján ítélhető meg.")
+            "A tényleges hatás csak ellenőrizhető adatok alapján ítélhető meg. "
+            "A szabályozás megváltoztatása önmagában nem bizonyítja, hogy a fogyasztók vagy a piaci szereplők nyernek. "
+            "Ehhez az árak, a szerződések és a verseny tényleges alakulását is követni kell.")
         client = FakeClient([invalid, valid])
         result = simulate_historical_figure(EVENT, PROFILE, client)
         self.assertEqual(len(client.calls), 2)
