@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from resilient_storage import create_resilient_client
+from supabase import create_client
 from content_deduplication import load_recently_published, is_duplicate
 
 TZ = ZoneInfo("Europe/Budapest")
@@ -28,7 +28,7 @@ def main():
     target_date = os.getenv("EDITION_DATE") or datetime.now(TZ).date().isoformat()
     if target_date != datetime.now(TZ).date().isoformat():
         raise RuntimeError("A kézi vészpublikálás kizárólag a mai budapesti kiadásra engedélyezett.")
-    db = create_resilient_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SECRET_KEY"))
+    db = create_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SECRET_KEY"))
 
     quota = (
         db.table("shard_ai_quota_status")
