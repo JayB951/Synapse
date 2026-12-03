@@ -137,6 +137,18 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(result["language"], "hu")
         self.assertEqual(len(result["articles"]), 2)
 
+    def test_translation_uses_first_translated_article_when_event_headline_is_omitted(self):
+        event = {"representative_title": "World event", "articles": [
+            {"title": "First", "summary": "Summary one"},
+            {"title": "Second", "summary": "Summary two"}]}
+        response = {"articles": [
+            {"title_hu": "Első magyar cím", "summary_hu": "Első magyar összefoglaló"},
+            {"title_hu": "Második magyar cím", "summary_hu": "Második magyar összefoglaló"}]}
+        result = translate_event_to_hungarian(event, FakeClient([response]))
+        self.assertEqual(result["event_title"], "Első magyar cím")
+        self.assertEqual(result["language"], "hu")
+        self.assertEqual(len(result["articles"]), 2)
+
 
 class CloudflareQuotaFallbackTests(unittest.TestCase):
     def test_existing_quota_breaker_routes_agora_to_cloudflare_without_gemini_call(self):
