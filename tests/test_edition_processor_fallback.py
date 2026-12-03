@@ -12,7 +12,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         details = edition_processor.review_failure_details(
             {"specific_historical_event": False, "reason": "Not accepted"},
             ("specific_historical_event",),
-            {"body": "Első bekezdés.\\n\\nMásodik bekezdés."},
+            {"body": "Első bekezdés.\n\nMásodik bekezdés."},
         )
         self.assertIn("specific_historical_event", details)
         self.assertIn("bekezdések: 2", details)
