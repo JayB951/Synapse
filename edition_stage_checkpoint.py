@@ -29,7 +29,7 @@ def _output(name, value):
 def _records(client):
     response = (
         client.table("shard_content_items")
-        .select("id,section_code,title,body,image_url,status,metadata")
+        .select("id,section_code,title,summary,body,source_url,image_url,status,metadata")
         .eq("status", "candidate")
         .limit(5000)
         .execute()
@@ -70,11 +70,16 @@ def _write_all(run=True):
 
 def readiness_from_rows(rows, edition_date):
     """Return stage-level readiness using only persisted candidate content."""
-    counts = Counter(row.get("section_code") for row in rows)
-    core_ready = counts["research_frontier"] >= 3 and counts["art_of_the_day"] >= 1
+    core_ready = (
+        _count(rows, "research_frontier", lambda row, meta: (
+            meta.get("content_type") not in {"agora_hungary", "agora_world"}
+        )) >= 3
+        and _count(rows, "art_of_the_day") >= 1
+    )
     m13_ready = all(
         _count(rows, section, lambda row, meta: (
-            section not in {"world_explorer", "battlefield"} or bool(row.get("image_url"))
+            (section != "world_explorer" or meta.get("world_explorer_type") not in {"life", "exoplanet"})
+            and (section not in {"world_explorer", "battlefield"} or bool(row.get("image_url")))
         )) >= 5
         for section in ("the_thinker", "battlefield", "fundamentals", "world_explorer")
     )
@@ -86,6 +91,9 @@ def readiness_from_rows(rows, edition_date):
     music_ready = any(
         row.get("section_code") == "music_of_the_day"
         and (row.get("metadata") or {}).get("edition_date") == edition_date
+        and (row.get("metadata") or {}).get("track_name")
+        and (row.get("metadata") or {}).get("artist_name")
+        and row.get("source_url")
         for row in rows
     )
     agora_hu = _daily(rows, "research_frontier", "agora_hungary", edition_date)
