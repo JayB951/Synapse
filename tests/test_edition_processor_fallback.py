@@ -8,6 +8,15 @@ import groq_text
 
 
 class EditionProcessorSectionFallbackTests(unittest.TestCase):
+    def test_review_failure_details_counts_real_paragraphs(self):
+        details = edition_processor.review_failure_details(
+            {"specific_historical_event": False, "reason": "Not accepted"},
+            ("specific_historical_event",),
+            {"body": "Első bekezdés.\\n\\nMásodik bekezdés."},
+        )
+        self.assertIn("specific_historical_event", details)
+        self.assertIn("bekezdések: 2", details)
+
     def test_positive_review_reason_with_false_flags_gets_one_consistency_review(self):
         previous = {
             "specific_historical_event": False,
