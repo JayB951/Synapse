@@ -1,11 +1,13 @@
 """GroqCloud text-generation fallback for WORLD SHARDS.
 
-Uses Groq's OpenAI-compatible Chat Completions API. The daily quota marker is
-shared by sequential GitHub Actions steps through the workspace.
+Uses Groq's OpenAI-compatible Chat Completions API. Only genuine daily
+quota exhaustion is persisted; short-lived per-minute throttling is retried.
 """
 import json
 import logging
 import os
+import re
+import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -17,16 +19,41 @@ API_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 QUOTA_MARKER = Path(".world-shards-groq-quota-exhausted")
 TZ = ZoneInfo("Europe/Budapest")
+TPM_RETRIES = 3
+GROQ_MAX_COMPLETION_TOKENS = 1800
 
 
 def configured():
     return bool(os.getenv("GROQ_API_KEY", "").strip())
 
 
+def _is_daily_quota_error(detail):
+    lowered = str(detail or "").lower()
+    daily_markers = (
+        "tokens per day",
+        "requests per day",
+        "tokens_per_day",
+        "requests_per_day",
+        "per day limit",
+        "daily limit",
+        "daily quota",
+        "daily token quota",
+        "daily request quota",
+    )
+    return any(marker in lowered for marker in daily_markers)
+
+
 def quota_exhausted():
     try:
         data = json.loads(QUOTA_MARKER.read_text(encoding="utf-8"))
-        return data.get("date") == datetime.now(TZ).date().isoformat()
+        if data.get("date") != datetime.now(TZ).date().isoformat():
+            return False
+        # Older versions incorrectly persisted generic "rate limit reached"
+        # errors. A TPM marker is temporary and must not block today's run.
+        detail = str(data.get("detail") or "")
+        if "tokens per minute" in detail.lower() or "tokens_per_minute" in detail.lower():
+            return False
+        return data.get("scope", "daily") == "daily"
     except (OSError, ValueError, TypeError):
         return False
 
@@ -34,12 +61,31 @@ def quota_exhausted():
 def mark_quota_exhausted(detail=""):
     payload = {
         "date": datetime.now(TZ).date().isoformat(),
+        "scope": "daily",
         "detail": str(detail)[:500],
     }
     try:
         QUOTA_MARKER.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     except OSError as error:
         LOGGER.warning("Groq kvótajelző nem menthető: %s", error)
+
+
+def _retry_delay(response, detail):
+    header = response.headers.get("retry-after") if getattr(response, "headers", None) else None
+    if header:
+        try:
+            return max(1.0, min(float(header), 60.0))
+        except (TypeError, ValueError):
+            pass
+    match = re.search(r"try again in\\s+([0-9]+(?:\\.[0-9]+)?)s", str(detail), re.IGNORECASE)
+    if match:
+        return max(1.0, min(float(match.group(1)) + 0.5, 60.0))
+    reset = response.headers.get("x-ratelimit-reset-tokens") if getattr(response, "headers", None) else None
+    if reset:
+        match = re.match(r"([0-9]+(?:\\.[0-9]+)?)s", str(reset))
+        if match:
+            return max(1.0, min(float(match.group(1)) + 0.5, 60.0))
+    return 5.0
 
 
 def generate_text(
@@ -58,9 +104,11 @@ def generate_text(
         raise RuntimeError("A Groq napi kvótája ebben a budapesti naptári napon már kimerült.")
 
     model_name = (model or os.getenv("GROQ_MODEL") or DEFAULT_MODEL).strip()
-    # Groq requires the provider namespace for GPT-OSS model IDs.
     if model_name == "gpt-oss-120b":
         model_name = "openai/gpt-oss-120b"
+
+    # Keep one large request from consuming most of the free 8K TPM window.
+    completion_limit = min(max(1, int(max_tokens)), GROQ_MAX_COMPLETION_TOKENS)
     body = {
         "model": model_name,
         "messages": [
@@ -68,59 +116,69 @@ def generate_text(
             {"role": "user", "content": str(prompt)},
         ],
         "temperature": temperature,
-        "max_completion_tokens": max_tokens,
+        "max_completion_tokens": completion_limit,
     }
     if json_mode:
         body["response_format"] = {"type": "json_object"}
 
-    try:
-        response = requests.post(
-            API_URL,
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-            json=body,
-            timeout=timeout,
+    for attempt in range(TPM_RETRIES + 1):
+        try:
+            response = requests.post(
+                API_URL,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json=body,
+                timeout=timeout,
+            )
+        except requests.RequestException as error:
+            raise RuntimeError(f"Groq hálózati hiba: {error}") from error
+
+        if response.status_code == 429:
+            detail = (response.text or "")[:1200]
+            if _is_daily_quota_error(detail):
+                mark_quota_exhausted(detail)
+                raise RuntimeError(f"Groq napi kvótakorlát: {detail}")
+            lowered = detail.lower()
+            is_tpm = "tokens per minute" in lowered or "tokens_per_minute" in lowered
+            if is_tpm and attempt < TPM_RETRIES:
+                delay = _retry_delay(response, detail)
+                LOGGER.warning(
+                    "Groq perces tokenkorlát (TPM); %.1f másodperc várakozás, újrapróbálkozás %s/%s.",
+                    delay, attempt + 1, TPM_RETRIES,
+                )
+                time.sleep(delay)
+                continue
+            raise RuntimeError(f"Groq HTTP 429 (nem napi kvóta): {detail}")
+        if response.status_code >= 400:
+            raise RuntimeError(f"Groq HTTP {response.status_code}: {(response.text or '')[:1200]}")
+
+        data = response.json()
+        choices = data.get("choices") or []
+        if not choices:
+            raise RuntimeError("Groq nem adott vissza választ.")
+        content = (choices[0].get("message") or {}).get("content")
+        if isinstance(content, list):
+            content = "\\n".join(
+                part.get("text", "") if isinstance(part, dict) else str(part)
+                for part in content
+            )
+        content = str(content or "").strip()
+        if not content:
+            raise RuntimeError("Groq üres választ adott.")
+
+        usage = data.get("usage") or {}
+        LOGGER.info(
+            "AI_USAGE provider=groq model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s",
+            model_name,
+            usage.get("prompt_tokens", 0),
+            usage.get("completion_tokens", 0),
+            usage.get("total_tokens", 0),
         )
-    except requests.RequestException as error:
-        raise RuntimeError(f"Groq hálózati hiba: {error}") from error
+        return content
 
-    if response.status_code == 429:
-        detail = (response.text or "")[:1200]
-        lowered = detail.lower()
-        if any(marker in lowered for marker in (
-            "tokens per day", "requests per day", "rate limit reached",
-            "daily limit", "tokens_per_day", "requests_per_day",
-        )):
-            mark_quota_exhausted(detail)
-        raise RuntimeError(f"Groq HTTP 429: {detail}")
-    if response.status_code >= 400:
-        raise RuntimeError(f"Groq HTTP {response.status_code}: {(response.text or '')[:1200]}")
-
-    data = response.json()
-    choices = data.get("choices") or []
-    if not choices:
-        raise RuntimeError("Groq nem adott vissza választ.")
-    content = (choices[0].get("message") or {}).get("content")
-    if isinstance(content, list):
-        content = "\\n".join(
-            part.get("text", "") if isinstance(part, dict) else str(part)
-            for part in content
-        )
-    content = str(content or "").strip()
-    if not content:
-        raise RuntimeError("Groq üres választ adott.")
-
-    usage = data.get("usage") or {}
-    LOGGER.info(
-        "AI_USAGE provider=groq model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s",
-        model_name,
-        usage.get("prompt_tokens", 0),
-        usage.get("completion_tokens", 0),
-        usage.get("total_tokens", 0),
-    )
-    return content
+    raise RuntimeError("Groq TPM újrapróbálkozások kimerültek.")
 
 
 def generate_json(prompt, system_prompt=None, **kwargs):
