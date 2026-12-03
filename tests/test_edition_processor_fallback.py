@@ -26,6 +26,36 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertEqual(len(paragraphs), 5)
         self.assertEqual(normalized.replace("\n\n", " ").split(), body.split())
 
+    def test_strict_editorial_sections_get_five_paragraphs_from_seven_sentences(self):
+        body = " ".join(
+            f"A {index}. elemzés bemutatja az összefüggést és annak következményeit."
+            for index in range(1, 8)
+        )
+        for section in ("fundamentals", "battlefield", "the_thinker"):
+            with self.subTest(section=section):
+                normalized = edition_processor.normalize_article_paragraphs(
+                    body, section_code=section
+                )
+                paragraphs = [part for part in normalized.split("\\n\\n") if part.strip()]
+                self.assertEqual(len(paragraphs), 5)
+                self.assertEqual(normalized.replace("\\n\\n", " ").split(), body.split())
+
+    def test_parse_generated_content_applies_section_specific_paragraph_contract(self):
+        body = " ".join(
+            f"A {index}. bekezdés részletesen bemutatja a fogalom működését és jelentőségét."
+            for index in range(1, 8)
+        )
+        generated = {
+            "title": "Egy fontos alapfogalom",
+            "summary": "A cikk bemutatja a fogalom működését és gyakorlati jelentőségét.",
+            "body": body,
+        }
+        parsed = edition_processor.parse_generated_content(
+            __import__("json").dumps(generated), section_code="fundamentals"
+        )
+        paragraphs = [part for part in parsed["body"].split("\\n\\n") if part.strip()]
+        self.assertEqual(len(paragraphs), 5)
+
     def test_research_sentence_counter_ignores_common_abbreviations(self):
         self.assertEqual(
             edition_processor.editorial_sentence_count(
@@ -280,7 +310,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             patch.object(edition_processor, "groq_generate_text", return_value='{"ok":true}') as groq,
         ):
             edition_processor.call_gemini("UNSOLVED PROMPT")
-        self.assertEqual(groq.call_args.kwargs["max_tokens"], 1400)
+        self.assertEqual(groq.call_args.kwargs["max_tokens"], 1800)
 
     # Regression: model responses can be Python dict literals instead of strict JSON.
     def test_parser_accepts_python_dict_style_model_output_safely(self):
