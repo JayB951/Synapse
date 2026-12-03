@@ -36,9 +36,9 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
                 normalized = edition_processor.normalize_article_paragraphs(
                     body, section_code=section
                 )
-                paragraphs = [part for part in normalized.split("\\n\\n") if part.strip()]
+                paragraphs = [part for part in normalized.split("\n\n") if part.strip()]
                 self.assertEqual(len(paragraphs), 5)
-                self.assertEqual(normalized.replace("\\n\\n", " ").split(), body.split())
+                self.assertEqual(normalized.replace("\n\n", " ").split(), body.split())
 
     def test_parse_generated_content_applies_section_specific_paragraph_contract(self):
         body = " ".join(
@@ -53,7 +53,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         parsed = edition_processor.parse_generated_content(
             __import__("json").dumps(generated), section_code="fundamentals"
         )
-        paragraphs = [part for part in parsed["body"].split("\\n\\n") if part.strip()]
+        paragraphs = [part for part in parsed["body"].split("\n\n") if part.strip()]
         self.assertEqual(len(paragraphs), 5)
 
     def test_research_sentence_counter_ignores_common_abbreviations(self):
