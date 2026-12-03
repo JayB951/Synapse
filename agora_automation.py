@@ -325,10 +325,42 @@ def run(edition_date=None):
     )
     if international_event is None:
         raise RuntimeError("A nemzetközi hír magyar fordítása nem készíthető el: nincs kiválasztott esemény.")
-    international_event["hungarian_translation"] = translate_event_to_hungarian(
-        international_event, client
-    )
-    LOGGER.info("A nemzetközi AGORA-hír magyar fordítása elkészült.")
+    try:
+        international_event["hungarian_translation"] = translate_event_to_hungarian(
+            international_event, client
+        )
+        LOGGER.info("A nemzetközi AGORA-hír magyar fordítása elkészült.")
+    except Exception as error:
+        # Translation is an enhancement, not a publication dependency. Preserve
+        # every source title and summary and clearly disclose the unavailable
+        # translation instead of losing both otherwise-complete AGORA records.
+        original_articles = international_event.get("articles") or []
+        fallback_articles = []
+        for article in original_articles:
+            original_title = str(article.get("title") or "Cím nem érhető el").strip()
+            original_summary = str(article.get("summary") or "").strip()
+            fallback_articles.append({
+                "title": "Eredeti cím: " + original_title,
+                "summary": (
+                    "A magyar fordítási szolgáltatás átmenetileg nem érhető el. "
+                    "Az eredeti forrásösszefoglaló: "
+                    + (original_summary or "A forrás nem közölt külön összefoglalót.")
+                ),
+            })
+        fallback_title = (
+            "Nemzetközi hír – a magyar fordítás átmenetileg nem érhető el"
+        )
+        international_event["hungarian_translation"] = {
+            "event_title": fallback_title,
+            "articles": fallback_articles,
+            "language": "hu",
+            "translation_mode": "source_preserving_fallback",
+            "translation_error": str(error)[:500],
+        }
+        LOGGER.exception(
+            "A nemzetközi AGORA fordítása nem érhető el; átlátható, "
+            "eredeti szöveget megőrző tartalék-megjelenítés készül."
+        )
 
     qa_report = automated_quality_gate(pipeline, editorial)
     records = build_content_items(pipeline, editorial, qa_report, edition_date)
