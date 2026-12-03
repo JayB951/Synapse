@@ -90,7 +90,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
     def test_simulator_repairs_incomplete_question_once(self):
         invalid = position_response()
         invalid["provocative_question"] = "Miért?"
-        valid = position_response("A döntés intézményi következményeit kell vizsgálni. "
+        valid = position_response()
             "A szereplők érdekei és a végrehajtás módja eltérhet a hivatalos indokoktól. "
             "A tényleges hatás csak ellenőrizhető adatok alapján ítélhető meg. "
             "A szabályozás megváltoztatása önmagában nem bizonyítja, hogy a fogyasztók vagy a piaci szereplők nyernek. "
