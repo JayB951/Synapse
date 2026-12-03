@@ -77,12 +77,12 @@ def _retry_delay(response, detail):
             return max(1.0, min(float(header), 60.0))
         except (TypeError, ValueError):
             pass
-    match = re.search(r"try again in\\s+([0-9]+(?:\\.[0-9]+)?)s", str(detail), re.IGNORECASE)
+    match = re.search(r"try again in\s+([0-9]+(?:\.[0-9]+)?)s", str(detail), re.IGNORECASE)
     if match:
         return max(1.0, min(float(match.group(1)) + 0.5, 60.0))
     reset = response.headers.get("x-ratelimit-reset-tokens") if getattr(response, "headers", None) else None
     if reset:
-        match = re.match(r"([0-9]+(?:\\.[0-9]+)?)s", str(reset))
+        match = re.match(r"([0-9]+(?:\.[0-9]+)?)s", str(reset))
         if match:
             return max(1.0, min(float(match.group(1)) + 0.5, 60.0))
     return 5.0
@@ -160,7 +160,7 @@ def generate_text(
             raise RuntimeError("Groq nem adott vissza választ.")
         content = (choices[0].get("message") or {}).get("content")
         if isinstance(content, list):
-            content = "\\n".join(
+            content = "\n".join(
                 part.get("text", "") if isinstance(part, dict) else str(part)
                 for part in content
             )
