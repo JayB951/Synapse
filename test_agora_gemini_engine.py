@@ -253,7 +253,7 @@ class CloudflareJsonRecoveryTests(unittest.TestCase):
 
     def test_extracts_json_from_markdown_and_surrounding_text(self):
         fence = chr(96) * 3
-        raw = "Result follows:\\n" + fence + "json\\n" + "{\\"selected_figure_ids\\":[\\"machiavelli\\",\\"montesquieu\\"],\\"internal_rationale\\":\\"Two perspectives.\\"}" + "\\n" + fence + "\\nDone."
+        raw = "Result follows:\n" + fence + "json\n" + '{"selected_figure_ids":["machiavelli","montesquieu"],"internal_rationale":"Two perspectives."}' + "\n" + fence + "\nDone."
         result = self._parse_cloudflare(raw)
         self.assertEqual(result["internal_rationale"], "Two perspectives.")
 
