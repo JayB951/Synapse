@@ -2469,11 +2469,6 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
     if item["section_code"] == "unsolved":
         body = str(generated_content.get("body") or "").strip()
         paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
-        if not 5 <= len(paragraphs) <= 7 or len(body) < 900:
-            raise RuntimeError(
-                "Unsolved helyi szerkezeti ellenőrzés: 5–7 tartalmas bekezdés és "
-                "legalább 900 karakter szükséges. A rovat nem indít újabb AI-javítást."
-            )
         words = len(body.split())
         if not 2 <= len(paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= words <= UNSOLVED_WORD_MAX:
             raise RuntimeError(
@@ -2927,7 +2922,12 @@ def process_edition(
                 # An editorially rejected Unsolved candidate is replaced by the
                 # next source candidate. The section remains mandatory; one bad
                 # candidate must never terminate processing of the whole edition.
-                if section_code == "unsolved" and "Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen" in error_text:
+                if section_code == "unsolved" and any(
+                    marker in error_text for marker in (
+                        "Unsolved cikk", "Unsolved helyi szerkezeti ellenőrzés",
+                        "Unsolved AI-bírálat", "Unsolved AI-szerkesztői bírálat",
+                    )
+                ):
                     replacement = select_next_unsolved_candidate(
                         supabase,
                         edition_id,
