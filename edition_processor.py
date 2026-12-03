@@ -52,7 +52,7 @@ RETRY_DELAYS = {
 MAX_OUTPUT_TOKENS = 4096
 MAX_SOURCE_LENGTH = 12000
 UNSOLVED_SOURCE_MAX_CHARS = 4500
-UNSOLVED_GROQ_MAX_TOKENS = 1400
+UNSOLVED_GROQ_MAX_TOKENS = 1800
 ACTIVE_AI_SECTION = None
 CLOUDFLARE_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 CLOUDFLARE_QUOTA_MARKER = Path(".world-shards-cloudflare-quota-exhausted")
@@ -1015,6 +1015,44 @@ Kizárólag érvényes JSON objektumot adj vissza:
 Ne használj Markdown kódblokkot.
 """
 
+    if section_code == "battlefield":
+        return f"""
+A WORLD SHARDS Battlefield rovatának hadtörténeti szerkesztője vagy.
+Egyetlen konkrét csatáról, ostromról, partraszállásról vagy hadműveletről írj
+elemző magyar magazincikket. Ne írj általános háborútörténetet, hadvezér-életrajzot
+vagy könyvajánlót.
+
+FORRÁSCÍM: {original_title}
+FORRÁSLINK: {source_url}
+FORRÁSANYAG:
+{source_text}
+
+KÖTELEZŐ TARTALMI ÍV:
+1. Azonosítsd az eseményt, időpontját, helyszínét, a szemben álló feleket és céljaikat.
+2. Mutasd be az előzményeket és a hadműveleti helyzetet annyira, amennyire a forrás alátámasztja.
+3. Elemezd a döntéseket, erőviszonyokat, terepet, utánpótlást vagy hadműveleti tervet.
+4. Vezesd végig az események fő szakaszait, és magyarázd el a fordulópont katonai okát.
+5. Értékeld az eredményt és a következményeket; a vitatott adatokat jelöld bizonytalanként.
+
+TÉNYBELI KORLÁTOK:
+- Ne találj ki dátumot, létszámot, veszteségadatot, idézetet, parancsot vagy taktikai részletet.
+- A forrás rövid kivonata nem jogosít fel nem közölt részletek tényként kezelésére.
+- Általános történelmi háttértudást használhatsz az értelmezéshez, de a bizonytalan adatokat jelezd.
+- A cikk minden bekezdése ugyanazt az egy eseményt elemezze.
+
+KIMENETI SZERZŐDÉS:
+- title: pontos, természetes magyar cím.
+- summary: 1–2 mondatos magyar felvezetés.
+- body: PONTOSAN 5–7 tartalmas magyar bekezdés, összefüggő hadtörténeti elemzés.
+- A body mezőben minden bekezdés között valódi bekezdéshatár legyen, JSON-ban kódolt két sortöréssel (\\n\\n); ne egyetlen hosszú blokkot adj vissza.
+- Kizárólag érvényes JSON objektumot adj vissza, Markdown és kiegészítő magyarázat nélkül:
+{{
+  "title": "A konkrét esemény magyar címe",
+  "summary": "Rövid magyar felvezetés",
+  "body": "Az 5–7 bekezdéses hadtörténeti elemzés"
+}}
+"""
+
     if section_code == "the_thinker":
         return f"""
 A WORLD SHARDS magyar filozófiai magazinjának vezető szerkesztője vagy.
@@ -1115,9 +1153,12 @@ KÖTELEZŐ KIMENETI SZERKEZET:
 1. title: A publikáció természetes, pontos magyar címe. A tudományos jelentést
    őrizd meg, ne legyen szenzációhajhász.
 
-2. summary: PONTOSAN EGY MONDAT. Válaszolja meg, miért jelentős a kutatás,
-   és mi a legfontosabb tényleges hozzájárulása. Ne általánosíts, ne dicsérd
-   automatikusan, és ne pusztán a címet ismételd meg.
+2. summary: PONTOSAN EGY TELJES MONDAT, egyetlen mondatzáró írásjellel.
+   Egyetlen állítást fogalmazz meg arról, miért jelentős a kutatás és mi a
+   legfontosabb tényleges hozzájárulása. Ne használj felsorolást, pontosvesszővel
+   összekapcsolt külön állításokat vagy rövidítésből eredő mondattöredéket;
+   kerüld a pl., stb. és hasonló rövidítéseket ebben a mezőben. Ne általánosíts,
+   ne dicsérd automatikusan, és ne pusztán a címet ismételd meg.
 
 3. novelty: EGYETLEN bekezdés, 4–5 mondatban. Nevezd meg a területen korábban
    jellemző megközelítést vagy tudáshiányt, majd magyarázd el, ehhez képest
@@ -1365,23 +1406,45 @@ def editorial_sentence_count(value):
     ])
 
 
-def normalize_article_paragraphs(body):
-    """Restore readable paragraph breaks when a model returns a long article as one block."""
+def split_editorial_sentences(value):
+    """Split prose into sentences while protecting common abbreviations and quoted endings."""
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    if not text:
+        return []
+    protected = re.sub(
+        r"\b(?:pl|stb|kb|dr|prof|ifj|id|u|v|etc|e\.g|i\.e)\.\s+",
+        lambda match: match.group(0).replace(".", "\u0000"),
+        text,
+        flags=re.IGNORECASE,
+    )
+    protected = re.sub(r"(?<=\d)\.(?=\d)", "\u0000", protected)
+    parts = re.split(
+        r'(?<=[.!?])["”’»)]*\s+(?=[„“"\'‘(—–-]?[A-ZÁÉÍÓÖŐÚÜŰ0-9])',
+        protected,
+    )
+    return [part.replace("\u0000", ".").strip() for part in parts if part.strip()]
+
+
+def normalize_article_paragraphs(body, section_code=None):
+    """Restore paragraph breaks and match the paragraph count required by each editorial section."""
     normalized = re.sub(r"\r\n?", "\n", str(body or "")).strip()
     paragraphs = [part.strip() for part in re.split(r"\n\s*\n", normalized) if part.strip()]
     if len(paragraphs) >= 2:
         return normalized
 
-    # This is formatting-only: preserve every sentence and its original order.
-    sentences = [
-        part.strip()
-        for part in re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ0-9])", normalized)
-        if part.strip()
-    ]
+    # Fundamentals, Battlefield and The Thinker are all reviewed against a
+    # strict 5–7 paragraph contract. The previous generic 2/3/5 split could
+    # create only three paragraphs from 6–9 sentences, guaranteeing rejection.
+    strict_sections = {"fundamentals", "battlefield", "the_thinker"}
+    sentences = split_editorial_sentences(normalized)
     if len(sentences) < 4:
         return normalized
 
-    target_paragraphs = 5 if len(sentences) >= 10 else 3 if len(sentences) >= 6 else 2
+    if section_code in strict_sections:
+        target_paragraphs = min(7, max(5, min(6, len(sentences))))
+    else:
+        target_paragraphs = 5 if len(sentences) >= 10 else 3 if len(sentences) >= 6 else 2
+    target_paragraphs = min(target_paragraphs, len(sentences))
     base_size, remainder = divmod(len(sentences), target_paragraphs)
     result = []
     offset = 0
@@ -1506,7 +1569,7 @@ def parse_generated_content(generated_text, section_code=None, source=None):
         data["body"] = body
 
     if section_code not in {"closing", "unsolved"}:
-        data["body"] = normalize_article_paragraphs(data["body"])
+        data["body"] = normalize_article_paragraphs(data["body"], section_code=section_code)
         if len([p for p in re.split(r"\n\s*\n", data["body"]) if p.strip()]) < 2:
             raise RuntimeError("A magazincikk legalább két külön bekezdésből kell álljon.")
 
