@@ -67,13 +67,16 @@ class TwoVoiceAgoraTests(unittest.TestCase):
     def test_recent_people_are_rotated_when_two_fresh_candidates_exist(self):
         fresh = [{**PROFILE, "id": "cicero"}, {**PROFILE2, "id": "aristotle"}]
         client = FakeClient([
-            {"selected_figure_ids": ["machiavelli", "montesquieu"], "internal_rationale": "repeat"},
-            {"selected_figure_ids": ["cicero", "aristotle"], "internal_rationale": "fresh"},
+            {"selected_figure_ids": ["cicero", "aristotle"], "internal_rationale": "fresh"}
         ])
         result = select_historical_figures(EVENT, {"figures": [PROFILE, PROFILE2, *fresh]}, client,
             recent_figure_ids=["machiavelli", "montesquieu"])
         self.assertEqual({x["figure_id"] for x in result["figures"]}, {"cicero", "aristotle"})
-        self.assertEqual(len(client.calls), 2)
+        self.assertEqual(len(client.calls), 1)
+        self.assertEqual(
+            {item["id"] for item in client.calls[0][1]["historical_catalogue"]},
+            {"cicero", "aristotle"},
+        )
 
     def test_simulator_returns_one_concrete_position_and_no_three_part_sections(self):
         client = FakeClient([position_response()])
