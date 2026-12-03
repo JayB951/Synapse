@@ -94,7 +94,6 @@ def _offline_monster_story(edition_date):
 
 def generate_monster_story(edition_date):
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    gemini_available = bool(api_key) and not quota_exhausted()
     prompt = f"""
 Készíts egy teljesen új, magyar nyelvű napi szörnyet a WORLD SHARDS fantasy minijátékához.
 Dátum: {edition_date}
@@ -105,63 +104,71 @@ Válasz kizárólag JSON objektum legyen title, summary, story, image_prompt mez
 - image_prompt: részletes, angol nyelvű képleírás, amely a szörny egyedi megjelenését mutatja be. Egyetlen lény legyen a képen, fantasy bestiary concept art, cinematic painterly realism, dramatic lighting, highly detailed, no text, no letters, no watermark, square composition.
 A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
 """
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
-    payload = {
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": 0.9,
-            "responseMimeType": "application/json",
-            "responseSchema": {
-                "type": "OBJECT",
-                "properties": {
-                    "title": {"type": "STRING"},
-                    "summary": {"type": "STRING"},
-                    "story": {"type": "STRING"},
-                    "image_prompt": {"type": "STRING"},
-                },
-                "required": ["title", "summary", "story", "image_prompt"],
-            },
+    schema = {
+        "type": "OBJECT",
+        "properties": {
+            "title": {"type": "STRING"}, "summary": {"type": "STRING"},
+            "story": {"type": "STRING"}, "image_prompt": {"type": "STRING"},
         },
+        "required": ["title", "summary", "story", "image_prompt"],
     }
-    try:
-        if not gemini_available:
-            raise RuntimeError("Gemini nincs konfigurálva vagy a napi kvóta kimerült.")
-        response = _request_json(
-            url,
-            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-            payload=payload,
-        )
-    except RuntimeError as error:
-        detail = str(error)
-        if "429" in detail:
-            if any(marker in detail.lower() for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")):
+    errors = []
+    models = list(dict.fromkeys(
+        model.strip() for model in (MODEL, os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"))
+        if model and model.strip()
+    )) if api_key and not quota_exhausted() else []
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        payload = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.9, "responseMimeType": "application/json", "responseSchema": schema},
+        }
+        try:
+            response = _request_json(url, headers={"Content-Type": "application/json", "x-goog-api-key": api_key}, payload=payload)
+            raw = "".join(part.get("text", "") for part in response["candidates"][0]["content"]["parts"] if part.get("text")).strip()
+            result = json.loads(raw)
+            if not isinstance(result, dict):
+                raise RuntimeError("A Gemini szörnyadata nem JSON objektum.")
+            for field in ("title", "summary", "story", "image_prompt"):
+                if not isinstance(result.get(field), str) or not result[field].strip():
+                    raise RuntimeError(f"A Gemini szörnyadata hiányos: {field}")
+            LOGGER.info("Napi szörnyvadászat: Gemini modell sikeres: %s", model)
+            return result
+        except Exception as error:
+            detail = str(error)
+            errors.append(f"Gemini {model}: {detail}")
+            if "429" in detail and any(marker in detail.lower() for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")):
                 mark_quota_exhausted(detail)
-            LOGGER.warning("Gemini 429; Groq tartalék következik.")
-        else:
-            LOGGER.warning("Gemini hiba; Groq tartalék következik: %s", error)
-        if groq_configured() and not groq_quota_exhausted():
-            result = groq_generate_json(
-                prompt,
-                system_prompt="Készíts eredeti magyar fantasy bestiárium-szöveget. Csak JSON objektumot adj vissza.",
-                max_tokens=1200, temperature=0.9, timeout=90,
-            )
+                LOGGER.warning("Napi szörnyvadászat: Gemini napi kvóta kimerült.")
+                break
+            LOGGER.warning("Napi szörnyvadászat: Gemini-hiba (%s): %s", model, error)
+
+    if cloudflare_configured():
+        try:
+            result = cloudflare_generate_json(prompt, system_prompt="Készíts eredeti magyar fantasy bestiárium-szöveget. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.9, timeout=120)
+            for field in ("title", "summary", "story", "image_prompt"):
+                if not isinstance(result.get(field), str) or not result[field].strip():
+                    raise RuntimeError(f"A Cloudflare szörnyadata hiányos: {field}")
+            LOGGER.warning("Napi szörnyvadászat: Cloudflare fallback sikeres.")
+            return result
+        except Exception as error:
+            errors.append(f"Cloudflare: {error}")
+            LOGGER.warning("Napi szörnyvadászat: Cloudflare fallback sikertelen: %s", error)
+
+    if groq_configured() and not groq_quota_exhausted():
+        try:
+            result = groq_generate_json(prompt, system_prompt="Készíts eredeti magyar fantasy bestiárium-szöveget. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.9, timeout=90)
             for field in ("title", "summary", "story", "image_prompt"):
                 if not isinstance(result.get(field), str) or not result[field].strip():
                     raise RuntimeError(f"A Groq szörnyadata hiányos: {field}")
             LOGGER.warning("Napi szörnyvadászat: Groq fallback sikeres.")
             return result
-        return _offline_monster_story(edition_date)
-    text = "".join(
-        part.get("text", "")
-        for part in response["candidates"][0]["content"]["parts"]
-        if part.get("text")
-    ).strip()
-    result = json.loads(text)
-    for field in ("title", "summary", "story", "image_prompt"):
-        if not isinstance(result.get(field), str) or not result[field].strip():
-            raise RuntimeError(f"A Gemini szörnyadata hiányos: {field}")
-    return result
+        except Exception as error:
+            errors.append(f"Groq: {error}")
+            LOGGER.warning("Napi szörnyvadászat: Groq fallback sikertelen: %s", error)
 
+    LOGGER.error("Napi szörnyvadászat: minden AI-szolgáltató sikertelen: %s", " | ".join(errors[-3:]))
+    return _offline_monster_story(edition_date)
 
 def generate_monster_image(prompt):
     account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
