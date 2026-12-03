@@ -26,6 +26,21 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertEqual(len(paragraphs), 5)
         self.assertEqual(normalized.replace("\n\n", " ").split(), body.split())
 
+    def test_research_sentence_counter_ignores_common_abbreviations(self):
+        self.assertEqual(
+            edition_processor.editorial_sentence_count(
+                "A kutatás például új mérési módszert vezet be, pl. A korábbi becslések "
+                "pontosításával jelentős eredményt ad."
+            ),
+            1,
+        )
+        self.assertEqual(
+            edition_processor.editorial_sentence_count(
+                "Az első eredmény meggyőző. A második azonban korlátozza az általánosítást."
+            ),
+            2,
+        )
+
     def test_positive_review_reason_with_false_flags_gets_one_consistency_review(self):
         previous = {
             "specific_historical_event": False,
