@@ -54,45 +54,69 @@ def existing_titles(client):
 
 
 def gbif_species_candidate(used_life):
-    data = request_json(f"{GBIF}/occurrence/search", {
-        "mediaType": "StillImage", "hasCoordinate": "true", "limit": 300, "offset": 0
-    })
+    """Prefer licensed GBIF photos, but never fail the whole edition for missing media."""
     candidates = {}
-    for occurrence in data.get("results", []):
-        key = occurrence.get("speciesKey")
-        scientific = occurrence.get("species")
-        if not key or not scientific or scientific.casefold() in used_life:
-            continue
-        for media in occurrence.get("media") or []:
-            license_value = (media.get("license") or "").lower()
-            allowed_license = (
-                "publicdomain/zero/1.0" in license_value
-                or "/licenses/by/4.0" in license_value
-                or "/licenses/by/3.0" in license_value
-                or "/licenses/by/2.5" in license_value
-                or "/licenses/by/2.0" in license_value
-                or any(token.lower() in license_value for token in ALLOWED_LICENSES)
-            )
-            if not allowed_license:
+    species_without_media = {}
+    # The first GBIF page can contain only records whose media are unlicensed or
+    # unavailable. Search several pages before falling back to a fact-only feature.
+    for offset in range(0, 1500, 300):
+        data = request_json(f"{GBIF}/occurrence/search", {
+            "mediaType": "StillImage", "hasCoordinate": "true",
+            "limit": 300, "offset": offset,
+        })
+        for occurrence in data.get("results", []):
+            key = occurrence.get("speciesKey")
+            scientific = occurrence.get("species")
+            if not key or not scientific or scientific.casefold() in used_life:
                 continue
-            image_url = media.get("identifier")
-            if not image_url or not image_url.startswith("https://"):
-                continue
-            candidates.setdefault(key, {
+            species_without_media.setdefault(key, {
                 "taxon_key": key, "scientific_name": scientific,
-                "image_url": image_url, "media": media,
+                "image_url": None, "media": None,
                 "occurrence_key": occurrence.get("key"),
                 "vernacular_name": occurrence.get("vernacularName"),
             })
+            for media in occurrence.get("media") or []:
+                license_value = (media.get("license") or "").lower()
+                allowed_license = (
+                    "publicdomain/zero/1.0" in license_value
+                    or "/licenses/by/4.0" in license_value
+                    or "/licenses/by/3.0" in license_value
+                    or "/licenses/by/2.5" in license_value
+                    or "/licenses/by/2.0" in license_value
+                    or any(token.lower() in license_value for token in ALLOWED_LICENSES)
+                )
+                if not allowed_license:
+                    continue
+                image_url = media.get("identifier")
+                if not image_url or not image_url.startswith("https://"):
+                    continue
+                candidates.setdefault(key, {
+                    "taxon_key": key, "scientific_name": scientific,
+                    "image_url": image_url, "media": media,
+                    "occurrence_key": occurrence.get("key"),
+                    "vernacular_name": occurrence.get("vernacularName"),
+                })
+            if len(candidates) >= 30:
+                break
         if len(candidates) >= 30:
             break
-    if not candidates:
-        raise RuntimeError("GBIF nem adott licencelt, megjeleníthető fajfotót.")
-    ranked = sorted(candidates.values(), key=lambda item: (
-        bool(item.get("vernacular_name")), bool(item["media"].get("creator")),
-        bool(item["media"].get("title") or item["media"].get("description"))
-    ), reverse=True)
-    return ranked[datetime.now(TIMEZONE).date().toordinal() % min(12, len(ranked))]
+
+    if candidates:
+        ranked = sorted(candidates.values(), key=lambda item: (
+            bool(item.get("vernacular_name")),
+            bool((item.get("media") or {}).get("creator")),
+            bool((item.get("media") or {}).get("title") or (item.get("media") or {}).get("description"))
+        ), reverse=True)
+        return ranked[datetime.now(TIMEZONE).date().toordinal() % min(12, len(ranked))]
+
+    if species_without_media:
+        LOGGER.warning(
+            "GBIF nem adott licencelt fajfotót 1500 rekordból; kép nélküli, de forrásolt fajbemutató készül."
+        )
+        ranked = sorted(species_without_media.values(), key=lambda item: bool(item.get("vernacular_name")), reverse=True)
+        return ranked[datetime.now(TIMEZONE).date().toordinal() % min(12, len(ranked))]
+
+    raise RuntimeError("A GBIF nem adott felhasználható, korábban még nem szereplő fajrekordot.")
 
 
 def gbif_species_details(candidate):
@@ -374,7 +398,7 @@ def make_life_record(edition_date, used_life):
         f"MIT TUDUNK BIZTOSAN?\n{editorial.get('known', '')}\n\n"
         f"AMIT MÉG NEM TUDUNK\n{editorial.get('uncertainty', '')}"
     )
-    media = candidate["media"]
+    media = candidate.get("media") or {}
     metadata = {
         "world_explorer_type": "life", "edition_date": edition_date,
         "scientific_name": candidate["scientific_name"], "taxon_key": candidate["taxon_key"],
