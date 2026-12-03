@@ -117,19 +117,17 @@ class PreferredSourceFallbackPriorityTests(unittest.TestCase):
             },
         }
         client = object()
-        figures = {
-            "figures": [
-                {"figure_id": "figure-one"},
-                {"figure_id": "figure-two"},
-            ]
-        }
+        figures_by_scope = [
+            {"figures": [{"figure_id": "hu-figure-one"}, {"figure_id": "hu-figure-two"}]},
+            {"figures": [{"figure_id": "world-figure-one"}, {"figure_id": "world-figure-two"}]},
+        ]
         package = {"status": "generated", "briefs": []}
         with patch("agora_daily_editorial.select_hungarian_news_event",
                    return_value={"selected_event_id": "hu-editorial", "status": "selected"}), \
              patch("agora_daily_editorial.select_international_news_event",
                    return_value={"selected_event_id": "world-editorial", "status": "selected"}), \
              patch("agora_daily_editorial.gemini_select_historical_figures",
-                   return_value=figures), \
+                   side_effect=figures_by_scope), \
              patch("agora_daily_editorial.build_gemini_commentary_package",
                    return_value=package):
             result = build_editorial_output(pipeline, CATALOG, gemini_client=client)
