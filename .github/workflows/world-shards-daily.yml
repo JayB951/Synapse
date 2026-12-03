@@ -9,7 +9,7 @@ on:
   schedule:
     # Több óránkénti próbálkozás ad tartalékot: a napi első érdemi futás
     # 02:00 Budapest körül indul, a későbbi próbák a reggeli 06:00-s határidő előtt segítenek helyreállni.
-    - cron: "0 0,1,2,3 * * *"
+    - cron: "0 0-5 * * *"
   workflow_dispatch:
 
 permissions:
