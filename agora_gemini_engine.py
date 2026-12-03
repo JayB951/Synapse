@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 import requests
 
 from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
+from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -192,10 +193,34 @@ class GeminiClient:
         LOGGER.warning("AGORA Cloudflare Workers AI tartalékmodellre váltott: %s", self.cloudflare_model)
         return parsed
 
+    def _generate_groq_json(self, system_instruction, payload):
+        if not groq_configured() or groq_quota_exhausted():
+            raise GeminiError("A Groq tartalékmodell nincs konfigurálva vagy a napi kvótája kimerült.")
+        parsed = groq_generate_json(
+            _safe_json(payload),
+            system_prompt=(
+                system_instruction
+                + "\\n\\nReturn exactly one valid JSON object. "
+                "Do not use Markdown fences or add commentary."
+            ),
+            model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip(),
+            max_tokens=8192,
+            temperature=0.25,
+            timeout=TIMEOUT_SECONDS,
+        )
+        self.last_used_model = "groq:" + os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+        LOGGER.warning("AGORA GroqCloud tartalékmodellre váltott: %s", self.last_used_model)
+        return parsed
+
     def generate_json(self, system_instruction, payload, response_schema):
         if not self.api_key or gemini_quota_exhausted():
             LOGGER.warning("AGORA: Gemini nem használható; Cloudflare Workers AI tartalékmodell indul.")
-            return self._generate_cloudflare_json(system_instruction, payload)
+            if self.cloudflare_account_id and self.cloudflare_api_token:
+                try:
+                    return self._generate_cloudflare_json(system_instruction, payload)
+                except Exception as cloudflare_error:
+                    LOGGER.warning("AGORA Cloudflare fallback hiba; Groq következik: %s", cloudflare_error)
+            return self._generate_groq_json(system_instruction, payload)
         models = [self.model]
         if self.fallback_model and self.fallback_model not in models:
             models.append(self.fallback_model)
@@ -285,8 +310,11 @@ class GeminiClient:
                 "AGORA: a Gemini-modellek átmenetileg nem elérhetők; Cloudflare Workers AI tartalékmodell indul. Utolsó hiba: %s",
                 last_error or "ismeretlen Gemini-hiba",
             )
-            return self._generate_cloudflare_json(system_instruction, payload)
-        raise GeminiError(last_error or "Ismeretlen Gemini-hiba.")
+            try:
+                return self._generate_cloudflare_json(system_instruction, payload)
+            except Exception as cloudflare_error:
+                LOGGER.warning("AGORA Cloudflare fallback sikertelen; Groq következik: %s", cloudflare_error)
+        return self._generate_groq_json(system_instruction, payload)
 
 
 SELECTION_SCHEMA = {
