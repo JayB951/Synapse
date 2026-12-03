@@ -161,6 +161,50 @@ class CloudflareQuotaFallbackTests(unittest.TestCase):
         self.assertTrue(session.calls[0][1]["headers"]["Authorization"].startswith("Bearer "))
         self.assertTrue(client.last_used_model.startswith("cloudflare:"))
 
+    def test_transient_gemini_outage_routes_to_cloudflare_after_both_models_fail(self):
+        class Response:
+            def __init__(self, status_code, payload=None, text=""):
+                self.status_code = status_code
+                self._payload = payload or {}
+                self.text = text
+
+            def json(self):
+                return self._payload
+
+            def raise_for_status(self):
+                return None
+
+        class Session:
+            def __init__(self):
+                self.calls = []
+
+            def post(self, url, **kwargs):
+                self.calls.append(url)
+                if "/ai/run/" in url:
+                    return Response(200, {"success": True, "result": {
+                        "response": '{"selected_figure_ids":["machiavelli","montesquieu"],"internal_rationale":"Two distinct perspectives."}'
+                    }})
+                return Response(503, text='{"error":"temporarily unavailable"}')
+
+        session = Session()
+        with patch.dict("os.environ", {
+            "CLOUDFLARE_ACCOUNT_ID": "test-account",
+            "CLOUDFLARE_API_TOKEN": "test-token",
+            "CLOUDFLARE_TEXT_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        }), patch("agora_gemini_engine.gemini_quota_exhausted", return_value=False), patch(
+            "agora_gemini_engine.MAX_ATTEMPTS", 1
+        ):
+            client = GeminiClient(
+                api_key="test-gemini-key", model="gemini-primary",
+                fallback_model="gemini-fallback", session=session,
+            )
+            result = client.generate_json("Return JSON.", {"topic": "test"}, {"type": "OBJECT"})
+
+        self.assertEqual(result["selected_figure_ids"], ["machiavelli", "montesquieu"])
+        self.assertEqual(len(session.calls), 3)
+        self.assertIn("/ai/run/", session.calls[-1])
+        self.assertTrue(client.last_used_model.startswith("cloudflare:"))
+
     def test_cloudflare_can_run_when_gemini_key_is_missing(self):
         class Response:
             def raise_for_status(self):
