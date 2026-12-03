@@ -2461,10 +2461,43 @@ Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
                  "limits_and_applications_explained", "no_unsupported_specifics"),
             )
             if not fundamentals_content_passes(verdict, generated_content):
-                raise RuntimeError(
-                    "A Fundamentals cikk a javítás után sem ment át a minőségi ellenőrzésen: "
-                    + fundamentals_rejection_reason(verdict)
+                second_reason = fundamentals_rejection_reason(verdict)
+                logger.warning(
+                    "Fundamentals második, korlátozott javítási kör indul: %s", second_reason
                 )
+                second_repair_prompt = build_prompt("fundamentals", source) + f"""
+
+FUNDAMENTALS MÁSODIK ÉS UTOLSÓ SZERKESZTŐI JAVÍTÁS:
+Az első javítás után is fennmaradt probléma: {second_reason}
+Most ne általánosíts és ne ismételd meg a definíciót többféleképpen.
+Egyetlen konkrét fogalmat taníts meg:
+- pontos definíció és lépésenkénti működési magyarázat;
+- egy valóban végigvezetett, konkrét példa;
+- egy gyakori tévhit és annak cáfolata;
+- alkalmazási terület és a fogalom határai.
+A példát és a magyarázatot a forrás és biztos háttértudás támassza alá.
+A body legalább 1400 karakterből, 5–7 érdemi bekezdésből álljon.
+Ne adj hozzá új, alá nem támasztott kutatást, adatot vagy történeti részletet.
+"""
+                second_text = call_gemini(second_repair_prompt)
+                generated_content = parse_generated_content(
+                    second_text, section_code="fundamentals"
+                )
+                try:
+                    verdict = review_fundamentals_content(source, generated_content)
+                except RuntimeError as error:
+                    verdict = {"reason": str(error)}
+                verdict = reconcile_positive_review_contradiction(
+                    "fundamentals", source, generated_content, verdict,
+                    ("one_specific_concept", "definition_accurate", "mechanism_explained",
+                     "worked_example_present", "misconception_addressed",
+                     "limits_and_applications_explained", "no_unsupported_specifics"),
+                )
+                if not fundamentals_content_passes(verdict, generated_content):
+                    raise RuntimeError(
+                        "A Fundamentals cikk a két javítás után sem ment át a minőségi ellenőrzésen: "
+                        + fundamentals_rejection_reason(verdict)
+                    )
         logger.info("Fundamentals fogalmi és szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "battlefield":
