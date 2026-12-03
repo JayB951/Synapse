@@ -1092,6 +1092,7 @@ const archiveList = document.querySelector("#archive-list");
 const archiveCount = document.querySelector("#archive-count");
 let publishedEditions = [];
 let activeEditionId = null;
+let partialEditionReloaded = false;
 
 function renderArchive(editions) {
   if (!archiveList) return;
@@ -1302,6 +1303,15 @@ async function refreshPartialPublishAvailability() {
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const state = await response.json();
+    if (
+      state.editionStatus === "published" &&
+      state.requestStatus === "published" &&
+      activeEditionId &&
+      !partialEditionReloaded
+    ) {
+      partialEditionReloaded = true;
+      await loadPublishedEdition();
+    }
     const available = state.eligible === true;
     manualPartialPublishButton.hidden = !available;
     if (available) {
