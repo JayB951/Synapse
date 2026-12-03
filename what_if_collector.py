@@ -127,8 +127,8 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
                 detail = (response.text or "")[:1200]
                 if any(marker in detail.lower() for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")):
                     mark_quota_exhausted(detail)
-                LOGGER.warning("WHAT IF Gemini 429; nincs újrapróbálkozás, offline szöveg következik.")
-                return _offline_story(title, year)
+                LOGGER.warning("WHAT IF Gemini 429; Groq tartalék következik.")
+                break
             if response.status_code in (500, 502, 503, 504) and attempt < 1:
                 time.sleep(2)
                 continue
@@ -157,8 +157,8 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             )
             point = str(result.get("turning_point") or "").strip()
             story = str(result.get("story") or "").strip()
-            words = re.findall(r"\\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű\'-]+\\b", story, flags=re.UNICODE)
-            total_words = len(re.findall(r"\\S+", point + " " + story))
+            words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúű\'-]+\b", story, flags=re.UNICODE)
+            total_words = len(re.findall(r"\S+", point + " " + story))
             if point and len(words) >= 35 and total_words <= 200:
                 LOGGER.warning("WHAT IF Groq fallback sikeres.")
                 return point, story
