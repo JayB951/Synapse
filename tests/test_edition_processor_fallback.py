@@ -154,6 +154,50 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertEqual(providers_seen, ["gemini_primary", "gemini_secondary"])
         self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
 
+
+    def test_unsolved_generation_uses_one_ai_call_without_json_retry(self):
+        raw = {
+            "title": "A Mary Celeste rejtélye",
+            "summary": "Egy eltűnt legénység máig nyitott története.",
+            "body": "\\n\\n".join(["Ez egy tartalmas bekezdés a dokumentált eseményekről." for _ in range(5)]),
+        }
+        with (
+            patch.object(edition_processor, "build_prompt", return_value="UNSOLVED PROMPT"),
+            patch.object(edition_processor, "call_gemini", return_value=__import__("json").dumps(raw)) as call,
+        ):
+            result = edition_processor.generate_content_with_retries(
+                "unsolved",
+                {"title": "Mary Celeste", "body": "Forrásanyag"},
+            )
+        self.assertEqual(result["title"], raw["title"])
+        self.assertEqual(call.call_count, 1)
+
+    def test_unsolved_prompt_truncates_long_wikipedia_source(self):
+        prompt = edition_processor.build_prompt(
+            "unsolved",
+            {
+                "title": "Mary Celeste",
+                "summary": "Rövid kivonat",
+                "body": "Bizonyított forrásszöveg. " * 1200,
+                "source_name": "Wikipedia",
+                "source_language": "en",
+                "source_url": "https://en.wikipedia.org/wiki/Mary_Celeste",
+                "metadata": {},
+            },
+        )
+        self.assertIn("Forráskivonat rövidítve", prompt)
+        self.assertLess(len(prompt), 7000)
+
+    def test_unsolved_groq_call_uses_smaller_output_budget(self):
+        with (
+            patch.object(edition_processor, "ACTIVE_AI_PROVIDER", "groq"),
+            patch.object(edition_processor, "ACTIVE_AI_MODEL", "openai/gpt-oss-120b"),
+            patch.object(edition_processor, "ACTIVE_AI_SECTION", "unsolved"),
+            patch.object(edition_processor, "groq_generate_text", return_value='{"ok":true}') as groq,
+        ):
+            edition_processor.call_gemini("UNSOLVED PROMPT")
+        self.assertEqual(groq.call_args.kwargs["max_tokens"], 1400)
+
     # Regression: model responses can be Python dict literals instead of strict JSON.
     def test_parser_accepts_python_dict_style_model_output_safely(self):
         raw = "{'title': 'Doktori vizsgálat', 'summary': 'Egy rövid, de teljes összefoglaló szöveg.', 'body': 'Ez egy megfelelő hosszúságú magyar vicc.'}"
