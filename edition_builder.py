@@ -23,6 +23,8 @@ SECTION_LIMITS = {
     "unsolved": 1,
     "music_of_the_day": 1,
     "monster_hunt": 1,
+    "vs": 1,
+    "captain_bridge": 1,
 }
 
 CLOSING_LIMIT = 2
@@ -500,7 +502,7 @@ def select_edition_items(supabase, edition_date):
             limit=25 if section_code == "research_frontier" else limit,
             edition_date=(
                 edition_date
-                if section_code in {"music_of_the_day", "monster_hunt"}
+                if section_code in {"music_of_the_day", "monster_hunt", "vs", "captain_bridge"}
                 else None
             ),
             content_type="monster_hunt" if section_code == "monster_hunt" else None,
@@ -996,6 +998,55 @@ def add_research_to_existing_edition(supabase, edition):
     logger.info("A Research Frontier draft kiegészült %s publikációval.", len(chosen))
 
 
+
+def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
+    """Idempotently add VS. and Captain on the Bridge to an existing draft."""
+    edition_id = edition["id"]
+    rows = (supabase.table("shard_edition_items").select("id,section_code,position,content_item_id")
+        .eq("edition_id", edition_id).order("position").execute().data or [])
+    present = {row.get("section_code") for row in rows}
+    missing = []
+    for code in ("vs", "captain_bridge"):
+        if code in present:
+            continue
+        candidates = get_candidates(supabase, code, limit=1, edition_date=edition_date)
+        if not candidates:
+            raise RuntimeError(f"Hiányzik a mai {code} tartalom; a draft nem módosult.")
+        missing.append((code, candidates[0]))
+    if not missing:
+        logger.info("A két új rovat már szerepel a draftban.")
+        return
+    if edition.get("status") != "draft":
+        raise RuntimeError("A két új rovat csak draft kiadáshoz illeszthető.")
+    closing = [row["position"] for row in rows if row.get("section_code") == "closing"]
+    insert_at = min(closing) if closing else max((row["position"] for row in rows), default=0) + 1
+    shifted, inserted_ids = [], []
+    try:
+        for row in sorted([x for x in rows if x["position"] >= insert_at], key=lambda x:x["position"], reverse=True):
+            supabase.table("shard_edition_items").update({"position":row["position"]+len(missing)}).eq("id",row["id"]).execute()
+            shifted.append((row["id"],row["position"]))
+        links = [{"edition_id":edition_id,"content_item_id":item["id"],"section_code":code,
+                  "position":insert_at+i,"editor_note":"Automatikusan kiválasztva.","processing_status":"pending"}
+                 for i,(code,item) in enumerate(missing)]
+        inserted = supabase.table("shard_edition_items").insert(links).execute()
+        inserted_ids = [x.get("id") for x in (inserted.data or []) if x.get("id")]
+        if len(inserted.data or []) != len(links):
+            raise RuntimeError("Nem mindkét új rovat került a kiadványhoz.")
+    except Exception:
+        if inserted_ids:
+            supabase.table("shard_edition_items").delete().in_("id",inserted_ids).execute()
+        for row_id,old_pos in sorted(shifted,key=lambda x:x[1]):
+            supabase.table("shard_edition_items").update({"position":old_pos}).eq("id",row_id).execute()
+        raise
+    ids = [item["id"] for _,item in missing]
+    supabase.table("shard_content_items").update({"status":"selected"}).in_("id",ids).execute()
+    metadata = edition.get("metadata") or {}
+    if not isinstance(metadata,dict): metadata = {}
+    metadata.update({"planned_item_count":len(rows)+len(missing),"fiction_sections_backfilled":True})
+    supabase.table("shard_editions").update({"metadata":metadata}).eq("id",edition_id).execute()
+    logger.info("VS. és Kapitány a hídon hozzáadva a meglévő draft kiadáshoz.")
+
+
 def discard_empty_draft(supabase, edition):
     """Remove an orphan draft only when the remote edition has no linked items."""
     if not edition or edition.get("status") != "draft":
@@ -1162,6 +1213,7 @@ def main():
         )
         add_agora_to_existing_edition(supabase, existing, edition_date)
         add_research_to_existing_edition(supabase, existing)
+        add_fiction_sections_to_existing_edition(supabase, existing, edition_date)
         return
 
     selected_items = select_edition_items(supabase, edition_date)
