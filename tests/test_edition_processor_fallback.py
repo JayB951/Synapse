@@ -56,6 +56,32 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         paragraphs = [part for part in parsed["body"].split("\n\n") if part.strip()]
         self.assertEqual(len(paragraphs), 5)
 
+    def test_research_frontier_single_sentence_fields_are_normalized_without_retry(self):
+        generated = {
+            "title": "Egy új kutatási eredmény",
+            "summary": (
+                "A kutatás új mérési módszert vezet be a jelenség pontosabb vizsgálatához. "
+                "Ez az eredmény a korábbi becslések korlátait is megmutatja."
+            ),
+            "novelty": (
+                "A korábbi vizsgálatok kisebb mintákkal dolgoztak. "
+                "Ez a kutatás szélesebb adatbázist használ. "
+                "Az új módszer összehasonlíthatóbb eredményeket ad. "
+                "A hozzájárulás azonban erre a mintára korlátozódik."
+            ),
+            "challenge": "A módszer általánosíthatóságát nagyobb és változatosabb mintán kell vizsgálni.",
+            "synthesis": (
+                "Az eredmény pontosítja a jelenségről alkotott képet. "
+                "Nem bizonyítja azonban, hogy minden környezetben ugyanígy működik."
+            ),
+        }
+        parsed = edition_processor.parse_generated_content(
+            __import__("json").dumps(generated), section_code="research_frontier"
+        )
+        self.assertEqual(edition_processor.editorial_sentence_count(parsed["summary"]), 1)
+        self.assertEqual(edition_processor.editorial_sentence_count(parsed["synthesis"]), 1)
+        self.assertTrue(parsed["summary"].endswith("vizsgálatához."))
+
     def test_research_sentence_counter_ignores_common_abbreviations(self):
         self.assertEqual(
             edition_processor.editorial_sentence_count(
