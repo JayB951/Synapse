@@ -196,10 +196,74 @@ def planet_image(name):
     return None
 
 
+def _offline_editorial(kind, facts):
+    """Deterministic, fact-bound copy used when Gemini is unavailable or quota-limited."""
+    def value(key, suffix=""):
+        item = facts.get(key)
+        if item is None or item == "":
+            return "az adat jelenleg nem ismert"
+        return f"{item}{suffix}"
+
+    if kind == "life":
+        name = str(facts.get("scientific_name") or "A kiválasztott faj")
+        common = str(facts.get("common_name") or name)
+        return {
+            "intro": (
+                f"A mai Világjáró élőlényfókuszában a {common} ({name}) áll. "
+                "A bemutató a GBIF nyilvántartott megfigyeléseire és taxonómiai adataira támaszkodik."
+            ),
+            "special": (
+                f"A faj GBIF-azonosítója {value('taxon_key')}, a kiválasztott megfigyelés azonosítója "
+                f"{value('occurrence_key')}. Ezek ellenőrizhető adatkapcsolatok, nem önmagukban "
+                "bizonyítékai a faj teljes elterjedésének vagy gyakoriságának."
+            ),
+            "known": (
+                f"A mai rekord a GBIF adatbázisából származik; a tudományos név: {name}. "
+                "A megfigyelési adatot mindig a mintavétel helyével, idejével és módszerével együtt kell értelmezni."
+            ),
+            "uncertainty": (
+                "Egyetlen adatbázis-rekord nem mutatja meg a faj teljes állományát, "
+                "és a hiányzó megfigyelés nem bizonyítja a faj hiányát."
+            ),
+        }
+
+    name = str(facts.get("planet") or "A kiválasztott exobolygó")
+    return {
+        "intro": (
+            f"A mai Világjáró az exobolygó-adatbázisban szereplő {name} világát vizsgálja. "
+            "Az alábbi leírás kizárólag a NASA Exoplanet Archive megadott paramétereiből indul ki."
+        ),
+        "facts": (
+            f"Felfedezési módszer: {value('discovery_method')}; felfedezés éve: {value('discovery_year')}. "
+            f"Sugár: {value('radius_earth_radii', ' földsugár')}; tömeg: {value('mass_earth_masses', ' földtömeg')}; "
+            f"keringési idő: {value('orbital_period_days', ' nap')}."
+        ),
+        "environment": (
+            f"A közölt egyensúlyi hőmérséklet {value('equilibrium_temperature_kelvin', ' K')}, "
+            f"a csillagtól mért távolság {value('distance_parsecs', ' parszek')}. "
+            "Ezek önmagukban nem határozzák meg a felszíni körülményeket."
+        ),
+        "inference": (
+            f"A pályaadatok és a csillag jellemzői alapján lehet következtetni a besugárzásra, "
+            f"de a légkör összetétele és a felszíni viszonyok nélkül a tényleges környezet nem állapítható meg. "
+            f"A keringési excentricitás: {value('orbital_eccentricity')}."
+        ),
+        "alien": (
+            "Ha ezen a bolygón élet alakulhatott volna ki, annak formáját a helyi energiaforrások, "
+            "kémiai készletek és környezeti stabilitás szabná meg. Ez gondolatkísérlet, nem megfigyelési eredmény."
+        ),
+        "uncertainty": (
+            "Az adatbázisban hiányzó paraméterek, valamint az ismeretlen légkör és felszíni viszonyok "
+            "jelentősen korlátozzák a bolygó értelmezését."
+        ),
+    }
+
+
 def generate_editorial(kind, facts):
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
-        raise RuntimeError("A GBIF/NASA rovat szövegírásához hiányzik a GEMINI_API_KEY.")
+        LOGGER.warning("Gemini-kulcs hiányzik; a Világjáró tényalapú offline szerkesztői sablont használ.")
+        return _offline_editorial(kind, facts)
     model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
     fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
     models = [model] + ([fallback_model] if fallback_model and fallback_model != model else [])
@@ -208,7 +272,7 @@ def generate_editorial(kind, facts):
             "Írj magyar, magazinszínvonalú fajbemutatót, ne találj ki biológiai tényt. "
             "A GBIF/Wikipedia forrásanyagból dolgozz. A különlegesség legyen konkrét. "
             "JSON mezők: intro (2-3 mondat), special (2-4 mondat), known (1-2 mondat), "
-            "uncertainty (1 mondat). Ha valami nem ismert, jelezd."
+            "uncertainty (1 mondat)."
         )
     else:
         instructions = (
@@ -228,48 +292,60 @@ def generate_editorial(kind, facts):
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.5},
     }
     last_error = None
+    quota_exhausted = False
     for model_index, active_model in enumerate(models):
-        for attempt in range(5):
-            try:
-                response = requests.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{active_model}:generateContent",
-                    params={"key": api_key}, json=payload, headers=HEADERS, timeout=90,
+        try:
+            response = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{active_model}:generateContent",
+                params={"key": api_key}, json=payload, headers=HEADERS, timeout=90,
+            )
+            if response.status_code == 429:
+                detail = (response.text or "")[:1200]
+                quota_exhausted = any(
+                    marker in detail.lower()
+                    for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
                 )
-                if response.status_code in (429, 500, 502, 503, 504):
-                    last_error = RuntimeError(f"Gemini HTTP {response.status_code}: {response.text[:500]}")
-                    if model_index < len(models) - 1:
-                        LOGGER.warning("World Explorer Gemini modell %s nem elérhető (HTTP %s); fallback: %s", active_model, response.status_code, models[model_index + 1])
-                        break
-                    if attempt < 4:
-                        time.sleep(min(2 ** attempt, 20))
-                        continue
+                last_error = RuntimeError(f"Gemini HTTP 429: {detail}")
+                if quota_exhausted:
+                    LOGGER.warning("A Gemini napi kvótája kimerült; további modellt nem hívok.")
                     break
-                response.raise_for_status()
-                data = response.json()
-                raw = "".join(
-                    part.get("text", "")
-                    for part in data["candidates"][0]["content"]["parts"]
-                    if part.get("text")
-                )
-                result = json.loads(raw)
-                if not isinstance(result, dict):
-                    raise RuntimeError("A Gemini szerkesztői válasza nem JSON objektum.")
-                required = (
-                    ("intro", "special", "known", "uncertainty")
-                    if kind == "life"
-                    else ("intro", "facts", "environment", "inference", "alien", "uncertainty")
-                )
-                missing = [field for field in required if not str(result.get(field) or "").strip()]
-                if missing:
-                    raise RuntimeError("Hiányos Gemini-szerkesztői válasz: " + ", ".join(missing))
-                return result
-            except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
-                last_error = exc
-                if attempt < 4:
-                    time.sleep(min(2 ** attempt, 20))
+                if model_index == 0 and len(models) > 1:
+                    LOGGER.warning("World Explorer Gemini 429; egyszeri fallback modellváltás.")
                     continue
                 break
-    raise RuntimeError(f"A Gemini nem készített teljes Világjáró-szöveget: {last_error}")
+            if response.status_code in (500, 502, 503, 504):
+                last_error = RuntimeError(f"Gemini HTTP {response.status_code}: {response.text[:500]}")
+                if model_index == 0 and len(models) > 1:
+                    LOGGER.warning("World Explorer Gemini modell %s nem elérhető (HTTP %s); egyszeri fallback.", active_model, response.status_code)
+                    continue
+                break
+            response.raise_for_status()
+            data = response.json()
+            raw = "".join(
+                part.get("text", "")
+                for part in data["candidates"][0]["content"]["parts"]
+                if part.get("text")
+            )
+            result = json.loads(raw)
+            if not isinstance(result, dict):
+                raise RuntimeError("A Gemini szerkesztői válasza nem JSON objektum.")
+            required = (
+                ("intro", "special", "known", "uncertainty")
+                if kind == "life"
+                else ("intro", "facts", "environment", "inference", "alien", "uncertainty")
+            )
+            missing = [field for field in required if not str(result.get(field) or "").strip()]
+            if missing:
+                raise RuntimeError("Hiányos Gemini-szerkesztői válasz: " + ", ".join(missing))
+            return result
+        except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
+            last_error = exc
+            LOGGER.warning("World Explorer AI-generálás sikertelen (%s): %s", active_model, exc)
+            if model_index == 0 and len(models) > 1 and not quota_exhausted:
+                continue
+            break
+    LOGGER.warning("Tényalapú offline szerkesztői szöveg használata: %s", last_error)
+    return _offline_editorial(kind, facts)
 
 
 def make_life_record(edition_date, used_life):
