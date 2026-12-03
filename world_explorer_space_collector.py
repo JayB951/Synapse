@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 import requests
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
+from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 
 LOGGER = logging.getLogger("world-explorer-space")
 GBIF = "https://api.gbif.org/v1"
@@ -286,15 +287,11 @@ def _offline_editorial(kind, facts):
 
 def generate_editorial(kind, facts):
     api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        LOGGER.warning("Gemini-kulcs hiányzik; a Világjáró tényalapú offline szerkesztői sablont használ.")
-        return _offline_editorial(kind, facts)
-    if gemini_quota_exhausted():
-        LOGGER.warning("A napi Gemini-kvóta korábban kimerült; a Világjáró offline szöveget használ.")
-        return _offline_editorial(kind, facts)
+    if not api_key or gemini_quota_exhausted():
+        LOGGER.warning("Gemini nem használható; a Világjáró Groq/Offline tartalékra készül.")
     model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
     fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
-    models = [model] + ([fallback_model] if fallback_model and fallback_model != model else [])
+    models = ([model] + ([fallback_model] if fallback_model and fallback_model != model else [])) if api_key and not gemini_quota_exhausted() else []
     if kind == "life":
         instructions = (
             "Írj magyar, magazinszínvonalú fajbemutatót, ne találj ki biológiai tényt. "
@@ -373,6 +370,21 @@ def generate_editorial(kind, facts):
             if model_index == 0 and len(models) > 1 and not quota_exhausted:
                 continue
             break
+    if groq_configured() and not groq_quota_exhausted():
+        try:
+            groq_result = groq_generate_json(
+                instructions + "\\nForrásadatok: " + json.dumps(facts, ensure_ascii=False),
+                system_prompt="Írj pontos, tényalapú magyar magazinszöveget. Csak a kért JSON objektumot add vissza.",
+                max_tokens=3000, temperature=0.5, timeout=90,
+            )
+            required = (("intro", "special", "known", "uncertainty") if kind == "life" else ("intro", "facts", "environment", "inference", "alien", "uncertainty"))
+            missing = [field for field in required if not str(groq_result.get(field) or "").strip()]
+            if not missing:
+                LOGGER.warning("World Explorer Groq fallback sikeres.")
+                return groq_result
+            LOGGER.warning("World Explorer Groq válasza hiányos: %s", ", ".join(missing))
+        except Exception as error:
+            LOGGER.warning("World Explorer Groq fallback sikertelen: %s", error)
     LOGGER.warning("Tényalapú offline szerkesztői szöveg használata: %s", last_error)
     return _offline_editorial(kind, facts)
 
