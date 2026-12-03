@@ -149,6 +149,8 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             error = exc
             if attempt < 2:
                 time.sleep(2 ** attempt)
+    if error and "WHAT IF szöveg érvénytelen" in str(error):
+        raise error
     if groq_configured() and not groq_quota_exhausted():
         try:
             result = groq_generate_json(
