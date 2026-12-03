@@ -1,6 +1,7 @@
 """AGORA M3-M4: daily historical figure selection and commentary generation."""
 import argparse
 import json
+import logging
 import sys
 from pathlib import Path
 
@@ -22,7 +23,33 @@ from agora_news_selection import (
     select_international_news_event,
 )
 
-ENGINE_VERSION = "AGORA_DAILY_EDITORIAL_M4.4"
+ENGINE_VERSION = "AGORA_DAILY_EDITORIAL_M4.5"
+LOGGER = logging.getLogger(__name__)
+
+
+def _preferred_source_event(groups, scope, source_code):
+    """Return the event containing the publisher's first RSS item."""
+    matches = []
+    for event in groups:
+        if event.get("scope") != scope:
+            continue
+        for article in event.get("articles") or []:
+            if article.get("source_code") != source_code:
+                continue
+            url = str(article.get("url") or "").strip()
+            if not url.startswith(("http://", "https://")):
+                continue
+            position = article.get("feed_position")
+            try:
+                position = int(position)
+            except (TypeError, ValueError):
+                position = 10**9
+            published = str(article.get("published_at") or "")
+            matches.append((position, -len(published), event))
+    if not matches:
+        return None
+    matches.sort(key=lambda item: (item[0], item[1], str(item[2].get("event_id") or "")))
+    return matches[0][2]
 
 
 def _has_source_url(event):
@@ -41,17 +68,38 @@ def _has_source_url(event):
 
 
 def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None,
-                           recent_events=None, recent_figure_ids=None):
+                           recent_events=None, recent_figure_ids=None,
+                           preferred_source_codes=None):
     validate_catalog(catalog)
     groups = {item.get("event_id"): item for item in pipeline.get("groups", [])}
     result = {}
     used_figure_ids = set()
+    preferred_source_codes = preferred_source_codes or {
+        "hungary": "ot",
+        "international": "bbc_world",
+    }
+    all_groups = pipeline.get("groups", [])
     for scope in ("hungary", "international"):
         selection = pipeline.get("daily_selection", {}).get(scope, {})
         news_selection = None
+        preferred_event = _preferred_source_event(
+            all_groups, scope, preferred_source_codes.get(scope, "")
+        )
 
-        # Both AGORA sections receive an independent Gemini newsworthiness gate.
-        if gemini_client is not None:
+        # Hungary always uses the first ÖT RSS item. International keeps its
+        # editorial selection, but falls back to the first BBC World item.
+        if scope == "hungary" and preferred_event is not None:
+            selection = {**selection, "event_id": preferred_event.get("event_id")}
+            news_selection = {
+                "selected_event_id": preferred_event.get("event_id"),
+                "internal_rationale": "Rögzített forrásszabály: az ÖT RSS-feed első cikke.",
+                "excluded_candidates": [],
+                "candidate_count": 1,
+                "status": "selected",
+                "selection_method": "preferred_source_first_feed_item",
+                "preferred_source": "ot",
+            }
+        elif gemini_client is not None:
             shortlist = pipeline.get("shortlists", {}).get(scope, {}).get("events")
             if shortlist is not None:
                 candidates = [
@@ -71,13 +119,38 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
                 if scope == "hungary"
                 else select_international_news_event
             )
-            news_selection = selector(candidates, gemini_client, recent_events=recent_events)
-            event_id = news_selection["selected_event_id"] or None
+            try:
+                news_selection = selector(candidates, gemini_client, recent_events=recent_events)
+            except Exception as error:
+                LOGGER.warning("AGORA %s AI-hírválasztás sikertelen; forrásalapú tartalék következik: %s", scope, error)
+                news_selection = {
+                    "selected_event_id": "",
+                    "internal_rationale": "Az AI-hírválasztás nem fejeződött be.",
+                    "excluded_candidates": [],
+                    "candidate_count": len(candidates),
+                    "status": "selection_error",
+                }
+            event_id = news_selection.get("selected_event_id") or None
             selection = {
                 **selection,
                 "event_id": event_id,
-                "status": news_selection["status"],
+                "status": news_selection.get("status"),
                 "editorial_review_required": False,
+            }
+
+        # If the international AI selector rejects all stories or errors, use
+        # the first actual BBC World RSS item rather than leaving AGORA empty.
+        if scope == "international" and not selection.get("event_id") and preferred_event is not None:
+            selection = {**selection, "event_id": preferred_event.get("event_id")}
+            news_selection = {
+                "selected_event_id": preferred_event.get("event_id"),
+                "internal_rationale": "Rögzített tartalékszabály: a BBC World RSS-feed első cikke.",
+                "excluded_candidates": [],
+                "candidate_count": 1,
+                "status": "selected",
+                "selection_method": "preferred_source_first_feed_item",
+                "preferred_source": "bbc_world",
+                "ai_selection_fallback": True,
             }
 
         event_id = selection.get("event_id")
