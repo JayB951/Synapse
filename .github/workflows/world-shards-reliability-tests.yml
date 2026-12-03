@@ -32,6 +32,10 @@ on:
       - "edition_stage_checkpoint.py"
       - "test_edition_stage_checkpoint.py"
       - "edition_processor.py"
+      - "groq_text.py"
+      - "test_groq_text.py"
+      - "groq_text.py"
+      - "test_groq_text.py"
       - "frontend/app.js"
       - "frontend/index.html"
       - "tests/test_research_frontier.py"
@@ -133,6 +137,9 @@ jobs:
 
       - name: Compile Python sources
         run: python -m compileall -q .
+
+      - name: GroqCloud provider client regression tests
+        run: python -m unittest test_groq_text.py -v
 
       - name: AGORA news selection output recovery tests
         run: python -m unittest test_agora_news_selection.py -v
