@@ -302,13 +302,12 @@ def run(edition_date=None):
     historical_figures = json.loads(
         Path("agora_historical_figures.json").read_text(encoding="utf-8")
     )
-    editorial = retry_stage(
-        "AGORA AI-szerkesztés",
-        lambda: build_editorial_output(
-            pipeline, historical_figures,
-            gemini_client=client, recent_events=recent_events,
-            recent_figure_ids=recent_figures["figure_ids"]
-        ),
+    # AI editorial is intentionally single-pass: retrying the whole stage multiplies
+    # every Gemini request and can exhaust the shared daily quota.
+    editorial = build_editorial_output(
+        pipeline, historical_figures,
+        gemini_client=client, recent_events=recent_events,
+        recent_figure_ids=recent_figures["figure_ids"]
     )
     for scope in REQUIRED_SCOPES:
         decision = (editorial.get("daily_editorial", {}).get(scope) or {}).get("news_selection") or {}
@@ -325,9 +324,8 @@ def run(edition_date=None):
     )
     if international_event is None:
         raise RuntimeError("A nemzetközi hír magyar fordítása nem készíthető el: nincs kiválasztott esemény.")
-    international_event["hungarian_translation"] = retry_stage(
-        "AGORA magyar fordítás",
-        lambda: translate_event_to_hungarian(international_event, client),
+    international_event["hungarian_translation"] = translate_event_to_hungarian(
+        international_event, client
     )
     LOGGER.info("A nemzetközi AGORA-hír magyar fordítása elkészült.")
 
