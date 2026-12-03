@@ -2454,6 +2454,12 @@ Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
                 verdict = review_fundamentals_content(source, generated_content)
             except RuntimeError as error:
                 verdict = {"reason": str(error)}
+            verdict = reconcile_positive_review_contradiction(
+                "fundamentals", source, generated_content, verdict,
+                ("one_specific_concept", "definition_accurate", "mechanism_explained",
+                 "worked_example_present", "misconception_addressed",
+                 "limits_and_applications_explained", "no_unsupported_specifics"),
+            )
             if not fundamentals_content_passes(verdict, generated_content):
                 raise RuntimeError(
                     "A Fundamentals cikk a javítás után sem ment át a minőségi ellenőrzésen: "
@@ -2497,6 +2503,14 @@ Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
                 section_code=item["section_code"]
             )
             verdict = review_battlefield_content(source, generated_content)
+            verdict = reconcile_positive_review_contradiction(
+                "battlefield", source, generated_content, verdict,
+                ("specific_historical_event", "date_and_location_grounded",
+                 "belligerents_and_objectives_clear", "military_analysis_substantive",
+                 "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+                 "uncertainty_and_source_limits_respected", "no_invented_facts",
+                 "substantive_hungarian_article"),
+            )
             if not battlefield_content_passes(verdict, generated_content):
                 reason = verdict.get("reason", "Nem megfelelő hadtörténeti cikk.") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat."
                 raise RuntimeError("A Battlefield cikk a javítás után sem ment át a hadtörténeti ellenőrzésen: " + str(reason))
@@ -2533,6 +2547,13 @@ A mai párhuzam legyen konkrét és indokolt. Tartsd be az 5–7 bekezdéses sze
                 section_code=item["section_code"]
             )
             verdict = review_thinker_content(source, generated_content)
+            verdict = reconcile_positive_review_contradiction(
+                "the_thinker", source, generated_content, verdict,
+                ("specific_philosophical_subject", "central_question_explained",
+                 "reasoning_reconstructed", "positions_fairly_distinguished",
+                 "counterargument_present", "contemporary_relevance_reasoned",
+                 "factual_and_historical_grounding", "substantive_hungarian_article"),
+            )
             if not thinker_content_passes(verdict, generated_content):
                 raise RuntimeError(
                     "A The Thinker cikk a javítás után sem ment át a minőségi ellenőrzésen: "
@@ -2568,6 +2589,11 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
                 section_code=item["section_code"]
             )
             verdict = review_art_content(source, generated_content)
+            verdict = reconcile_positive_review_contradiction(
+                "art_of_the_day", source, generated_content, verdict,
+                ("source_fidelity", "artist_context_grounded", "creation_and_technique_grounded",
+                 "visual_analysis_responsible", "significance_explained", "specific_and_substantive"),
+            )
             if not art_content_passes(verdict):
                 raise RuntimeError(
                     "Az Art of the Day cikk a javítás után sem ment át a minőségi ellenőrzésen: "
@@ -2616,6 +2642,10 @@ A kész szöveg 120–160 szó és 2–3 bekezdés legyen.
                     "hibás terjedelem vagy bekezdésszám."
                 )
             verdict = review_unsolved_content(source, generated_content)
+            verdict = reconcile_positive_review_contradiction(
+                "unsolved", source, generated_content, verdict,
+                ("specific_case", "one_clear_open_question", "still_unresolved", "thought_provoking"),
+            )
             if not unsolved_content_passes(verdict, generated_content):
                 raise RuntimeError(
                     "Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen: "
