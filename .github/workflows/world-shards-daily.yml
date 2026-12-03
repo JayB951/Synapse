@@ -106,7 +106,6 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          EDITION_DATE: ${{ env.EDITION_DATE }}
         run: python edition_stage_checkpoint.py
 
       - name: Alap tartalmak gyujtese
