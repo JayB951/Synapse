@@ -16,7 +16,7 @@ from ai_provider_fallback import configured as cloudflare_configured, generate_j
 
 LOGGER = logging.getLogger("world-shards-monster-hunt")
 TIMEZONE = ZoneInfo("Europe/Budapest")
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 CLOUDFLARE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
 
 CLASSES = {
