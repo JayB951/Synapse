@@ -36,6 +36,9 @@ on:
       - "tests/test_content_quality_regressions.py"
       - "tests/test_research_frontier_selection.py"
       - "agora_automation.py"
+      - "agora_daily_editorial.py"
+      - "agora_rss_collector.py"
+      - "test_agora_daily_editorial.py"
       - "agora_gemini_engine.py"
       - "test_agora_gemini_engine.py"
       - "shards_collector_m13.py"
@@ -80,6 +83,9 @@ on:
       - "tests/test_research_frontier.py"
       - "tests/test_content_quality_regressions.py"
       - "agora_automation.py"
+      - "agora_daily_editorial.py"
+      - "agora_rss_collector.py"
+      - "test_agora_daily_editorial.py"
       - "test_music_collector.py"
       - "test_agora_automation.py"
       - "restore_edition_archive.py"
@@ -126,6 +132,9 @@ jobs:
 
       - name: AGORA news selection output recovery tests
         run: python -m unittest test_agora_news_selection.py -v
+
+      - name: AGORA preferred publisher first-item fallback tests
+        run: python -m unittest test_agora_daily_editorial.py -v
 
       - name: Recent Wikimedia backfill scope tests
         run: python -m unittest test_shards_collector_m13.py -v
