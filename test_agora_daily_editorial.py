@@ -118,8 +118,8 @@ class PreferredSourceFallbackPriorityTests(unittest.TestCase):
         }
         client = object()
         figures_by_scope = [
-            {"figures": [{"figure_id": "hu-figure-one"}, {"figure_id": "hu-figure-two"}]},
-            {"figures": [{"figure_id": "world-figure-one"}, {"figure_id": "world-figure-two"}]},
+            {"event_id": "hu-editorial", "figures": [{"figure_id": "hu-figure-one"}, {"figure_id": "hu-figure-two"}]},
+            {"event_id": "world-editorial", "figures": [{"figure_id": "world-figure-one"}, {"figure_id": "world-figure-two"}]},
         ]
         package = {"status": "generated", "briefs": []}
         with patch("agora_daily_editorial.select_hungarian_news_event",
@@ -163,10 +163,18 @@ class PreferredSourceFallbackPriorityTests(unittest.TestCase):
                 "international": {"events": []},
             },
         }
+        figures_by_scope = [
+            {"event_id": "ot-emergency", "figures": [{"figure_id": "hu-figure-one"}, {"figure_id": "hu-figure-two"}]},
+            {"event_id": "bbc-emergency", "figures": [{"figure_id": "world-figure-one"}, {"figure_id": "world-figure-two"}]},
+        ]
         with patch("agora_daily_editorial.select_hungarian_news_event",
                    return_value={"selected_event_id": "", "status": "no_selection"}), \
              patch("agora_daily_editorial.select_international_news_event",
-                   return_value={"selected_event_id": "", "status": "no_selection"}):
+                   return_value={"selected_event_id": "", "status": "no_selection"}), \
+             patch("agora_daily_editorial.gemini_select_historical_figures",
+                   side_effect=figures_by_scope), \
+             patch("agora_daily_editorial.build_gemini_commentary_package",
+                   return_value={"status": "generated", "briefs": []}):
             result = build_editorial_output(pipeline, CATALOG, gemini_client=object())
 
         daily = result["daily_editorial"]
