@@ -2441,7 +2441,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
 
     if item["section_code"] == "unsolved":
         body = str(generated_content.get("body") or "").strip()
-        paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n", body) if part.strip()]
+        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
         if not 5 <= len(paragraphs) <= 7 or len(body) < 900:
             raise RuntimeError(
                 "Unsolved helyi szerkezeti ellenőrzés: 5–7 tartalmas bekezdés és "
