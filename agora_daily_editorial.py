@@ -240,8 +240,8 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
         if event is None:
             raise ValueError(f"A kiválasztott esemény nem található a pipeline-ban: {event_id}")
 
+        emergency_persona_fallback = False
         if gemini_client is not None:
-            emergency_persona_fallback = False
             try:
                 historical = gemini_select_historical_figures(
                     event, catalog, gemini_client,
@@ -276,6 +276,12 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
                 used_figure_ids.update(
                     item.get("figure_id") for item in historical.get("figures", [])
                 )
+            else:
+                package["emergency_personality_fallback"] = True
+                package["emergency_persona_ids"] = [
+                    item.get("figure_id") for item in historical.get("figures", [])
+                ]
+                package["emergency_persona_rotation_and_duplicate_filters_bypassed"] = True
             status = package["status"]
         else:
             historical = select_historical_figures(event, catalog, limit=figure_limit)
@@ -286,6 +292,7 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
             "news_selection": news_selection,
             "historical_selection": historical,
             "commentary_package": package,
+            "emergency_personality_fallback": emergency_persona_fallback,
         }
 
     return {
