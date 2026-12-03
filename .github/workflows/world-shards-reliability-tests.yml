@@ -29,6 +29,8 @@ on:
       - "content_deduplication.py"
       - "test_content_deduplication.py"
       - "edition_builder.py"
+      - "edition_stage_checkpoint.py"
+      - "test_edition_stage_checkpoint.py"
       - "edition_processor.py"
       - "frontend/app.js"
       - "frontend/index.html"
@@ -77,6 +79,8 @@ on:
       - "tests/test_world_explorer_space_collector.py"
       - "music_collector.py"
       - "edition_builder.py"
+      - "edition_stage_checkpoint.py"
+      - "test_edition_stage_checkpoint.py"
       - "edition_processor.py"
       - "frontend/app.js"
       - "frontend/index.html"
@@ -199,6 +203,9 @@ jobs:
 
       - name: AGORA automation regression tests
         run: python -m unittest test_agora_automation.py -v
+
+      - name: Resumable daily section checkpoint tests
+        run: python -m unittest test_edition_stage_checkpoint.py -v
 
       - name: Music of the Day regression tests
         run: python -m unittest test_music_collector.py -v
