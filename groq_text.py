@@ -121,7 +121,8 @@ def generate_text(
     if json_mode:
         body["response_format"] = {"type": "json_object"}
 
-    for attempt in range(TPM_RETRIES + 1):
+    json_mode_retry_used = False
+    for attempt in range(TPM_RETRIES + 2):
         try:
             response = requests.post(
                 API_URL,
@@ -134,6 +135,24 @@ def generate_text(
             )
         except requests.RequestException as error:
             raise RuntimeError(f"Groq hálózati hiba: {error}") from error
+
+        if (
+            response.status_code == 400
+            and json_mode
+            and not json_mode_retry_used
+            and "json_validate_failed" in (response.text or "").lower()
+        ):
+            json_mode_retry_used = True
+            body.pop("response_format", None)
+            body["messages"][-1]["content"] = (
+                str(body["messages"][-1]["content"])
+                + "\n\nReturn exactly one syntactically valid JSON object. "
+                  "Do not use Markdown fences, comments, or text outside the JSON."
+            )
+            LOGGER.warning(
+                "Groq json_validate_failed; retrying once without constrained JSON mode."
+            )
+            continue
 
         if response.status_code == 429:
             detail = (response.text or "")[:1200]
