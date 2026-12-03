@@ -152,6 +152,19 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
                 time.sleep(2 ** attempt)
     if error and "WHAT IF szöveg érvénytelen" in str(error):
         raise error
+    if cloudflare_configured():
+        try:
+            result = cloudflare_generate_json(prompt, system_prompt="A WORLD SHARDS WHAT IF magyar szerzője vagy. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.95, timeout=90)
+            point = str(result.get("turning_point") or "").strip()
+            story = str(result.get("story") or "").strip()
+            words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
+            total_words = len(re.findall(r"\S+", point + " " + story))
+            if point and len(words) >= 35 and total_words <= 200:
+                LOGGER.warning("WHAT IF Cloudflare fallback sikeres.")
+                return point, story
+            raise RuntimeError(f"Cloudflare WHAT IF szöveg érvénytelen: {total_words} szó.")
+        except Exception as cloudflare_error:
+            LOGGER.warning("WHAT IF Cloudflare fallback sikertelen; Groq következik: %s", cloudflare_error)
     if groq_configured() and not groq_quota_exhausted():
         try:
             result = groq_generate_json(
