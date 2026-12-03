@@ -46,7 +46,7 @@ class EditionStageCheckpointTests(unittest.TestCase):
             record("research_frontier") for _ in range(3)
         ] + [record("art_of_the_day")]
         for section in ("the_thinker", "battlefield", "fundamentals"):
-            rows.extend(record(section) for _ in range(5))
+            rows.extend(record(section, image_url="https://img.example/battle.jpg" if section == "battlefield" else None) for _ in range(5))
         rows.extend(record("world_explorer", image_url="https://img.example/place.jpg") for _ in range(5))
         rows.extend([
             record("unsolved"),
