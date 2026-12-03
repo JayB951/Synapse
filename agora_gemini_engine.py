@@ -146,7 +146,7 @@ class GeminiClient:
                     "role": "system",
                     "content": (
                         system_instruction
-                        + "\n\nReturn exactly one valid JSON object. "
+                + "\n\nReturn exactly one valid JSON object. "
                         "Do not use Markdown fences or add commentary."
                     ),
                 },
