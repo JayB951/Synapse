@@ -7,6 +7,7 @@ import ast
 import time
 import html
 import logging
+from pathlib import Path
 import requests
 import shards_collector_m14
 
@@ -54,6 +55,29 @@ UNSOLVED_SOURCE_MAX_CHARS = 4500
 UNSOLVED_GROQ_MAX_TOKENS = 1400
 ACTIVE_AI_SECTION = None
 CLOUDFLARE_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+CLOUDFLARE_QUOTA_MARKER = Path(".world-shards-cloudflare-quota-exhausted")
+
+
+def cloudflare_quota_exhausted():
+    """Return True after Cloudflare's daily free Workers AI allocation is exhausted."""
+    try:
+        marker = json.loads(CLOUDFLARE_QUOTA_MARKER.read_text(encoding="utf-8"))
+        return marker.get("date") == datetime.now(timezone.utc).date().isoformat()
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def mark_cloudflare_quota_exhausted(detail=""):
+    payload = {
+        "date": datetime.now(timezone.utc).date().isoformat(),
+        "detail": str(detail)[:500],
+    }
+    try:
+        CLOUDFLARE_QUOTA_MARKER.write_text(
+            json.dumps(payload, ensure_ascii=False), encoding="utf-8"
+        )
+    except OSError as error:
+        logger.warning("Cloudflare kvótajelző nem menthető: %s", error)
 
 RESEARCH_FRONTIER_SCHEMA = {
     "type": "OBJECT",
@@ -213,9 +237,22 @@ def call_cloudflare_text_fallback(prompt):
             )
             time.sleep(delay)
     if response.status_code >= 400:
+        detail = response.text[:1200]
+        lowered = detail.lower()
+        if response.status_code == 429 and any(
+            marker in lowered for marker in (
+                "daily free allocation", "daily quota", "daily limit",
+                "neurons", "quota exceeded",
+            )
+        ):
+            mark_cloudflare_quota_exhausted(detail)
+            logger.error(
+                "Cloudflare napi Workers AI keret kimerült; a mai futásban "
+                "nem próbáljuk újra ezt a szolgáltatót."
+            )
         raise RuntimeError(
             f"Cloudflare Workers AI fallback HTTP {response.status_code}: "
-            f"{response.text[:1200]}"
+            f"{detail}"
         )
     payload = response.json()
     if payload.get("success") is False:
@@ -2701,30 +2738,36 @@ def process_item(supabase, item):
     """Run a complete section attempt with Gemini primary, Gemini secondary, then Cloudflare."""
     global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL, ACTIVE_AI_SECTION
     ACTIVE_AI_SECTION = item.get("section_code")
+    # Groq is tried before Cloudflare: Cloudflare's free 10,000-neuron
+    # allowance is easily exhausted by several long editorial sections.
     providers = (
         ("gemini_primary", MODEL_NAME),
         ("gemini_secondary", FALLBACK_MODEL_NAME),
-        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
         ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
+        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
     )
     last_error = None
     try:
         for provider, model in providers:
             if provider in ("gemini_primary", "gemini_secondary") and quota_exhausted():
-                logger.warning("Gemini napi kvótakorlát aktív; a következő rovat közvetlenül Cloudflare-re vált.")
+                logger.warning("Gemini napi kvótakorlát aktív; a következő rovat Groq-ra vagy az elérhető tartalékra vált.")
                 continue
             if provider == "gemini_secondary" and not model:
                 logger.warning("A második Gemini-modell nincs konfigurálva; ez a szint kimarad.")
                 continue
-            if provider == "cloudflare" and not (
-                os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
-                and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
-            ):
-                logger.warning("Cloudflare tartalék hitelesítése hiányzik; ez a szint kimarad.")
-                continue
             if provider == "groq" and (not groq_configured() or groq_quota_exhausted()):
                 logger.warning("Groq nincs konfigurálva vagy a napi kvótája kimerült; ez a szint kimarad.")
                 continue
+            if provider == "cloudflare":
+                if not (
+                    os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+                    and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+                ):
+                    logger.warning("Cloudflare tartalék hitelesítése hiányzik; ez a szint kimarad.")
+                    continue
+                if cloudflare_quota_exhausted():
+                    logger.warning("Cloudflare napi ingyenes kerete már kimerült; ez a szint kimarad.")
+                    continue
             ACTIVE_AI_PROVIDER = provider
             ACTIVE_AI_MODEL = model
             logger.warning(
@@ -2829,8 +2872,8 @@ def select_unsolved_candidate_with_ai(supabase, edition_id, edition_item_id):
     providers = (
         ("gemini_primary", MODEL_NAME),
         ("gemini_secondary", FALLBACK_MODEL_NAME),
-        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
         ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
+        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
     )
     global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL, ACTIVE_AI_SECTION
     previous_section = ACTIVE_AI_SECTION
@@ -2841,9 +2884,15 @@ def select_unsolved_candidate_with_ai(supabase, edition_id, edition_item_id):
                 continue
             if provider == "gemini_secondary" and not model:
                 continue
-            if provider == "cloudflare" and not (os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()):
-                continue
             if provider == "groq" and (not groq_configured() or groq_quota_exhausted()):
+                continue
+            if provider == "cloudflare" and (
+                cloudflare_quota_exhausted()
+                or not (
+                    os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+                    and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+                )
+            ):
                 continue
             ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL = provider, model
             try:
