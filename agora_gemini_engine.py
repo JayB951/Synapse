@@ -6,6 +6,7 @@ Uses one configurable Gemini model for two isolated roles:
 
 The module never publishes. All generated historical claims remain subject to editorial source verification.
 """
+import ast
 import json
 import logging
 import os
@@ -31,6 +32,78 @@ class GeminiError(RuntimeError):
 
 def _safe_json(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _extract_first_object(raw):
+    """Extract the first balanced object, including Python-style quoted keys."""
+    text = str(raw or "").strip()
+    fence = chr(96) * 3
+    if text.startswith(fence):
+        text = text[len(fence):].strip()
+        if text.lower().startswith("json"):
+            text = text[4:].strip()
+    if text.endswith(fence):
+        text = text[:-len(fence)].strip()
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.IGNORECASE | re.DOTALL).strip()
+    start = text.find("{")
+    if start < 0:
+        return text
+    depth = 0
+    quote = None
+    escaped = False
+    for index in range(start, len(text)):
+        char = text[index]
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            continue
+        if char in ("'", '"'):
+            quote = char
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start:index + 1]
+    return text[start:]
+
+
+def _parse_json_object(raw, provider_name):
+    """Parse strict JSON, then safely recover common Python-literal model output."""
+    candidate = _extract_first_object(raw)
+    errors = []
+    try:
+        parsed = json.loads(candidate)
+    except (TypeError, json.JSONDecodeError) as exc:
+        errors.append(str(exc))
+        try:
+            parsed = ast.literal_eval(candidate)
+        except (ValueError, SyntaxError) as literal_error:
+            errors.append(str(literal_error))
+            quoted_keys = re.sub(
+                r'([{\[,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:',
+                r'\1"\2":',
+                candidate,
+            )
+            try:
+                parsed = json.loads(quoted_keys)
+            except (TypeError, json.JSONDecodeError):
+                try:
+                    parsed = ast.literal_eval(quoted_keys)
+                except (ValueError, SyntaxError) as final_error:
+                    errors.append(str(final_error))
+                    preview = candidate[:500].replace("\n", " ")
+                    raise GeminiError(
+                        f"{provider_name} nem adott feldolgozható JSON-objektumot. "
+                        f"Parser hibák: {' | '.join(errors)}. Válaszkezdet: {preview}"
+                    ) from final_error
+    if not isinstance(parsed, dict):
+        raise GeminiError(f"{provider_name} JSON-válaszának objektumnak kell lennie.")
+    return parsed
 
 
 class GeminiClient:
@@ -114,12 +187,7 @@ class GeminiClient:
             )
         raw = str(raw).strip()
         raw = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw, flags=re.IGNORECASE)
-        try:
-            parsed = json.loads(raw)
-        except (TypeError, json.JSONDecodeError) as exc:
-            raise GeminiError(f"Cloudflare Workers AI nem érvényes JSON-t adott: {exc}") from exc
-        if not isinstance(parsed, dict):
-            raise GeminiError("A Cloudflare Workers AI JSON-válaszának objektumnak kell lennie.")
+        parsed = _parse_json_object(raw, "Cloudflare Workers AI")
         self.last_used_model = f"cloudflare:{self.cloudflare_model}"
         LOGGER.warning("AGORA Cloudflare Workers AI tartalékmodellre váltott: %s", self.cloudflare_model)
         return parsed
@@ -184,12 +252,7 @@ class GeminiClient:
                     raw = "".join(part.get("text", "") for part in parts if part.get("text"))
                     if not raw:
                         raise GeminiError("A Gemini válasza üres.")
-                    try:
-                        parsed = json.loads(raw)
-                    except json.JSONDecodeError as exc:
-                        raise GeminiError(f"A Gemini nem érvényes JSON-t adott: {exc}") from exc
-                    if not isinstance(parsed, dict):
-                        raise GeminiError("A Gemini JSON-válaszának objektumnak kell lennie.")
+                    parsed = _parse_json_object(raw, "Gemini")
                     self.last_used_model = model
                     if model != self.model:
                         LOGGER.warning("Gemini fallback model used successfully: %s", model)
