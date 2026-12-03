@@ -92,5 +92,97 @@ class DailyEditorialIntegrationTests(unittest.TestCase):
         self.assertIsNone(result["daily_editorial"]["hungary"]["commentary_package"])
 
 
+class PreferredSourceFallbackPriorityTests(unittest.TestCase):
+    def test_normal_ai_editorial_selection_is_not_overridden_by_ot_or_bbc(self):
+        from unittest.mock import patch
+
+        pipeline = {
+            "groups": [
+                {"event_id": "ot-emergency", "scope": "hungary", "articles": [
+                    {"source_code": "ot", "feed_position": 0, "url": "https://ot.hu/first"}]},
+                {"event_id": "hu-editorial", "scope": "hungary", "articles": [
+                    {"source_code": "other", "url": "https://example.com/hu"}]},
+                {"event_id": "bbc-emergency", "scope": "international", "articles": [
+                    {"source_code": "bbc_world", "feed_position": 0, "url": "https://bbc.com/first"}]},
+                {"event_id": "world-editorial", "scope": "international", "articles": [
+                    {"source_code": "other", "url": "https://example.com/world"}]},
+            ],
+            "daily_selection": {
+                "hungary": {"event_id": "hu-editorial"},
+                "international": {"event_id": "world-editorial"},
+            },
+            "shortlists": {
+                "hungary": {"events": []},
+                "international": {"events": []},
+            },
+        }
+        client = object()
+        figures = {
+            "figures": [
+                {"figure_id": "figure-one"},
+                {"figure_id": "figure-two"},
+            ]
+        }
+        package = {"status": "generated", "briefs": []}
+        with patch("agora_daily_editorial.select_hungarian_news_event",
+                   return_value={"selected_event_id": "hu-editorial", "status": "selected"}), \
+             patch("agora_daily_editorial.select_international_news_event",
+                   return_value={"selected_event_id": "world-editorial", "status": "selected"}), \
+             patch("agora_daily_editorial.gemini_select_historical_figures",
+                   return_value=figures), \
+             patch("agora_daily_editorial.build_gemini_commentary_package",
+                   return_value=package):
+            result = build_editorial_output(pipeline, CATALOG, gemini_client=client)
+
+        daily = result["daily_editorial"]
+        self.assertEqual(daily["hungary"]["historical_selection"]["event_id"], "hu-editorial")
+        self.assertEqual(daily["international"]["historical_selection"]["event_id"], "world-editorial")
+        self.assertNotEqual(
+            daily["hungary"]["news_selection"].get("selection_method"),
+            "preferred_source_first_feed_item",
+        )
+        self.assertNotEqual(
+            daily["international"]["news_selection"].get("selection_method"),
+            "preferred_source_first_feed_item",
+        )
+
+    def test_ot_and_bbc_are_used_only_when_normal_selection_has_no_result(self):
+        from unittest.mock import patch
+
+        pipeline = {
+            "groups": [
+                {"event_id": "ot-emergency", "scope": "hungary", "articles": [
+                    {"source_code": "ot", "feed_position": 0, "url": "https://ot.hu/first"}]},
+                {"event_id": "bbc-emergency", "scope": "international", "articles": [
+                    {"source_code": "bbc_world", "feed_position": 0, "url": "https://bbc.com/first"}]},
+            ],
+            "daily_selection": {
+                "hungary": {"event_id": None},
+                "international": {"event_id": None},
+            },
+            "shortlists": {
+                "hungary": {"events": []},
+                "international": {"events": []},
+            },
+        }
+        with patch("agora_daily_editorial.select_hungarian_news_event",
+                   return_value={"selected_event_id": "", "status": "no_selection"}), \
+             patch("agora_daily_editorial.select_international_news_event",
+                   return_value={"selected_event_id": "", "status": "no_selection"}):
+            result = build_editorial_output(pipeline, CATALOG, gemini_client=object())
+
+        daily = result["daily_editorial"]
+        self.assertEqual(daily["hungary"]["news_selection"]["preferred_source"], "ot")
+        self.assertEqual(daily["international"]["news_selection"]["preferred_source"], "bbc_world")
+        self.assertEqual(
+            daily["hungary"]["news_selection"]["selection_method"],
+            "preferred_source_first_feed_item",
+        )
+        self.assertEqual(
+            daily["international"]["news_selection"]["selection_method"],
+            "preferred_source_first_feed_item",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
