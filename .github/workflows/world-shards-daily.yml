@@ -370,7 +370,9 @@ jobs:
     needs:
       - schedule-gate
       - daily-edition
-    if: ${{ always() && (needs.daily-edition.result != 'skipped' || needs.schedule-gate.result != 'success') && needs.daily-edition.outputs.delivery_confirmed != 'true' }}
+    # Scheduled failures are reported once by the dedicated 06:05 Budapest watchdog;
+    # this job is reserved for manual/push runs to avoid duplicate alert emails.
+    if: ${{ always() && github.event_name != 'schedule' && (needs.daily-edition.result != 'skipped' || needs.schedule-gate.result != 'success') && needs.daily-edition.outputs.delivery_confirmed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
