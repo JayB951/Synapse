@@ -41,7 +41,7 @@ class PublishEditionSafetyTests(unittest.TestCase):
             item for item in self._full_edition_items()
             if item["section_code"] != "battlefield"
         ]
-        with self.assertRaisesRegex(RuntimeError, "20/20"):
+        with self.assertRaisesRegex(RuntimeError, "19/20"):
             publish_edition.validate_full_edition(items)
 
     def test_full_publication_gate_rejects_missing_agora_even_when_count_is_twenty(self):
