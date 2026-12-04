@@ -457,21 +457,46 @@ def translate_event_to_hungarian(event, client):
         "translation_mode": "ai_translation_fallback",
     }
 
+def _clean_news_context(value):
+    """Remove feed/editorial boilerplate before news text reaches AI or publication."""
+    text = re.sub(r"\\s+", " ", str(value or "")).strip()
+    if not text:
+        return ""
+    boilerplate = (
+        r"az?\\s+[A-ZÁÉÍÓÖŐÚÜŰ][\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű.-]*"
+        r"\\s+(?:folyamatosan frissülő|percről percre frissülő) cikkben"
+        r"\\s+(?:számol be|tudósít|követi) .*$",
+        r"az?\\s+elhangzottakról\\s+(?:számol be|tudósít).*$",
+        r"(?:kövesse|kövesd)\\s+(?:élőben|folyamatosan)\\s+.*$",
+    )
+    kept = []
+    for sentence in re.split(r"(?<=[.!?])\\s+", text):
+        candidate = sentence.strip()
+        if not candidate:
+            continue
+        if any(re.search(pattern, candidate, flags=re.IGNORECASE) for pattern in boilerplate):
+            continue
+        if re.match(r"^a hír szerint\\b", candidate, flags=re.IGNORECASE):
+            continue
+        kept.append(candidate)
+    return " ".join(kept).strip()
+
+
 def _event_payload(event):
+    articles = []
+    for item in event.get("articles", [])[:1]:
+        articles.append({
+            "title": _clean_news_context(item.get("title")),
+            "summary": _clean_news_context(item.get("summary")),
+        })
     return {
         "event_id": event.get("event_id"),
-        "title": event.get("representative_title") or event.get("title"),
+        "title": _clean_news_context(event.get("representative_title") or event.get("title")),
         "scope": event.get("scope"),
         "latest_published_at": event.get("latest_published_at"),
-        # Editorial generation receives factual article context only.
-        # Publisher labels, source URLs and feed metadata remain separate metadata.
-        "articles": [
-            {
-                "title": item.get("title"),
-                "summary": item.get("summary"),
-            }
-            for item in event.get("articles", [])[:1]
-        ],
+        # Only factual headline/context enters editorial generation; feed boilerplate and
+        # publisher attribution stay out of the model's writing context.
+        "articles": articles,
     }
 
 
@@ -662,6 +687,13 @@ def _simulation_result_is_valid(result, figure_name):
         return False
     if result.get("direct_quote_used") is True:
         return False
+    forbidden = (
+        r"^a hír szerint\\b", r"folyamatosan frissülő cikkben",
+        r"számol be az elhangzottakról", r"gondolkodásának egyik dokumentált kiindulópontja",
+        r"az alábbi utasítás", r"írj magyarul", r"vélemény helyett",
+    )
+    if any(re.search(pattern, position, flags=re.IGNORECASE) for pattern in forbidden):
+        return False
     try:
         _validate_agora_position(position, figure_name)
     except GeminiError:
@@ -702,13 +734,19 @@ def simulate_historical_figure(event, profile, client):
     allowed = profile.get("works") or []
     titles = [item.get("title") for item in allowed if item.get("title")]
     system = (
-        "Magyarul írj karakteres, konkrét és hírhez kötött véleményt. A személy dokumentált "
-        "gondolkodásából indulj ki, de ne tulajdoníts neki valódi mai kijelentést. Ne általános esszét írj: "
-        "elemezd a hír döntését, szereplőit, következményeit és az ütköző érdekeket. A forrás összefoglalóját " +
-        "soha ne másold át a véleménybe, ne kezdj olyan fordulattal, hogy 'A hír szerint', és ne említsd a kiadót. " +
-        "A hírt kizárólag tényháttérként használd, a vélemény önálló álláspont legyen. Ne találj ki tényt "
-        "vagy motivációt; a bizonytalanságot nevezd meg. Adj egy természetes, éles kérdést is. "
-        "Ne használj szó szerinti idézetet. A vélemény legyen értékes és sajátos, nincs mondat- vagy szószámkorlát. Csak JSON."
+        "KIZÁRÓLAG KÉSZ, OLVASHATÓ MAGYAR VÉLEMÉNYT írj, ne utasítást, ne elemzési tervet, "
+        "ne a személy gondolkodásának bemutatását. A történelmi személy értékrendje csak a gondolatmenet "
+        "rejtett kiindulópontja legyen: NE magyarázd el, hogy mit gondolt általában, és NE írj olyan "
+        "tankönyvi bevezetést, hogy 'X gondolkodásának dokumentált kiindulópontja'. "
+        "Az első mondatban foglalj egyértelműen állást a KONKRÉT hír döntéséről vagy következményéről. "
+        "Utána ütköztesd ezt a személy saját történeti elveivel, nevezd meg a nyerteseket, veszteseket, "
+        "a hatalmi vagy erkölcsi tétet és a bizonyítékhiányt. Legyen karakteres, vitaképes, eseményspecifikus. "
+        "A hír címét és tényeit használd, de a forrás összefoglalóját soha ne másold át. "
+        "TILOS a 'A hír szerint' fordulat, a kiadó vagy hírportál említése, a forrás szerkesztőségi "
+        "működésének leírása, valamint a cikkfrissítésről/tudósításról szóló mondat. "
+        "Ne találj ki tényt vagy motivációt; ha a hír nem bizonyít valamit, mondd ki röviden. "
+        "A vélemény 3–5 összetett mondat legyen. A kérdés külön mezőbe kerüljön. "
+        "A position mezőbe kizárólag a kész véleményszöveg kerüljön. Csak JSON."
     )
     payload = {
         "news": _event_payload(event),
@@ -726,9 +764,13 @@ def simulate_historical_figure(event, profile, client):
         result = client.generate_json(system, payload, SIMULATION_SCHEMA) if client else {}
     except Exception as exc:
         LOGGER.warning("AGORA %s véleménygenerálás nem érhető el; helyi tartalék készül: %s", profile.get("name"), exc)
-    position = str((result or {}).get("position") or "").strip()
-    question = str((result or {}).get("provocative_question") or "").strip()
-    fallback_used = not bool(position)
+    position = _clean_news_context((result or {}).get("position"))
+    question = _clean_news_context((result or {}).get("provocative_question"))
+    fallback_used = not _simulation_result_is_valid(
+        {"position": position, "provocative_question": question,
+         "direct_quote_used": (result or {}).get("direct_quote_used", False)},
+        profile.get("name") or "történelmi személy",
+    )
     if fallback_used:
         fallback = _fallback_historical_simulation(event, profile, titles)
         position, question = fallback["position"], fallback["provocative_question"]
