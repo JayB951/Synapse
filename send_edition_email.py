@@ -549,7 +549,7 @@ def main():
     output_path = os.getenv("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as output:
-            output.write("delivery_sent=true\\n")
+            output.write("delivery_sent=true\n")
 
 if __name__ == "__main__":
     main()
