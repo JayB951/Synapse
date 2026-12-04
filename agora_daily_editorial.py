@@ -224,7 +224,13 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
     result, used_figure_ids = {}, set()
     groups = pipeline.get("groups", [])
     for scope in ("hungary", "international"):
-        event = _deterministic_news_event(groups, scope, recent_events=recent_events)
+        event = next(
+            (item for item in groups
+             if item.get("scope") == scope and item.get("frozen_from_accepted_edition")),
+            None,
+        )
+        if event is None:
+            event = _deterministic_news_event(groups, scope, recent_events=recent_events)
         if event is None:
             result[scope] = {
                 "status": "no_eligible_rss_event",
@@ -236,7 +242,7 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
                              if _deterministic_event_allowed(item, scope, recent_events=recent_events))
         news_selection = {
             "status": "selected", "selected_event_id": event.get("event_id"),
-            "selection_method": "deterministic_rss_source_freshness_and_relevance",
+            "selection_method": ("frozen_accepted_news" if event.get("frozen_from_accepted_edition")\n                                else "deterministic_rss_source_freshness_and_relevance"),
             "candidate_count": eligible_count, "ai_selection_calls": 0,
         }
         historical = gemini_select_historical_figures(
