@@ -34,9 +34,15 @@ def validate_catalog(catalog):
         raise ValueError("Catalog must contain a non-empty figures list")
     seen = set()
     for figure in figures:
-        required = ("id", "name", "topics", "keywords", "core_ideas", "works", "limits")
+        required = ("id", "name", "topics", "keywords", "core_ideas", "works", "limits",
+                    "perspective_breadth", "decision_lens", "values_under_conflict",
+                    "cross_domain_relevance", "modern_applications")
         if any(not figure.get(key) for key in required):
             raise ValueError(f"Incomplete historical figure profile: {figure.get('id', 'unknown')}")
+        for key in ("perspective_breadth", "decision_lens", "values_under_conflict",
+                    "cross_domain_relevance", "modern_applications"):
+            if not isinstance(figure.get(key), list) or len(figure[key]) < 2:
+                raise ValueError(f"Expanded profile field must contain at least two entries: {figure['id']} / {key}")
         if figure["id"] in seen:
             raise ValueError(f"Duplicate historical figure id: {figure['id']}")
         seen.add(figure["id"])
