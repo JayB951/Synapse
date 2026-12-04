@@ -57,7 +57,15 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             raise ValueError(f"{label}: duplicate historical figure.")
         articles = event.get("articles") or []
         translation = event.get("hungarian_translation") if scope == "international" else None
-        translated_articles = (translation or {}).get("articles") or []
+        if scope == "international":
+            translated_articles = (translation or {}).get("articles") or []
+            if (not translation or translation.get("language") != "hu"
+                    or len(translated_articles) != len(event.get("articles") or [])
+                    or any(not item.get("title") or (event["articles"][index].get("summary") and not item.get("summary"))
+                           for index, item in enumerate(translated_articles))):
+                raise ValueError("WORLD AGORA: complete Hungarian translation is mandatory; English fallback is forbidden.")
+        else:
+            translated_articles = []
         sources = []
         for index, article in enumerate(articles):
             url = article.get("url")
@@ -110,11 +118,12 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             _portrait = _portrait_url(name, brief.get("figure_nationality"))
             historical_figures.append({
                 "scope": scope, "figure_id": brief.get("figure_id"),
+                "relevance_check": brief.get("relevance_check") or {},
                 "name": name, "role": role, "nationality": brief.get("figure_nationality"),
                 "image_url": _portrait, "position": position, "provocative_question": question,
             })
             body.extend([
-                f"### {name}",
+                f"### {name} – vélemény",
                 f"**{role}**" if role else "",
                 position,
                 f"**Kérdés:** {question}",
