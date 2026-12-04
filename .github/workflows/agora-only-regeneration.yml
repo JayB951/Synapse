@@ -61,8 +61,8 @@ jobs:
           AGORA_REISSUE_MODE: "true"
           AGORA_REGENERATE_MODE: "true"
           AGORA_FORCE_UPDATE_EXISTING: "true"
-          AGORA_REGENERATE_OPINIONS: "all"
-          AGORA_REGENERATE_DEBATE: "true"
+          AGORA_REGENERATE_OPINIONS: ""
+          AGORA_REGENERATE_DEBATE: "false"
         run: python regenerate_agora_edition.py
 
       - name: Preserve AGORA regeneration report
