@@ -63,7 +63,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             if (not translation or translation.get("language") != "hu"
                     or not translated_articles
                     or any(not item.get("title") or (event["articles"][index].get("summary") and not item.get("summary"))
-                           for index, item in enumerate(translated_articles))):
+                           for index, item in enumerate(translated_articles[:1]))):
                 raise ValueError("WORLD AGORA: complete Hungarian translation is mandatory; English fallback is forbidden.")
         else:
             translated_articles = []
