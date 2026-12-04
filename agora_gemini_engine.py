@@ -828,6 +828,7 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
                     "news_connection": check.get("news_connection"),
                     "opinion_angle": check.get("opinion_angle"),
                     "supporting_profile_fields": check.get("supporting_profile_fields"),
+                    "is_relevant": check.get("is_relevant", False),
                     "connection_type": check.get("connection_type", "direct" if check.get("is_relevant") else "indirect_analytical_lens"),
                 },
             }
