@@ -101,3 +101,5 @@ jobs:
 # Re-run AGORA with a paired, contrastive question generator; preserve opinions and regenerate questions.
 
 # Re-run after rejecting persona names and perspective-instruction leaks in published questions.
+
+# Retry after aligning the fallback assertion with the publication-ready wording.
