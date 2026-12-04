@@ -107,7 +107,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         result = simulate_historical_figure(EVENT, PROFILE, FakeClient([{}]))
         self.assertTrue(result["position"])
         self.assertTrue(result["deterministic_fallback"])
-        self.assertIn("árréskorlátozást", result["position"])
+        self.assertIn("Az árrésstop kivezetése", result["position"])\n        self.assertNotIn("A hír szerint", result["position"])\n        self.assertNotIn("A korábbi kormány bevezette", result["position"])
         self.assertIn("Machiavelli", result["position"])
         self.assertNotIn("kiindulva a hírben szereplő döntésnél", result["position"])
         self.assertTrue(result["provocative_question"].endswith("?"))
