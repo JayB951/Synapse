@@ -70,7 +70,26 @@ def _publication_lifespan(value):
 
 
 def _portrait_url(name, nationality=None):
-    """Best-effort real Wikipedia thumbnail; never block publication on image lookup."""
+    """Resolve a historical portrait with Wikipedia and Commons fallbacks."""
+    import re
+    import unicodedata
+    from urllib.parse import quote
+
+    def normalized(value):
+        value = unicodedata.normalize("NFKD", str(value or ""))
+        value = "".join(ch for ch in value if not unicodedata.combining(ch))
+        return re.sub(r"[^a-z0-9]+", " ", value.lower()).strip()
+
+    # Verified Commons files for the current edition; used if Wikipedia's
+    # pageimages endpoint is unavailable or has no thumbnail for the title.
+    verified_files = {
+        "montesquieu": "Charles_Montesquieu.jpg",
+        "clara barton": "Portrait_of_Clara_Barton.jpg",
+        "winston churchill": "Portrait_of_Winston_Churchill.jpg",
+        "niccolo machiavelli": "Niccolo_Machiavelli.jpg",
+    }
+    fallback_file = verified_files.get(normalized(name))
+
     languages = ["hu", "en"] if nationality == "magyar" else ["en", "hu"]
     for language in languages:
         try:
@@ -78,8 +97,8 @@ def _portrait_url(name, nationality=None):
                 f"https://{language}.wikipedia.org/w/api.php",
                 params={"action": "query", "titles": name, "prop": "pageimages",
                         "format": "json", "pithumbsize": 320},
-                timeout=5,
-                headers={"User-Agent": "WorldShards/1.0 (AGORA editorial portraits)"},
+                timeout=8,
+                headers={"User-Agent": "WorldShards/1.1 (AGORA editorial portraits; contact: admin@worldshards.example)"},
             )
             response.raise_for_status()
             pages = response.json().get("query", {}).get("pages", {})
@@ -89,6 +108,35 @@ def _portrait_url(name, nationality=None):
                     return url
         except Exception:
             continue
+
+    # Commons' Special:FilePath endpoint resolves the canonical file and
+    # redirects to its current CDN URL, avoiding fragile hand-built thumb URLs.
+    if fallback_file:
+        return f"https://commons.wikimedia.org/wiki/Special:FilePath/{quote(fallback_file)}?width=320"
+
+    # General fallback for other historical figures: search Commons for a
+    # portrait file and use its generated thumbnail URL.
+    try:
+        response = requests.get(
+            "https://commons.wikimedia.org/w/api.php",
+            params={
+                "action": "query", "generator": "search",
+                "gsrsearch": f'filetype:bitmap "{name}" portrait',
+                "gsrnamespace": 6, "gsrlimit": 8, "prop": "imageinfo",
+                "iiprop": "url", "iiurlwidth": 320, "format": "json",
+            },
+            timeout=10,
+            headers={"User-Agent": "WorldShards/1.1 (AGORA editorial portraits)"},
+        )
+        response.raise_for_status()
+        pages = response.json().get("query", {}).get("pages", {})
+        for page in pages.values():
+            info = (page.get("imageinfo") or [{}])[0]
+            url = info.get("thumburl") or info.get("url")
+            if url and url.startswith("https://"):
+                return url
+    except Exception:
+        pass
     return None
 
 
