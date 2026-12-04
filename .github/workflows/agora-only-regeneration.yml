@@ -1,0 +1,67 @@
+name: WORLD SHARDS – AGORA only regeneration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/agora-only-regeneration.yml"
+  workflow_dispatch:
+    inputs:
+      edition_date:
+        description: "A frissítendő kiadás dátuma (YYYY-MM-DD); üresen a mai budapesti dátum"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-shards-daily-edition
+  cancel-in-progress: false
+
+jobs:
+  regenerate-agora:
+    name: Only MAGYAR AGORA + WORLD AGORA
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EDITION_DATE: ${{ inputs.edition_date }}
+      AGORA_REISSUE_MODE: "true"
+      AGORA_REGENERATE_MODE: "true"
+      AGORA_FORCE_UPDATE_EXISTING: "true"
+      GEMINI_MODEL: gemini-3.8-flash
+      GEMINI_FALLBACK_MODEL: gemini-3.5-flash-lite
+    steps:
+      - name: Repository checkout
+        uses: actions/checkout@v4
+
+      - name: Python setup
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-cache-dir -r requirements.txt
+
+      - name: AGORA regression tests
+        run: |
+          python -m unittest test_agora_automation.py test_agora_daily_editorial.py test_agora_gemini_engine.py test_agora_m5_m6.py test_agora_historical_content.py -v
+
+      - name: Regenerate both AGORA tracks and refresh only their edition rows
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python regenerate_agora_edition.py
+
+      - name: Preserve AGORA regeneration report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agora-only-regeneration-${{ github.run_id }}
+          path: |
+            agora-regeneration-report.json
+          if-no-files-found: ignore
+          retention-days: 30
