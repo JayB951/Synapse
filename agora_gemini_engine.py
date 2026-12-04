@@ -459,24 +459,24 @@ def translate_event_to_hungarian(event, client):
 
 def _clean_news_context(value):
     """Remove feed/editorial boilerplate before news text reaches AI or publication."""
-    text = re.sub(r"\\s+", " ", str(value or "")).strip()
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
     if not text:
         return ""
     boilerplate = (
-        r"az?\\s+[A-ZÁÉÍÓÖŐÚÜŰ][\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű.-]*"
-        r"\\s+(?:folyamatosan frissülő|percről percre frissülő) cikkben"
-        r"\\s+(?:számol be|tudósít|követi) .*$",
-        r"az?\\s+elhangzottakról\\s+(?:számol be|tudósít).*$",
-        r"(?:kövesse|kövesd)\\s+(?:élőben|folyamatosan)\\s+.*$",
+        r"az?\s+[A-ZÁÉÍÓÖŐÚÜŰ][\wÁÉÍÓÖŐÚÜŰáéíóöőúüű.-]*"
+        r"\s+(?:folyamatosan frissülő|percről percre frissülő) cikkben"
+        r"\s+(?:számol be|tudósít|követi) .*$",
+        r"az?\s+elhangzottakról\s+(?:számol be|tudósít).*$",
+        r"(?:kövesse|kövesd)\s+(?:élőben|folyamatosan)\s+.*$",
     )
     kept = []
-    for sentence in re.split(r"(?<=[.!?])\\s+", text):
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
         candidate = sentence.strip()
         if not candidate:
             continue
         if any(re.search(pattern, candidate, flags=re.IGNORECASE) for pattern in boilerplate):
             continue
-        if re.match(r"^a hír szerint\\b", candidate, flags=re.IGNORECASE):
+        if re.match(r"^a hír szerint\b", candidate, flags=re.IGNORECASE):
             continue
         kept.append(candidate)
     return " ".join(kept).strip()
@@ -688,7 +688,7 @@ def _simulation_result_is_valid(result, figure_name):
     if result.get("direct_quote_used") is True:
         return False
     forbidden = (
-        r"^a hír szerint\\b", r"folyamatosan frissülő cikkben",
+        r"^a hír szerint\b", r"folyamatosan frissülő cikkben",
         r"számol be az elhangzottakról", r"gondolkodásának egyik dokumentált kiindulópontja",
         r"az alábbi utasítás", r"írj magyarul", r"vélemény helyett",
     )
