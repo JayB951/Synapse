@@ -676,16 +676,14 @@ def _fallback_historical_simulation(event, profile, source_titles):
     core = profile.get("core_ideas") or []
     lens = str(core[0] if core else profile.get("role") or "a hatalom és a közösségi felelősség viszonya").strip()
     title = str(event.get("representative_title") or event.get("title") or "a közölt esemény").strip()
-    relevance = profile.get("relevance_check") or {}
-    angle = str(relevance.get("opinion_angle") or "").strip()
     # Source summaries often contain publisher boilerplate. Never copy them into an opinion.
     position = (
-        f"A „{title}” ügyében {name} mindenekelőtt azt kérdezné, hogy a döntés miként rendezi át "
-        f"a felelősséget és a tényleges hatalmat. {lens} "
-        f"{angle if angle else 'E mérce alapján nem a bejelentés hangereje, hanem a döntés következménye számít.'} "
-        f"A döntés csak akkor védhető, ha az érintettek számára világos, milyen jog vagy mozgástér változik, "
-        f"és a vállalt cél teljesülése utólag számon kérhető. A hír címe önmagában nem bizonyítja a döntéshozók "
-        f"szándékát, ezért azt a nyilvánosan ellenőrizhető következmények alapján kell megítélni."
+        f"A „{title}” ügyében {name} nem fogadná el önmagában a döntéshozó magyarázatát: "
+        f"azt nézné, milyen rendet és milyen érdekeket szolgál a döntés. {lens} "
+        f"Ebből az következik, hogy a döntés mércéje nem a politikai szándék hangoztatása, "
+        f"hanem az, hogy a következményei megfelelnek-e a közösség hosszú távú érdekének, "
+        f"és a hatalom gyakorlója elszámoltatható marad-e. Ha a döntés új jogosítványt vagy mozgásteret ad "
+        f"valakinek, annak korlátait és az érintettek jogait is nyilvánosan rögzíteni kell."
     )
     question = (
         f"A „{title}” ügyében milyen konkrét bizonyíték mutatja meg, hogy a döntés valóban a meghirdetett célt szolgálja?"
