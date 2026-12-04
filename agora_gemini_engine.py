@@ -457,6 +457,15 @@ def translate_event_to_hungarian(event, client):
         "translation_mode": "ai_translation_fallback",
     }
 
+def _clean_news_title(value):
+    """Remove live-blog suffixes from the headline field only."""
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    return re.sub(
+        r"\s*[-–|]\s*(?:élőben(?:\s+az?\s+\w+)?|percről percre|folyamatosan frissülő).*?$",
+        "", text, flags=re.IGNORECASE,
+    ).strip()
+
+
 def _clean_news_context(value):
     """Remove feed/editorial boilerplate before news text reaches AI or publication."""
     text = re.sub(r"\s+", " ", str(value or "")).strip()
@@ -491,7 +500,7 @@ def _event_payload(event):
         })
     return {
         "event_id": event.get("event_id"),
-        "title": _clean_news_context(event.get("representative_title") or event.get("title")),
+        "title": _clean_news_title(event.get("representative_title") or event.get("title")),
         "scope": event.get("scope"),
         "latest_published_at": event.get("latest_published_at"),
         # Only factual headline/context enters editorial generation; feed boilerplate and
@@ -699,7 +708,7 @@ def _fallback_historical_simulation(event, profile, source_titles):
     name = str(profile.get("name") or "A történelmi vitapartner")
     core = profile.get("core_ideas") or []
     lens = str(core[0] if core else profile.get("role") or "a hatalom és a közösségi felelősség viszonya").strip()
-    title = str(event.get("representative_title") or event.get("title") or "a közölt esemény").strip()
+    title = _clean_news_title(event.get("representative_title") or event.get("title") or "a közölt esemény")
     # Source summaries often contain publisher boilerplate. Never copy them into an opinion.
     position = (
         f"A „{title}” ügyében {name} nem fogadná el önmagában a döntéshozó magyarázatát: "
