@@ -103,9 +103,14 @@ def main():
         scenes=[render(item,label,a.date,n,tmp,archive.get("source_by_id") or {}) for n,(item,label) in enumerate(picks,1)]
         out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
         thumb=Path(a.thumbnail); thumb.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(scenes[0],thumb)
+        clips=[]
+        for n,scene in enumerate(scenes,1):
+            clip=Path(tmp)/f"clip-{n:02}.mp4"
+            subprocess.run(["ffmpeg","-y","-loop","1","-framerate",str(FPS),"-i",str(scene),"-t",str(DURATION),"-vf",f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,format=yuv420p","-r",str(FPS),"-c:v","libx264","-preset","ultrafast","-crf","22",str(clip)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            clips.append(clip)
         concat=Path(tmp)/"concat.txt"
-        concat.write_text("".join(f"file '{p}'\nduration {DURATION}\n" for p in scenes)+f"file '{scenes[-1]}'\n")
-        subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-vf",f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps={FPS},format=yuv420p","-r",str(FPS),"-c:v","libx264","-preset","medium","-crf","22","-movflags","+faststart",str(out)],check=True)
+        concat.write_text("".join(f"file '{p}'\\n" for p in clips),encoding="utf-8")
+        subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy","-movflags","+faststart",str(out)],check=True)
     print(f"Teaser ready: {out} ({len(picks)*DURATION}s)")
 
 if __name__=="__main__": main()
