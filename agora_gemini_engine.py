@@ -836,7 +836,8 @@ def simulate_historical_figure(event, profile, client):
                         if str(item.get("url") or "").startswith(("http://", "https://"))})
     return {
         "figure_id": profile.get("id") or profile.get("figure_id"), "figure_name": profile.get("name"),
-        "figure_role": profile.get("role"), "figure_nationality": profile.get("nationality"),
+        "figure_role": profile.get("role"), "figure_lifespan": profile.get("lifespan"),
+        "figure_nationality": profile.get("nationality"),
         "event_id": event.get("event_id"), "event_title": event.get("representative_title") or event.get("title"),
         "historical_basis": {"core_ideas": profile.get("core_ideas", []), "works": allowed,
                              "profile_limitations": profile.get("limits")},
