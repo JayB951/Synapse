@@ -7,13 +7,13 @@ from agora_world_shards_adapter import build_content_item, build_content_items
 def make_scope(scope, event_id, figure_prefix):
     people = [
         {"figure_id": figure_prefix + "_one", "figure_name": "Első történelmi szereplő",
-         "figure_role": "politikai gondolkodó", "figure_nationality": "magyar",
+         "figure_role": "politikai gondolkodó", "figure_lifespan": "1803–1876", "figure_nationality": "magyar",
          "position": "Az intézkedés konkrét mechanizmusa megmutatja, hogy a szabályozó mely piaci szereplők mozgásterét változtatja meg. "
            "A döntés tényleges hatása attól függ, hogyan reagálnak a beszállítók, a kereskedelmi láncok és a fogyasztók. "
            "A közölt indokokat el kell választani azoktól a következményektől, amelyeket még nem támaszt alá adat.",
          "provocative_question": "Ki viseli a költséget, ha a szabályozás módosítása után az árak mégsem csökkennek?", "relevance_check": {"news_connection": "A konkrét szabályozási döntés közvetlenül érinti a piaci szereplők ösztönzőit és az intézményi felelősséget.", "opinion_angle": "A döntést a politikai hatalom és a piaci ösztönzők tényleges következményei alapján ítélné meg.", "supporting_profile_fields": ["core_ideas", "decision_lens"]}},
         {"figure_id": figure_prefix + "_two", "figure_name": "Második történelmi szereplő",
-         "figure_role": "jogfilozófus", "figure_nationality": "francia",
+         "figure_role": "jogfilozófus", "figure_lifespan": "1689–1755", "figure_nationality": "francia",
          "position": "A piaci szabadság csak akkor védhető, ha a verseny ténylegesen korlátozza a legerősebb szereplőket. "
            "A kiskereskedelmi láncok nagyobb árképzési mozgástere nem garantálja, hogy a fogyasztók alacsonyabb árakat kapnak. "
            "A döntés eredményét ezért a tényleges árrések és a beszállítói feltételek alapján kell megítélni.",
@@ -65,6 +65,8 @@ class AgoraAdapterTwoColumnTests(unittest.TestCase):
         for record in records:
             self.assertEqual(len(record["metadata"]["historical_figures"]), 2)
             self.assertEqual(len(record["metadata"]["source_references"]), 1)
+            self.assertEqual(record["metadata"]["historical_figures"][0]["lifespan"], "1803–1876")
+            self.assertEqual(record["metadata"]["historical_figures"][1]["lifespan"], "1689–1755")
             self.assertEqual(record["source_url"], "https://example.org/primary")
             self.assertIn("### VITA", record["body"])
             self.assertIn("Első történelmi szereplő", record["body"])
