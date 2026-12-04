@@ -84,7 +84,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(result["selected_count"], 2)
         self.assertEqual({x["figure_id"] for x in result["figures"]}, {"machiavelli", "montesquieu"})
 
-    def test_selector_sends_only_top_twenty_event_matched_profiles(self):
+    def test_selector_sends_only_top_sixteen_compact_event_matched_profiles(self):
         fillers = [
             {**PROFILE, "id": f"filler_{index}", "name": f"Filler {index}",
              "keywords": ["teljesen más téma"]}
@@ -109,8 +109,9 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         )
         submitted = client.calls[0][1]["historical_catalogue"]
         submitted_ids = {item["id"] for item in submitted}
-        self.assertLessEqual(len(submitted), 36)
-        self.assertTrue(all(len(item.get('core_ideas', [])) <= 2 for item in submitted))
+        self.assertLessEqual(len(submitted), 16)
+        self.assertTrue(all(len(item.get('core_ideas', [])) <= 1 for item in submitted))
+        self.assertTrue(all(len(value) <= 100 for item in submitted for value in item.get('core_ideas', [])))
         self.assertTrue({"machiavelli", "montesquieu"}.issubset(submitted_ids))
         self.assertEqual(result["selected_count"], 2)
 
