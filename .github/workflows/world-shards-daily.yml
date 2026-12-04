@@ -275,6 +275,9 @@ jobs:
 
       - name: Magyar tartalomfeldolgozas
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true'
+        # A sikertelen vagy elhúzódó AI-feldolgozás után a kész tételek részleges kiadása folytatódhat.
+        continue-on-error: true
+        timeout-minutes: 20
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
