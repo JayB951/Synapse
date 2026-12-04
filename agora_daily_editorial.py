@@ -34,59 +34,120 @@ EMERGENCY_PERSONA_IDS = {
 }
 
 
-def _emergency_persona_selection(event, catalog, scope):
-    """Fixed, scope-specific safety pair; intentionally bypasses rotation/deduplication."""
+def _emergency_persona_selection(event, catalog, scope, excluded_figure_ids=None):
+    """Use event-matched catalogue profiles first; fixed pairs are only the final safety net."""
+    excluded = set(excluded_figure_ids or [])
     by_id = {item.get("id"): item for item in catalog.get("figures", [])}
-    ids = EMERGENCY_PERSONA_IDS[scope]
-    missing = [figure_id for figure_id in ids if figure_id not in by_id]
-    if missing:
-        raise ValueError(
-            "Az AGORA vészhelyzeti személyiségpár hiányzik a katalógusból: "
-            + ", ".join(missing)
+    matched = select_historical_figures(
+        event, catalog, limit=max(2, len(catalog.get("figures", []))),
+        excluded_ids=excluded,
+    ).get("figures", [])
+    if scope == "hungary":
+        matched.sort(
+            key=lambda item: (
+                not bool(by_id.get(item.get("figure_id"), {}).get("hungarian_tradition")
+                         or by_id.get(item.get("figure_id"), {}).get("nationality") == "magyar"),
+                -int(item.get("score") or 0),
+                item.get("figure_id") or "",
+            )
         )
-    figures = [{**by_id[figure_id], "figure_id": figure_id} for figure_id in ids]
+    selected = matched[:2]
+    if len(selected) < 2:
+        for figure_id in EMERGENCY_PERSONA_IDS[scope]:
+            if figure_id not in excluded and figure_id in by_id and all(
+                item.get("figure_id") != figure_id for item in selected
+            ):
+                selected.append({
+                    **by_id[figure_id],
+                    "figure_id": figure_id,
+                    "score": 0,
+                    "matched_keywords": [],
+                })
+            if len(selected) == 2:
+                break
+    if len(selected) != 2:
+        raise ValueError("Az AGORA katalógusából nem állítható össze két különböző személy.")
+    figures = []
+    for item in selected:
+        source = by_id.get(item.get("figure_id"), item)
+        figures.append({
+            **source,
+            "figure_id": item.get("figure_id"),
+            "matched_keywords": item.get("matched_keywords", []),
+        })
     return {
         "event_id": event.get("event_id"),
-        "candidate_count": len(catalog.get("figures", [])),
+        "candidate_count": len(matched),
         "selected_count": 2,
         "figures": figures,
         "selection_policy": {
-            "method": "fixed_emergency_persona_pair",
+            "method": "event_matched_catalogue_fallback",
             "forced_fill": True,
-            "recent_figure_rotation_enabled": False,
-            "duplicate_filter_enabled": False,
-            "rotation_and_duplicate_filters_bypassed": True,
-            "reason": "A normál AI-személyválasztás nem adott használható eredményt.",
+            "recent_figure_rotation_enabled": True,
+            "duplicate_filter_enabled": True,
+            "reason": "A modell személyválasztása nem volt elérhető; a kiválasztás a helyi profilkatalógus alapján történt.",
         },
-        "status": "emergency_fixed_pair",
+        "status": "emergency_catalogue_fallback",
     }
 
 
-def _build_emergency_commentary_package(event, historical, client):
-    """Generate each fixed persona's comment; use disclosed deterministic text if AI is unavailable."""
+def _build_emergency_commentary_package(event, historical, client=None):
+    """Build a no-AI fallback directly from curated profiles and verified event metadata."""
     profiles = historical.get("figures") or []
-    briefs = [simulate_historical_figure(event, profile, client) for profile in profiles]
-    names = [str(profile.get("name") or "A történelmi vitapartner") for profile in profiles]
-    if len(names) != 2 or len(briefs) != 2:
+    news_title = str(event.get("representative_title") or event.get("title") or "a közölt esemény")
+    news_urls = sorted({
+        article.get("url") for article in event.get("articles", [])
+        if str(article.get("url") or "").startswith(("http://", "https://"))
+    })
+    briefs = []
+    for profile in profiles:
+        name = str(profile.get("name") or "A történelmi vitapartner")
+        core = profile.get("core_ideas") or []
+        idea = str(core[0] if core else profile.get("role") or "dokumentált történelmi nézetei")
+        works = [work for work in (profile.get("works") or []) if str(work.get("url") or "").startswith("https://")]
+        if not works:
+            raise ValueError(f"{name}: nincs ellenőrizhető történeti forrás a profilban.")
+        position = (
+            f"{name} dokumentált gondolkodásának kiindulópontja: {idea} "
+            f"A(z) „{news_title}” ügyében ezért nem elég a bejelentés szándékát vizsgálni: "
+            "az intézményi szabályokat, az érintettek tényleges mozgásterét és a döntés mérhető következményeit is külön kell választani. "
+            "A történelmi párhuzam nem bizonyítja a mai szereplők motivációját, de segít felismerni, hol válik a hatalom ellenőrizetlenné."
+        )
+        briefs.append({
+            "figure_id": profile.get("figure_id") or profile.get("id"),
+            "figure_name": name,
+            "figure_role": profile.get("role"),
+            "event_id": event.get("event_id"),
+            "event_title": news_title,
+            "historical_basis": {
+                "core_ideas": core,
+                "works": works,
+                "profile_limitations": profile.get("limits"),
+            },
+            "position": position,
+            "provocative_question": (
+                f"{name} mércéjével ki viseli a felelősséget, ha a döntés következményei eltérnek a meghirdetett céltól?"
+            ),
+            "evidence_notes": [
+                "A szöveg a katalógusban rögzített történeti alapelvre és a hír címére épül; nem tulajdonít a személynek mai eseményről szóló valódi kijelentést."
+            ],
+            "historical_source_urls": [works[0]["url"]],
+            "news_source_urls": news_urls,
+            "historical_disclosure": "Dokumentált történelmi nézetekből készített hipotetikus szerkesztői rekonstrukció.",
+            "deterministic_fallback": True,
+            "publication_status": "awaiting_automated_quality_gate",
+        })
+    if len(briefs) != 2:
         raise ValueError("Az AGORA vészhelyzeti kommentárhoz pontosan két személy szükséges.")
-    if event.get("scope") == "hungary":
-        verdict = (
-            f"{names[0]} és {names[1]} irodalmi nézőpontja a hatalmi abszurditást és a hétköznapi "
-            "ember kiszolgáltatottságát világítja meg, de nem tekinthető tőlük származó történelmi "
-            "állásfoglalásnak. A döntés megítéléséhez a hírben közölt tényeket és a tényleges "
-            "következményeket külön kell ellenőrizni."
-        )
-    else:
-        verdict = (
-            f"{names[0]} államférfiúi, illetve {names[1]} erőszakmentes politikai-etikai nézőpontja "
-            "eltérő eszközökkel vizsgálja a hatalom és a felelősség kérdését. Egyik történelmi "
-            "nézőpont sem helyettesíti a hírben közölt tények, az érintettek és a következmények "
-            "ellenőrzését."
-        )
+    names = [item["figure_name"] for item in briefs]
+    verdict = (
+        f"{names[0]} az intézményi korlátok, {names[1]} pedig a történelmi felelősség oldaláról teszi próbára az eseményt. "
+        "A két nézőpont nem helyettesíti a tényellenőrzést: a döntés valódi súlyát az mutatja meg, hogy kikre hat, milyen szabályokat ír át, és számon kérhető-e a következménye."
+    )
     return {
-        "engine": "AGORA_EMERGENCY_FIXED_PERSONA_PAIR_M1.0",
+        "engine": "AGORA_EVENT_MATCHED_DETERMINISTIC_FALLBACK_M2.0",
         "event_id": event.get("event_id"),
-        "event_title": event.get("representative_title") or event.get("title"),
+        "event_title": news_title,
         "figure_count": 2,
         "commentary_count": 2,
         "debate_count": 1,
@@ -259,19 +320,13 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
                     "a rögzített vészhelyzeti személypár következik: %s",
                     scope, error,
                 )
-                historical = _emergency_persona_selection(event, catalog, scope)
+                historical = _emergency_persona_selection(
+                    event, catalog, scope,
+                    excluded_figure_ids=set(used_figure_ids) | set(recent_figure_ids or []),
+                )
                 emergency_persona_fallback = True
-                try:
-                    package = build_gemini_commentary_package(event, historical, gemini_client)
-                except Exception as emergency_error:
-                    LOGGER.exception(
-                        "AGORA %s vészhelyzeti AI-kommentárja sem készült el; "
-                        "a dokumentált profilokra épülő determinisztikus kommentár következik: %s",
-                        scope, emergency_error,
-                    )
-                    package = _build_emergency_commentary_package(
-                        event, historical, gemini_client
-                    )
+                package = _build_emergency_commentary_package(event, historical)
+                used_figure_ids.update(item.get("figure_id") for item in historical.get("figures", []))
             if not emergency_persona_fallback:
                 used_figure_ids.update(
                     item.get("figure_id") for item in historical.get("figures", [])
