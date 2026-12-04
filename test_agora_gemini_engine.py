@@ -104,6 +104,31 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertNotIn("Origo", cleaned)
         self.assertNotIn("folyamatosan frissülő", cleaned)
 
+    def test_publication_adapter_removes_feed_boilerplate(self):
+        from agora_world_shards_adapter import _clean_agora_prose
+        text = (
+            "A döntés új szabályokat vezet be. "
+            "Az Origo folyamatosan frissülő cikkben számol be az elhangzottakról. "
+            "A következményeket függetlenül kell mérni."
+        )
+        cleaned = _clean_agora_prose(text)
+        self.assertIn("A döntés új szabályokat vezet be.", cleaned)
+        self.assertIn("A következményeket függetlenül kell mérni.", cleaned)
+        self.assertNotIn("Origo", cleaned)
+        self.assertNotIn("elhangzottakról", cleaned)
+
+    def test_live_blog_suffix_is_removed_from_title_not_embedded_prose(self):
+        from agora_gemini_engine import _clean_news_title
+        from agora_world_shards_adapter import _clean_agora_prose, _clean_agora_title
+        headline = "Magyar Péter bejelentette: indul az alkotmányozás - élőben az Origón"
+        self.assertEqual(_clean_news_title(headline), "Magyar Péter bejelentette: indul az alkotmányozás")
+        self.assertEqual(_clean_agora_title(headline), "Magyar Péter bejelentette: indul az alkotmányozás")
+        opinion = (
+            "A „Magyar Péter bejelentette: indul az alkotmányozás - élőben az Origón” ügyében "
+            "a döntést független intézményi kontroll mellett lehet csak megítélni."
+        )
+        self.assertIn("független intézményi kontroll", _clean_agora_prose(opinion))
+
     def test_prompt_like_historical_preface_is_rejected(self):
         from agora_gemini_engine import _simulation_result_is_valid
         result = {
