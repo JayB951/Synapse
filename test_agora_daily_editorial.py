@@ -192,7 +192,7 @@ class PreferredSourceFallbackPriorityTests(unittest.TestCase):
 
 
 class EmergencyPersonaFallbackTests(unittest.TestCase):
-    def test_fixed_four_person_fallback_ignores_recent_person_rotation(self):
+    def test_catalogue_fallback_rotates_away_from_recent_personas(self):
         from unittest.mock import patch
 
         pipeline = {
@@ -210,7 +210,7 @@ class EmergencyPersonaFallbackTests(unittest.TestCase):
             },
         }
         package = {"status": "generated", "briefs": []}
-        recent = ["rejto_jeno", "orkeny_istvan", "john_f_kennedy", "gandhi"]
+        recent = ["rejto_jeno", "orkeny_istvan"]
         with patch("agora_daily_editorial.select_hungarian_news_event",
                    return_value={"selected_event_id": "hu-emergency", "status": "selected"}), \
              patch("agora_daily_editorial.select_international_news_event",
@@ -226,12 +226,15 @@ class EmergencyPersonaFallbackTests(unittest.TestCase):
         daily = result["daily_editorial"]
         hu = daily["hungary"]["historical_selection"]
         world = daily["international"]["historical_selection"]
-        self.assertEqual([x["figure_id"] for x in hu["figures"]],
-                         ["rejto_jeno", "orkeny_istvan"])
-        self.assertEqual([x["figure_id"] for x in world["figures"]],
-                         ["john_f_kennedy", "gandhi"])
-        self.assertTrue(hu["selection_policy"]["rotation_and_duplicate_filters_bypassed"])
-        self.assertTrue(world["selection_policy"]["rotation_and_duplicate_filters_bypassed"])
+        hu_ids = {x["figure_id"] for x in hu["figures"]}
+        world_ids = {x["figure_id"] for x in world["figures"]}
+        self.assertEqual(len(hu_ids), 2)
+        self.assertEqual(len(world_ids), 2)
+        self.assertFalse(hu_ids & set(recent))
+        self.assertFalse(world_ids & set(recent))
+        self.assertFalse(hu_ids & world_ids)
+        self.assertTrue(hu["selection_policy"]["recent_figure_rotation_enabled"])
+        self.assertTrue(world["selection_policy"]["duplicate_filter_enabled"])
         self.assertEqual(daily["hungary"]["status"], "generated")
         self.assertEqual(daily["international"]["status"], "generated")
 
