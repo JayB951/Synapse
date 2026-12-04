@@ -60,6 +60,34 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(result["selected_count"], 2)
         self.assertEqual({x["figure_id"] for x in result["figures"]}, {"machiavelli", "montesquieu"})
 
+    def test_selector_sends_only_top_twenty_event_matched_profiles(self):
+        fillers = [
+            {**PROFILE, "id": f"filler_{index}", "name": f"Filler {index}",
+             "keywords": ["teljesen más téma"]}
+            for index in range(28)
+        ]
+        machiavelli = {**PROFILE, "keywords": ["hatalom", "állam"]}
+        montesquieu = {**PROFILE2, "keywords": ["hatalmi ágak", "jogállam"]}
+        event = {
+            **EVENT,
+            "representative_title": "Alkotmányos hatalmi ágak és állami döntés",
+            "articles": [{"title": "Jogállam és hatalommegosztás",
+                          "summary": "A hatalmi ágak ellenőrzése és az állami felelősség.",
+                          "url": "https://news.example/item"}],
+        }
+        client = FakeClient([{
+            "selected_figure_ids": ["machiavelli", "montesquieu"],
+            "internal_rationale": "Két releváns, eltérő gondolkodó.",
+        }])
+        result = select_historical_figures(
+            event, {"figures": [*fillers, machiavelli, montesquieu]}, client
+        )
+        submitted = client.calls[0][1]["historical_catalogue"]
+        submitted_ids = {item["id"] for item in submitted}
+        self.assertLessEqual(len(submitted), 20)
+        self.assertTrue({"machiavelli", "montesquieu"}.issubset(submitted_ids))
+        self.assertEqual(result["selected_count"], 2)
+
     def test_selector_rejects_three_or_duplicate_people(self):
         client = FakeClient([{"selected_figure_ids": ["machiavelli", "montesquieu", "machiavelli"], "internal_rationale": ""}])
         with self.assertRaises(GeminiError):
