@@ -69,6 +69,10 @@ on:
       - "tests/test_artifact_crypto.py"
       - "sync_fallback_store.py"
       - ".github/workflows/world-shards-daily.yml"
+      - ".github/workflows/world-shards-matrix-watchdog.yml"
+      - "tests/test_automation_workflow_contract.py"
+      - ".github/workflows/world-shards-matrix-watchdog.yml"
+      - "tests/test_automation_workflow_contract.py"
       - "resilient_storage.py"
       - "tests/test_resilient_storage.py"
       - "tests/test_restore_edition_archive.py"
@@ -148,6 +152,9 @@ jobs:
 
       - name: Compile Python sources
         run: python -m compileall -q .
+
+      - name: Daily publication and 06:05 watchdog contract tests
+        run: python -m unittest discover -s tests -p "test_automation_workflow_contract.py" -v
 
       - name: Shared Gemini Cloudflare Groq failover regression tests
         run: python -m unittest test_ai_provider_fallback.py -v
