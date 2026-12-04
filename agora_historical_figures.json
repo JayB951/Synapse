@@ -793,7 +793,10 @@
         "leadership",
         "democracy",
         "wartime_leadership",
-        "diplomacy"
+        "diplomacy",
+        "stratégiai kommunikáció",
+        "szövetségi politika",
+        "háborús döntések"
       ],
       "decision_lens": [
         "Háborús vezetőként a brit ellenállás, a szövetségi politika és a stratégiai kommunikáció tapasztalata kapcsolható hozzá."
@@ -1270,7 +1273,10 @@
         "public_health",
         "science",
         "ecology",
-        "environmental_policy"
+        "environmental_policy",
+        "ökológiai rendszerek",
+        "ipari externáliák",
+        "elővigyázatosság"
       ],
       "decision_lens": [
         "A környezeti beavatkozások ökológiai következményeit és a tudományos bizonyítékok közérthető bemutatását hangsúlyozta."
@@ -3077,7 +3083,10 @@
         "szabadságharc",
         "politikai retorika",
         "1848",
-        "függetlenség"
+        "függetlenség",
+        "nemzeti önrendelkezés",
+        "polgári jogegyenlőség",
+        "nemzetközi diplomácia"
       ],
       "decision_lens": [
         "A reformkor, az 1848–49-es forradalom és szabadságharc, majd az emigráció meghatározó politikai alakja."
@@ -6930,65 +6939,6 @@
       "hungarian_tradition": true
     },
     {
-      "id": "winston_churchill_extra",
-      "name": "Winston Churchill – stratégiai nézőpont",
-      "role": "brit politikus és háborús vezető",
-      "lifespan": "",
-      "era": "történeti személyiség",
-      "domains": [
-        "diplomacy",
-        "leadership"
-      ],
-      "topics": [
-        "war",
-        "alliance",
-        "crisis",
-        "communication",
-        "strategy"
-      ],
-      "keywords": [
-        "háború",
-        "szövetség",
-        "válság",
-        "kommunikáció",
-        "stratégia",
-        "war"
-      ],
-      "core_ideas": [
-        "A válságban a politikai cél, a szövetségi bizalom és a közvélemény fenntartása egymástól nem választható el."
-      ],
-      "perspective_breadth": [
-        "stratégiai kommunikáció",
-        "szövetségek",
-        "háborús döntések",
-        "vezetői felelősség"
-      ],
-      "decision_lens": [
-        "mi a politikai cél és mi a katonai eszköz",
-        "milyen szövetségi költséget okoz a döntés"
-      ],
-      "values_under_conflict": [
-        "biztonság és szabadság",
-        "nemzeti érdek és szövetségi kötelezettség"
-      ],
-      "cross_domain_relevance": [
-        "geopolitika",
-        "válságkommunikáció"
-      ],
-      "modern_applications": [
-        "szövetségi politika"
-      ],
-      "works": [
-        {
-          "title": "Churchill Archive",
-          "url": "https://www.churchillarchive.com/",
-          "type": "historical_reference"
-        }
-      ],
-      "limits": "A profil csak akkor használható, ha a katalógusban lévő Churchill-rekordot összevonjuk.",
-      "nationality": null
-    },
-    {
       "id": "simone_de_beauvoir",
       "name": "Simone de Beauvoir",
       "role": "francia filozófus és író",
@@ -7284,66 +7234,6 @@
         }
       ],
       "limits": "Politikai pályája és öröksége vitatott történeti értékelés tárgya.",
-      "nationality": null
-    },
-    {
-      "id": "rachel_carson_extra",
-      "name": "Rachel Carson – ökológiai gondolkodás",
-      "role": "amerikai biológus és környezetvédő",
-      "lifespan": "",
-      "era": "történeti személyiség",
-      "domains": [
-        "ecology",
-        "public_policy"
-      ],
-      "topics": [
-        "environment",
-        "pollution",
-        "public_health",
-        "risk",
-        "regulation"
-      ],
-      "keywords": [
-        "környezet",
-        "szennyezés",
-        "közegészségügy",
-        "kockázat",
-        "szabályozás",
-        "pollution"
-      ],
-      "core_ideas": [
-        "A technológiai haszon mellett a környezeti és egészségügyi mellékhatásokat is mérni kell."
-      ],
-      "perspective_breadth": [
-        "ökológiai rendszerek",
-        "elővigyázatosság",
-        "közegészségügy",
-        "ipari felelősség"
-      ],
-      "decision_lens": [
-        "ki viseli a rejtett externáliát",
-        "milyen bizonyíték indokolja a beavatkozást"
-      ],
-      "values_under_conflict": [
-        "gazdasági haszon és környezeti kár",
-        "innováció és elővigyázatosság"
-      ],
-      "cross_domain_relevance": [
-        "klímapolitika",
-        "vegyszerhasználat",
-        "ipari szabályozás"
-      ],
-      "modern_applications": [
-        "környezeti kockázatok"
-      ],
-      "works": [
-        {
-          "title": "EPA: Rachel Carson",
-          "url": "https://www.epa.gov/history/epa-history-rachel-carson",
-          "type": "historical_reference"
-        }
-      ],
-      "limits": "A rekordot a már létező Rachel Carson profilba kell összevonni.",
       "nationality": null
     },
     {
@@ -8067,127 +7957,6 @@
       ],
       "limits": "A kelet-közép-európai rendszerváltások országonként eltértek.",
       "nationality": null
-    },
-    {
-      "id": "leopold_kossuth",
-      "name": "Lajos Kossuth – közjogi nézőpont",
-      "role": "magyar politikus és szónok",
-      "lifespan": "",
-      "era": "történeti személyiség",
-      "domains": [
-        "political_reform",
-        "diplomacy"
-      ],
-      "topics": [
-        "sovereignty",
-        "rights",
-        "democracy",
-        "nationalism",
-        "economy"
-      ],
-      "keywords": [
-        "szuverenitás",
-        "jogok",
-        "demokrácia",
-        "nemzeti politika",
-        "gazdaság",
-        "sovereignty"
-      ],
-      "core_ideas": [
-        "A politikai önrendelkezés és a polgári jogok összekapcsolódnak, de a nemzeti célok nem írhatják felül automatikusan a pluralizmust."
-      ],
-      "perspective_breadth": [
-        "szuverenitás",
-        "polgári átalakulás",
-        "nemzetközi diplomácia",
-        "gazdasági önállóság"
-      ],
-      "decision_lens": [
-        "ki képviseli a politikai közösséget",
-        "milyen jogok illetik meg a kisebbségeket"
-      ],
-      "values_under_conflict": [
-        "nemzeti önrendelkezés és pluralizmus",
-        "szabadság és állami egység"
-      ],
-      "cross_domain_relevance": [
-        "alkotmányos reform",
-        "nemzetközi kapcsolatok"
-      ],
-      "modern_applications": [
-        "szuverenitási viták"
-      ],
-      "works": [
-        {
-          "title": "Magyar Elektronikus Könyvtár",
-          "url": "https://mek.oszk.hu/",
-          "type": "historical_reference"
-        }
-      ],
-      "limits": "A 19. századi nemzetfogalom és a mai állampolgárság nem azonos.",
-      "nationality": "magyar",
-      "hungarian_tradition": true
-    },
-    {
-      "id": "karoly_mihaly_extra",
-      "name": "Károlyi Mihály – politikai átmenet",
-      "role": "magyar politikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
-      "domains": [
-        "political_history",
-        "diplomacy"
-      ],
-      "topics": [
-        "transition",
-        "war",
-        "republic",
-        "diplomacy",
-        "crisis"
-      ],
-      "keywords": [
-        "átmenet",
-        "háború",
-        "köztársaság",
-        "diplomácia",
-        "válság",
-        "transition"
-      ],
-      "core_ideas": [
-        "Válság idején a politikai szándék és az állami végrehajtó kapacitás közötti szakadék végzetes lehet."
-      ],
-      "perspective_breadth": [
-        "államválság",
-        "demokratikus átmenet",
-        "diplomácia",
-        "háború utáni rendezés"
-      ],
-      "decision_lens": [
-        "van-e intézményi kapacitás a program végrehajtására",
-        "milyen külső kényszer korlátozza a döntést"
-      ],
-      "values_under_conflict": [
-        "demokratikus cél és végrehajtási realitás",
-        "béke és biztonság"
-      ],
-      "cross_domain_relevance": [
-        "államépítés",
-        "válságkezelés",
-        "külpolitika"
-      ],
-      "modern_applications": [
-        "politikai átmenetek"
-      ],
-      "works": [
-        {
-          "title": "Magyar Elektronikus Könyvtár",
-          "url": "https://mek.oszk.hu/",
-          "type": "historical_reference"
-        }
-      ],
-      "limits": "A korszak katonai és diplomáciai korlátait nem szabad utólagos leegyszerűsítéssel kezelni.",
-      "nationality": "magyar",
-      "hungarian_tradition": true
     }
   ]
 }
