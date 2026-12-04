@@ -234,6 +234,38 @@ class EditionEmailTests(unittest.TestCase):
         self.assertIn("#agora-hungary", rendered)
         self.assertIn("#agora-world", rendered)
 
+    def test_monster_hunt_attacks_are_rendered_as_a_table(self):
+        sources = {
+            "content-16": {
+                "metadata": {
+                    "monster_hunt": {
+                        "classes": {
+                            "warrior": {"name": "Harcos", "attacks": [
+                                {"id": "a1", "name": "Pajzscsapás", "description": "A pajzs erejével félrelöki az ellenfelet."}
+                            ]},
+                            "mage": {"name": "Mágus", "attacks": [
+                                {"id": "a2", "name": "Jégnyíl", "description": "Dermesztő lövedéket indít."}
+                            ]},
+                            "thief": {"name": "Tolvaj", "attacks": [
+                                {"id": "a3", "name": "Árnyékjárás", "description": "Lopakodva kerüli meg a szörnyet."}
+                            ]},
+                        },
+                        "winners": {
+                            "warrior": {"roll": 4, "attack_id": "a1"},
+                            "mage": {"roll": 2, "attack_id": "a2"},
+                            "thief": {"roll": 6, "attack_id": "a3"},
+                        },
+                    }
+                }
+            }
+        }
+        plain, rendered, _ = build_email_bodies(self.edition, self.items, sources)
+        self.assertIn("KASZT | TÁMADÁS | LEÍRÁS", plain)
+        self.assertIn("Pajzscsapás", plain)
+        self.assertIn("<table", rendered)
+        self.assertIn("Jégnyíl", rendered)
+        self.assertIn("Dermesztő lövedéket indít.", rendered)
+
     def test_image_is_rendered_in_html_and_linked_in_plain_text(self):
         sources = {
             "content-6": {
