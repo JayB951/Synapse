@@ -182,7 +182,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             "Machiavelli érvelése ott erős, hogy a döntés mögötti ösztönzőket és a tényleges hatalmi érdekeket "
             "kéri számon, de a piaci szereplők szándékairól nem következtethet többre annál, amit a hír bizonyít. "
             "Montesquieu álláspontja meggyőzőbb az ellenőrzés és az intézményi korlátok kérdésében, ugyanakkor "
-            "önmagában az ellenőrzés sem garantálja, hogy a szabályozás a fogyasztók javára működik.\\n\\n"
+            "önmagában az ellenőrzés sem garantálja, hogy a szabályozás a fogyasztók javára működik." + chr(10) + chr(10) +
             "A vita valódi tétje ezért nem az, hogy állam vagy piac, hanem hogy a döntés következményei "
             "átláthatók és számonkérhetők maradnak-e. A közölt információk alapján egyik fél sem zárhatja le "
             "a kérdést: a kivezetés utáni árak, a beszállítói feltételek és a verseny tényleges alakulása "
@@ -202,7 +202,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
 
     def test_debate_rejects_more_than_two_paragraphs(self):
         from agora_gemini_engine import build_inter_persona_debate
-        client = FakeClient([{"verdict": "Első bekezdés.\\n\\nMásodik bekezdés.\\n\\nHarmadik bekezdés."}])
+        client = FakeClient([{"verdict": "Első bekezdés." + chr(10) + chr(10) + "Második bekezdés." + chr(10) + chr(10) + "Harmadik bekezdés."}])
         briefs = [
             {"figure_id": "machiavelli", "figure_name": "Machiavelli", "position": "Vélemény",
              "historical_basis": {"core_ideas": []}},
