@@ -52,12 +52,12 @@ def _publication_lifespan(value):
 
     text = str(value or "").strip()
     match = re.fullmatch(
-        r"(?:(Kr\\.\\s*e\\.)\\s*)?(\\d{1,4})\\s*[–-]\\s*(?:(Kr\\.\\s*u\\.)\\s*)?(\\d{1,4})",
+        r"(?:(Kr\.\s*e\.)\s*)?(\d{1,4})\s*[–-]\s*(?:(Kr\.\s*u\.)\s*)?(\d{1,4})",
         text,
         flags=re.IGNORECASE,
     )
     if not match:
-        born = re.fullmatch(r"(\\d{4})\\s*[–-]\\s*(?:élő|él|present)?", text, flags=re.IGNORECASE)
+        born = re.fullmatch(r"(\d{4})\s*[–-]\s*(?:élő|él|present)?", text, flags=re.IGNORECASE)
         return f"{born.group(1)}–" if born else ""
     era_start, born, era_end, died = match.groups()
     if era_start and era_end:
