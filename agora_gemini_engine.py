@@ -989,7 +989,7 @@ def _assign_distinct_provocative_questions(event, briefs, profiles, client):
                     LOGGER.warning("AGORA: kérdéspár Groq failover sikertelen: %s", groq_error)
     valid = (
         len(questions) == 2
-        and all(len(re.findall(r"\\w+", question)) >= 6 and question.endswith("?") for question in questions)
+        and all(len(re.findall(r"\w+", question)) >= 6 and question.endswith("?") for question in questions)
         and _question_similarity(*questions) < 0.48
     )
     if not valid:
