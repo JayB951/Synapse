@@ -336,7 +336,9 @@ def main():
             exc,
         )
         write_github_output(archive_ready=True, archive_path=archive_path, published=False)
-        return
+        # Keep the archive-email fallback available, but make the workflow expose
+        # the failed database publication so the 06:05 watchdog can alert.
+        raise RuntimeError("A kiadás archívumban megőrződött, de az online publikáció nem igazolható.")
 
     if getattr(supabase, "local_fallback_used", False):
         logger.warning(
@@ -349,7 +351,7 @@ def main():
             published=False,
             db_degraded=True,
         )
-        return
+        raise RuntimeError("A kiadás archívumban megőrződött, de a Supabase-szinkron függőben maradt.")
 
     logger.info(
         "AUTOMATIKUS PUBLIKÁLÁS SIKERES: %s – %s (%s/%s elem).",
