@@ -1,6 +1,6 @@
 import unittest
 
-from monster_hunt_collector import CLASSES, build_daily_game, existing_daily_item
+from monster_hunt_collector import CLASSES, MONSTER_ARCHETYPES, _offline_monster_story, build_daily_game, existing_daily_item
 
 
 class MonsterHuntTests(unittest.TestCase):
@@ -65,6 +65,23 @@ class MonsterHuntTests(unittest.TestCase):
                              {attack["id"] for attack in CLASSES[key]["attacks"]})
             winner = game["winners"][key]
             self.assertIn({"roll": winner["roll"], "attack_id": winner["attack_id"]}, mapping)
+
+    def test_offline_monsters_rotate_through_distinct_archetypes(self):
+        from datetime import date, timedelta
+
+        start = date(2026, 12, 1)
+        stories = [
+            _offline_monster_story((start + timedelta(days=index)).isoformat())
+            for index in range(len(MONSTER_ARCHETYPES))
+        ]
+        types = [story["monster_type"] for story in stories]
+        self.assertEqual(len(types), len(set(types)))
+        self.assertGreaterEqual(len(types), 10)
+        self.assertTrue(all(story["image_prompt"] for story in stories))
+        self.assertNotEqual(
+            _offline_monster_story("2026-12-01")["monster_type"],
+            _offline_monster_story("2026-12-02")["monster_type"],
+        )
 
     def test_daily_mapping_changes_with_date_and_is_repeatable(self):
         first = build_daily_game("2026-12-02")
