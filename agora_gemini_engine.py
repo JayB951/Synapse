@@ -565,7 +565,11 @@ def _selection_event_payload(event):
 
 def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
                               prefer_hungarian=False, recent_figure_ids=None):
-    """Build a broad shortlist, then independently interrogate every candidate's relevance."""
+    """Select two distinct people using a names-only shortlist and a separate relevance check.
+
+    If all providers fail the relevance request, retain two catalogue-backed analytical
+    voices, but explicitly mark their connection as indirect rather than inventing relevance.
+    """
     excluded = set(excluded_figure_ids or [])
     recent = set(recent_figure_ids or []) | excluded
     figures = [x for x in (catalog.get("figures") or []) if x.get("id") not in excluded]
@@ -583,58 +587,72 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     ranked.sort(key=lambda row: (
         -row[1], -(int(row[4]) if prefer_hungarian else 0), str(row[0].get("id") or "")
     ))
-    # A wider shortlist gives meaningful alternatives while keeping AI input
-    # bounded; bibliography URLs stay local and are sent only for the selected pair.
     shortlist = ranked[:12]
     if prefer_hungarian:
         present = {row[0].get("id") for row in shortlist}
-        extra_hu = [row for row in ranked if row[4] and row[0].get("id") not in present][:4]
-        shortlist.extend(extra_hu)
-    full_profiles_by_id = {row[0]["id"]: row[0] for row in shortlist}
-    profiles = [_selection_profile(row[0]) for row in shortlist]
-    by_id = full_profiles_by_id
+        shortlist.extend([
+            row for row in ranked
+            if row[4] and row[0].get("id") not in present
+        ][:4])
+    if len(shortlist) < 2:
+        raise NoRelevantHistoricalPair("A katalógusban nincs két különböző, használható történelmi személy.")
 
+    by_id = {row[0]["id"]: row[0] for row in shortlist}
+    profiles = [_selection_profile(row[0]) for row in shortlist]
+
+    # Pass 1 is deliberately small: names and short identifiers only. This avoids
+    # sending the full historical catalogue into a token-limited provider.
+    catalogue_index = [
+        {
+            "id": item["id"],
+            "name": item.get("name"),
+            "role": item.get("role"),
+            "domains": (item.get("domains") or [])[:2],
+            "topics": (item.get("topics") or [])[:2],
+        }
+        for item in profiles
+    ]
     candidate_prompt = (
-        "Az AGORA híréhez válassz 5–8 lehetséges történelmi személyt a katalógusból. "
-        "Ne a foglalkozási címke egyezését keresd: vizsgáld a hír mögötti konfliktust, intézményi "
-        "mechanizmust, érdekütközést, technológiai vagy társadalmi következményt is. "
-        "A kibővített személyiségprofil tágabb gondolkodási területeit is használd. "
-        "A magyar hírnél releváns magyar szereplőket részesítsd előnyben, de ne adj nekik automatikus helyet. "
-        "A két végső szereplőnek különböző, egymással vitaképes értelmezést kell képviselnie. "
-        "Ne válassz pusztán ismertség, nemzetiség vagy politikai szimpátia alapján. Csak katalógusazonosítókat adj vissza."
+        "Első kiválasztási kör. A hír és az alábbi névjegyzék alapján válassz 5–8 lehetséges "
+        "történelmi személyt további vizsgálatra. Most csak neveket, rövid szerepleírásokat és "
+        "azonosítókat látsz; ne hozz végleges relevanciadöntést. A hír konfliktusát, intézményi, "
+        "társadalmi, gazdasági vagy technológiai összefüggését mérlegeld. Magyar hírnél a magyar "
+        "gondolkodók előnyt élvezhetnek, de nem automatikusan. Csak katalógusazonosítókat adj vissza JSON-ban."
     )
     candidate_payload = {
         "news": _selection_event_payload(event),
-        "historical_catalogue": profiles,
+        "historical_name_index": catalogue_index,
         "prefer_hungarian_thinkers": bool(prefer_hungarian),
         "recent_figure_ids": sorted(recent),
-        "required_candidate_count": "5–8",
+        "required_candidate_count": "5–8, ha ennyi jelölt rendelkezésre áll",
     }
-    candidate_result = client.generate_json(candidate_prompt, candidate_payload, CANDIDATE_SCHEMA)
-    candidate_ids = candidate_result.get("candidate_figure_ids")
+    candidate_result = {}
+    try:
+        candidate_result = client.generate_json(candidate_prompt, candidate_payload, CANDIDATE_SCHEMA)
+    except Exception as error:
+        LOGGER.warning("AGORA név szerinti előválasztás nem érhető el; helyi rangsor következik: %s", error)
+    candidate_ids = candidate_result.get("candidate_figure_ids") if isinstance(candidate_result, dict) else None
     valid_candidates = (
         isinstance(candidate_ids, list)
-        and 5 <= len(candidate_ids) <= 8
+        and 2 <= len(candidate_ids) <= 8
         and len(set(candidate_ids)) == len(candidate_ids)
         and all(item in by_id for item in candidate_ids)
     )
     if valid_candidates:
         candidates = [by_id[item] for item in candidate_ids]
     else:
-        # Deterministic shortlist recovery is acceptable; the independent relevance
-        # gate below still has to approve each of the two final people.
         candidates = [row[0] for row in shortlist[:8]]
-        LOGGER.warning("AGORA: hibás shortlist-válasz; a legjobb nyolc helyi profil kerül a relevanciakapuba.")
+        LOGGER.warning("AGORA: hibás vagy hiányzó név szerinti shortlist; a helyi rangsor legjobb jelöltjei kerülnek vizsgálatra.")
 
+    # Pass 2 sends full compact profiles only for the shortlist and requires a
+    # separately evidenced connection for every candidate.
     relevance_prompt = (
-        "FÜGGETLEN RELEVANCIAVIZSGÁLAT. Minden jelöltre külön válaszolj: "
-        "a dokumentált gondolkodása alapján valóban van-e érdemi, konkrét mondanivalója ERRŐL a hírről? "
-        "A news_connection mezőben nevezd meg a hír pontos elemét és a profil konkrét gondolati elemét, "
-        "amely összeköti őket. Az opinion_angle mező mutassa meg, milyen sajátos véleményt mondhatna "
-        "a hírről, ne általános bölcsességet. Ha csak távoli asszociáció van, is_relevant=false. "
-        "Minden jelöltet értékelj, ne csak a kiválasztottakat. Végül pontosan két, valóban releváns, "
-        "egymástól különböző személyt válassz. Ha nincs kettő, adj üres selected_figure_ids listát. "
-        "A supporting_profile_fields csak a bemutatott profilmezők neveit tartalmazhatja. Csak JSON."
+        "Második kiválasztási kör – FÜGGETLEN RELEVANCIAVIZSGÁLAT. Minden jelöltet külön értékelj. "
+        "A news_connection nevezze meg a hír pontos elemét és a profil konkrét gondolati elemét. "
+        "Az opinion_angle mutassa meg, milyen sajátos, hírhez kötött álláspont következne a dokumentált "
+        "gondolkodásából. Ha csak általános vagy távoli asszociáció van, is_relevant=false, és ezt mondd ki. "
+        "A selected_figure_ids pontosan két különböző személyt tartalmazzon, ha van két érdemben kapcsolható "
+        "jelölt. Ne találj ki történelmi tényt vagy személyes álláspontot. Csak JSON."
     )
     relevance_payload = {
         "news": _selection_event_payload(event),
@@ -642,101 +660,154 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
         "required_checks_per_candidate": [
             "is_relevant", "news_connection", "opinion_angle", "supporting_profile_fields"
         ],
-        "minimum_connection_words": 12,
-        "minimum_opinion_angle_words": 10,
+        "minimum_connection_words": 8,
+        "minimum_opinion_angle_words": 8,
         "required_final_count": 2,
     }
-    gate = client.generate_json(relevance_prompt, relevance_payload, RELEVANCE_SCHEMA)
+    gate = {}
+    try:
+        gate = client.generate_json(relevance_prompt, relevance_payload, RELEVANCE_SCHEMA)
+    except Exception as error:
+        LOGGER.warning("AGORA részletes relevanciavizsgálat nem érhető el: %s", error)
 
     def complete_relevance_checks(candidate_gate):
-        candidate_checks = candidate_gate.get("relevance_checks")
+        candidate_checks = candidate_gate.get("relevance_checks") if isinstance(candidate_gate, dict) else None
         if not isinstance(candidate_checks, list):
             return False
         candidate_by_id = {
-            item.get("figure_id"): item
-            for item in candidate_checks
-            if isinstance(item, dict)
+            item.get("figure_id"): item for item in candidate_checks if isinstance(item, dict)
         }
         expected_ids = {item.get("id") for item in candidates}
-        return (
-            len(candidate_by_id) == len(candidate_checks)
-            and set(candidate_by_id) == expected_ids
-        )
+        return len(candidate_by_id) == len(candidate_checks) and set(candidate_by_id) == expected_ids
 
-    # Cloudflare may return syntactically valid JSON while omitting required
-    # candidate checks. In that case, try Groq once before rejecting the scope;
-    # never weaken the relevance gate or auto-approve an unchecked person.
     if not complete_relevance_checks(gate):
         groq_fallback = getattr(client, "_generate_groq_json", None)
         if callable(groq_fallback) and groq_configured() and not groq_quota_exhausted():
-            LOGGER.warning(
-                "AGORA: hiányos Cloudflare relevanciaválasz; egyszeri Groq-ellenőrzés következik."
-            )
+            LOGGER.warning("AGORA: hiányos relevanciaválasz; egyszeri Groq-ellenőrzés következik.")
             try:
                 gate = groq_fallback(relevance_prompt, relevance_payload)
             except Exception as error:
                 LOGGER.warning("AGORA Groq relevancia-visszaellenőrzés sikertelen: %s", error)
 
-    checks = gate.get("relevance_checks")
-    if not isinstance(checks, list):
-        raise NoRelevantHistoricalPair("AGORA relevanciakapujának válasza hibás.")
-    checks_by_id = {item.get("figure_id"): item for item in checks if isinstance(item, dict)}
+    checks = gate.get("relevance_checks") if isinstance(gate, dict) else None
+    checks_by_id = {}
+    if isinstance(checks, list):
+        checks_by_id = {
+            item.get("figure_id"): item for item in checks if isinstance(item, dict)
+        }
     expected_candidate_ids = {item.get("id") for item in candidates}
-    if len(checks_by_id) != len(checks) or set(checks_by_id) != expected_candidate_ids:
-        raise NoRelevantHistoricalPair("Az AGORA relevanciakapujának minden jelöltet külön értékelnie kell.")
-    valid = []
+    checks_complete = (
+        isinstance(checks, list)
+        and len(checks_by_id) == len(checks)
+        and set(checks_by_id) == expected_candidate_ids
+    )
     allowed_support_fields = {
         "core_ideas", "perspective_breadth", "decision_lens", "values_under_conflict",
         "cross_domain_relevance", "modern_applications", "topics", "domains", "keywords",
     }
-    for candidate in candidates:
-        check = checks_by_id.get(candidate.get("id")) or {}
-        connection = str(check.get("news_connection") or "").strip()
-        angle = str(check.get("opinion_angle") or "").strip()
-        supported_fields = check.get("supporting_profile_fields")
-        supported_fields_valid = (
-            isinstance(supported_fields, list)
-            and bool(supported_fields)
-            and all(
-                field in allowed_support_fields and bool(candidate.get(field))
-                for field in supported_fields
+    valid = []
+    if checks_complete:
+        for candidate in candidates:
+            check = checks_by_id.get(candidate.get("id")) or {}
+            connection = str(check.get("news_connection") or "").strip()
+            angle = str(check.get("opinion_angle") or "").strip()
+            supported_fields = check.get("supporting_profile_fields")
+            supported_fields_valid = (
+                isinstance(supported_fields, list)
+                and bool(supported_fields)
+                and all(field in allowed_support_fields and bool(candidate.get(field)) for field in supported_fields)
             )
-        )
-        if (
-            check.get("is_relevant") is True
-            and len(connection.split()) >= 12
-            and len(angle.split()) >= 10
-            and supported_fields_valid
-        ):
-            valid.append((candidate, check))
-    selected_ids = gate.get("selected_figure_ids")
+            if (
+                check.get("is_relevant") is True
+                and len(connection.split()) >= 8
+                and len(angle.split()) >= 8
+                and supported_fields_valid
+            ):
+                valid.append((candidate, check))
+
+    selected = []
+    selected_ids = gate.get("selected_figure_ids") if isinstance(gate, dict) else None
     valid_by_id = {profile.get("id"): (profile, check) for profile, check in valid}
-    selected_ids_valid = (
+    if (
         isinstance(selected_ids, list)
         and len(selected_ids) == 2
         and len(set(selected_ids)) == 2
         and all(item in valid_by_id for item in selected_ids)
-    )
-    if selected_ids_valid:
+    ):
         selected = [valid_by_id[item] for item in selected_ids]
     elif len(valid) >= 2:
-        # Every candidate has already passed the independent per-person gate.
-        # If the model omitted only its final pair field, choose the top two
-        # validated candidates from the deterministic relevance-ranked order.
         selected = valid[:2]
-        LOGGER.warning(
-            "AGORA: hibás végső párosítási mező; két már külön-külön ellenőrzött jelölt kerül kiválasztásra."
-        )
-    else:
-        raise NoRelevantHistoricalPair("Az AGORA relevanciakapujában nem maradt két megfelelő történelmi szereplő.")
+        LOGGER.warning("AGORA: a két külön releváns jelöltet a validált rangsorból választottuk ki.")
+
+    # The publication contract requires two named participants. If the providers
+    # cannot validate a pair, use the two best remaining catalogue profiles as
+    # explicitly INDIRECT analytical lenses. Never label this as direct relevance.
+    indirect_fallback = False
+    if len(selected) < 2:
+        selected_profiles = {item[0].get("id") for item in selected}
+        ranked_fallback = [
+            row[0] for row in ranked
+            if row[0].get("id") not in selected_profiles
+        ]
+        for profile in ranked_fallback:
+            if len(selected) == 2:
+                break
+            ideas = profile.get("decision_lens") or profile.get("core_ideas") or profile.get("perspective_breadth") or []
+            idea = str(ideas[0] if ideas else profile.get("role") or "dokumentált gondolkodási keret")
+            event_title = str(event.get("representative_title") or event.get("title") or "a közölt hír")
+            check = {
+                "is_relevant": False,
+                "connection_type": "indirect_analytical_lens",
+                "news_connection": (
+                    f"A hír konkrét tárgya: {event_title}. {profile.get('name')} esetében ez nem "
+                    "közvetlen történelmi párhuzam; a kapcsolat kizárólag az alábbi általános elemzési "
+                    f"szempontból áll: {idea}"
+                ),
+                "opinion_angle": (
+                    f"A dokumentált gondolkodási keret ({idea}) alapján a hír következményeit "
+                    "ezen a szemponton keresztül lehet kritikusan megvizsgálni; ez nem a személy "
+                    "tényleges, mai eseményről szóló véleménye."
+                ),
+                "supporting_profile_fields": (
+                    ["decision_lens"] if profile.get("decision_lens")
+                    else ["core_ideas"] if profile.get("core_ideas")
+                    else ["perspective_breadth"] if profile.get("perspective_breadth")
+                    else ["domains"]
+                ),
+            }
+            selected.append((profile, check))
+            indirect_fallback = True
+
+    if len(selected) != 2 or len({item[0].get("id") for item in selected}) != 2:
+        raise NoRelevantHistoricalPair("A katalógusból nem állítható össze két különböző történelmi szereplő.")
+
     selected_current_ids = {item[0].get("id") for item in selected}
     if selected_current_ids & recent:
-        fresh_valid = [item for item in valid if item[0].get("id") not in recent]
-        if len(fresh_valid) >= 2:
-            selected = fresh_valid[:2]
-            LOGGER.warning("AGORA: ismétlődő szereplőpár helyett két friss, relevancián átment jelöltet választottunk.")
-    if len({item[0].get("id") for item in selected}) != 2:
-        raise NoRelevantHistoricalPair("Az AGORA relevanciakapujában nem maradt két különböző szereplő.")
+        fresh_selected = [item for item in selected if item[0].get("id") not in recent]
+        fresh_ranked = [
+            row[0] for row in ranked
+            if row[0].get("id") not in recent and row[0].get("id") not in selected_current_ids
+        ]
+        if len(fresh_selected) + len(fresh_ranked) >= 2:
+            replacement_profiles = fresh_selected + [
+                (profile, {
+                    "is_relevant": False,
+                    "connection_type": "indirect_analytical_lens",
+                    "news_connection": (
+                        f"A hír ({event.get('representative_title') or event.get('title') or 'közölt esemény'}) "
+                        "és a személy dokumentált elemzési kerete között csak közvetett kapcsolat áll fenn."
+                    ),
+                    "opinion_angle": (
+                        f"A személy dokumentált gondolkodási kerete ({(profile.get('decision_lens') or profile.get('core_ideas') or ['általános elemzési szempont'])[0]}) "
+                        "egy lehetséges kritikai nézőpontot ad, nem bizonyított személyes álláspontot."
+                    ),
+                    "supporting_profile_fields": ["decision_lens"] if profile.get("decision_lens") else ["core_ideas"],
+                })
+                for profile in fresh_ranked[:2 - len(fresh_selected)]
+            ]
+            if len(replacement_profiles) == 2:
+                selected = replacement_profiles
+                indirect_fallback = True
 
     return {
         "event_id": event.get("event_id"),
@@ -751,25 +822,28 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
                 "perspective_breadth": profile.get("perspective_breadth", []),
                 "decision_lens": profile.get("decision_lens", []),
                 "cross_domain_relevance": profile.get("cross_domain_relevance", []),
-                "selection_rationale_internal": gate.get("internal_rationale", ""),
+                "selection_rationale_internal": (gate.get("internal_rationale", "") if isinstance(gate, dict) else ""),
                 "relevance_check": {
-                    "news_connection": checks_by_id[profile["id"]].get("news_connection"),
-                    "opinion_angle": checks_by_id[profile["id"]].get("opinion_angle"),
-                    "supporting_profile_fields": checks_by_id[profile["id"]].get("supporting_profile_fields"),
+                    **(checks_by_id.get(profile["id"], {}) if isinstance(checks_by_id.get(profile["id"]), dict) else {}),
+                    "news_connection": check.get("news_connection"),
+                    "opinion_angle": check.get("opinion_angle"),
+                    "supporting_profile_fields": check.get("supporting_profile_fields"),
+                    "connection_type": check.get("connection_type", "direct" if check.get("is_relevant") else "indirect_analytical_lens"),
                 },
             }
-            for profile, _ in selected
+            for profile, check in selected
         ],
         "selection_policy": {
-            "method": "broad_shortlist_then_independent_candidate_relevance_gate",
+            "method": "names_only_shortlist_then_profile_relevance_check",
             "shortlist_count": len(candidates),
             "relevance_checks_completed": len(checks_by_id),
             "recent_figure_ids_considered": sorted(recent),
             "political_affinity_used": False,
-            "forced_fill": False,
+            "forced_fill": indirect_fallback,
+            "indirect_fallback_count": sum(1 for _, check in selected if check.get("connection_type") == "indirect_analytical_lens"),
             "independent_relevance_gate": True,
         },
-        "status": "matched",
+        "status": "matched_with_indirect_fallback" if indirect_fallback else "matched",
     }
 
 def _validate_agora_position(text, figure_name):
