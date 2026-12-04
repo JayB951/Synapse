@@ -85,4 +85,4 @@ jobs:
 
 # Re-run after updating the adapter and structural publication checks.
 
-# Final architecture validation and publication run.
+# Final architecture validation and publication run; RSS title exclusion correction.
