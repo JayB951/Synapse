@@ -79,7 +79,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ID: ${{ steps.request.outputs.source_run_id }}
         run: |
           gh run download "$SOURCE_RUN_ID" --repo "$GH_REPO" --name "world-shards-edition-$SOURCE_RUN_ID" --dir incoming
 
@@ -106,7 +106,7 @@ jobs:
 
       - name: Render teaser video
         run: |
-          python teaser/build_teaser.py --archive work/archive.json --date "${{ inputs.edition_date }}" --output "output/world-shards-${{ steps.request.outputs.edition_date }}.mp4" --thumbnail output/thumbnail.jpg
+          python teaser/build_teaser.py --archive work/archive.json --date "${{ steps.request.outputs.edition_date }}" --output "output/world-shards-${{ steps.request.outputs.edition_date }}.mp4" --thumbnail output/thumbnail.jpg
 
       - name: Configure personal Google Drive OAuth
         env:
@@ -120,7 +120,7 @@ jobs:
 
       - name: Upload to personal Google Drive
         env:
-          EDITION_DATE: ${{ inputs.edition_date }}
+          EDITION_DATE: ${{ steps.request.outputs.edition_date }}
         run: |
           DEST="gdrive:WORLD_SHARDS/TEASERS/${EDITION_DATE:0:4}/${EDITION_DATE:5:2}-${EDITION_DATE:8:2}"
           rclone mkdir "$DEST"
