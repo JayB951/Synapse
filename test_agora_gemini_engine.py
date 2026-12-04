@@ -103,10 +103,14 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertIn("konkrét döntés", result["position"])
         self.assertFalse(result["deterministic_fallback"])
 
-    def test_missing_opinion_uses_local_fallback_instead_of_blocking(self):
+    def test_missing_opinion_uses_real_event_specific_fallback_not_prompt_text(self):
         result = simulate_historical_figure(EVENT, PROFILE, FakeClient([{}]))
         self.assertTrue(result["position"])
         self.assertTrue(result["deterministic_fallback"])
+        self.assertIn("árréskorlátozást", result["position"])
+        self.assertIn("Machiavelli", result["position"])
+        self.assertNotIn("kiindulva a hírben szereplő döntésnél", result["position"])
+        self.assertTrue(result["provocative_question"].endswith("?"))
 
     def test_package_contains_two_positions_and_a_debate(self):
         selection = {"figures": [PROFILE, PROFILE2]}
@@ -128,14 +132,21 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         result = build_inter_persona_debate(EVENT, [], [PROFILE, PROFILE2], FakeClient([{"verdict": text}]))
         self.assertEqual(result, text)
 
-    def test_debate_provider_failure_returns_fallback(self):
+    def test_debate_provider_failure_preserves_both_actual_opinions(self):
         from agora_gemini_engine import build_inter_persona_debate
         class BrokenClient:
             def generate_json(self, *args, **kwargs):
                 raise RuntimeError("provider unavailable")
-        result = build_inter_persona_debate(EVENT, [], [PROFILE, PROFILE2], BrokenClient())
-        self.assertTrue(result)
+        briefs = [
+            {"figure_name": "Machiavelli", "position": "A döntés a kereskedelmi láncok alkupozícióját növeli."},
+            {"figure_name": "Montesquieu", "position": "A döntés hatását független ellenőrzéssel kell mérni."},
+        ]
+        result = build_inter_persona_debate(EVENT, briefs, [PROFILE, PROFILE2], BrokenClient())
         self.assertIn("Machiavelli", result)
+        self.assertIn("Montesquieu", result)
+        self.assertIn(briefs[0]["position"], result)
+        self.assertIn(briefs[1]["position"], result)
+        self.assertNotIn("érvelése a saját alapelveiből következően", result)
 
     def test_package_rejects_three_people(self):
         selection = {"figures": [PROFILE, PROFILE2, {**PROFILE, "id": "third"}]}
