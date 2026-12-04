@@ -117,6 +117,14 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertNotIn("Origo", cleaned)
         self.assertNotIn("elhangzottakról", cleaned)
 
+    def test_historical_lifespan_displays_only_birth_and_death_years(self):
+        from agora_world_shards_adapter import _publication_lifespan
+        self.assertEqual(_publication_lifespan("1689–1755"), "1689–1755")
+        self.assertEqual(_publication_lifespan("Kr. e. 384–322"), "Kr. e. 384–322")
+        self.assertEqual(_publication_lifespan("Seneca"), "")
+        self.assertEqual(_publication_lifespan("5. század"), "")
+        self.assertEqual(_publication_lifespan("1456-hoz kötött emlékezet"), "")
+
     def test_live_blog_suffix_is_removed_from_title_not_embedded_prose(self):
         from agora_gemini_engine import _clean_news_title
         from agora_world_shards_adapter import _clean_agora_prose, _clean_agora_title
