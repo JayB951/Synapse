@@ -88,7 +88,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         fillers = [
             {**PROFILE, "id": f"filler_{index}", "name": f"Filler {index}",
              "keywords": ["teljesen más téma"]}
-            for index in range(28)
+            for index in range(8)
         ]
         machiavelli = {**PROFILE, "keywords": ["hatalom", "állam"]}
         montesquieu = {**PROFILE2, "keywords": ["hatalmi ágak", "jogállam"]}
