@@ -1,10 +1,11 @@
 """AGORA Gemini engine: news-specific historical selection and persona-consistent simulation.
 
-Uses one configurable Gemini model for two isolated roles:
-1) select the three most relevant historical figures for an event;
-2) simulate each selected figure in a separate call, producing three coherent sections.
+Uses a configurable AI provider chain for isolated editorial roles:
+1) shortlist 5–8 possible historical figures;
+2) independently verify the relevance of every candidate and select exactly two;
+3) generate one event-specific opinion per selected person, plus a short debate verdict.
 
-The module never publishes. All generated historical claims remain subject to editorial source verification.
+The module never publishes. Normal output is an opinion, not historical roleplay; deterministic output is reserved for emergency use after a validated pair exists.
 """
 import ast
 import json
