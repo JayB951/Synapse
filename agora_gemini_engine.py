@@ -910,6 +910,94 @@ def build_inter_persona_debate(event, briefs, profiles, client):
 
 
 
+QUESTION_PAIR_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "first_question": {"type": "STRING"},
+        "second_question": {"type": "STRING"},
+    },
+    "required": ["first_question", "second_question"],
+}
+
+
+def _question_similarity(first, second):
+    def tokens(value):
+        return {
+            token.casefold() for token in re.findall(r"[a-záéíóöőúüű0-9]+", str(value or ""))
+            if len(token) > 3
+        }
+    a, b = tokens(first), tokens(second)
+    return len(a & b) / max(1, len(a | b))
+
+
+def _distinct_question_fallback(event, briefs):
+    title = str(event.get("representative_title") or event.get("title") or "az ügy")
+    first_name = str(briefs[0].get("figure_name") or "Az első gondolkodó")
+    second_name = str(briefs[1].get("figure_name") or "A második gondolkodó")
+    return [
+        f"{first_name} nézőpontjából milyen konkrét bizonyíték cáfolná meg, hogy a „{title}” döntése valóban eléri a kitűzött célját?",
+        f"{second_name} nézőpontjából ki viseli a döntés árát, és milyen intézményi vagy nyilvános kontroll kényszerítheti ki a felelősök elszámoltathatóságát?",
+    ]
+
+
+def _assign_distinct_provocative_questions(event, briefs, profiles, client):
+    """Create a deliberately contrasting question pair; never keep duplicate generic questions."""
+    if len(briefs) != 2:
+        return
+    title = str(event.get("representative_title") or event.get("title") or "a hír")
+    payload = {
+        "news": _event_payload(event),
+        "figures": [
+            {
+                "name": brief.get("figure_name"),
+                "core_ideas": profile.get("core_ideas") or [],
+                "decision_lens": profile.get("decision_lens") or [],
+                "position": brief.get("position"),
+                "existing_question": brief.get("provocative_question"),
+            }
+            for brief, profile in zip(briefs, profiles)
+        ],
+    }
+    questions = []
+    if client:
+        system = (
+            "Írj KÉT, egymástól tartalmilag élesen különböző, magyar provokatív kérdést ugyanahhoz a hírhez. "
+            "Mindkettő közvetlenül a saját történelmi személy véleményéből következzen. "
+            "Az ELSŐ kérdés kizárólag az első személy fő állítását támadja: kérjen számon konkrét bizonyítékot, "
+            "mérhető eredményt vagy a döntés működőképességét. "
+            "A MÁSODIK kérdés másik dimenziót vizsgáljon: a hatalom, jogok, felelősség, nyertesek-vesztesek "
+            "vagy az ellenőrzés kérdését. Ne kérdezzen rá ugyanarra más szavakkal. "
+            "Ne legyenek általános, bármely hírhez használható kérdések. Egy-egy rövid, éles kérdés legyen, "
+            "ne tartalmazzon forrásnevet vagy a tudósítás módjára utalást. Csak JSON."
+        )
+        try:
+            result = client.generate_json(system, payload, QUESTION_PAIR_SCHEMA)
+            questions = [
+                str((result or {}).get("first_question") or "").strip(),
+                str((result or {}).get("second_question") or "").strip(),
+            ]
+        except Exception as exc:
+            LOGGER.warning("AGORA: különböző provokatív kérdések generálása nem sikerült: %s", exc)
+            if hasattr(client, "_generate_groq_json"):
+                try:
+                    result = client._generate_groq_json(system, payload)
+                    questions = [
+                        str((result or {}).get("first_question") or "").strip(),
+                        str((result or {}).get("second_question") or "").strip(),
+                    ]
+                except Exception as groq_error:
+                    LOGGER.warning("AGORA: kérdéspár Groq failover sikertelen: %s", groq_error)
+    valid = (
+        len(questions) == 2
+        and all(len(re.findall(r"\\w+", question)) >= 6 and question.endswith("?") for question in questions)
+        and _question_similarity(*questions) < 0.48
+    )
+    if not valid:
+        questions = _distinct_question_fallback(event, briefs)
+    for brief, question in zip(briefs, questions):
+        brief["provocative_question"] = question
+
+
 def build_gemini_commentary_package(event, selection, client):
     profiles=[{**x,"id":x.get("id") or x.get("figure_id")} for x in (selection.get("figures") or [])]
     if len(profiles)!=2 or any(not x.get("id") for x in profiles) or len({x["id"] for x in profiles})!=2:
@@ -948,6 +1036,7 @@ def build_gemini_commentary_package(event, selection, client):
         brief["relevance_check"] = profile.get("relevance_check") or {}
         brief["selection_rationale_internal"] = profile.get("selection_rationale_internal") or ""
         briefs.append(brief)
+    _assign_distinct_provocative_questions(event, briefs, profiles, client)
     force_debate = os.getenv("AGORA_REGENERATE_DEBATE", "").strip().casefold() == "true"
     saved_verdict = str(event.get("frozen_verdict") or "").strip()
     if saved_verdict and not force_debate and not regenerated_any:
