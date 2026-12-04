@@ -325,6 +325,8 @@ jobs:
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
+          EMAIL_RATING_SECRET: ${{ secrets.EMAIL_RATING_SECRET }}
+          EMAIL_RATING_VOTER_TOKEN: ${{ secrets.EMAIL_RATING_VOTER_TOKEN }}
           WORLD_SHARDS_ARCHIVE_DIR: world-shards-archive
         run: |
           python -m unittest test_send_edition_email.py -v
