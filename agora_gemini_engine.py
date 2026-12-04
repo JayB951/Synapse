@@ -622,6 +622,9 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     if not isinstance(checks, list):
         raise NoRelevantHistoricalPair("AGORA relevanciakapujának válasza hibás.")
     checks_by_id = {item.get("figure_id"): item for item in checks if isinstance(item, dict)}
+    expected_candidate_ids = {item.get("id") for item in candidates}
+    if len(checks_by_id) != len(checks) or set(checks_by_id) != expected_candidate_ids:
+        raise NoRelevantHistoricalPair("Az AGORA relevanciakapujának minden jelöltet külön értékelnie kell.")
     valid = []
     for candidate in candidates:
         check = checks_by_id.get(candidate.get("id")) or {}
@@ -800,10 +803,10 @@ DEBATE_SCHEMA={"type":"OBJECT","properties":{"verdict":{"type":"STRING"}},"requi
 def build_inter_persona_debate(event, briefs, profiles, client):
     if len(briefs)!=2 or len(profiles)!=2 or profiles[0].get("id")==profiles[1].get("id"):
         raise GeminiError("A vitához pontosan két különböző történelmi személy szükséges.")
-    system=("Írj VITA-zárást magyarul a két álláspont után, 2–3 mondatban, 25–70 szóban. "
+    system=("Írj VITA-zárást magyarul a két konkrét vélemény után, 2–3 mondatban, 25–70 szóban. "
       "Ne ismételd meg a hírt vagy a kommentárokat. Mondd ki, melyik érvelés miben téved és miért, "
       "illetve miben van igaza a másiknak. Ne kényszeríts középutat, és ne állíts nem bizonyított tényt. Csak JSON.")
-    result=client.generate_json(system,{"news":_event_payload(event),"positions":[{"figure_id":b.get("figure_id"),"name":b.get("figure_name"),"core_ideas":(b.get("historical_basis") or {}).get("core_ideas",[]),"position":b.get("position")} for b in briefs]},DEBATE_SCHEMA)
+    result=client.generate_json(system,{"news":_event_payload(event),"opinions":[{"figure_id":b.get("figure_id"),"name":b.get("figure_name"),"core_ideas":(b.get("historical_basis") or {}).get("core_ideas",[]),"opinion":b.get("position")} for b in briefs]},DEBATE_SCHEMA)
     verdict=str(result.get("verdict") or "").strip()
     sentences=[x for x in re.split(r"(?<=[.!?])\s+",verdict) if x.strip()]
     if not 2<=len(sentences)<=3 or not 25<=len(verdict.split())<=70: raise GeminiError("A VITA zárásnak 2–3 mondatból és 25–70 szóból kell állnia.")
