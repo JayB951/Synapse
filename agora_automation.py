@@ -50,8 +50,16 @@ def automated_quality_gate(pipeline, editorial, now=None):
         if scope=="international":
             translation=event.get("hungarian_translation") or {}
             translated=translation.get("articles") or []
-            if translation.get("language")!="hu" or not translation.get("event_title") or len(translated)!=len(articles):
-                errors.append("international: hiányzik a teljes magyar nyelvű hírfordítás.")
+            if (translation.get("language") != "hu"
+                    or not translation.get("event_title")
+                    or len(translated) != len(articles)
+                    or translation.get("translation_mode") == "source_preserving_fallback"
+                    or any(
+                        not str(item.get("title") or "").strip()
+                        or (articles[index].get("summary") and not str(item.get("summary") or "").strip())
+                        for index, item in enumerate(translated)
+                    )):
+                errors.append("international: hiányzik a teljes, valódi magyar nyelvű hírfordítás.")
         if decision.get("status")!="selected" or decision.get("selected_event_id")!=event_id:
             errors.append(f"{scope}: a hírválasztás nem egyezik a kiválasztott eseménnyel.")
         latest=parse_datetime(event.get("latest_published_at"))
@@ -261,9 +269,12 @@ def save_content_item(supabase, record):
         .select("id,status")
         .eq("section_code", section_code)
     )
-    if os.getenv("AGORA_REISSUE_MODE", "").strip().lower() == "true":
-        # Keep the previously published AGORA item as deduplication history;
-        # only update an already-created replacement candidate, or insert one.
+    reissue_mode = os.getenv("AGORA_REISSUE_MODE", "").strip().lower() == "true"
+    regenerate_mode = os.getenv("AGORA_REGENERATE_MODE", "").strip().lower() == "true"
+    if reissue_mode and not regenerate_mode:
+        # Historical reissues keep published records untouched. A same-edition
+        # AGORA regeneration deliberately updates the two existing linked records
+        # in place, preserving their current status and IDs.
         existing_query = existing_query.eq("status", "candidate")
     existing = (
         existing_query
