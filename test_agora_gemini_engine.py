@@ -87,20 +87,20 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertNotIn("sections", result)
         self.assertTrue(result["historical_source_urls"])
 
-    def test_simulator_repairs_incomplete_question_once(self):
+    def test_simulator_uses_deterministic_fallback_without_a_repair_call(self):
         invalid = position_response()
         invalid["provocative_question"] = "Miért?"
-        valid = position_response()
-        client = FakeClient([invalid, valid])
+        client = FakeClient([invalid])
         result = simulate_historical_figure(EVENT, PROFILE, client)
-        self.assertEqual(len(client.calls), 2)
-        self.assertEqual(result["provocative_question"], valid["provocative_question"])
-        self.assertFalse(result["deterministic_fallback"])
+        self.assertEqual(len(client.calls), 1)
+        self.assertTrue(result["deterministic_fallback"])
+        self.assertIn("ellenőrizhető", result["provocative_question"])
+        self.assertIn("hipotetikus", result["historical_disclosure"])
 
-    def test_simulator_uses_disclosed_fallback_when_repair_is_still_invalid(self):
+    def test_simulator_uses_disclosed_fallback_when_response_is_invalid(self):
         invalid = position_response()
         invalid["provocative_question"] = "Miért?"
-        result = simulate_historical_figure(EVENT, PROFILE, FakeClient([invalid, invalid]))
+        result = simulate_historical_figure(EVENT, PROFILE, FakeClient([invalid]))
         self.assertTrue(result["deterministic_fallback"])
         self.assertIn("ellenőrizhető", result["provocative_question"])
         self.assertIn("hipotetikus", result["historical_disclosure"])
