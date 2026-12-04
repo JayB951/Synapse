@@ -61,7 +61,7 @@ def automated_quality_gate(pipeline, editorial, now=None):
             translation = event.get("hungarian_translation") or {}
             translated = translation.get("articles") or []
             if (translation.get("language") != "hu" or not translation.get("event_title")
-                    or len(translated) != len(articles)
+                    or len(translated) != 1
                     or translation.get("translation_mode") == "source_preserving_fallback"
                     or any(not str(row.get("title") or "").strip()
                            or not str(row.get("summary") or "").strip() for row in translated)):
