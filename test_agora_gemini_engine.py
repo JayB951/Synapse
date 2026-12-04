@@ -138,7 +138,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual({x["figure_id"] for x in result["figures"]}, {"cicero", "aristotle"})
         self.assertEqual(len(client.calls), 2)
         self.assertEqual(
-            {item["id"] for item in client.calls[0][1]["historical_catalogue"]},
+            {item["id"] for item in client.calls[0][1]["historical_name_index"]},
             {"cicero", "aristotle"},
         )
 
