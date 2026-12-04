@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.0.0",
-  "description": "Broad curated pantheon of Hungarian historical, political, cultural and scientific figures, alongside international thinkers. Hungarian stories prioritize directly relevant Hungarian figures and the wider Hungarian historical tradition. Legendary, disputed and foreign rulers are explicitly contextualized; do not present tradition as verified biography.",
+  "schema_version": "2.0.0",
+  "description": "Expanded AGORA historical catalogue. Profiles include broad intellectual reach, decision lenses, values under conflict, cross-domain relevance and modern application areas. These are selection aids, not claims that a historical figure held opinions on present-day events. Every final pairing must pass a separate event-specific relevance gate.",
   "figures": [
     {
       "id": "aristotle",
@@ -42,7 +42,38 @@
         }
       ],
       "limits": "Az ókori polisz fogalma nem azonos a modern nemzetállammal; rabszolgaságról és állampolgárságról vallott nézetei történeti kontextusban kezelendők.",
-      "role": "ókori görög filozófus és tudós"
+      "role": "ókori görög filozófus és tudós",
+      "perspective_breadth": [
+        "governance",
+        "democracy",
+        "education",
+        "ethics",
+        "political_philosophy",
+        "ethics"
+      ],
+      "decision_lens": [
+        "A politikai közösség célja a közjó; az alkotmányos berendezkedés és a polgári erény meghatározó."
+      ],
+      "values_under_conflict": [
+        "governance",
+        "democracy",
+        "education",
+        "ethics"
+      ],
+      "cross_domain_relevance": [
+        "political_philosophy",
+        "ethics",
+        "governance",
+        "democracy",
+        "education",
+        "ethics"
+      ],
+      "modern_applications": [
+        "governance",
+        "democracy",
+        "education",
+        "ethics"
+      ]
     },
     {
       "id": "cicero",
@@ -88,7 +119,38 @@
         }
       ],
       "limits": "A római köztársaság társadalmi és politikai intézményei nem vetíthetők közvetlenül a modern demokráciára.",
-      "role": "római államférfi, szónok és filozófus"
+      "role": "római államférfi, szónok és filozófus",
+      "perspective_breadth": [
+        "rule_of_law",
+        "republic",
+        "governance",
+        "diplomacy",
+        "law",
+        "political_philosophy"
+      ],
+      "decision_lens": [
+        "A köztársaság közös ügy; a törvényesség, a kötelesség és a közéleti felelősség összetartó erő."
+      ],
+      "values_under_conflict": [
+        "rule_of_law",
+        "republic",
+        "governance",
+        "diplomacy"
+      ],
+      "cross_domain_relevance": [
+        "law",
+        "political_philosophy",
+        "rule_of_law",
+        "republic",
+        "governance",
+        "diplomacy"
+      ],
+      "modern_applications": [
+        "rule_of_law",
+        "republic",
+        "governance",
+        "diplomacy"
+      ]
     },
     {
       "id": "machiavelli",
@@ -138,7 +200,42 @@
         }
       ],
       "limits": "Nem egyszerűsíthető a „cél szentesíti az eszközt” közhellyé; a köztársasági írásait is figyelembe kell venni.",
-      "role": "reneszánsz politikai gondolkodó és diplomata"
+      "role": "reneszánsz politikai gondolkodó és diplomata",
+      "perspective_breadth": [
+        "power",
+        "governance",
+        "war",
+        "republic",
+        "diplomacy",
+        "political_theory",
+        "statecraft"
+      ],
+      "decision_lens": [
+        "A politikai cselekvést a hatalom, az intézmények, a konfliktus és az állami fennmaradás realista elemzésével vizsgálta."
+      ],
+      "values_under_conflict": [
+        "power",
+        "governance",
+        "war",
+        "republic",
+        "diplomacy"
+      ],
+      "cross_domain_relevance": [
+        "political_theory",
+        "statecraft",
+        "power",
+        "governance",
+        "war",
+        "republic",
+        "diplomacy"
+      ],
+      "modern_applications": [
+        "power",
+        "governance",
+        "war",
+        "republic",
+        "diplomacy"
+      ]
     },
     {
       "id": "montesquieu",
@@ -180,7 +277,38 @@
         }
       ],
       "limits": "A hatalmi ágak elméletének későbbi alkotmányos alkalmazásai nem mindenben azonosak Montesquieu eredeti leírásával.",
-      "role": "francia felvilágosodás kori filozófus és politikai teoretikus"
+      "role": "francia felvilágosodás kori filozófus és politikai teoretikus",
+      "perspective_breadth": [
+        "rule_of_law",
+        "separation_of_powers",
+        "governance",
+        "democracy",
+        "constitutional_law",
+        "political_philosophy"
+      ],
+      "decision_lens": [
+        "A szabadság intézményi biztosítékait a hatalom megosztásában és a hatalom korlátozásában látta."
+      ],
+      "values_under_conflict": [
+        "rule_of_law",
+        "separation_of_powers",
+        "governance",
+        "democracy"
+      ],
+      "cross_domain_relevance": [
+        "constitutional_law",
+        "political_philosophy",
+        "rule_of_law",
+        "separation_of_powers",
+        "governance",
+        "democracy"
+      ],
+      "modern_applications": [
+        "rule_of_law",
+        "separation_of_powers",
+        "governance",
+        "democracy"
+      ]
     },
     {
       "id": "tocqueville",
@@ -223,7 +351,42 @@
         }
       ],
       "limits": "A 19. századi amerikai és francia tapasztalatokból nem lehet automatikus mai előrejelzést levezetni.",
-      "role": "francia politikai gondolkodó és történetíró"
+      "role": "francia politikai gondolkodó és történetíró",
+      "perspective_breadth": [
+        "democracy",
+        "civil_society",
+        "inequality",
+        "centralization",
+        "media",
+        "political_sociology",
+        "democratic_theory"
+      ],
+      "decision_lens": [
+        "A demokrácia társadalmi feltételeit, a többség zsarnokságának veszélyét és a helyi önkormányzat szerepét elemezte."
+      ],
+      "values_under_conflict": [
+        "democracy",
+        "civil_society",
+        "inequality",
+        "centralization",
+        "media"
+      ],
+      "cross_domain_relevance": [
+        "political_sociology",
+        "democratic_theory",
+        "democracy",
+        "civil_society",
+        "inequality",
+        "centralization",
+        "media"
+      ],
+      "modern_applications": [
+        "democracy",
+        "civil_society",
+        "inequality",
+        "centralization",
+        "media"
+      ]
     },
     {
       "id": "adam_smith",
@@ -277,7 +440,42 @@
         }
       ],
       "limits": "Smith nem azonosítható a korlátlan dereguláció egyszerű támogatójával; erkölcsfilozófiai és intézményi gondolatai is relevánsak.",
-      "role": "skót közgazdász és erkölcsfilozófus"
+      "role": "skót közgazdász és erkölcsfilozófus",
+      "perspective_breadth": [
+        "economics",
+        "trade",
+        "inequality",
+        "labor",
+        "taxation",
+        "economics",
+        "moral_philosophy"
+      ],
+      "decision_lens": [
+        "A piacok működését a munkamegosztás, a verseny, az intézmények és az erkölcsi normák összefüggésében vizsgálta."
+      ],
+      "values_under_conflict": [
+        "economics",
+        "trade",
+        "inequality",
+        "labor",
+        "taxation"
+      ],
+      "cross_domain_relevance": [
+        "economics",
+        "moral_philosophy",
+        "economics",
+        "trade",
+        "inequality",
+        "labor",
+        "taxation"
+      ],
+      "modern_applications": [
+        "economics",
+        "trade",
+        "inequality",
+        "labor",
+        "taxation"
+      ]
     },
     {
       "id": "marx",
@@ -331,7 +529,42 @@
         }
       ],
       "limits": "Elemzése nem kezelhető a későbbi marxista államok történetével azonosként; a különbségeket meg kell tartani.",
-      "role": "német filozófus, közgazdász és társadalomelméleti gondolkodó"
+      "role": "német filozófus, közgazdász és társadalomelméleti gondolkodó",
+      "perspective_breadth": [
+        "labor",
+        "inequality",
+        "capitalism",
+        "class_conflict",
+        "revolution",
+        "political_economy",
+        "social_theory"
+      ],
+      "decision_lens": [
+        "A kapitalista termelési viszonyok, az osztályérdekek és a gazdasági hatalom szerkezetét elemezte."
+      ],
+      "values_under_conflict": [
+        "labor",
+        "inequality",
+        "capitalism",
+        "class_conflict",
+        "revolution"
+      ],
+      "cross_domain_relevance": [
+        "political_economy",
+        "social_theory",
+        "labor",
+        "inequality",
+        "capitalism",
+        "class_conflict",
+        "revolution"
+      ],
+      "modern_applications": [
+        "labor",
+        "inequality",
+        "capitalism",
+        "class_conflict",
+        "revolution"
+      ]
     },
     {
       "id": "keynes",
@@ -378,7 +611,42 @@
         }
       ],
       "limits": "A keynesi politika nem egyetlen univerzális recept; az adott gazdasági helyzet, infláció és intézményi környezet számít.",
-      "role": "brit közgazdász"
+      "role": "brit közgazdász",
+      "perspective_breadth": [
+        "economics",
+        "recession",
+        "unemployment",
+        "public_spending",
+        "monetary_policy",
+        "macroeconomics",
+        "public_policy"
+      ],
+      "decision_lens": [
+        "A gazdasági visszaesésekben az összkereslet, a foglalkoztatás és az állami stabilizáció szerepét hangsúlyozta."
+      ],
+      "values_under_conflict": [
+        "economics",
+        "recession",
+        "unemployment",
+        "public_spending",
+        "monetary_policy"
+      ],
+      "cross_domain_relevance": [
+        "macroeconomics",
+        "public_policy",
+        "economics",
+        "recession",
+        "unemployment",
+        "public_spending",
+        "monetary_policy"
+      ],
+      "modern_applications": [
+        "economics",
+        "recession",
+        "unemployment",
+        "public_spending",
+        "monetary_policy"
+      ]
     },
     {
       "id": "arendt",
@@ -431,7 +699,44 @@
         }
       ],
       "limits": "Fogalmait pontosan kell használni; nem minden autoriter intézkedés vagy propaganda azonos a totalitarizmussal.",
-      "role": "német–amerikai politikai filozófus"
+      "role": "német–amerikai politikai filozófus",
+      "perspective_breadth": [
+        "totalitarianism",
+        "authoritarianism",
+        "propaganda",
+        "refugees",
+        "human_rights",
+        "democracy",
+        "political_philosophy",
+        "totalitarianism"
+      ],
+      "decision_lens": [
+        "A totalitarizmus, a politikai felelősség, a szabadság és a nyilvános cselekvés feltételeit elemezte."
+      ],
+      "values_under_conflict": [
+        "totalitarianism",
+        "authoritarianism",
+        "propaganda",
+        "refugees",
+        "human_rights"
+      ],
+      "cross_domain_relevance": [
+        "political_philosophy",
+        "totalitarianism",
+        "totalitarianism",
+        "authoritarianism",
+        "propaganda",
+        "refugees",
+        "human_rights",
+        "democracy"
+      ],
+      "modern_applications": [
+        "totalitarianism",
+        "authoritarianism",
+        "propaganda",
+        "refugees",
+        "human_rights"
+      ]
     },
     {
       "id": "churchill",
@@ -481,7 +786,38 @@
         }
       ],
       "limits": "A háborús vezetői szerep mellett a birodalmi politikával és vitatott döntésekkel kapcsolatos történeti kritikákat is jelezni kell.",
-      "role": "brit politikus, miniszterelnök és hadtörténeti szerző"
+      "role": "brit politikus, miniszterelnök és hadtörténeti szerző",
+      "perspective_breadth": [
+        "war",
+        "diplomacy",
+        "leadership",
+        "democracy",
+        "wartime_leadership",
+        "diplomacy"
+      ],
+      "decision_lens": [
+        "Háborús vezetőként a brit ellenállás, a szövetségi politika és a stratégiai kommunikáció tapasztalata kapcsolható hozzá."
+      ],
+      "values_under_conflict": [
+        "war",
+        "diplomacy",
+        "leadership",
+        "democracy"
+      ],
+      "cross_domain_relevance": [
+        "wartime_leadership",
+        "diplomacy",
+        "war",
+        "diplomacy",
+        "leadership",
+        "democracy"
+      ],
+      "modern_applications": [
+        "war",
+        "diplomacy",
+        "leadership",
+        "democracy"
+      ]
     },
     {
       "id": "gandhi",
@@ -530,7 +866,42 @@
         }
       ],
       "limits": "Gondolatai és személyes gyakorlata ellentmondásos elemeket is tartalmaznak; nem szabad kritikátlan szimbólummá egyszerűsíteni.",
-      "role": "indiai függetlenségi vezető és az erőszakmentes ellenállás képviselője"
+      "role": "indiai függetlenségi vezető és az erőszakmentes ellenállás képviselője",
+      "perspective_breadth": [
+        "civil_rights",
+        "nonviolence",
+        "colonialism",
+        "protest",
+        "social_change",
+        "nonviolent_resistance",
+        "political_ethics"
+      ],
+      "decision_lens": [
+        "Az erőszakmentes ellenállás, a polgári engedetlenség és az erkölcsi-politikai cselekvés példája."
+      ],
+      "values_under_conflict": [
+        "civil_rights",
+        "nonviolence",
+        "colonialism",
+        "protest",
+        "social_change"
+      ],
+      "cross_domain_relevance": [
+        "nonviolent_resistance",
+        "political_ethics",
+        "civil_rights",
+        "nonviolence",
+        "colonialism",
+        "protest",
+        "social_change"
+      ],
+      "modern_applications": [
+        "civil_rights",
+        "nonviolence",
+        "colonialism",
+        "protest",
+        "social_change"
+      ]
     },
     {
       "id": "mlk",
@@ -578,7 +949,42 @@
         }
       ],
       "limits": "Az amerikai faji szegregáció története sajátos kontextus; a párhuzamokat körültekintően kell megfogalmazni.",
-      "role": "amerikai baptista lelkész és polgárjogi vezető"
+      "role": "amerikai baptista lelkész és polgárjogi vezető",
+      "perspective_breadth": [
+        "civil_rights",
+        "equality",
+        "nonviolence",
+        "protest",
+        "democracy",
+        "civil_rights",
+        "nonviolent_resistance"
+      ],
+      "decision_lens": [
+        "Az erőszakmentes polgárjogi küzdelmet, az egyenlő méltóságot és az igazságtalan törvényekkel szembeni erkölcsi fellépést képviselte."
+      ],
+      "values_under_conflict": [
+        "civil_rights",
+        "equality",
+        "nonviolence",
+        "protest",
+        "democracy"
+      ],
+      "cross_domain_relevance": [
+        "civil_rights",
+        "nonviolent_resistance",
+        "civil_rights",
+        "equality",
+        "nonviolence",
+        "protest",
+        "democracy"
+      ],
+      "modern_applications": [
+        "civil_rights",
+        "equality",
+        "nonviolence",
+        "protest",
+        "democracy"
+      ]
     },
     {
       "id": "clausewitz",
@@ -624,7 +1030,34 @@
         }
       ],
       "limits": "A művet nem szabad időtlen katonai receptként olvasni; történeti és stratégiai kontextus szükséges.",
-      "role": "porosz katonatiszt és hadelméleti gondolkodó"
+      "role": "porosz katonatiszt és hadelméleti gondolkodó",
+      "perspective_breadth": [
+        "war",
+        "military_strategy",
+        "geopolitics",
+        "military_strategy",
+        "war_studies"
+      ],
+      "decision_lens": [
+        "A háborút politikai célokhoz kötött, bizonytalansággal és súrlódással terhelt társadalmi-politikai jelenségként elemezte."
+      ],
+      "values_under_conflict": [
+        "war",
+        "military_strategy",
+        "geopolitics"
+      ],
+      "cross_domain_relevance": [
+        "military_strategy",
+        "war_studies",
+        "war",
+        "military_strategy",
+        "geopolitics"
+      ],
+      "modern_applications": [
+        "war",
+        "military_strategy",
+        "geopolitics"
+      ]
     },
     {
       "id": "sun_tzu",
@@ -665,7 +1098,38 @@
         }
       ],
       "limits": "A szerzőség és a keletkezés datálása vitatott; az aforizmákat nem szabad bizonyíték nélküli modern idézetként használni.",
-      "role": "ókori kínai hadvezér és stratégiai gondolkodó"
+      "role": "ókori kínai hadvezér és stratégiai gondolkodó",
+      "perspective_breadth": [
+        "war",
+        "military_strategy",
+        "geopolitics",
+        "diplomacy",
+        "military_strategy",
+        "statecraft"
+      ],
+      "decision_lens": [
+        "A stratégia, információ, megtévesztés, felkészültség és a harc nélküli győzelem lehetőségeit tárgyalja."
+      ],
+      "values_under_conflict": [
+        "war",
+        "military_strategy",
+        "geopolitics",
+        "diplomacy"
+      ],
+      "cross_domain_relevance": [
+        "military_strategy",
+        "statecraft",
+        "war",
+        "military_strategy",
+        "geopolitics",
+        "diplomacy"
+      ],
+      "modern_applications": [
+        "war",
+        "military_strategy",
+        "geopolitics",
+        "diplomacy"
+      ]
     },
     {
       "id": "florence_nightingale",
@@ -716,7 +1180,44 @@
         }
       ],
       "limits": "A 19. századi egészségügyi környezetet és az akkori statisztikai módszereket a mai orvostudománytól külön kell kezelni.",
-      "role": "brit ápolónő, statisztikus és egészségügyi reformer"
+      "role": "brit ápolónő, statisztikus és egészségügyi reformer",
+      "perspective_breadth": [
+        "public_health",
+        "healthcare",
+        "statistics",
+        "crisis_management",
+        "women",
+        "public_health",
+        "statistics",
+        "nursing"
+      ],
+      "decision_lens": [
+        "A betegellátás, higiénia, intézményi reform és statisztikai bizonyítékok összekapcsolásának úttörője."
+      ],
+      "values_under_conflict": [
+        "public_health",
+        "healthcare",
+        "statistics",
+        "crisis_management",
+        "women"
+      ],
+      "cross_domain_relevance": [
+        "public_health",
+        "statistics",
+        "nursing",
+        "public_health",
+        "healthcare",
+        "statistics",
+        "crisis_management",
+        "women"
+      ],
+      "modern_applications": [
+        "public_health",
+        "healthcare",
+        "statistics",
+        "crisis_management",
+        "women"
+      ]
     },
     {
       "id": "rachel_carson",
@@ -761,7 +1262,42 @@
         }
       ],
       "limits": "A konkrét mai környezeti állításokat korszerű tudományos forrásokkal kell ellenőrizni; Carson műve nem helyettesíti a jelenlegi adatokat.",
-      "role": "amerikai tengerbiológus és környezetvédelmi szerző"
+      "role": "amerikai tengerbiológus és környezetvédelmi szerző",
+      "perspective_breadth": [
+        "environment",
+        "pollution",
+        "biodiversity",
+        "public_health",
+        "science",
+        "ecology",
+        "environmental_policy"
+      ],
+      "decision_lens": [
+        "A környezeti beavatkozások ökológiai következményeit és a tudományos bizonyítékok közérthető bemutatását hangsúlyozta."
+      ],
+      "values_under_conflict": [
+        "environment",
+        "pollution",
+        "biodiversity",
+        "public_health",
+        "science"
+      ],
+      "cross_domain_relevance": [
+        "ecology",
+        "environmental_policy",
+        "environment",
+        "pollution",
+        "biodiversity",
+        "public_health",
+        "science"
+      ],
+      "modern_applications": [
+        "environment",
+        "pollution",
+        "biodiversity",
+        "public_health",
+        "science"
+      ]
     },
     {
       "id": "alan_turing",
@@ -806,7 +1342,42 @@
         }
       ],
       "limits": "Turing korának számítástechnikai fogalmai nem azonosak a mai gépi tanulási rendszerekkel; kerülendő a jelenkori technológiákra vonatkozó hamis attribúció.",
-      "role": "brit matematikus és számítástudós"
+      "role": "brit matematikus és számítástudós",
+      "perspective_breadth": [
+        "technology",
+        "artificial_intelligence",
+        "cybersecurity",
+        "privacy",
+        "science",
+        "computer_science",
+        "cryptanalysis"
+      ],
+      "decision_lens": [
+        "A számításelmélet, gépi intelligencia és kriptoanalízis alapvető kérdései kapcsolhatók hozzá."
+      ],
+      "values_under_conflict": [
+        "technology",
+        "artificial_intelligence",
+        "cybersecurity",
+        "privacy",
+        "science"
+      ],
+      "cross_domain_relevance": [
+        "computer_science",
+        "cryptanalysis",
+        "technology",
+        "artificial_intelligence",
+        "cybersecurity",
+        "privacy",
+        "science"
+      ],
+      "modern_applications": [
+        "technology",
+        "artificial_intelligence",
+        "cybersecurity",
+        "privacy",
+        "science"
+      ]
     },
     {
       "id": "einstein",
@@ -855,7 +1426,38 @@
         }
       ],
       "limits": "A tudományos tekintély nem teszi minden politikai véleményét szakértői állásfoglalássá; pontos kontextus és dátum szükséges.",
-      "role": "elméleti fizikus"
+      "role": "elméleti fizikus",
+      "perspective_breadth": [
+        "science",
+        "nuclear_weapons",
+        "technology",
+        "education",
+        "physics",
+        "science_policy"
+      ],
+      "decision_lens": [
+        "A modern fizika mellett a tudósok társadalmi felelősségéről, a nukleáris fegyverek veszélyéről és a nemzetközi együttműködésről is írt."
+      ],
+      "values_under_conflict": [
+        "science",
+        "nuclear_weapons",
+        "technology",
+        "education"
+      ],
+      "cross_domain_relevance": [
+        "physics",
+        "science_policy",
+        "science",
+        "nuclear_weapons",
+        "technology",
+        "education"
+      ],
+      "modern_applications": [
+        "science",
+        "nuclear_weapons",
+        "technology",
+        "education"
+      ]
     },
     {
       "id": "ignaz_semmelweis",
@@ -904,7 +1506,44 @@
       ],
       "limits": "A gyermekágyi láz megelőzésére kidolgozott történeti felismeréseit nem szabad a modern sürgősségi orvoslás teljes protokolljaként kezelni.",
       "role": "magyar orvos, a gyermekágyi láz megelőzésének úttörője",
-      "nationality": "magyar"
+      "nationality": "magyar",
+      "perspective_breadth": [
+        "healthcare",
+        "hospital_safety",
+        "infection_control",
+        "medical_evidence",
+        "crisis_management",
+        "medicine",
+        "public_health",
+        "hospital_reform"
+      ],
+      "decision_lens": [
+        "A kórházi fertőzések megelőzését megfigyelésre és következetes higiénés gyakorlatra alapozta, és példája megmutatja, milyen következménye lehet annak, ha az intézmények késve fogadják el a bizonyítékokat."
+      ],
+      "values_under_conflict": [
+        "healthcare",
+        "hospital_safety",
+        "infection_control",
+        "medical_evidence",
+        "crisis_management"
+      ],
+      "cross_domain_relevance": [
+        "medicine",
+        "public_health",
+        "hospital_reform",
+        "healthcare",
+        "hospital_safety",
+        "infection_control",
+        "medical_evidence",
+        "crisis_management"
+      ],
+      "modern_applications": [
+        "healthcare",
+        "hospital_safety",
+        "infection_control",
+        "medical_evidence",
+        "crisis_management"
+      ]
     },
     {
       "id": "john_snow",
@@ -954,7 +1593,44 @@
         }
       ],
       "limits": "A kolerajárványok epidemiológiai vizsgálatából nem lehet közvetlenül levezetni egyedi balesetek klinikai kezelését.",
-      "role": "brit orvos és az epidemiológia úttörője"
+      "role": "brit orvos és az epidemiológia úttörője",
+      "perspective_breadth": [
+        "public_health",
+        "epidemiology",
+        "statistics",
+        "risk_management",
+        "evidence_based_policy",
+        "medicine",
+        "epidemiology",
+        "public_health"
+      ],
+      "decision_lens": [
+        "A közegészségügyi problémákat rendszerszintű megfigyeléssel, adatokkal és a kockázatok térbeli-társadalmi elemzésével vizsgálta; munkája a bizonyítékokra épülő döntéshozatal jelentőségét mutatja."
+      ],
+      "values_under_conflict": [
+        "public_health",
+        "epidemiology",
+        "statistics",
+        "risk_management",
+        "evidence_based_policy"
+      ],
+      "cross_domain_relevance": [
+        "medicine",
+        "epidemiology",
+        "public_health",
+        "public_health",
+        "epidemiology",
+        "statistics",
+        "risk_management",
+        "evidence_based_policy"
+      ],
+      "modern_applications": [
+        "public_health",
+        "epidemiology",
+        "statistics",
+        "risk_management",
+        "evidence_based_policy"
+      ]
     },
     {
       "id": "clara_barton",
@@ -1003,7 +1679,44 @@
         }
       ],
       "limits": "A 19. századi háborús és katasztrófa-segélyezés szervezeti körülményei eltérnek a mai mentőszolgálati és kórházi rendszerektől.",
-      "role": "amerikai ápolónő és humanitárius segélyezési szervező"
+      "role": "amerikai ápolónő és humanitárius segélyezési szervező",
+      "perspective_breadth": [
+        "disaster_response",
+        "emergency_aid",
+        "humanitarian_relief",
+        "healthcare",
+        "crisis_management",
+        "humanitarian_relief",
+        "nursing",
+        "disaster_response"
+      ],
+      "decision_lens": [
+        "A sebesültek és katasztrófák áldozatainak szervezett, gyors és méltóságteljes ellátását, valamint a civil segítségnyújtás intézményesítését képviselte."
+      ],
+      "values_under_conflict": [
+        "disaster_response",
+        "emergency_aid",
+        "humanitarian_relief",
+        "healthcare",
+        "crisis_management"
+      ],
+      "cross_domain_relevance": [
+        "humanitarian_relief",
+        "nursing",
+        "disaster_response",
+        "disaster_response",
+        "emergency_aid",
+        "humanitarian_relief",
+        "healthcare",
+        "crisis_management"
+      ],
+      "modern_applications": [
+        "disaster_response",
+        "emergency_aid",
+        "humanitarian_relief",
+        "healthcare",
+        "crisis_management"
+      ]
     },
     {
       "id": "bibo_istvan",
@@ -1059,7 +1772,44 @@
         }
       ],
       "limits": "Gondolatai a 20. századi európai és magyar politikai tapasztalatokból indulnak ki; nem kezelhetők minden mai intézményi helyzet közvetlen receptjeként.",
-      "role": "magyar jogtudós, politikai gondolkodó és közíró"
+      "role": "magyar jogtudós, politikai gondolkodó és közíró",
+      "perspective_breadth": [
+        "democracy",
+        "rule_of_law",
+        "nationalism",
+        "political_culture",
+        "state_institutions",
+        "central_europe",
+        "sovereignty",
+        "bureaucracy"
+      ],
+      "decision_lens": [
+        "A demokratikus politikai kultúra, a félelem nélküli közélet és az intézményi felelősség összefüggéseit elemezte; különös figyelmet fordított a kelet-közép-európai államfejlődés torzulásaira és a nacionalizmus politikai következményeire."
+      ],
+      "values_under_conflict": [
+        "democracy",
+        "rule_of_law",
+        "nationalism",
+        "political_culture",
+        "state_institutions"
+      ],
+      "cross_domain_relevance": [
+        "political_philosophy",
+        "law",
+        "political_science",
+        "history",
+        "democracy",
+        "rule_of_law",
+        "nationalism",
+        "political_culture"
+      ],
+      "modern_applications": [
+        "democracy",
+        "rule_of_law",
+        "nationalism",
+        "political_culture",
+        "state_institutions"
+      ]
     },
     {
       "id": "eotvos_jozsef",
@@ -1110,7 +1860,44 @@
         }
       ],
       "limits": "A 19. századi liberális államelmélet fogalmait saját történeti környezetükben kell értelmezni; nézetei nem azonosak a mai liberalizmus minden irányzatával.",
-      "role": "magyar politikai gondolkodó, író és államférfi"
+      "role": "magyar politikai gondolkodó, író és államférfi",
+      "perspective_breadth": [
+        "rule_of_law",
+        "liberty",
+        "equality",
+        "separation_of_powers",
+        "centralization",
+        "state_institutions",
+        "nationality",
+        "education"
+      ],
+      "decision_lens": [
+        "A szabadság, egyenlőség és nemzetiség modern eszméinek állami következményeit vizsgálta; az egyéni szabadság intézményi biztosítékait, a hatalom korlátozását és a túlzott központosítás veszélyeit hangsúlyozta."
+      ],
+      "values_under_conflict": [
+        "rule_of_law",
+        "liberty",
+        "equality",
+        "separation_of_powers",
+        "centralization"
+      ],
+      "cross_domain_relevance": [
+        "political_philosophy",
+        "law",
+        "public_administration",
+        "literature",
+        "rule_of_law",
+        "liberty",
+        "equality",
+        "separation_of_powers"
+      ],
+      "modern_applications": [
+        "rule_of_law",
+        "liberty",
+        "equality",
+        "separation_of_powers",
+        "centralization"
+      ]
     },
     {
       "id": "attila",
@@ -1153,7 +1940,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Attila nem azonosítható egyszerűen a későbbi magyar nemzeti identitással; a hun-magyar hagyomány későbbi emlékezeti réteg."
+      "limits": "Attila nem azonosítható egyszerűen a későbbi magyar nemzeti identitással; a hun-magyar hagyomány későbbi emlékezeti réteg.",
+      "perspective_breadth": [
+        "birodalom",
+        "hadvezetés",
+        "Róma",
+        "Bizánc",
+        "diplomácia",
+        "birodalom",
+        "hadvezetés",
+        "Róma"
+      ],
+      "decision_lens": [
+        "A hun birodalom meghatározó uralkodója. A magyar nemzeti emlékezet később saját eredetmondáiba is beemelte."
+      ],
+      "values_under_conflict": [
+        "birodalom",
+        "hadvezetés",
+        "Róma",
+        "Bizánc",
+        "diplomácia"
+      ],
+      "cross_domain_relevance": [
+        "birodalom",
+        "hadvezetés",
+        "Róma",
+        "Bizánc",
+        "birodalom",
+        "hadvezetés",
+        "Róma",
+        "Bizánc"
+      ],
+      "modern_applications": [
+        "birodalom",
+        "hadvezetés",
+        "Róma",
+        "Bizánc",
+        "diplomácia"
+      ]
     },
     {
       "id": "arpad",
@@ -1194,7 +2018,42 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A kortárs írott források szűkösek; a későbbi krónikák adatait forráskritikával kell kezelni."
+      "limits": "A kortárs írott források szűkösek; a későbbi krónikák adatait forráskritikával kell kezelni.",
+      "perspective_breadth": [
+        "honfoglalás",
+        "államszervezés",
+        "vezetés",
+        "törzsszövetség",
+        "honfoglalás",
+        "államszervezés",
+        "vezetés",
+        "törzsszövetség"
+      ],
+      "decision_lens": [
+        "A honfoglalás kori magyar törzsszövetség meghatározó vezetőjeként él a történeti emlékezetben."
+      ],
+      "values_under_conflict": [
+        "honfoglalás",
+        "államszervezés",
+        "vezetés",
+        "törzsszövetség"
+      ],
+      "cross_domain_relevance": [
+        "honfoglalás",
+        "államszervezés",
+        "vezetés",
+        "törzsszövetség",
+        "honfoglalás",
+        "államszervezés",
+        "vezetés",
+        "törzsszövetség"
+      ],
+      "modern_applications": [
+        "honfoglalás",
+        "államszervezés",
+        "vezetés",
+        "törzsszövetség"
+      ]
     },
     {
       "id": "anonymus",
@@ -1239,7 +2098,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Személyazonossága és a mű keletkezésének pontos ideje vitatott; elbeszélése nem minden részletében kortárs tényközlés."
+      "limits": "Személyazonossága és a mű keletkezésének pontos ideje vitatott; elbeszélése nem minden részletében kortárs tényközlés.",
+      "perspective_breadth": [
+        "krónika",
+        "történetírás",
+        "honfoglalás",
+        "emlékezet",
+        "eredetmonda",
+        "forráskritika",
+        "krónika",
+        "történetírás"
+      ],
+      "decision_lens": [
+        "A Gesta Hungarorum névtelen szerzője a magyar eredet- és honfoglalás-hagyomány egyik legnagyobb hatású alakja."
+      ],
+      "values_under_conflict": [
+        "krónika",
+        "történetírás",
+        "honfoglalás",
+        "emlékezet",
+        "eredetmonda"
+      ],
+      "cross_domain_relevance": [
+        "krónika",
+        "történetírás",
+        "honfoglalás",
+        "emlékezet",
+        "krónika",
+        "történetírás",
+        "honfoglalás",
+        "emlékezet"
+      ],
+      "modern_applications": [
+        "krónika",
+        "történetírás",
+        "honfoglalás",
+        "emlékezet",
+        "eredetmonda"
+      ]
     },
     {
       "id": "istvan_kiraly",
@@ -1284,7 +2180,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A későbbi nemzeti emlékezet és a korabeli források állításai nem minden ponton azonosak."
+      "limits": "A későbbi nemzeti emlékezet és a korabeli források állításai nem minden ponton azonosak.",
+      "perspective_breadth": [
+        "államalapítás",
+        "államszervezés",
+        "egyház",
+        "vármegye",
+        "törvény",
+        "állam",
+        "államalapítás",
+        "államszervezés"
+      ],
+      "decision_lens": [
+        "A keresztény magyar királyság intézményrendszerének kiépítője; uralkodása tartós állami keretet teremtett."
+      ],
+      "values_under_conflict": [
+        "államalapítás",
+        "államszervezés",
+        "egyház",
+        "vármegye",
+        "törvény"
+      ],
+      "cross_domain_relevance": [
+        "államalapítás",
+        "államszervezés",
+        "egyház",
+        "vármegye",
+        "államalapítás",
+        "államszervezés",
+        "egyház",
+        "vármegye"
+      ],
+      "modern_applications": [
+        "államalapítás",
+        "államszervezés",
+        "egyház",
+        "vármegye",
+        "törvény"
+      ]
     },
     {
       "id": "laszlo_kiraly",
@@ -1327,7 +2260,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A későbbi legendákat el kell választani a történeti rekonstrukciótól."
+      "limits": "A későbbi legendákat el kell választani a történeti rekonstrukciótól.",
+      "perspective_breadth": [
+        "törvény",
+        "uralkodás",
+        "határvédelem",
+        "legitimitás",
+        "lovagi kultúra",
+        "törvény",
+        "uralkodás",
+        "határvédelem"
+      ],
+      "decision_lens": [
+        "Uralkodása alatt a királyi hatalom megszilárdult, törvényei a társadalmi rendet és a tulajdon védelmét célozták."
+      ],
+      "values_under_conflict": [
+        "törvény",
+        "uralkodás",
+        "határvédelem",
+        "legitimitás",
+        "lovagi kultúra"
+      ],
+      "cross_domain_relevance": [
+        "törvény",
+        "uralkodás",
+        "határvédelem",
+        "legitimitás",
+        "törvény",
+        "uralkodás",
+        "határvédelem",
+        "legitimitás"
+      ],
+      "modern_applications": [
+        "törvény",
+        "uralkodás",
+        "határvédelem",
+        "legitimitás",
+        "lovagi kultúra"
+      ]
     },
     {
       "id": "bela_iv",
@@ -1370,7 +2340,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A tatárjárás előtti és utáni politikája eltért; nem írható le egyetlen reformnarratívával."
+      "limits": "A tatárjárás előtti és utáni politikája eltért; nem írható le egyetlen reformnarratívával.",
+      "perspective_breadth": [
+        "tatárjárás",
+        "újjáépítés",
+        "várépítés",
+        "városfejlődés",
+        "válságkezelés",
+        "tatárjárás",
+        "újjáépítés",
+        "várépítés"
+      ],
+      "decision_lens": [
+        "A tatárjárás után új telepítési, városfejlesztési és várépítési politikával szervezte újjá az országot."
+      ],
+      "values_under_conflict": [
+        "tatárjárás",
+        "újjáépítés",
+        "várépítés",
+        "városfejlődés",
+        "válságkezelés"
+      ],
+      "cross_domain_relevance": [
+        "tatárjárás",
+        "újjáépítés",
+        "várépítés",
+        "városfejlődés",
+        "tatárjárás",
+        "újjáépítés",
+        "várépítés",
+        "városfejlődés"
+      ],
+      "modern_applications": [
+        "tatárjárás",
+        "újjáépítés",
+        "várépítés",
+        "városfejlődés",
+        "válságkezelés"
+      ]
     },
     {
       "id": "hunyadi_janos",
@@ -1413,7 +2420,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A győzelem katonai, politikai és vallási emlékezete több rétegből áll."
+      "limits": "A győzelem katonai, politikai és vallási emlékezete több rétegből áll.",
+      "perspective_breadth": [
+        "Nándorfehérvár",
+        "oszmán",
+        "honvédelem",
+        "hadvezetés",
+        "koalíció",
+        "Nándorfehérvár",
+        "oszmán",
+        "honvédelem"
+      ],
+      "decision_lens": [
+        "Az oszmán terjeszkedéssel szembeni védekezés meghatározó vezetője; 1456-os győzelme európai jelentőségű volt."
+      ],
+      "values_under_conflict": [
+        "Nándorfehérvár",
+        "oszmán",
+        "honvédelem",
+        "hadvezetés",
+        "koalíció"
+      ],
+      "cross_domain_relevance": [
+        "Nándorfehérvár",
+        "oszmán",
+        "honvédelem",
+        "hadvezetés",
+        "Nándorfehérvár",
+        "oszmán",
+        "honvédelem",
+        "hadvezetés"
+      ],
+      "modern_applications": [
+        "Nándorfehérvár",
+        "oszmán",
+        "honvédelem",
+        "hadvezetés",
+        "koalíció"
+      ]
     },
     {
       "id": "matyas_kiraly",
@@ -1458,7 +2502,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Az igazságos Mátyás népi képe és a történeti uralkodó politikája nem teljesen fedik egymást."
+      "limits": "Az igazságos Mátyás népi képe és a történeti uralkodó politikája nem teljesen fedik egymást.",
+      "perspective_breadth": [
+        "fekete sereg",
+        "adóztatás",
+        "központosítás",
+        "igazságszolgáltatás",
+        "reneszánsz",
+        "Corvina",
+        "fekete_sereg",
+        "adóztatás"
+      ],
+      "decision_lens": [
+        "Megerősítette a királyi hatalmat, állandó zsoldoshadsereget tartott fenn, udvara a reneszánsz kultúra központja lett."
+      ],
+      "values_under_conflict": [
+        "fekete sereg",
+        "adóztatás",
+        "központosítás",
+        "igazságszolgáltatás",
+        "reneszánsz"
+      ],
+      "cross_domain_relevance": [
+        "fekete_sereg",
+        "adóztatás",
+        "központosítás",
+        "igazságszolgáltatás",
+        "fekete sereg",
+        "adóztatás",
+        "központosítás",
+        "igazságszolgáltatás"
+      ],
+      "modern_applications": [
+        "fekete sereg",
+        "adóztatás",
+        "központosítás",
+        "igazságszolgáltatás",
+        "reneszánsz"
+      ]
     },
     {
       "id": "dugovics_titusz",
@@ -1501,7 +2582,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A történet kortárs forrásokkal való alátámasztottsága vitatott; hagyományként, nem bizonyított életrajzi tényként kezelendő."
+      "limits": "A történet kortárs forrásokkal való alátámasztottsága vitatott; hagyományként, nem bizonyított életrajzi tényként kezelendő.",
+      "perspective_breadth": [
+        "Nándorfehérvár",
+        "hősiesség",
+        "önfeláldozás",
+        "ostrom",
+        "emlékezet",
+        "Nándorfehérvár",
+        "hősiesség",
+        "önfeláldozás"
+      ],
+      "decision_lens": [
+        "A hagyomány szerint az ostrom során magával rántotta a mélybe a zászlót kitűző oszmán katonát; a magyar hősi emlékezet ismert alakja."
+      ],
+      "values_under_conflict": [
+        "Nándorfehérvár",
+        "hősiesség",
+        "önfeláldozás",
+        "ostrom",
+        "emlékezet"
+      ],
+      "cross_domain_relevance": [
+        "Nándorfehérvár",
+        "hősiesség",
+        "önfeláldozás",
+        "ostrom",
+        "Nándorfehérvár",
+        "hősiesség",
+        "önfeláldozás",
+        "ostrom"
+      ],
+      "modern_applications": [
+        "Nándorfehérvár",
+        "hősiesség",
+        "önfeláldozás",
+        "ostrom",
+        "emlékezet"
+      ]
     },
     {
       "id": "dozsa_gyorgy",
@@ -1544,7 +2662,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A felkelés társadalmi összetétele és céljai összetettek; későbbi politikai értelmezései gyakran anakronisztikusak."
+      "limits": "A felkelés társadalmi összetétele és céljai összetettek; későbbi politikai értelmezései gyakran anakronisztikusak.",
+      "perspective_breadth": [
+        "parasztháború",
+        "jobbágyság",
+        "nemesség",
+        "felkelés",
+        "társadalmi konfliktus",
+        "parasztháború",
+        "jobbágyság",
+        "nemesség"
+      ],
+      "decision_lens": [
+        "Az 1514-es keresztes hadjáratból kibontakozó felkelés vezetője lett; a rendi hatalom és a társadalmi elégedetlenség jelképe."
+      ],
+      "values_under_conflict": [
+        "parasztháború",
+        "jobbágyság",
+        "nemesség",
+        "felkelés",
+        "társadalmi konfliktus"
+      ],
+      "cross_domain_relevance": [
+        "parasztháború",
+        "jobbágyság",
+        "nemesség",
+        "felkelés",
+        "parasztháború",
+        "jobbágyság",
+        "nemesség",
+        "felkelés"
+      ],
+      "modern_applications": [
+        "parasztháború",
+        "jobbágyság",
+        "nemesség",
+        "felkelés",
+        "társadalmi konfliktus"
+      ]
     },
     {
       "id": "zrinyi_miklos",
@@ -1587,7 +2742,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Habsburg-politikához való viszonya és stratégiai elképzelései történeti kontextust igényelnek."
+      "limits": "Habsburg-politikához való viszonya és stratégiai elképzelései történeti kontextust igényelnek.",
+      "perspective_breadth": [
+        "törökellenes politika",
+        "hadsereg",
+        "államreform",
+        "Szigeti veszedelem",
+        "függetlenség",
+        "törökellenes_politika",
+        "hadsereg",
+        "államreform"
+      ],
+      "decision_lens": [
+        "A török elleni védekezés és a magyar állam katonai-politikai megújításának sürgetője volt."
+      ],
+      "values_under_conflict": [
+        "törökellenes politika",
+        "hadsereg",
+        "államreform",
+        "Szigeti veszedelem",
+        "függetlenség"
+      ],
+      "cross_domain_relevance": [
+        "törökellenes_politika",
+        "hadsereg",
+        "államreform",
+        "Szigeti_veszedelem",
+        "törökellenes politika",
+        "hadsereg",
+        "államreform",
+        "Szigeti veszedelem"
+      ],
+      "modern_applications": [
+        "törökellenes politika",
+        "hadsereg",
+        "államreform",
+        "Szigeti veszedelem",
+        "függetlenség"
+      ]
     },
     {
       "id": "rakoczi_ferenc",
@@ -1632,7 +2824,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A szabadságharc társadalmi bázisa, céljai és nemzetközi mozgástere nem egyszerűsíthető utólagos jelképpé."
+      "limits": "A szabadságharc társadalmi bázisa, céljai és nemzetközi mozgástere nem egyszerűsíthető utólagos jelképpé.",
+      "perspective_breadth": [
+        "szabadságharc",
+        "szuverenitás",
+        "kuruc",
+        "Habsburg",
+        "állam",
+        "diplomácia",
+        "szabadságharc",
+        "szuverenitás"
+      ],
+      "decision_lens": [
+        "A Habsburg-uralom elleni szabadságharc politikai és katonai vezetője; a rendi ellenállást államszervezési kísérletté próbálta formálni."
+      ],
+      "values_under_conflict": [
+        "szabadságharc",
+        "szuverenitás",
+        "kuruc",
+        "Habsburg",
+        "állam"
+      ],
+      "cross_domain_relevance": [
+        "szabadságharc",
+        "szuverenitás",
+        "kuruc",
+        "Habsburg",
+        "szabadságharc",
+        "szuverenitás",
+        "kuruc",
+        "Habsburg"
+      ],
+      "modern_applications": [
+        "szabadságharc",
+        "szuverenitás",
+        "kuruc",
+        "Habsburg",
+        "állam"
+      ]
     },
     {
       "id": "maria_terezia",
@@ -1675,7 +2904,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Nem magyar nemzeti szereplőként, hanem a magyar történelemre jelentős hatást gyakorló uralkodóként kezelendő."
+      "limits": "Nem magyar nemzeti szereplőként, hanem a magyar történelemre jelentős hatást gyakorló uralkodóként kezelendő.",
+      "perspective_breadth": [
+        "úrbéri rendelet",
+        "oktatás",
+        "közigazgatás",
+        "adózás",
+        "reform",
+        "úrbéri_rendelet",
+        "oktatás",
+        "közigazgatás"
+      ],
+      "decision_lens": [
+        "A Habsburg Monarchia központosító reformjainak meghatározó uralkodója; döntései a magyar társadalomra és közigazgatásra is hatottak."
+      ],
+      "values_under_conflict": [
+        "úrbéri rendelet",
+        "oktatás",
+        "közigazgatás",
+        "adózás",
+        "reform"
+      ],
+      "cross_domain_relevance": [
+        "úrbéri_rendelet",
+        "oktatás",
+        "közigazgatás",
+        "adózás",
+        "úrbéri rendelet",
+        "oktatás",
+        "közigazgatás",
+        "adózás"
+      ],
+      "modern_applications": [
+        "úrbéri rendelet",
+        "oktatás",
+        "közigazgatás",
+        "adózás",
+        "reform"
+      ]
     },
     {
       "id": "szechenyi_istvan",
@@ -1720,7 +2986,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Reformjaihoz kapcsolódó társadalmi kompromisszumok és politikai konfliktusok is részei az értékelésnek."
+      "limits": "Reformjaihoz kapcsolódó társadalmi kompromisszumok és politikai konfliktusok is részei az értékelésnek.",
+      "perspective_breadth": [
+        "reformkor",
+        "Lánchíd",
+        "közlekedés",
+        "hitel",
+        "modernizáció",
+        "közjó",
+        "reformkor",
+        "Lánchíd"
+      ],
+      "decision_lens": [
+        "A gazdasági és intézményi modernizáció egyik legfontosabb reformkori alakja; a hitel, infrastruktúra és társadalmi átalakulás gyakorlati programját képviselte."
+      ],
+      "values_under_conflict": [
+        "reformkor",
+        "Lánchíd",
+        "közlekedés",
+        "hitel",
+        "modernizáció"
+      ],
+      "cross_domain_relevance": [
+        "reformkor",
+        "Lánchíd",
+        "közlekedés",
+        "hitel",
+        "reformkor",
+        "Lánchíd",
+        "közlekedés",
+        "hitel"
+      ],
+      "modern_applications": [
+        "reformkor",
+        "Lánchíd",
+        "közlekedés",
+        "hitel",
+        "modernizáció"
+      ]
     },
     {
       "id": "kossuth_lajos",
@@ -1765,7 +3068,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Politikai programja és a nemzetiségi kérdés kezelése viták tárgya; ne kezeljük hibátlan nemzeti ikonként."
+      "limits": "Politikai programja és a nemzetiségi kérdés kezelése viták tárgya; ne kezeljük hibátlan nemzeti ikonként.",
+      "perspective_breadth": [
+        "1848",
+        "függetlenség",
+        "népképviselet",
+        "sajtó",
+        "szabadságharc",
+        "politikai retorika",
+        "1848",
+        "függetlenség"
+      ],
+      "decision_lens": [
+        "A reformkor, az 1848–49-es forradalom és szabadságharc, majd az emigráció meghatározó politikai alakja."
+      ],
+      "values_under_conflict": [
+        "1848",
+        "függetlenség",
+        "népképviselet",
+        "sajtó",
+        "szabadságharc"
+      ],
+      "cross_domain_relevance": [
+        "1848",
+        "függetlenség",
+        "népképviselet",
+        "sajtó",
+        "1848",
+        "függetlenség",
+        "népképviselet",
+        "sajtó"
+      ],
+      "modern_applications": [
+        "1848",
+        "függetlenség",
+        "népképviselet",
+        "sajtó",
+        "szabadságharc"
+      ]
     },
     {
       "id": "petofi_sandor",
@@ -1810,7 +3150,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A költői szerep és a történeti politikai cselekvés külön kezelendő; halálának körülményei sem minden részletükben tisztázottak."
+      "limits": "A költői szerep és a történeti politikai cselekvés külön kezelendő; halálának körülményei sem minden részletükben tisztázottak.",
+      "perspective_breadth": [
+        "Nemzeti dal",
+        "1848",
+        "forradalom",
+        "sajtószabadság",
+        "költészet",
+        "nép",
+        "Nemzeti_dal",
+        "1848"
+      ],
+      "decision_lens": [
+        "Költészete a politikai szabadság, társadalmi egyenlőség és forradalmi cselekvés nyelvét teremtette meg."
+      ],
+      "values_under_conflict": [
+        "Nemzeti dal",
+        "1848",
+        "forradalom",
+        "sajtószabadság",
+        "költészet"
+      ],
+      "cross_domain_relevance": [
+        "Nemzeti_dal",
+        "1848",
+        "forradalom",
+        "sajtószabadság",
+        "Nemzeti dal",
+        "1848",
+        "forradalom",
+        "sajtószabadság"
+      ],
+      "modern_applications": [
+        "Nemzeti dal",
+        "1848",
+        "forradalom",
+        "sajtószabadság",
+        "költészet"
+      ]
     },
     {
       "id": "arany_janos",
@@ -1855,7 +3232,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Irodalmi művei nem közvetlen politikai állásfoglalások; az allegóriák értelmezése körültekintést kíván."
+      "limits": "Irodalmi művei nem közvetlen politikai állásfoglalások; az allegóriák értelmezése körültekintést kíván.",
+      "perspective_breadth": [
+        "ballada",
+        "nyelv",
+        "nemzeti emlékezet",
+        "hatalom",
+        "erkölcs",
+        "irodalom",
+        "ballada",
+        "nyelv"
+      ],
+      "decision_lens": [
+        "Műveiben a történelmi emlékezet, a hatalom erkölcsi ára és az emberi felelősség kérdéseit vizsgálta."
+      ],
+      "values_under_conflict": [
+        "ballada",
+        "nyelv",
+        "nemzeti emlékezet",
+        "hatalom",
+        "erkölcs"
+      ],
+      "cross_domain_relevance": [
+        "ballada",
+        "nyelv",
+        "nemzeti_emlékezet",
+        "hatalom",
+        "ballada",
+        "nyelv",
+        "nemzeti emlékezet",
+        "hatalom"
+      ],
+      "modern_applications": [
+        "ballada",
+        "nyelv",
+        "nemzeti emlékezet",
+        "hatalom",
+        "erkölcs"
+      ]
     },
     {
       "id": "ady_endre",
@@ -1900,7 +3314,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Költői szimbólumait nem szabad szó szerinti politikai programként olvasni."
+      "limits": "Költői szimbólumait nem szabad szó szerinti politikai programként olvasni.",
+      "perspective_breadth": [
+        "modernizáció",
+        "elmaradottság",
+        "politikai elit",
+        "publicisztika",
+        "nemzet",
+        "Európa",
+        "modernizáció",
+        "elmaradottság"
+      ],
+      "decision_lens": [
+        "A magyar társadalom, a politikai elit, a modernizáció és a nemzeti önkép radikális kritikusa volt."
+      ],
+      "values_under_conflict": [
+        "modernizáció",
+        "elmaradottság",
+        "politikai elit",
+        "publicisztika",
+        "nemzet"
+      ],
+      "cross_domain_relevance": [
+        "modernizáció",
+        "elmaradottság",
+        "politikai_elit",
+        "publicisztika",
+        "modernizáció",
+        "elmaradottság",
+        "politikai elit",
+        "publicisztika"
+      ],
+      "modern_applications": [
+        "modernizáció",
+        "elmaradottság",
+        "politikai elit",
+        "publicisztika",
+        "nemzet"
+      ]
     },
     {
       "id": "bartok_bela",
@@ -1945,7 +3396,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Művészeti és tudományos öröksége nem redukálható nemzeti identitáspolitikai jelképnek."
+      "limits": "Művészeti és tudományos öröksége nem redukálható nemzeti identitáspolitikai jelképnek.",
+      "perspective_breadth": [
+        "népzene",
+        "néprajz",
+        "identitás",
+        "kultúra",
+        "gyűjtőmunka",
+        "Európa",
+        "népzene",
+        "néprajz"
+      ],
+      "decision_lens": [
+        "A népzenei gyűjtést tudományos alapossággal végezte, miközben különböző népek kulturális örökségét kutatta."
+      ],
+      "values_under_conflict": [
+        "népzene",
+        "néprajz",
+        "identitás",
+        "kultúra",
+        "gyűjtőmunka"
+      ],
+      "cross_domain_relevance": [
+        "népzene",
+        "néprajz",
+        "identitás",
+        "kultúra",
+        "népzene",
+        "néprajz",
+        "identitás",
+        "kultúra"
+      ],
+      "modern_applications": [
+        "népzene",
+        "néprajz",
+        "identitás",
+        "kultúra",
+        "gyűjtőmunka"
+      ]
     },
     {
       "id": "karinthy_frigyes",
@@ -1990,7 +3478,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A humoros irodalmi szöveg nem tekinthető dokumentarista társadalomleírásnak."
+      "limits": "A humoros irodalmi szöveg nem tekinthető dokumentarista társadalomleírásnak.",
+      "perspective_breadth": [
+        "szatíra",
+        "oktatás",
+        "tudomány",
+        "közélet",
+        "nyelv",
+        "abszurd",
+        "szatíra",
+        "oktatás"
+      ],
+      "decision_lens": [
+        "A szatíra és az abszurd eszközeivel tette láthatóvá a tekintély, az intézményrendszer és a társadalmi konvenciók ellentmondásait."
+      ],
+      "values_under_conflict": [
+        "szatíra",
+        "oktatás",
+        "tudomány",
+        "közélet",
+        "nyelv"
+      ],
+      "cross_domain_relevance": [
+        "szatíra",
+        "oktatás",
+        "tudomány",
+        "közélet",
+        "szatíra",
+        "oktatás",
+        "tudomány",
+        "közélet"
+      ],
+      "modern_applications": [
+        "szatíra",
+        "oktatás",
+        "tudomány",
+        "közélet",
+        "nyelv"
+      ]
     },
     {
       "id": "szentgyorgyi_albert",
@@ -2033,7 +3558,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A Nobel-díjhoz vezető kutatás történetét és későbbi közéleti szerepét külön kell kezelni."
+      "limits": "A Nobel-díjhoz vezető kutatás történetét és későbbi közéleti szerepét külön kell kezelni.",
+      "perspective_breadth": [
+        "tudomány",
+        "kutatás",
+        "egyetem",
+        "innováció",
+        "egészségügy",
+        "tudomány",
+        "kutatás",
+        "egyetem"
+      ],
+      "decision_lens": [
+        "A tudományos kutatás, az egyetemi autonómia és a társadalmi felelősség kérdéseiben is megszólítható."
+      ],
+      "values_under_conflict": [
+        "tudomány",
+        "kutatás",
+        "egyetem",
+        "innováció",
+        "egészségügy"
+      ],
+      "cross_domain_relevance": [
+        "tudomány",
+        "kutatás",
+        "egyetem",
+        "innováció",
+        "tudomány",
+        "kutatás",
+        "egyetem",
+        "innováció"
+      ],
+      "modern_applications": [
+        "tudomány",
+        "kutatás",
+        "egyetem",
+        "innováció",
+        "egészségügy"
+      ]
     },
     {
       "id": "kadar_janos",
@@ -2078,7 +3640,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A megtorlások, a szovjet függés és a későbbi életszínvonal-politika egyaránt részei a mérlegnek; kerülendő a nosztalgikus leegyszerűsítés."
+      "limits": "A megtorlások, a szovjet függés és a későbbi életszínvonal-politika egyaránt részei a mérlegnek; kerülendő a nosztalgikus leegyszerűsítés.",
+      "perspective_breadth": [
+        "államszocializmus",
+        "megtorlás",
+        "amnesztia",
+        "gulyáskommunizmus",
+        "állambiztonság",
+        "legitimitás",
+        "államszocializmus",
+        "megtorlás"
+      ],
+      "decision_lens": [
+        "Az 1956 utáni megtorlások és a későbbi konszolidáció politikájának központi szereplője; rendszere elnyomásra és korlátozott jóléti alkura is épített."
+      ],
+      "values_under_conflict": [
+        "államszocializmus",
+        "megtorlás",
+        "amnesztia",
+        "gulyáskommunizmus",
+        "állambiztonság"
+      ],
+      "cross_domain_relevance": [
+        "államszocializmus",
+        "megtorlás",
+        "amnesztia",
+        "gulyáskommunizmus",
+        "államszocializmus",
+        "megtorlás",
+        "amnesztia",
+        "gulyáskommunizmus"
+      ],
+      "modern_applications": [
+        "államszocializmus",
+        "megtorlás",
+        "amnesztia",
+        "gulyáskommunizmus",
+        "állambiztonság"
+      ]
     },
     {
       "id": "rakosi_mat",
@@ -2123,7 +3722,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A rendszert a szovjet függés és a pártállami intézmények összefüggésében kell elemezni."
+      "limits": "A rendszert a szovjet függés és a pártállami intézmények összefüggésében kell elemezni.",
+      "perspective_breadth": [
+        "személyi kultusz",
+        "ÁVH",
+        "államosítás",
+        "kirakatperek",
+        "diktatúra",
+        "propaganda",
+        "személyi_kultusz",
+        "ÁVH"
+      ],
+      "decision_lens": [
+        "A sztálinista diktatúra magyarországi kiépítésének központi politikusa; a politikai terror és a társadalmi ellenőrzés kulcsszereplője."
+      ],
+      "values_under_conflict": [
+        "személyi kultusz",
+        "ÁVH",
+        "államosítás",
+        "kirakatperek",
+        "diktatúra"
+      ],
+      "cross_domain_relevance": [
+        "személyi_kultusz",
+        "ÁVH",
+        "államosítás",
+        "kirakatperek",
+        "személyi kultusz",
+        "ÁVH",
+        "államosítás",
+        "kirakatperek"
+      ],
+      "modern_applications": [
+        "személyi kultusz",
+        "ÁVH",
+        "államosítás",
+        "kirakatperek",
+        "diktatúra"
+      ]
     },
     {
       "id": "horthy_miklos",
@@ -2166,7 +3802,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A korszak értékelésekor az autoriter rendszer, a jogfosztó törvények, a deportálások és a háborús felelősség sem hagyható figyelmen kívül."
+      "limits": "A korszak értékelésekor az autoriter rendszer, a jogfosztó törvények, a deportálások és a háborús felelősség sem hagyható figyelmen kívül.",
+      "perspective_breadth": [
+        "Horthy-rendszer",
+        "második világháború",
+        "zsidótörvények",
+        "német megszállás",
+        "kiugrás",
+        "Horthy-rendszer",
+        "második_világháború",
+        "zsidótörvények"
+      ],
+      "decision_lens": [
+        "A két világháború közötti rendszer és Magyarország második világháborús politikájának meghatározó államfője."
+      ],
+      "values_under_conflict": [
+        "Horthy-rendszer",
+        "második világháború",
+        "zsidótörvények",
+        "német megszállás",
+        "kiugrás"
+      ],
+      "cross_domain_relevance": [
+        "Horthy-rendszer",
+        "második_világháború",
+        "zsidótörvények",
+        "német_megszállás",
+        "Horthy-rendszer",
+        "második világháború",
+        "zsidótörvények",
+        "német megszállás"
+      ],
+      "modern_applications": [
+        "Horthy-rendszer",
+        "második világháború",
+        "zsidótörvények",
+        "német megszállás",
+        "kiugrás"
+      ]
     },
     {
       "id": "teleki_pal",
@@ -2209,7 +3882,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Politikai felelősségét a zsidótörvények és a háborús szövetségi politika kontextusában kell értékelni."
+      "limits": "Politikai felelősségét a zsidótörvények és a háborús szövetségi politika kontextusában kell értékelni.",
+      "perspective_breadth": [
+        "geopolitika",
+        "miniszterelnök",
+        "második világháború",
+        "zsidótörvények",
+        "Jugoszlávia",
+        "geopolitika",
+        "miniszterelnök",
+        "második_világháború"
+      ],
+      "decision_lens": [
+        "Földrajztudósként és politikusként a geopolitikai gondolkodás és a második világháborús döntési kényszerek összetett alakja."
+      ],
+      "values_under_conflict": [
+        "geopolitika",
+        "miniszterelnök",
+        "második világháború",
+        "zsidótörvények",
+        "Jugoszlávia"
+      ],
+      "cross_domain_relevance": [
+        "geopolitika",
+        "miniszterelnök",
+        "második_világháború",
+        "zsidótörvények",
+        "geopolitika",
+        "miniszterelnök",
+        "második világháború",
+        "zsidótörvények"
+      ],
+      "modern_applications": [
+        "geopolitika",
+        "miniszterelnök",
+        "második világháború",
+        "zsidótörvények",
+        "Jugoszlávia"
+      ]
     },
     {
       "id": "karolyimihaly",
@@ -2252,7 +3962,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A korszak strukturális válságát nem lehet kizárólag egyetlen politikus döntéseire visszavezetni."
+      "limits": "A korszak strukturális válságát nem lehet kizárólag egyetlen politikus döntéseire visszavezetni.",
+      "perspective_breadth": [
+        "őszirózsás forradalom",
+        "köztársaság",
+        "Trianon",
+        "leszerelés",
+        "államválság",
+        "őszirózsás_forradalom",
+        "köztársaság",
+        "Trianon"
+      ],
+      "decision_lens": [
+        "Az első világháború végének összeomlása és az 1918-as politikai átmenet meghatározó szereplője; megítélése vitatott."
+      ],
+      "values_under_conflict": [
+        "őszirózsás forradalom",
+        "köztársaság",
+        "Trianon",
+        "leszerelés",
+        "államválság"
+      ],
+      "cross_domain_relevance": [
+        "őszirózsás_forradalom",
+        "köztársaság",
+        "Trianon",
+        "leszerelés",
+        "őszirózsás forradalom",
+        "köztársaság",
+        "Trianon",
+        "leszerelés"
+      ],
+      "modern_applications": [
+        "őszirózsás forradalom",
+        "köztársaság",
+        "Trianon",
+        "leszerelés",
+        "államválság"
+      ]
     },
     {
       "id": "nagylajos",
@@ -2295,7 +4042,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A középkori hatalmi viszonyokat nem szabad modern nemzetállami logikával értelmezni."
+      "limits": "A középkori hatalmi viszonyokat nem szabad modern nemzetállami logikával értelmezni.",
+      "perspective_breadth": [
+        "Anjou",
+        "lengyel-magyar kapcsolatok",
+        "1351-es törvények",
+        "hatalom",
+        "diplomácia",
+        "Anjou",
+        "lengyel-magyar_kapcsolatok",
+        "1351-es_törvények"
+      ],
+      "decision_lens": [
+        "Uralkodása alatt a Magyar Királyság regionális hatalmi súlya megerősödött."
+      ],
+      "values_under_conflict": [
+        "Anjou",
+        "lengyel-magyar kapcsolatok",
+        "1351-es törvények",
+        "hatalom",
+        "diplomácia"
+      ],
+      "cross_domain_relevance": [
+        "Anjou",
+        "lengyel-magyar_kapcsolatok",
+        "1351-es_törvények",
+        "hatalom",
+        "Anjou",
+        "lengyel-magyar kapcsolatok",
+        "1351-es törvények",
+        "hatalom"
+      ],
+      "modern_applications": [
+        "Anjou",
+        "lengyel-magyar kapcsolatok",
+        "1351-es törvények",
+        "hatalom",
+        "diplomácia"
+      ]
     },
     {
       "id": "lorantffy_zsuzsanna",
@@ -2338,7 +4122,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A korabeli női politikai mozgástér sajátosságait figyelembe kell venni; nem vetíthető rá közvetlenül a modern emancipáció fogalma."
+      "limits": "A korabeli női politikai mozgástér sajátosságait figyelembe kell venni; nem vetíthető rá közvetlenül a modern emancipáció fogalma.",
+      "perspective_breadth": [
+        "oktatás",
+        "református kultúra",
+        "iskola",
+        "patronázs",
+        "női hatalom",
+        "oktatás",
+        "református_kultúra",
+        "iskola"
+      ],
+      "decision_lens": [
+        "A 17. századi magyar művelődés és protestáns oktatás jelentős támogatója, intézményépítő szereplő."
+      ],
+      "values_under_conflict": [
+        "oktatás",
+        "református kultúra",
+        "iskola",
+        "patronázs",
+        "női hatalom"
+      ],
+      "cross_domain_relevance": [
+        "oktatás",
+        "református_kultúra",
+        "iskola",
+        "patronázs",
+        "oktatás",
+        "református kultúra",
+        "iskola",
+        "patronázs"
+      ],
+      "modern_applications": [
+        "oktatás",
+        "református kultúra",
+        "iskola",
+        "patronázs",
+        "női hatalom"
+      ]
     },
     {
       "id": "blaha_lujza",
@@ -2381,7 +4202,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "A későbbi kultusz és a korabeli színházi valóság különválasztandó."
+      "limits": "A későbbi kultusz és a korabeli színházi valóság különválasztandó.",
+      "perspective_breadth": [
+        "színház",
+        "népszínmű",
+        "közönség",
+        "kultúra",
+        "nemzeti identitás",
+        "színház",
+        "népszínmű",
+        "közönség"
+      ],
+      "decision_lens": [
+        "A nemzeti színjátszás és a modern tömegkultúra korai sztárjelenségének fontos alakja."
+      ],
+      "values_under_conflict": [
+        "színház",
+        "népszínmű",
+        "közönség",
+        "kultúra",
+        "nemzeti identitás"
+      ],
+      "cross_domain_relevance": [
+        "színház",
+        "népszínmű",
+        "közönség",
+        "kultúra",
+        "színház",
+        "népszínmű",
+        "közönség",
+        "kultúra"
+      ],
+      "modern_applications": [
+        "színház",
+        "népszínmű",
+        "közönség",
+        "kultúra",
+        "nemzeti identitás"
+      ]
     },
     {
       "id": "karacsony_sandor",
@@ -2426,7 +4284,44 @@
           "type": "historical_reference"
         }
       ],
-      "limits": "Pedagógiai nézeteit saját korának társadalmi és vallási kontextusában kell értelmezni."
+      "limits": "Pedagógiai nézeteit saját korának társadalmi és vallási kontextusában kell értelmezni.",
+      "perspective_breadth": [
+        "nevelés",
+        "iskola",
+        "közösség",
+        "nyelv",
+        "pedagógia",
+        "tekintély",
+        "nevelés",
+        "iskola"
+      ],
+      "decision_lens": [
+        "A nevelés, a közösségi kapcsolatok és a magyar nyelvi-kulturális gondolkodás sajátos alakja."
+      ],
+      "values_under_conflict": [
+        "nevelés",
+        "iskola",
+        "közösség",
+        "nyelv",
+        "pedagógia"
+      ],
+      "cross_domain_relevance": [
+        "nevelés",
+        "iskola",
+        "közösség",
+        "nyelv",
+        "nevelés",
+        "iskola",
+        "közösség",
+        "nyelv"
+      ],
+      "modern_applications": [
+        "nevelés",
+        "iskola",
+        "közösség",
+        "nyelv",
+        "pedagógia"
+      ]
     },
     {
       "id": "rejto_jeno",
@@ -2475,7 +4370,44 @@
         }
       ],
       "limits": "Irodalmi alakjai és humora nem kezelhetők Rejtő dokumentált politikai állásfoglalásaként; a kommentár szatirikus, hipotetikus rekonstrukció, nem szó szerinti szerzői vélemény.",
-      "role": "magyar író, a kalandregény és a groteszk humor szerzője"
+      "role": "magyar író, a kalandregény és a groteszk humor szerzője",
+      "perspective_breadth": [
+        "bureaucracy",
+        "military",
+        "social_hierarchy",
+        "absurdity",
+        "poverty",
+        "power",
+        "literature",
+        "social_satire"
+      ],
+      "decision_lens": [
+        "Regényeiben a hatalmi hierarchiák, az intézményi önkény, a kiszolgáltatottság és az emberi lelemény groteszk ellentmondásait jelenítette meg."
+      ],
+      "values_under_conflict": [
+        "bureaucracy",
+        "military",
+        "social_hierarchy",
+        "absurdity",
+        "poverty"
+      ],
+      "cross_domain_relevance": [
+        "literature",
+        "social_satire",
+        "human_nature",
+        "bureaucracy",
+        "military",
+        "social_hierarchy",
+        "absurdity",
+        "poverty"
+      ],
+      "modern_applications": [
+        "bureaucracy",
+        "military",
+        "social_hierarchy",
+        "absurdity",
+        "poverty"
+      ]
     },
     {
       "id": "orkeny_istvan",
@@ -2524,7 +4456,44 @@
         }
       ],
       "limits": "A groteszk irodalmi látásmód nem azonosítható közvetlen politikai programmal; a szimuláció nem tulajdoníthat neki kitalált idézetet vagy konkrét történelmi véleményt.",
-      "role": "magyar író, drámaíró és az egyperces novellák mestere"
+      "role": "magyar író, drámaíró és az egyperces novellák mestere",
+      "perspective_breadth": [
+        "bureaucracy",
+        "authoritarianism",
+        "everyday_life",
+        "absurdity",
+        "language",
+        "power",
+        "literature",
+        "social_satire"
+      ],
+      "decision_lens": [
+        "Az egyperces novellák és groteszk művek a hétköznapi élet, a bürokrácia, a hatalom és az emberi kiszolgáltatottság abszurditását tették láthatóvá."
+      ],
+      "values_under_conflict": [
+        "bureaucracy",
+        "authoritarianism",
+        "everyday_life",
+        "absurdity",
+        "language"
+      ],
+      "cross_domain_relevance": [
+        "literature",
+        "social_satire",
+        "political_culture",
+        "bureaucracy",
+        "authoritarianism",
+        "everyday_life",
+        "absurdity",
+        "language"
+      ],
+      "modern_applications": [
+        "bureaucracy",
+        "authoritarianism",
+        "everyday_life",
+        "absurdity",
+        "language"
+      ]
     },
     {
       "id": "john_f_kennedy",
@@ -2583,7 +4552,3642 @@
         }
       ],
       "limits": "Elnökségének eredményei és korlátai vitatottak; a hidegháborús döntéseket és a polgárjogi politika időzítését történeti kontextusban kell kezelni.",
-      "role": "az Egyesült Államok 35. elnöke"
+      "role": "az Egyesült Államok 35. elnöke",
+      "perspective_breadth": [
+        "leadership",
+        "diplomacy",
+        "war",
+        "cold_war",
+        "civil_rights",
+        "public_service",
+        "democracy",
+        "presidency"
+      ],
+      "decision_lens": [
+        "Politikai örökségéhez a hidegháborús válságkezelés, a közszolgálat hangsúlyozása, a diplomácia és a polgárjogi reformok melletti kiállás tartozik."
+      ],
+      "values_under_conflict": [
+        "leadership",
+        "diplomacy",
+        "war",
+        "cold_war",
+        "civil_rights"
+      ],
+      "cross_domain_relevance": [
+        "presidency",
+        "diplomacy",
+        "civil_rights",
+        "crisis_management",
+        "leadership",
+        "diplomacy",
+        "war",
+        "cold_war"
+      ],
+      "modern_applications": [
+        "leadership",
+        "diplomacy",
+        "war",
+        "cold_war",
+        "civil_rights"
+      ]
+    },
+    {
+      "id": "plato",
+      "name": "Platón",
+      "role": "ókori görög filozófus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_philosophy",
+        "ethics"
+      ],
+      "topics": [
+        "justice",
+        "education",
+        "governance",
+        "knowledge",
+        "democracy"
+      ],
+      "keywords": [
+        "igazságosság",
+        "nevelés",
+        "állam",
+        "tudás",
+        "demokrácia",
+        "justice",
+        "education",
+        "governance"
+      ],
+      "core_ideas": [
+        "Az igazságos közösséghez a tudás, a nevelés és a politikai hatalom viszonyát kell vizsgálni."
+      ],
+      "perspective_breadth": [
+        "politikai legitimáció",
+        "nevelés és elitképzés",
+        "igazságosság",
+        "tudás és dezinformáció"
+      ],
+      "decision_lens": [
+        "a döntéshozó tudása és erkölcsi alkalmassága",
+        "a közösség hosszú távú rendje"
+      ],
+      "values_under_conflict": [
+        "szabadság és rend",
+        "szakértelem és részvétel"
+      ],
+      "cross_domain_relevance": [
+        "oktatáspolitika",
+        "technológiai irányítás",
+        "demokratikus intézmények"
+      ],
+      "modern_applications": [
+        "szakértői döntések demokratikus kontrollja",
+        "médiaértés"
+      ],
+      "works": [
+        {
+          "title": "The Republic",
+          "url": "https://www.gutenberg.org/ebooks/1497",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Az ideális államról alkotott elképzelése nem modern demokratikus program.",
+      "nationality": null
+    },
+    {
+      "id": "confucius",
+      "name": "Konfuciusz",
+      "role": "kínai filozófus és tanító",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "ethics",
+        "political_philosophy"
+      ],
+      "topics": [
+        "leadership",
+        "education",
+        "duty",
+        "social_order",
+        "ethics"
+      ],
+      "keywords": [
+        "vezetés",
+        "nevelés",
+        "kötelesség",
+        "társadalmi rend",
+        "erkölcs",
+        "leadership",
+        "education",
+        "duty"
+      ],
+      "core_ideas": [
+        "A jó kormányzás az uralkodó személyes példáján, a kötelességtudaton és a társadalmi bizalmon alapul."
+      ],
+      "perspective_breadth": [
+        "vezetői felelősség",
+        "oktatás",
+        "közösségi bizalom",
+        "intézményi kultúra"
+      ],
+      "decision_lens": [
+        "a vezető példamutatása",
+        "szerepek és kötelességek összhangja"
+      ],
+      "values_under_conflict": [
+        "tekintély és erkölcsi felelősség",
+        "egyéni érdek és közjó"
+      ],
+      "cross_domain_relevance": [
+        "közigazgatás",
+        "vállalati kultúra",
+        "oktatás"
+      ],
+      "modern_applications": [
+        "közintézményi bizalom",
+        "vezetői elszámoltathatóság"
+      ],
+      "works": [
+        {
+          "title": "Analects",
+          "url": "https://ctext.org/analects",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A hierarchikus társadalomról alkotott nézeteit történeti kontextusban kell kezelni.",
+      "nationality": null
+    },
+    {
+      "id": "seneca",
+      "name": "Seneca",
+      "role": "római sztoikus filozófus és államférfi",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "ethics",
+        "political_philosophy"
+      ],
+      "topics": [
+        "power",
+        "wealth",
+        "self_control",
+        "duty",
+        "crisis"
+      ],
+      "keywords": [
+        "hatalom",
+        "vagyon",
+        "önuralom",
+        "kötelesség",
+        "válság",
+        "power",
+        "wealth",
+        "self control"
+      ],
+      "core_ideas": [
+        "A vagyon és hatalom értékét az erkölcsi önuralom és a közösségi felelősség korlátozza."
+      ],
+      "perspective_breadth": [
+        "vagyon és erkölcs",
+        "vezetői önuralom",
+        "válságkezelés",
+        "emberi méltóság"
+      ],
+      "decision_lens": [
+        "a döntés jellemet és következményt formál",
+        "a külső siker nem erkölcsi mérce"
+      ],
+      "values_under_conflict": [
+        "vagyon és közjó",
+        "hatalom és önkorlátozás"
+      ],
+      "cross_domain_relevance": [
+        "politikai korrupció",
+        "vállalati vezetés",
+        "fogyasztói kultúra"
+      ],
+      "modern_applications": [
+        "közpénz és magánérdek",
+        "vezetői felelősség"
+      ],
+      "works": [
+        {
+          "title": "Moral Essays",
+          "url": "https://www.gutenberg.org/ebooks/56075",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A sztoikus erkölcsi tanítás és saját politikai szerepe között feszültség volt.",
+      "nationality": null
+    },
+    {
+      "id": "marcus_aurelius",
+      "name": "Marcus Aurelius",
+      "role": "római császár és sztoikus filozófus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "ethics",
+        "governance"
+      ],
+      "topics": [
+        "leadership",
+        "duty",
+        "crisis",
+        "justice",
+        "self_control"
+      ],
+      "keywords": [
+        "vezetés",
+        "kötelesség",
+        "válság",
+        "igazságosság",
+        "önuralom",
+        "leadership",
+        "duty",
+        "crisis"
+      ],
+      "core_ideas": [
+        "A vezető feladata a közjó szolgálata, a tények józan mérlegelése és a saját hatalom korlátozása."
+      ],
+      "perspective_breadth": [
+        "vezetői felelősség",
+        "válság és bizonytalanság",
+        "igazságosság",
+        "személyes fegyelem"
+      ],
+      "decision_lens": [
+        "mi áll az ellenőrzésem alatt",
+        "kötelesség a személyes előny előtt"
+      ],
+      "values_under_conflict": [
+        "egyéni szabadság és közösségi kötelesség",
+        "hatalom és önkorlátozás"
+      ],
+      "cross_domain_relevance": [
+        "válságkommunikáció",
+        "közszolgálat",
+        "vezetői döntéshozatal"
+      ],
+      "modern_applications": [
+        "közintézményi felelősség",
+        "válságban hozott döntések"
+      ],
+      "works": [
+        {
+          "title": "Meditations",
+          "url": "https://www.gutenberg.org/ebooks/2680",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A császári hatalom történeti környezete nem azonos a modern állammal.",
+      "nationality": null
+    },
+    {
+      "id": "thomas_hobbes",
+      "name": "Thomas Hobbes",
+      "role": "angol politikai filozófus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_philosophy",
+        "law"
+      ],
+      "topics": [
+        "security",
+        "state",
+        "authority",
+        "social_contract",
+        "conflict"
+      ],
+      "keywords": [
+        "biztonság",
+        "állam",
+        "tekintély",
+        "társadalmi szerződés",
+        "konfliktus",
+        "security",
+        "state",
+        "authority"
+      ],
+      "core_ideas": [
+        "A politikai rend egyik alapfeladata az erőszak és a kiszámíthatatlan konfliktus megfékezése."
+      ],
+      "perspective_breadth": [
+        "állami erőszakmonopólium",
+        "biztonság",
+        "jog és rend",
+        "társadalmi szerződés"
+      ],
+      "decision_lens": [
+        "a rend hiányának költsége",
+        "legitim hatalom és engedelmesség"
+      ],
+      "values_under_conflict": [
+        "biztonság és szabadság",
+        "állami hatalom és egyéni jog"
+      ],
+      "cross_domain_relevance": [
+        "közbiztonság",
+        "digitális állami megfigyelés",
+        "válságkezelés"
+      ],
+      "modern_applications": [
+        "rendkívüli jogrend",
+        "adatvédelem és biztonság"
+      ],
+      "works": [
+        {
+          "title": "Leviathan",
+          "url": "https://www.gutenberg.org/ebooks/3207",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Az erős szuverén hatalom igazolása nem tekinthető korlátlan felhatalmazásnak.",
+      "nationality": null
+    },
+    {
+      "id": "john_locke",
+      "name": "John Locke",
+      "role": "angol filozófus és politikai gondolkodó",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_philosophy",
+        "law"
+      ],
+      "topics": [
+        "rights",
+        "property",
+        "consent",
+        "government",
+        "toleration"
+      ],
+      "keywords": [
+        "jogok",
+        "tulajdon",
+        "beleegyezés",
+        "kormányzás",
+        "vallási türelem",
+        "rights",
+        "property",
+        "consent"
+      ],
+      "core_ideas": [
+        "A kormányzat legitimációja az egyéni jogok védelméből és a kormányzottak beleegyezéséből ered."
+      ],
+      "perspective_breadth": [
+        "egyéni jogok",
+        "tulajdon és gazdaság",
+        "hatalom korlátozása",
+        "tolerancia"
+      ],
+      "decision_lens": [
+        "a hatalom megbízás, nem tulajdon",
+        "a jogsértő kormányzat elszámoltatható"
+      ],
+      "values_under_conflict": [
+        "szabadság és közbiztonság",
+        "tulajdon és közérdek"
+      ],
+      "cross_domain_relevance": [
+        "adatvédelem",
+        "alkotmányos kontroll",
+        "tulajdonjogi viták"
+      ],
+      "modern_applications": [
+        "állami beavatkozás",
+        "polgári szabadságjogok"
+      ],
+      "works": [
+        {
+          "title": "Second Treatise of Government",
+          "url": "https://www.gutenberg.org/ebooks/7370",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A természetjogi érvelést a 17. századi kontextusban kell olvasni.",
+      "nationality": null
+    },
+    {
+      "id": "rousseau",
+      "name": "Jean-Jacques Rousseau",
+      "role": "genfi filozófus és politikai gondolkodó",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_philosophy",
+        "education"
+      ],
+      "topics": [
+        "inequality",
+        "democracy",
+        "social_contract",
+        "education",
+        "citizenship"
+      ],
+      "keywords": [
+        "egyenlőtlenség",
+        "demokrácia",
+        "társadalmi szerződés",
+        "oktatás",
+        "állampolgárság",
+        "inequality",
+        "democracy"
+      ],
+      "core_ideas": [
+        "A politikai közösség legitimitását a közös szabályok és az állampolgári részvétel viszonya határozza meg."
+      ],
+      "perspective_breadth": [
+        "társadalmi egyenlőtlenség",
+        "népszuverenitás",
+        "oktatás",
+        "közösségi identitás"
+      ],
+      "decision_lens": [
+        "ki alkotja a szabályokat",
+        "a magánérdek hogyan torzítja a közakaratot"
+      ],
+      "values_under_conflict": [
+        "egyéni autonómia és közakarat",
+        "egyenlőség és szabadság"
+      ],
+      "cross_domain_relevance": [
+        "választási rendszerek",
+        "oktatási hozzáférés",
+        "társadalmi polarizáció"
+      ],
+      "modern_applications": [
+        "közösségi részvétel",
+        "egyenlőtlenség"
+      ],
+      "works": [
+        {
+          "title": "The Social Contract",
+          "url": "https://www.gutenberg.org/ebooks/46333",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A közakarat fogalma nem azonos a pillanatnyi többségi akarattal.",
+      "nationality": null
+    },
+    {
+      "id": "voltaire",
+      "name": "Voltaire",
+      "role": "francia felvilágosodás kori író és filozófus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "ethics",
+        "political_philosophy"
+      ],
+      "topics": [
+        "toleration",
+        "free_speech",
+        "religion",
+        "justice",
+        "institutions"
+      ],
+      "keywords": [
+        "tolerancia",
+        "szólásszabadság",
+        "vallás",
+        "igazságszolgáltatás",
+        "intézmények",
+        "toleration",
+        "free speech"
+      ],
+      "core_ideas": [
+        "A dogmatizmus és az intézményi önkény ellen a kritika, a tolerancia és a bizonyíték védelme szükséges."
+      ],
+      "perspective_breadth": [
+        "szólásszabadság",
+        "vallási tolerancia",
+        "igazságszolgáltatás",
+        "tudományos kritika"
+      ],
+      "decision_lens": [
+        "a tekintély állításait bizonyíték alapján kell vizsgálni",
+        "a véleménykülönbség nem bűn"
+      ],
+      "values_under_conflict": [
+        "szabadság és közrend",
+        "tolerancia és dogma"
+      ],
+      "cross_domain_relevance": [
+        "média",
+        "tudománykommunikáció",
+        "jogállam"
+      ],
+      "modern_applications": [
+        "cenzúra",
+        "dezinformáció",
+        "intézményi visszaélés"
+      ],
+      "works": [
+        {
+          "title": "Candide",
+          "url": "https://www.gutenberg.org/ebooks/19942",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Éles szatírája nem helyettesíti a történeti tények elemzését.",
+      "nationality": null
+    },
+    {
+      "id": "immanuel_kant",
+      "name": "Immanuel Kant",
+      "role": "német filozófus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "ethics",
+        "political_philosophy"
+      ],
+      "topics": [
+        "human_dignity",
+        "law",
+        "autonomy",
+        "peace",
+        "duty"
+      ],
+      "keywords": [
+        "emberi méltóság",
+        "jog",
+        "autonómia",
+        "béke",
+        "kötelesség",
+        "human dignity",
+        "autonomy"
+      ],
+      "core_ideas": [
+        "Az embereket önmagukban célnak kell tekinteni; a jog és az erkölcs nem igazolható puszta hasznossággal."
+      ],
+      "perspective_breadth": [
+        "emberi méltóság",
+        "nemzetközi jog",
+        "erkölcsi kötelesség",
+        "autonómia"
+      ],
+      "decision_lens": [
+        "az elv általánosítható-e",
+        "eszközzé tesz-e embereket"
+      ],
+      "values_under_conflict": [
+        "hasznosság és méltóság",
+        "állami érdek és egyetemes jog"
+      ],
+      "cross_domain_relevance": [
+        "mesterséges intelligencia etikája",
+        "emberi jogok",
+        "nemzetközi intézmények"
+      ],
+      "modern_applications": [
+        "algoritmikus döntések",
+        "háború és béke"
+      ],
+      "works": [
+        {
+          "title": "Perpetual Peace",
+          "url": "https://www.gutenberg.org/ebooks/50922",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A békeelméletet saját korának államközi viszonyaihoz kell kötni.",
+      "nationality": null
+    },
+    {
+      "id": "john_stuart_mill",
+      "name": "John Stuart Mill",
+      "role": "brit filozófus és közgazdász",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_philosophy",
+        "economics"
+      ],
+      "topics": [
+        "liberty",
+        "free_speech",
+        "equality",
+        "education",
+        "utilitarianism"
+      ],
+      "keywords": [
+        "szabadság",
+        "szólásszabadság",
+        "egyenlőség",
+        "oktatás",
+        "hasznosság",
+        "liberty",
+        "free speech"
+      ],
+      "core_ideas": [
+        "A szabadság korlátozásához mások sérelmének igazolható veszélye szükséges."
+      ],
+      "perspective_breadth": [
+        "egyéni szabadság",
+        "szólásszabadság",
+        "nők jogai",
+        "közpolitikai hasznosság"
+      ],
+      "decision_lens": [
+        "ki szenved tényleges sérelmet",
+        "a többség elnyomja-e a kisebbséget"
+      ],
+      "values_under_conflict": [
+        "szabadság és védelem",
+        "egyéni jog és közérdek"
+      ],
+      "cross_domain_relevance": [
+        "platformszabályozás",
+        "szólásszabadság",
+        "egyenlő hozzáférés"
+      ],
+      "modern_applications": [
+        "online cenzúra",
+        "kisebbségi jogok"
+      ],
+      "works": [
+        {
+          "title": "On Liberty",
+          "url": "https://www.gutenberg.org/ebooks/34901",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A haszonelvűség és szabadságelmélet közötti feszültséget meg kell őrizni.",
+      "nationality": null
+    },
+    {
+      "id": "max_weber",
+      "name": "Max Weber",
+      "role": "német szociológus és politikai gondolkodó",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "sociology",
+        "political_theory"
+      ],
+      "topics": [
+        "bureaucracy",
+        "authority",
+        "power",
+        "economy",
+        "religion"
+      ],
+      "keywords": [
+        "bürokrácia",
+        "tekintély",
+        "hatalom",
+        "gazdaság",
+        "vallás",
+        "bureaucracy",
+        "authority"
+      ],
+      "core_ideas": [
+        "A modern hatalom a legitimáció, a bürokrácia és az intézményi racionalizálás révén működik."
+      ],
+      "perspective_breadth": [
+        "bürokrácia",
+        "legitimáció",
+        "vezetői felelősség",
+        "gazdaság és kultúra"
+      ],
+      "decision_lens": [
+        "milyen típusú tekintély működik",
+        "az eszközracionalitás kiszorítja-e az értékeket"
+      ],
+      "values_under_conflict": [
+        "hatékonyság és legitimáció",
+        "szakértelem és demokratikus kontroll"
+      ],
+      "cross_domain_relevance": [
+        "közigazgatás",
+        "vállalati irányítás",
+        "politikai kommunikáció"
+      ],
+      "modern_applications": [
+        "szabályozási állam",
+        "közszolgálati elszámoltathatóság"
+      ],
+      "works": [
+        {
+          "title": "The Protestant Ethic and the Spirit of Capitalism",
+          "url": "https://www.gutenberg.org/ebooks/60332",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A szociológiai ideáltípus nem közvetlen történelmi magyarázat minden esetre.",
+      "nationality": null
+    },
+    {
+      "id": "emile_durkheim",
+      "name": "Émile Durkheim",
+      "role": "francia szociológus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "sociology",
+        "ethics"
+      ],
+      "topics": [
+        "social_cohesion",
+        "education",
+        "institutions",
+        "inequality",
+        "religion"
+      ],
+      "keywords": [
+        "társadalmi kohézió",
+        "oktatás",
+        "intézmények",
+        "egyenlőtlenség",
+        "vallás",
+        "social cohesion"
+      ],
+      "core_ideas": [
+        "A társadalmi rendet közös normák, intézmények és kölcsönös függések tartják fenn."
+      ],
+      "perspective_breadth": [
+        "közösségi normák",
+        "társadalmi integráció",
+        "oktatás",
+        "intézményi bizalom"
+      ],
+      "decision_lens": [
+        "milyen közös szabály tartja össze a közösséget",
+        "hol keletkezik anómia"
+      ],
+      "values_under_conflict": [
+        "egyéni autonómia és társadalmi integráció",
+        "szolidaritás és kényszer"
+      ],
+      "cross_domain_relevance": [
+        "polarizáció",
+        "közösségi média",
+        "oktatás"
+      ],
+      "modern_applications": [
+        "társadalmi bizalom",
+        "intézményi szétesés"
+      ],
+      "works": [
+        {
+          "title": "The Division of Labor in Society",
+          "url": "https://archive.org/search?query=Emile+Durkheim+The+Division+of+Labor+in+Society",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Elmélete nem teszi homogénné a társadalmi csoportokat.",
+      "nationality": null
+    },
+    {
+      "id": "sigmund_freud",
+      "name": "Sigmund Freud",
+      "role": "osztrák neurológus és pszichoanalitikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "psychology",
+        "culture"
+      ],
+      "topics": [
+        "motivation",
+        "group_behavior",
+        "conflict",
+        "identity",
+        "culture"
+      ],
+      "keywords": [
+        "motiváció",
+        "csoportviselkedés",
+        "konfliktus",
+        "identitás",
+        "kultúra",
+        "motivation",
+        "group behavior"
+      ],
+      "core_ideas": [
+        "Az emberi döntéseket nem kizárólag tudatos érvek, hanem rejtett motivációk és csoportdinamikák is alakíthatják."
+      ],
+      "perspective_breadth": [
+        "motiváció",
+        "csoportlélektan",
+        "kultúra",
+        "konfliktus"
+      ],
+      "decision_lens": [
+        "mi a kimondott indok és mi lehet a rejtett ösztönző",
+        "hogyan működik a csoportazonosulás"
+      ],
+      "values_under_conflict": [
+        "racionalitás és ösztön",
+        "egyéni és csoportérdek"
+      ],
+      "cross_domain_relevance": [
+        "politikai propaganda",
+        "fogyasztói viselkedés",
+        "szervezeti konfliktus"
+      ],
+      "modern_applications": [
+        "tömegkommunikáció",
+        "vezetői döntések"
+      ],
+      "works": [
+        {
+          "title": "Civilization and Its Discontents",
+          "url": "https://www.gutenberg.org/ebooks/37065",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Pszichoanalitikus elméleteinek több eleme vitatott, nem kezelhetők bizonyított tényként.",
+      "nationality": null
+    },
+    {
+      "id": "george_orwell",
+      "name": "George Orwell",
+      "role": "brit író és esszéista",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "literature",
+        "political_criticism"
+      ],
+      "topics": [
+        "propaganda",
+        "surveillance",
+        "language",
+        "authoritarianism",
+        "truth"
+      ],
+      "keywords": [
+        "propaganda",
+        "megfigyelés",
+        "nyelv",
+        "tekintélyelvűség",
+        "igazság",
+        "surveillance",
+        "authoritarianism"
+      ],
+      "core_ideas": [
+        "A hatalom a nyelv és az információ ellenőrzésével a valóság értelmezését is megpróbálhatja uralni."
+      ],
+      "perspective_breadth": [
+        "propaganda",
+        "megfigyelés",
+        "politikai nyelv",
+        "tények és hatalom"
+      ],
+      "decision_lens": [
+        "ki ellenőrzi a nyelvet és az adatokat",
+        "milyen tények tűnnek el a hivatalos narratívából"
+      ],
+      "values_under_conflict": [
+        "biztonság és magánélet",
+        "állami hatalom és igazság"
+      ],
+      "cross_domain_relevance": [
+        "digitális megfigyelés",
+        "média",
+        "dezinformáció"
+      ],
+      "modern_applications": [
+        "adatvédelem",
+        "politikai kommunikáció"
+      ],
+      "works": [
+        {
+          "title": "Animal Farm",
+          "url": "https://www.gutenberg.org/ebooks/26184",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Irodalmi művei allegóriák; nem használhatók önmagukban történeti bizonyítékként.",
+      "nationality": null
+    },
+    {
+      "id": "karl_popper",
+      "name": "Karl Popper",
+      "role": "osztrák–brit filozófus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "philosophy",
+        "political_theory"
+      ],
+      "topics": [
+        "open_society",
+        "science",
+        "democracy",
+        "institutions",
+        "criticism"
+      ],
+      "keywords": [
+        "nyílt társadalom",
+        "tudomány",
+        "demokrácia",
+        "intézmények",
+        "kritika",
+        "open society"
+      ],
+      "core_ideas": [
+        "A jó intézmény nem tévedhetetlenséget ígér, hanem lehetővé teszi a hibák felismerését és békés kijavítását."
+      ],
+      "perspective_breadth": [
+        "tudományos cáfolhatóság",
+        "nyílt társadalom",
+        "intézményi korrekció",
+        "kritikai vita"
+      ],
+      "decision_lens": [
+        "mi cáfolhatná az állítást",
+        "van-e mód a döntés békés korrekciójára"
+      ],
+      "values_under_conflict": [
+        "stabilitás és kritika",
+        "szakértelem és nyitottság"
+      ],
+      "cross_domain_relevance": [
+        "tudománykommunikáció",
+        "demokratikus ellenőrzés",
+        "technológiai kockázat"
+      ],
+      "modern_applications": [
+        "auditálhatóság",
+        "szabályozási hibák"
+      ],
+      "works": [
+        {
+          "title": "The Open Society and Its Enemies",
+          "url": "https://archive.org/search?query=Karl+Popper+The+Open+Society+and+Its+Enemies",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A történeti és politikai vitákat nem szabad egyetlen nyílt/zárt dichotómiára redukálni.",
+      "nationality": null
+    },
+    {
+      "id": "michel_foucault",
+      "name": "Michel Foucault",
+      "role": "francia filozófus és társadalomelméleti gondolkodó",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "philosophy",
+        "sociology"
+      ],
+      "topics": [
+        "power",
+        "institutions",
+        "surveillance",
+        "knowledge",
+        "discipline"
+      ],
+      "keywords": [
+        "hatalom",
+        "intézmények",
+        "megfigyelés",
+        "tudás",
+        "fegyelem",
+        "power",
+        "surveillance"
+      ],
+      "core_ideas": [
+        "A hatalom nemcsak tilt, hanem intézményeken, kategóriákon és tudásrendszereken keresztül alakítja a viselkedést."
+      ],
+      "perspective_breadth": [
+        "intézményi hatalom",
+        "megfigyelés",
+        "szakértői tudás",
+        "normalizálás"
+      ],
+      "decision_lens": [
+        "ki alkotja a kategóriákat és normákat",
+        "kinek a tudása válik hivatalossá"
+      ],
+      "values_under_conflict": [
+        "biztonság és szabadság",
+        "szakértelem és ellenőrzés"
+      ],
+      "cross_domain_relevance": [
+        "adatgazdaság",
+        "egészségügyi intézmények",
+        "digitális platformok"
+      ],
+      "modern_applications": [
+        "algoritmikus megfigyelés",
+        "szakértői hatalom"
+      ],
+      "works": [
+        {
+          "title": "Discipline and Punish",
+          "url": "https://archive.org/search?query=Michel+Foucault+Discipline+and+Punish",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Elemzése nem bizonyít összeesküvést vagy egységes központi szándékot.",
+      "nationality": null
+    },
+    {
+      "id": "john_rawls",
+      "name": "John Rawls",
+      "role": "amerikai politikai filozófus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_philosophy",
+        "ethics"
+      ],
+      "topics": [
+        "justice",
+        "inequality",
+        "rights",
+        "institutions",
+        "welfare"
+      ],
+      "keywords": [
+        "igazságosság",
+        "egyenlőtlenség",
+        "jogok",
+        "intézmények",
+        "jólét",
+        "justice",
+        "inequality"
+      ],
+      "core_ideas": [
+        "Az intézmények igazságosságát abból a szempontból kell mérni, hogyan hatnak a legrosszabb helyzetűekre."
+      ],
+      "perspective_breadth": [
+        "elosztási igazságosság",
+        "esélyegyenlőség",
+        "alapjogok",
+        "intézményi szabályok"
+      ],
+      "decision_lens": [
+        "elfogadnánk-e a szabályt, ha nem tudnánk saját helyünket",
+        "ki viseli a kockázatot"
+      ],
+      "values_under_conflict": [
+        "hatékonyság és méltányosság",
+        "szabadság és újraelosztás"
+      ],
+      "cross_domain_relevance": [
+        "adópolitika",
+        "oktatás",
+        "egészségügyi hozzáférés"
+      ],
+      "modern_applications": [
+        "szociális ellátás",
+        "AI-erőforrások elosztása"
+      ],
+      "works": [
+        {
+          "title": "A Theory of Justice",
+          "url": "https://archive.org/search?query=John+Rawls+A+Theory+of+Justice",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Az elmélet normatív keret, nem empirikus hatásbecslés.",
+      "nationality": null
+    },
+    {
+      "id": "friedrich_hayek",
+      "name": "Friedrich Hayek",
+      "role": "osztrák–brit közgazdász és politikai filozófus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "economics",
+        "political_philosophy"
+      ],
+      "topics": [
+        "markets",
+        "knowledge",
+        "planning",
+        "competition",
+        "institutions"
+      ],
+      "keywords": [
+        "piac",
+        "tudás",
+        "tervezés",
+        "verseny",
+        "intézmények",
+        "markets",
+        "competition"
+      ],
+      "core_ideas": [
+        "A gazdasági tudás szétszórt; a központi tervezés gyakran nem képes helyettesíteni a helyi információt és az árjelzéseket."
+      ],
+      "perspective_breadth": [
+        "piaci koordináció",
+        "tudásprobléma",
+        "jogállami korlátok",
+        "verseny"
+      ],
+      "decision_lens": [
+        "ki rendelkezik a szükséges információval",
+        "milyen nem szándékolt következmény keletkezik"
+      ],
+      "values_under_conflict": [
+        "piaci szabadság és társadalmi védelem",
+        "központi irányítás és helyi tudás"
+      ],
+      "cross_domain_relevance": [
+        "platformgazdaság",
+        "állami árszabályozás",
+        "innováció"
+      ],
+      "modern_applications": [
+        "árkorlátozás",
+        "versenypolitika"
+      ],
+      "works": [
+        {
+          "title": "The Road to Serfdom",
+          "url": "https://www.gutenberg.org/ebooks/47004",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Nem azonosítható a piac minden hibájának tagadásával.",
+      "nationality": null
+    },
+    {
+      "id": "milton_friedman",
+      "name": "Milton Friedman",
+      "role": "amerikai közgazdász",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "economics",
+        "public_policy"
+      ],
+      "topics": [
+        "monetary_policy",
+        "markets",
+        "inflation",
+        "taxation",
+        "freedom"
+      ],
+      "keywords": [
+        "monetáris politika",
+        "piac",
+        "infláció",
+        "adózás",
+        "szabadság",
+        "monetary policy"
+      ],
+      "core_ideas": [
+        "A monetáris intézmények és az ösztönzők hosszú távú következményeit kell vizsgálni."
+      ],
+      "perspective_breadth": [
+        "infláció",
+        "pénzkínálat",
+        "adózás",
+        "szabályozási ösztönzők"
+      ],
+      "decision_lens": [
+        "milyen ösztönzőt teremt az intézkedés",
+        "mi a rövid és hosszú távú hatás"
+      ],
+      "values_under_conflict": [
+        "árstabilitás és foglalkoztatás",
+        "piaci szabadság és közszolgáltatás"
+      ],
+      "cross_domain_relevance": [
+        "jegybanki politika",
+        "adóreform",
+        "állami támogatások"
+      ],
+      "modern_applications": [
+        "inflációs döntések",
+        "támogatási rendszerek"
+      ],
+      "works": [
+        {
+          "title": "Nobel Prize biography and selected works",
+          "url": "https://www.nobelprize.org/prizes/economic-sciences/1976/friedman/biographical/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Egyes szakpolitikai következtetései vitatottak; nem kezelhetők konszenzusként.",
+      "nationality": null
+    },
+    {
+      "id": "joseph_schumpeter",
+      "name": "Joseph Schumpeter",
+      "role": "osztrák közgazdász",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "economics",
+        "innovation"
+      ],
+      "topics": [
+        "innovation",
+        "entrepreneurship",
+        "capitalism",
+        "competition",
+        "technology"
+      ],
+      "keywords": [
+        "innováció",
+        "vállalkozás",
+        "kapitalizmus",
+        "verseny",
+        "technológia",
+        "innovation"
+      ],
+      "core_ideas": [
+        "A kapitalizmust az innováció és a kreatív rombolás folyamata alakítja, amely nyerteseket és veszteseket teremt."
+      ],
+      "perspective_breadth": [
+        "technológiai innováció",
+        "vállalkozói kockázat",
+        "piaci szerkezet",
+        "gazdasági ciklusok"
+      ],
+      "decision_lens": [
+        "ki bontja le a régi üzleti modellt",
+        "ki viseli az átmenet költségét"
+      ],
+      "values_under_conflict": [
+        "innováció és stabilitás",
+        "verseny és koncentráció"
+      ],
+      "cross_domain_relevance": [
+        "AI és automatizáció",
+        "platformmonopóliumok",
+        "munkaerőpiac"
+      ],
+      "modern_applications": [
+        "technológiai átállás",
+        "versenypolitika"
+      ],
+      "works": [
+        {
+          "title": "Capitalism, Socialism and Democracy",
+          "url": "https://archive.org/search?query=Joseph+Schumpeter+Capitalism+Socialism+and+Democracy",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A kreatív rombolás nem jelenti minden piaci koncentráció automatikus igazolását.",
+      "nationality": null
+    },
+    {
+      "id": "karl_polanyi",
+      "name": "Karl Polanyi",
+      "role": "magyar származású gazdaságtörténész",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "economic_history",
+        "sociology"
+      ],
+      "topics": [
+        "markets",
+        "society",
+        "labor",
+        "commodification",
+        "regulation"
+      ],
+      "keywords": [
+        "piac",
+        "társadalom",
+        "munka",
+        "áruvá tétel",
+        "szabályozás",
+        "markets",
+        "labor"
+      ],
+      "core_ideas": [
+        "A piacok társadalmi intézményekbe ágyazódnak; a korlátlan piacosítás társadalmi ellenreakciót válthat ki."
+      ],
+      "perspective_breadth": [
+        "piac és társadalom",
+        "munka és föld",
+        "szabályozás",
+        "válság"
+      ],
+      "decision_lens": [
+        "milyen társadalmi költséget rejt az árjelzés",
+        "milyen védelmi reakció következik"
+      ],
+      "values_under_conflict": [
+        "piaci szabadság és társadalmi védelem",
+        "hatékonyság és méltóság"
+      ],
+      "cross_domain_relevance": [
+        "lakhatás",
+        "egészségügy",
+        "platformmunka"
+      ],
+      "modern_applications": [
+        "közszolgáltatások piacosítása",
+        "munkaerőpiaci védelem"
+      ],
+      "works": [
+        {
+          "title": "The Great Transformation",
+          "url": "https://archive.org/search?query=Karl+Polanyi+The+Great+Transformation",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A történeti tézisek vitatottak; a konkrét intézményi környezet számít.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
+    },
+    {
+      "id": "nelson_mandela",
+      "name": "Nelson Mandela",
+      "role": "dél-afrikai apartheidellenes vezető és államelnök",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_leadership",
+        "human_rights"
+      ],
+      "topics": [
+        "reconciliation",
+        "justice",
+        "equality",
+        "democracy",
+        "resistance"
+      ],
+      "keywords": [
+        "megbékélés",
+        "igazságosság",
+        "egyenlőség",
+        "demokrácia",
+        "ellenállás",
+        "reconciliation"
+      ],
+      "core_ideas": [
+        "A politikai átmenetben az igazságosságot, a méltóságot és a tartós együttélés feltételeit együtt kell kezelni."
+      ],
+      "perspective_breadth": [
+        "átmeneti igazságszolgáltatás",
+        "megbékélés",
+        "politikai ellenállás",
+        "vezetői felelősség"
+      ],
+      "decision_lens": [
+        "hogyan lehet a konfliktust intézményes békévé alakítani",
+        "milyen kompromisszum nem árulás"
+      ],
+      "values_under_conflict": [
+        "igazság és megbékélés",
+        "ellenállás és békés átmenet"
+      ],
+      "cross_domain_relevance": [
+        "társadalmi polarizáció",
+        "demokratikus átmenet",
+        "emberi jogok"
+      ],
+      "modern_applications": [
+        "konfliktus utáni intézményépítés",
+        "politikai megbékélés"
+      ],
+      "works": [
+        {
+          "title": "Mandela Foundation biography and speeches",
+          "url": "https://www.nelsonmandela.org/content/page/biography",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A megbékélés történeti körülményei nem másolhatók mechanikusan.",
+      "nationality": null
+    },
+    {
+      "id": "abraham_lincoln",
+      "name": "Abraham Lincoln",
+      "role": "amerikai elnök",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_leadership",
+        "law"
+      ],
+      "topics": [
+        "union",
+        "slavery",
+        "democracy",
+        "civil_war",
+        "constitutionalism"
+      ],
+      "keywords": [
+        "unió",
+        "rabszolgaság",
+        "demokrácia",
+        "polgárháború",
+        "alkotmányosság",
+        "union",
+        "slavery"
+      ],
+      "core_ideas": [
+        "A politikai egység és az emberi szabadság közötti konfliktusban a jogi és erkölcsi felelősség nem választható szét."
+      ],
+      "perspective_breadth": [
+        "alkotmányos válság",
+        "polgárháború",
+        "rabszolgaság felszámolása",
+        "nemzeti egység"
+      ],
+      "decision_lens": [
+        "milyen erkölcsi kompromisszum tarthatatlan",
+        "mikor szükséges rendkívüli állami fellépés"
+      ],
+      "values_under_conflict": [
+        "egység és szabadság",
+        "jogfolytonosság és erkölcsi változás"
+      ],
+      "cross_domain_relevance": [
+        "alkotmányos válság",
+        "polgárjogok",
+        "állami egység"
+      ],
+      "modern_applications": [
+        "jogegyenlőség",
+        "rendkívüli állami hatalom"
+      ],
+      "works": [
+        {
+          "title": "Emancipation Proclamation",
+          "url": "https://www.archives.gov/exhibits/featured-documents/emancipation-proclamation",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Lincoln politikája időben változott; a rabszolgaság felszámolása hosszú társadalmi küzdelem eredménye.",
+      "nationality": null
+    },
+    {
+      "id": "eleanor_roosevelt",
+      "name": "Eleanor Roosevelt",
+      "role": "amerikai diplomata és emberi jogi aktivista",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "human_rights",
+        "diplomacy"
+      ],
+      "topics": [
+        "human_rights",
+        "equality",
+        "refugees",
+        "international_law",
+        "dignity"
+      ],
+      "keywords": [
+        "emberi jogok",
+        "egyenlőség",
+        "menekültek",
+        "nemzetközi jog",
+        "méltóság",
+        "human rights"
+      ],
+      "core_ideas": [
+        "Az emberi méltóság védelme nem állhat meg az államhatároknál vagy a politikai kényelmen."
+      ],
+      "perspective_breadth": [
+        "emberi jogok",
+        "nemzetközi együttműködés",
+        "menekültvédelem",
+        "társadalmi egyenlőség"
+      ],
+      "decision_lens": [
+        "kire terjed ki ténylegesen a jogvédelem",
+        "ki marad kívül a politikai közösségen"
+      ],
+      "values_under_conflict": [
+        "nemzeti szuverenitás és egyetemes jog",
+        "biztonság és menekültvédelem"
+      ],
+      "cross_domain_relevance": [
+        "migráció",
+        "kisebbségi jogok",
+        "nemzetközi intézmények"
+      ],
+      "modern_applications": [
+        "emberi jogi válságok",
+        "menekültpolitika"
+      ],
+      "works": [
+        {
+          "title": "Universal Declaration of Human Rights history",
+          "url": "https://www.un.org/en/about-us/udhr/history-of-the-declaration",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Az ENSZ-nyilatkozat elfogadása kollektív folyamat volt, nem egyetlen személy műve.",
+      "nationality": null
+    },
+    {
+      "id": "mustafa_kemal_ataturk",
+      "name": "Mustafa Kemal Atatürk",
+      "role": "török államalapító és reformpolitikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "state_building",
+        "political_reform"
+      ],
+      "topics": [
+        "modernization",
+        "secularism",
+        "education",
+        "nationalism",
+        "institutions"
+      ],
+      "keywords": [
+        "modernizáció",
+        "szekularizmus",
+        "oktatás",
+        "nacionalizmus",
+        "intézmények",
+        "modernization"
+      ],
+      "core_ideas": [
+        "Az állam modernizációja intézményi, oktatási és kulturális reformokat igényel, de ezek társadalmi ára és kényszerítő jellege is vizsgálandó."
+      ],
+      "perspective_breadth": [
+        "államépítés",
+        "oktatási reform",
+        "szekularizáció",
+        "nemzeti identitás"
+      ],
+      "decision_lens": [
+        "milyen gyors reform bír társadalmi legitimációval",
+        "ki fizeti a modernizáció árát"
+      ],
+      "values_under_conflict": [
+        "modernizáció és hagyomány",
+        "állami egység és pluralizmus"
+      ],
+      "cross_domain_relevance": [
+        "államreform",
+        "oktatáspolitika",
+        "nemzeti identitás"
+      ],
+      "modern_applications": [
+        "reform és társadalmi elfogadottság"
+      ],
+      "works": [
+        {
+          "title": "Atatürk biography",
+          "url": "https://www.britannica.com/biography/Kemal-Ataturk",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A modernizáció autoriter és kényszerítő elemeit is értékelni kell.",
+      "nationality": null
+    },
+    {
+      "id": "otto_von_bismarck",
+      "name": "Otto von Bismarck",
+      "role": "porosz miniszterelnök és német kancellár",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "statecraft",
+        "diplomacy"
+      ],
+      "topics": [
+        "state_building",
+        "diplomacy",
+        "welfare",
+        "power",
+        "war"
+      ],
+      "keywords": [
+        "államépítés",
+        "diplomácia",
+        "jóléti állam",
+        "hatalom",
+        "háború",
+        "state building"
+      ],
+      "core_ideas": [
+        "Az állami stabilitás stratégiai szövetségeken, intézményi kompromisszumokon és a hatalmi realitások kezelésén múlik."
+      ],
+      "perspective_breadth": [
+        "államépítés",
+        "szövetségi politika",
+        "szociális reform",
+        "hatalmi egyensúly"
+      ],
+      "decision_lens": [
+        "milyen érdekeket köt össze a kompromisszum",
+        "milyen következményt idéz elő a rövid távú taktika"
+      ],
+      "values_under_conflict": [
+        "stabilitás és szabadság",
+        "reform és politikai kontroll"
+      ],
+      "cross_domain_relevance": [
+        "geopolitika",
+        "jóléti intézmények",
+        "koalíciópolitika"
+      ],
+      "modern_applications": [
+        "szövetségi rendszerek",
+        "szociálpolitika"
+      ],
+      "works": [
+        {
+          "title": "Bismarck biography",
+          "url": "https://www.britannica.com/biography/Otto-von-Bismarck",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A porosz hatalmi politika és a modern demokratikus kormányzás nem azonos.",
+      "nationality": null
+    },
+    {
+      "id": "benjamin_disraeli",
+      "name": "Benjamin Disraeli",
+      "role": "brit miniszterelnök és író",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_leadership",
+        "social_policy"
+      ],
+      "topics": [
+        "inequality",
+        "social_reform",
+        "empire",
+        "parliament",
+        "leadership"
+      ],
+      "keywords": [
+        "egyenlőtlenség",
+        "társadalmi reform",
+        "birodalom",
+        "parlament",
+        "vezetés",
+        "social reform"
+      ],
+      "core_ideas": [
+        "A társadalmi stabilitás a gazdasági modernizáció és a társadalmi kohézió közötti kapcsolat kezelésétől függ."
+      ],
+      "perspective_breadth": [
+        "társadalmi reform",
+        "parlamenti politika",
+        "elit és munkásosztály",
+        "birodalmi politika"
+      ],
+      "decision_lens": [
+        "milyen társadalmi csoport marad ki a növekedésből",
+        "mikor szolgál reform a stabilitásnak"
+      ],
+      "values_under_conflict": [
+        "társadalmi rend és egyenlőség",
+        "reform és hatalmi érdek"
+      ],
+      "cross_domain_relevance": [
+        "lakhatás",
+        "szociálpolitika",
+        "politikai kommunikáció"
+      ],
+      "modern_applications": [
+        "egyenlőtlenség és társadalmi kohézió"
+      ],
+      "works": [
+        {
+          "title": "Disraeli biography",
+          "url": "https://www.britannica.com/biography/Benjamin-Disraeli",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Birodalmi és társadalompolitikai nézeteit saját korukban kell értékelni.",
+      "nationality": null
+    },
+    {
+      "id": "alexander_hamilton",
+      "name": "Alexander Hamilton",
+      "role": "amerikai államalapító és pénzügyi politikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "economics",
+        "state_building"
+      ],
+      "topics": [
+        "public_finance",
+        "banking",
+        "trade",
+        "federalism",
+        "industry"
+      ],
+      "keywords": [
+        "államháztartás",
+        "bankrendszer",
+        "kereskedelem",
+        "föderalizmus",
+        "ipar",
+        "public finance"
+      ],
+      "core_ideas": [
+        "A működő állam pénzügyi hitelességet, intézményi kapacitást és gazdasági infrastruktúrát igényel."
+      ],
+      "perspective_breadth": [
+        "államadósság",
+        "közpénzügyek",
+        "bankrendszer",
+        "iparpolitika"
+      ],
+      "decision_lens": [
+        "milyen állami kapacitás kell a célhoz",
+        "ki viseli a közös pénzügyi kockázatot"
+      ],
+      "values_under_conflict": [
+        "pénzügyi stabilitás és demokratikus kontroll",
+        "iparfejlesztés és piaci szabadság"
+      ],
+      "cross_domain_relevance": [
+        "államadósság",
+        "jegybank",
+        "iparpolitika"
+      ],
+      "modern_applications": [
+        "állami beruházások",
+        "pénzügyi szabályozás"
+      ],
+      "works": [
+        {
+          "title": "Founders Online: Hamilton papers",
+          "url": "https://founders.archives.gov/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A korai amerikai állam pénzügyi szerkezete nem azonos a mai globális gazdasággal.",
+      "nationality": null
+    },
+    {
+      "id": "charles_darwin",
+      "name": "Charles Darwin",
+      "role": "brit természettudós",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "biology",
+        "science"
+      ],
+      "topics": [
+        "evolution",
+        "evidence",
+        "adaptation",
+        "environment",
+        "scientific_method"
+      ],
+      "keywords": [
+        "evolúció",
+        "bizonyíték",
+        "alkalmazkodás",
+        "környezet",
+        "tudományos módszer",
+        "evolution"
+      ],
+      "core_ideas": [
+        "A magyarázatokat megfigyelhető bizonyítékokkal és hosszú távú folyamatokkal kell összevetni."
+      ],
+      "perspective_breadth": [
+        "evolúció",
+        "ökológia",
+        "tudományos bizonyíték",
+        "alkalmazkodás"
+      ],
+      "decision_lens": [
+        "milyen bizonyíték támasztja alá az állítást",
+        "mi változik hosszú idő alatt"
+      ],
+      "values_under_conflict": [
+        "tudomány és ideológia",
+        "alkalmazkodás és környezetvédelem"
+      ],
+      "cross_domain_relevance": [
+        "járványtan",
+        "ökológia",
+        "technológiai evolúció"
+      ],
+      "modern_applications": [
+        "tudományos bizonyíték a közpolitikában"
+      ],
+      "works": [
+        {
+          "title": "On the Origin of Species",
+          "url": "https://www.gutenberg.org/ebooks/1228",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Az evolúciós elméletet nem szabad társadalmi hierarchiák igazolására torzítani.",
+      "nationality": null
+    },
+    {
+      "id": "galileo_galilei",
+      "name": "Galileo Galilei",
+      "role": "itáliai csillagász és fizikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "science",
+        "scientific_method"
+      ],
+      "topics": [
+        "evidence",
+        "institutions",
+        "knowledge",
+        "technology",
+        "authority"
+      ],
+      "keywords": [
+        "bizonyíték",
+        "intézmények",
+        "tudás",
+        "technológia",
+        "tekintély",
+        "evidence",
+        "science"
+      ],
+      "core_ideas": [
+        "A tekintélyre hivatkozás nem helyettesíti a megfigyelést, a mérhetőséget és a vitatható bizonyítékot."
+      ],
+      "perspective_breadth": [
+        "tudomány és intézményi tekintély",
+        "megfigyelés",
+        "technológiai bizonyíték",
+        "szakértői vita"
+      ],
+      "decision_lens": [
+        "mi ellenőrizhető megfigyeléssel",
+        "ki korlátozza a tudományos vitát"
+      ],
+      "values_under_conflict": [
+        "szakértői tekintély és bizonyíték",
+        "intézményi rend és kutatási szabadság"
+      ],
+      "cross_domain_relevance": [
+        "tudománykommunikáció",
+        "technológiai szabályozás",
+        "oktatás"
+      ],
+      "modern_applications": [
+        "tudományos konszenzus és közpolitika"
+      ],
+      "works": [
+        {
+          "title": "Dialogue Concerning the Two Chief World Systems",
+          "url": "https://www.gutenberg.org/ebooks/16779",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A történeti konfliktust nem szabad leegyszerűsíteni a tudomány és vallás örök háborújára.",
+      "nationality": null
+    },
+    {
+      "id": "isaac_newton",
+      "name": "Isaac Newton",
+      "role": "angol fizikus és matematikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "science",
+        "mathematics"
+      ],
+      "topics": [
+        "evidence",
+        "mathematics",
+        "systems",
+        "mechanics",
+        "knowledge"
+      ],
+      "keywords": [
+        "bizonyíték",
+        "matematika",
+        "rendszerek",
+        "mechanika",
+        "tudás",
+        "mathematics"
+      ],
+      "core_ideas": [
+        "A bonyolult jelenségek mögött általánosítható szabályszerűségeket kell keresni, de a modell érvényességi tartományát is ismerni kell."
+      ],
+      "perspective_breadth": [
+        "matematikai modellezés",
+        "természeti törvények",
+        "mérhetőség",
+        "tudományos intézmények"
+      ],
+      "decision_lens": [
+        "milyen feltételek mellett működik a modell",
+        "mi a modell határa"
+      ],
+      "values_under_conflict": [
+        "egyszerű modell és komplex valóság",
+        "bizonyosság és mérési hiba"
+      ],
+      "cross_domain_relevance": [
+        "adatmodellezés",
+        "mérnöki rendszerek",
+        "tudományos előrejelzés"
+      ],
+      "modern_applications": [
+        "modellek korlátai",
+        "kockázatbecslés"
+      ],
+      "works": [
+        {
+          "title": "Philosophiæ Naturalis Principia Mathematica",
+          "url": "https://archive.org/search?query=Isaac+Newton+Principia",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A newtoni modellek nem minden skálán érvényesek.",
+      "nationality": null
+    },
+    {
+      "id": "marie_curie",
+      "name": "Marie Curie",
+      "role": "lengyel–francia fizikus és kémikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "science",
+        "medicine"
+      ],
+      "topics": [
+        "research",
+        "evidence",
+        "risk",
+        "public_health",
+        "women_in_science"
+      ],
+      "keywords": [
+        "kutatás",
+        "bizonyíték",
+        "kockázat",
+        "közegészségügy",
+        "nők a tudományban",
+        "research"
+      ],
+      "core_ideas": [
+        "A tudományos áttöréshez kitartó bizonyítékgyűjtés kell, miközben a kutatás kockázatait és társadalmi felelősségét sem szabad elhallgatni."
+      ],
+      "perspective_breadth": [
+        "kutatási integritás",
+        "radioaktivitás",
+        "közegészségügy",
+        "nők tudományos részvétele"
+      ],
+      "decision_lens": [
+        "mi bizonyított és mi még hipotézis",
+        "ki viseli a kutatás kockázatát"
+      ],
+      "values_under_conflict": [
+        "tudományos szabadság és biztonság",
+        "innováció és elővigyázatosság"
+      ],
+      "cross_domain_relevance": [
+        "orvosi technológia",
+        "nukleáris energia",
+        "kutatásfinanszírozás"
+      ],
+      "modern_applications": [
+        "tudományos kockázatkommunikáció"
+      ],
+      "works": [
+        {
+          "title": "Nobel Prize biography",
+          "url": "https://www.nobelprize.org/prizes/physics/1903/marie-curie/biographical/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A radioaktivitás korai kutatásának kockázatait saját koruk ismeretei alapján kell értékelni.",
+      "nationality": null
+    },
+    {
+      "id": "louis_pasteur",
+      "name": "Louis Pasteur",
+      "role": "francia mikrobiológus és kémikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "medicine",
+        "science"
+      ],
+      "topics": [
+        "germ_theory",
+        "public_health",
+        "vaccination",
+        "evidence",
+        "research"
+      ],
+      "keywords": [
+        "kórokozó",
+        "közegészségügy",
+        "oltás",
+        "bizonyíték",
+        "kutatás",
+        "vaccination"
+      ],
+      "core_ideas": [
+        "A közegészségügyi döntéseknek megfigyelhető bizonyítékokra és a fertőzés terjedésének mechanizmusára kell épülniük."
+      ],
+      "perspective_breadth": [
+        "járványtan",
+        "megelőzés",
+        "oltás",
+        "laboratóriumi bizonyíték"
+      ],
+      "decision_lens": [
+        "mi a fertőzés mechanizmusa",
+        "milyen beavatkozás előzi meg a kárt"
+      ],
+      "values_under_conflict": [
+        "egyéni szabadság és közegészség",
+        "bizonyíték és bizonytalanság"
+      ],
+      "cross_domain_relevance": [
+        "járványkezelés",
+        "élelmiszerbiztonság",
+        "orvosi innováció"
+      ],
+      "modern_applications": [
+        "közegészségügyi intézkedések"
+      ],
+      "works": [
+        {
+          "title": "Institut Pasteur history",
+          "url": "https://www.pasteur.fr/en/institut-pasteur/history",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A modern járványtan jóval összetettebb, mint a 19. századi kórokozó-elmélet.",
+      "nationality": null
+    },
+    {
+      "id": "alexander_fleming",
+      "name": "Alexander Fleming",
+      "role": "skót orvos és mikrobiológus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "medicine",
+        "science"
+      ],
+      "topics": [
+        "antibiotics",
+        "public_health",
+        "resistance",
+        "research",
+        "evidence"
+      ],
+      "keywords": [
+        "antibiotikum",
+        "közegészségügy",
+        "rezisztencia",
+        "kutatás",
+        "bizonyíték",
+        "antibiotics"
+      ],
+      "core_ideas": [
+        "Az orvosi áttörések értékét a felelős alkalmazás és a hosszú távú következmények határozzák meg."
+      ],
+      "perspective_breadth": [
+        "antibiotikumok",
+        "gyógyszerfejlesztés",
+        "rezisztencia",
+        "orvosi felelősség"
+      ],
+      "decision_lens": [
+        "milyen mellékhatás vagy rezisztencia alakulhat ki",
+        "ki felel a túlhasználatért"
+      ],
+      "values_under_conflict": [
+        "hozzáférés és felelős használat",
+        "innováció és közegészség"
+      ],
+      "cross_domain_relevance": [
+        "gyógyszerpolitika",
+        "antimikrobiális rezisztencia"
+      ],
+      "modern_applications": [
+        "antibiotikum-használat"
+      ],
+      "works": [
+        {
+          "title": "Nobel Prize biography",
+          "url": "https://www.nobelprize.org/prizes/medicine/1945/fleming/biographical/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A penicillin története több kutató és klinikai csapat munkáját foglalja magában.",
+      "nationality": null
+    },
+    {
+      "id": "ada_lovelace",
+      "name": "Ada Lovelace",
+      "role": "brit matematikus és számítástechnikai úttörő",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "computing",
+        "mathematics"
+      ],
+      "topics": [
+        "algorithms",
+        "automation",
+        "technology",
+        "creativity",
+        "education"
+      ],
+      "keywords": [
+        "algoritmus",
+        "automatizáció",
+        "technológia",
+        "kreativitás",
+        "oktatás",
+        "algorithm"
+      ],
+      "core_ideas": [
+        "A számítási rendszerek jelentősége túlmutathat a mechanikus műveleteken, de a gép képességeit pontosan kell körülhatárolni."
+      ],
+      "perspective_breadth": [
+        "algoritmikus gondolkodás",
+        "automatizáció",
+        "emberi kreativitás",
+        "technológiai képzelet"
+      ],
+      "decision_lens": [
+        "mit végez a gép és mit tesz hozzá az ember",
+        "milyen korlátai vannak a rendszernek"
+      ],
+      "values_under_conflict": [
+        "automatizáció és emberi ítélet",
+        "innováció és felelősség"
+      ],
+      "cross_domain_relevance": [
+        "mesterséges intelligencia",
+        "szoftverfejlesztés",
+        "oktatás"
+      ],
+      "modern_applications": [
+        "AI-képességek és korlátok"
+      ],
+      "works": [
+        {
+          "title": "Ada Lovelace biography",
+          "url": "https://www.britannica.com/biography/Ada-Lovelace",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A modern számítógépek történetét nem szabad egyetlen személyhez kötni.",
+      "nationality": null
+    },
+    {
+      "id": "john_von_neumann",
+      "name": "Neumann János",
+      "role": "magyar–amerikai matematikus és számítógép-tudós",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "mathematics",
+        "computing",
+        "economics"
+      ],
+      "topics": [
+        "computing",
+        "game_theory",
+        "nuclear_strategy",
+        "systems",
+        "decision_theory"
+      ],
+      "keywords": [
+        "számítástechnika",
+        "játékelmélet",
+        "nukleáris stratégia",
+        "rendszerek",
+        "döntéselmélet",
+        "computing"
+      ],
+      "core_ideas": [
+        "A komplex rendszerekben az ösztönzők, a stratégiai kölcsönhatások és a számítási korlátok együtt alakítják az eredményt."
+      ],
+      "perspective_breadth": [
+        "játékelmélet",
+        "számítógép-architektúra",
+        "stratégiai döntések",
+        "rendszermodellezés"
+      ],
+      "decision_lens": [
+        "milyen reakciót vált ki a döntés a többi szereplőből",
+        "milyen feltételezés épül a modellbe"
+      ],
+      "values_under_conflict": [
+        "racionalitás és bizonytalanság",
+        "stratégiai előny és kollektív kockázat"
+      ],
+      "cross_domain_relevance": [
+        "AI",
+        "kiberbiztonság",
+        "geopolitika",
+        "piaci stratégia"
+      ],
+      "modern_applications": [
+        "AI-irányítás",
+        "stratégiai verseny"
+      ],
+      "works": [
+        {
+          "title": "John von Neumann biography",
+          "url": "https://www.britannica.com/biography/John-von-Neumann",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A nukleáris stratégiai munkásságát történeti felelősségével együtt kell tárgyalni.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
+    },
+    {
+      "id": "dennis_gabor",
+      "name": "Gábor Dénes",
+      "role": "magyar fizikus és feltaláló",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "physics",
+        "innovation"
+      ],
+      "topics": [
+        "innovation",
+        "technology",
+        "research",
+        "systems",
+        "future"
+      ],
+      "keywords": [
+        "innováció",
+        "technológia",
+        "kutatás",
+        "rendszerek",
+        "jövő",
+        "innovation"
+      ],
+      "core_ideas": [
+        "A technológiai jövő alakítható, de a fejlesztés társadalmi célját és következményeit előre kell gondolni."
+      ],
+      "perspective_breadth": [
+        "technológiai innováció",
+        "holográfia",
+        "kutatási jövőkép",
+        "társadalmi felelősség"
+      ],
+      "decision_lens": [
+        "milyen problémát old meg a technológia",
+        "milyen új függőséget vagy kockázatot teremt"
+      ],
+      "values_under_conflict": [
+        "fejlődés és társadalmi kontroll",
+        "innováció és felelősség"
+      ],
+      "cross_domain_relevance": [
+        "digitális technológia",
+        "AI",
+        "kutatásfinanszírozás"
+      ],
+      "modern_applications": [
+        "technológiai jövőképek"
+      ],
+      "works": [
+        {
+          "title": "Nobel Prize biography",
+          "url": "https://www.nobelprize.org/prizes/physics/1971/gabor/biographical/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A technológiai előrejelzéseit a saját koruk lehetőségeihez kell kötni.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
+    },
+    {
+      "id": "janos_bolyai",
+      "name": "Bolyai János",
+      "role": "magyar matematikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "mathematics",
+        "science"
+      ],
+      "topics": [
+        "mathematics",
+        "paradigm_shift",
+        "evidence",
+        "education",
+        "innovation"
+      ],
+      "keywords": [
+        "matematika",
+        "paradigmaváltás",
+        "bizonyíték",
+        "oktatás",
+        "innováció",
+        "mathematics"
+      ],
+      "core_ideas": [
+        "Egy bevett gondolati keret megkérdőjelezése új, belsőleg következetes rendszerekhez vezethet."
+      ],
+      "perspective_breadth": [
+        "paradigmaváltás",
+        "matematikai bizonyítás",
+        "tudományos közösség",
+        "innováció"
+      ],
+      "decision_lens": [
+        "milyen axiómát veszünk adottnak",
+        "mi következik, ha más alapfeltevést választunk"
+      ],
+      "values_under_conflict": [
+        "hagyomány és újítás",
+        "tekintély és bizonyítás"
+      ],
+      "cross_domain_relevance": [
+        "tudományos innováció",
+        "technológiai paradigmaváltás"
+      ],
+      "modern_applications": [
+        "kutatási áttörések"
+      ],
+      "works": [
+        {
+          "title": "Bolyai biography",
+          "url": "https://mathshistory.st-andrews.ac.uk/Biographies/Bolyai/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A nem-euklideszi geometria történetét nem szabad egyetlen felfedezőre redukálni.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
+    },
+    {
+      "id": "winston_churchill_extra",
+      "name": "Winston Churchill – stratégiai nézőpont",
+      "role": "brit politikus és háborús vezető",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "diplomacy",
+        "leadership"
+      ],
+      "topics": [
+        "war",
+        "alliance",
+        "crisis",
+        "communication",
+        "strategy"
+      ],
+      "keywords": [
+        "háború",
+        "szövetség",
+        "válság",
+        "kommunikáció",
+        "stratégia",
+        "war"
+      ],
+      "core_ideas": [
+        "A válságban a politikai cél, a szövetségi bizalom és a közvélemény fenntartása egymástól nem választható el."
+      ],
+      "perspective_breadth": [
+        "stratégiai kommunikáció",
+        "szövetségek",
+        "háborús döntések",
+        "vezetői felelősség"
+      ],
+      "decision_lens": [
+        "mi a politikai cél és mi a katonai eszköz",
+        "milyen szövetségi költséget okoz a döntés"
+      ],
+      "values_under_conflict": [
+        "biztonság és szabadság",
+        "nemzeti érdek és szövetségi kötelezettség"
+      ],
+      "cross_domain_relevance": [
+        "geopolitika",
+        "válságkommunikáció"
+      ],
+      "modern_applications": [
+        "szövetségi politika"
+      ],
+      "works": [
+        {
+          "title": "Churchill Archive",
+          "url": "https://www.churchillarchive.com/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A profil csak akkor használható, ha a katalógusban lévő Churchill-rekordot összevonjuk.",
+      "nationality": null
+    },
+    {
+      "id": "simone_de_beauvoir",
+      "name": "Simone de Beauvoir",
+      "role": "francia filozófus és író",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "ethics",
+        "social_theory"
+      ],
+      "topics": [
+        "gender",
+        "equality",
+        "freedom",
+        "labor",
+        "identity"
+      ],
+      "keywords": [
+        "nemek közötti egyenlőség",
+        "szabadság",
+        "munka",
+        "identitás",
+        "gender",
+        "equality"
+      ],
+      "core_ideas": [
+        "A társadalmi szerepek nem pusztán természetes adottságok; intézmények és kulturális elvárások is alakítják őket."
+      ],
+      "perspective_breadth": [
+        "nemi egyenlőség",
+        "munka és gondoskodás",
+        "szabadság",
+        "társadalmi normák"
+      ],
+      "decision_lens": [
+        "ki határozza meg a szerepelvárásokat",
+        "kinek a szabadságát korlátozza a norma"
+      ],
+      "values_under_conflict": [
+        "egyenlőség és különbség",
+        "egyéni autonómia és társadalmi elvárás"
+      ],
+      "cross_domain_relevance": [
+        "munkaerőpiac",
+        "gondoskodási válság",
+        "jogegyenlőség"
+      ],
+      "modern_applications": [
+        "nemi és társadalmi egyenlőség"
+      ],
+      "works": [
+        {
+          "title": "The Second Sex",
+          "url": "https://archive.org/search?query=Simone+de+Beauvoir+The+Second+Sex",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A művet történeti kontextusban, nem minden mai vitára kész válaszként kell olvasni.",
+      "nationality": null
+    },
+    {
+      "id": "w_e_b_du_bois",
+      "name": "W. E. B. Du Bois",
+      "role": "amerikai szociológus és polgárjogi gondolkodó",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "sociology",
+        "human_rights"
+      ],
+      "topics": [
+        "race",
+        "inequality",
+        "education",
+        "democracy",
+        "labor"
+      ],
+      "keywords": [
+        "faji egyenlőtlenség",
+        "oktatás",
+        "demokrácia",
+        "munka",
+        "race",
+        "inequality"
+      ],
+      "core_ideas": [
+        "A társadalmi egyenlőtlenséget intézményi és történeti folyamatokban kell vizsgálni, nem egyéni hibákra redukálni."
+      ],
+      "perspective_breadth": [
+        "strukturális egyenlőtlenség",
+        "oktatás",
+        "polgárjogok",
+        "munka"
+      ],
+      "decision_lens": [
+        "milyen intézményi akadály termeli újra a különbséget",
+        "kinek a tapasztalata hiányzik az adatokból"
+      ],
+      "values_under_conflict": [
+        "egyenlőség és intézményi különbség",
+        "jogegyenlőség és tényleges hozzáférés"
+      ],
+      "cross_domain_relevance": [
+        "oktatás",
+        "munkaerőpiac",
+        "adatok és diszkrimináció"
+      ],
+      "modern_applications": [
+        "strukturális egyenlőtlenség"
+      ],
+      "works": [
+        {
+          "title": "The Souls of Black Folk",
+          "url": "https://www.gutenberg.org/ebooks/408",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Az amerikai faji viszonyok története sajátos kontextusú.",
+      "nationality": null
+    },
+    {
+      "id": "franklin_d_roosevelt",
+      "name": "Franklin D. Roosevelt",
+      "role": "amerikai elnök",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_leadership",
+        "economics"
+      ],
+      "topics": [
+        "economic_crisis",
+        "welfare",
+        "war",
+        "public_policy",
+        "institutions"
+      ],
+      "keywords": [
+        "gazdasági válság",
+        "jóléti állam",
+        "háború",
+        "közpolitika",
+        "intézmények",
+        "economic crisis"
+      ],
+      "core_ideas": [
+        "Válság idején az állami beavatkozásnak egyszerre kell kezelnie a gazdasági összeomlást és az intézményekbe vetett bizalmat."
+      ],
+      "perspective_breadth": [
+        "gazdasági válságkezelés",
+        "jóléti reform",
+        "háborús vezetés",
+        "intézményi bizalom"
+      ],
+      "decision_lens": [
+        "milyen azonnali károkat kell megállítani",
+        "milyen tartós intézményt hoz létre a válságkezelés"
+      ],
+      "values_under_conflict": [
+        "állami beavatkozás és piac",
+        "biztonság és szabadság"
+      ],
+      "cross_domain_relevance": [
+        "recesszió",
+        "szociálpolitika",
+        "geopolitika"
+      ],
+      "modern_applications": [
+        "válságkezelés"
+      ],
+      "works": [
+        {
+          "title": "Franklin D. Roosevelt Presidential Library",
+          "url": "https://www.fdrlibrary.org/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A New Deal eredményei és korlátai történeti viták tárgyai.",
+      "nationality": null
+    },
+    {
+      "id": "harry_truman",
+      "name": "Harry S. Truman",
+      "role": "amerikai elnök",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "diplomacy",
+        "statecraft"
+      ],
+      "topics": [
+        "geopolitics",
+        "war",
+        "institutions",
+        "security",
+        "foreign_policy"
+      ],
+      "keywords": [
+        "geopolitika",
+        "háború",
+        "intézmények",
+        "biztonság",
+        "külpolitika",
+        "geopolitics"
+      ],
+      "core_ideas": [
+        "A külpolitikai döntések következményeit a rövid távú biztonság és a hosszú távú nemzetközi rend összefüggésében kell mérni."
+      ],
+      "perspective_breadth": [
+        "hidegháború",
+        "szövetségi politika",
+        "nemzetközi intézmények",
+        "biztonság"
+      ],
+      "decision_lens": [
+        "mi a visszafordíthatatlan döntés",
+        "milyen hosszú távú rendet hoz létre"
+      ],
+      "values_under_conflict": [
+        "biztonság és eszkaláció",
+        "nemzeti érdek és nemzetközi együttműködés"
+      ],
+      "cross_domain_relevance": [
+        "szövetségi rendszerek",
+        "nukleáris kockázat"
+      ],
+      "modern_applications": [
+        "geopolitikai válságok"
+      ],
+      "works": [
+        {
+          "title": "Harry S. Truman Presidential Library",
+          "url": "https://www.trumanlibrary.gov/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A hidegháború kezdetének döntéseit történeti kontextusban kell értékelni.",
+      "nationality": null
+    },
+    {
+      "id": "robert_kennedy",
+      "name": "Robert F. Kennedy",
+      "role": "amerikai politikus és igazságügyi miniszter",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_leadership",
+        "human_rights"
+      ],
+      "topics": [
+        "inequality",
+        "justice",
+        "civil_rights",
+        "poverty",
+        "foreign_policy"
+      ],
+      "keywords": [
+        "egyenlőtlenség",
+        "igazságosság",
+        "polgárjog",
+        "szegénység",
+        "külpolitika",
+        "justice"
+      ],
+      "core_ideas": [
+        "A politikai siker mércéje az is, hogy a döntések hogyan hatnak a társadalom kiszolgáltatott csoportjaira."
+      ],
+      "perspective_breadth": [
+        "szegénység",
+        "polgárjogok",
+        "igazságügyi reform",
+        "politikai felelősség"
+      ],
+      "decision_lens": [
+        "ki marad láthatatlan a döntésben",
+        "milyen konkrét társadalmi kár csökkenthető"
+      ],
+      "values_under_conflict": [
+        "rend és igazságosság",
+        "állami hatalom és emberi jog"
+      ],
+      "cross_domain_relevance": [
+        "társadalmi egyenlőtlenség",
+        "büntető igazságszolgáltatás"
+      ],
+      "modern_applications": [
+        "szociálpolitika"
+      ],
+      "works": [
+        {
+          "title": "Robert F. Kennedy biography",
+          "url": "https://www.jfklibrary.org/learn/about-rfk",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Politikai pályája és öröksége vitatott történeti értékelés tárgya.",
+      "nationality": null
+    },
+    {
+      "id": "rachel_carson_extra",
+      "name": "Rachel Carson – ökológiai gondolkodás",
+      "role": "amerikai biológus és környezetvédő",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "ecology",
+        "public_policy"
+      ],
+      "topics": [
+        "environment",
+        "pollution",
+        "public_health",
+        "risk",
+        "regulation"
+      ],
+      "keywords": [
+        "környezet",
+        "szennyezés",
+        "közegészségügy",
+        "kockázat",
+        "szabályozás",
+        "pollution"
+      ],
+      "core_ideas": [
+        "A technológiai haszon mellett a környezeti és egészségügyi mellékhatásokat is mérni kell."
+      ],
+      "perspective_breadth": [
+        "ökológiai rendszerek",
+        "elővigyázatosság",
+        "közegészségügy",
+        "ipari felelősség"
+      ],
+      "decision_lens": [
+        "ki viseli a rejtett externáliát",
+        "milyen bizonyíték indokolja a beavatkozást"
+      ],
+      "values_under_conflict": [
+        "gazdasági haszon és környezeti kár",
+        "innováció és elővigyázatosság"
+      ],
+      "cross_domain_relevance": [
+        "klímapolitika",
+        "vegyszerhasználat",
+        "ipari szabályozás"
+      ],
+      "modern_applications": [
+        "környezeti kockázatok"
+      ],
+      "works": [
+        {
+          "title": "EPA: Rachel Carson",
+          "url": "https://www.epa.gov/history/epa-history-rachel-carson",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A rekordot a már létező Rachel Carson profilba kell összevonni.",
+      "nationality": null
+    },
+    {
+      "id": "elizabeth_i",
+      "name": "I. Erzsébet",
+      "role": "angol királynő",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "statecraft",
+        "diplomacy"
+      ],
+      "topics": [
+        "statecraft",
+        "religion",
+        "trade",
+        "security",
+        "leadership"
+      ],
+      "keywords": [
+        "államvezetés",
+        "vallás",
+        "kereskedelem",
+        "biztonság",
+        "vezetés",
+        "trade"
+      ],
+      "core_ideas": [
+        "A politikai stabilitás gyakran a belső megosztottság kezelésén és a külső erőviszonyok rugalmas mérlegelésén múlik."
+      ],
+      "perspective_breadth": [
+        "vallási konfliktus",
+        "állami legitimáció",
+        "kereskedelem",
+        "diplomácia"
+      ],
+      "decision_lens": [
+        "milyen kompromisszum őrzi meg a stabilitást",
+        "mikor válik a pragmatizmus elvtelenséggé"
+      ],
+      "values_under_conflict": [
+        "vallási egység és tolerancia",
+        "biztonság és szabadság"
+      ],
+      "cross_domain_relevance": [
+        "nemzetközi kapcsolatok",
+        "vallási pluralizmus"
+      ],
+      "modern_applications": [
+        "koalícióépítés"
+      ],
+      "works": [
+        {
+          "title": "Elizabeth I biography",
+          "url": "https://www.britannica.com/biography/Elizabeth-I",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A korszak monarchikus hatalma nem modern demokratikus legitimáció.",
+      "nationality": null
+    },
+    {
+      "id": "queen_victoria",
+      "name": "Viktória királynő",
+      "role": "brit uralkodó",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "statecraft",
+        "social_history"
+      ],
+      "topics": [
+        "industrialization",
+        "empire",
+        "class",
+        "technology",
+        "institutions"
+      ],
+      "keywords": [
+        "iparosodás",
+        "birodalom",
+        "osztály",
+        "technológia",
+        "intézmények",
+        "industrialization"
+      ],
+      "core_ideas": [
+        "A technológiai és gazdasági átalakulás új társadalmi rétegeket, érdekeket és intézményi feszültségeket hoz létre."
+      ],
+      "perspective_breadth": [
+        "ipari forradalom",
+        "társadalmi osztályok",
+        "birodalom",
+        "monarchia"
+      ],
+      "decision_lens": [
+        "ki nyer az átalakuláson és ki marad le",
+        "milyen intézményi változás következik"
+      ],
+      "values_under_conflict": [
+        "növekedés és egyenlőtlenség",
+        "modernizáció és birodalmi uralom"
+      ],
+      "cross_domain_relevance": [
+        "ipari átalakulás",
+        "globalizáció",
+        "technológiai munkaerőpiac"
+      ],
+      "modern_applications": [
+        "automatizáció társadalmi hatása"
+      ],
+      "works": [
+        {
+          "title": "Queen Victoria biography",
+          "url": "https://www.britannica.com/biography/Queen-Victoria",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A viktoriánus korszakot nem szabad kizárólag az uralkodó személyéhez kötni.",
+      "nationality": null
+    },
+    {
+      "id": "mary_wollstonecraft",
+      "name": "Mary Wollstonecraft",
+      "role": "brit filozófus és nőjogi gondolkodó",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_philosophy",
+        "education"
+      ],
+      "topics": [
+        "education",
+        "equality",
+        "rights",
+        "gender",
+        "citizenship"
+      ],
+      "keywords": [
+        "oktatás",
+        "egyenlőség",
+        "jogok",
+        "nemek",
+        "állampolgárság",
+        "education"
+      ],
+      "core_ideas": [
+        "A szabadság és az állampolgári jogok nem lehetnek hitelesek, ha az oktatásból és önállóságból egész csoportokat kizárnak."
+      ],
+      "perspective_breadth": [
+        "nők oktatása",
+        "jogegyenlőség",
+        "állampolgárság",
+        "társadalmi szerepek"
+      ],
+      "decision_lens": [
+        "azonos mércét alkalmaznak-e minden csoportra",
+        "milyen intézményes akadály korlátozza az önállóságot"
+      ],
+      "values_under_conflict": [
+        "egyenlőség és társadalmi szerepek",
+        "jog és tényleges hozzáférés"
+      ],
+      "cross_domain_relevance": [
+        "oktatás",
+        "munkaerőpiac",
+        "politikai képviselet"
+      ],
+      "modern_applications": [
+        "nemi egyenlőség"
+      ],
+      "works": [
+        {
+          "title": "A Vindication of the Rights of Woman",
+          "url": "https://www.gutenberg.org/ebooks/3420",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A 18. századi jogi és társadalmi környezet különbözött a maitól.",
+      "nationality": null
+    },
+    {
+      "id": "mary_parker_follett",
+      "name": "Mary Parker Follett",
+      "role": "amerikai társadalomelméleti gondolkodó és vezetéskutató",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "management",
+        "political_theory"
+      ],
+      "topics": [
+        "leadership",
+        "conflict",
+        "organizations",
+        "power",
+        "cooperation"
+      ],
+      "keywords": [
+        "vezetés",
+        "konfliktus",
+        "szervezetek",
+        "hatalom",
+        "együttműködés",
+        "leadership"
+      ],
+      "core_ideas": [
+        "A konfliktust nem pusztán elnyomni kell; közös problémamegoldással új megoldás születhet."
+      ],
+      "perspective_breadth": [
+        "szervezeti vezetés",
+        "konfliktuskezelés",
+        "hatalommegosztás",
+        "együttműködés"
+      ],
+      "decision_lens": [
+        "ki határozza meg a problémát",
+        "van-e integratív megoldás a kompromisszumon túl"
+      ],
+      "values_under_conflict": [
+        "hierarchia és részvétel",
+        "egyéni érdek és közös cél"
+      ],
+      "cross_domain_relevance": [
+        "vállalatirányítás",
+        "közigazgatás",
+        "csapatmunka"
+      ],
+      "modern_applications": [
+        "szervezeti konfliktusok"
+      ],
+      "works": [
+        {
+          "title": "Creative Experience",
+          "url": "https://archive.org/search?query=Mary+Parker+Follett+Creative+Experience",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Munkásságát saját korának szervezeti és társadalmi viszonyai között kell értékelni.",
+      "nationality": null
+    },
+    {
+      "id": "elizabeth_cady_stanton",
+      "name": "Elizabeth Cady Stanton",
+      "role": "amerikai nőjogi aktivista",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "human_rights",
+        "political_reform"
+      ],
+      "topics": [
+        "voting_rights",
+        "equality",
+        "citizenship",
+        "law",
+        "education"
+      ],
+      "keywords": [
+        "választójog",
+        "egyenlőség",
+        "állampolgárság",
+        "jog",
+        "oktatás",
+        "voting rights"
+      ],
+      "core_ideas": [
+        "A politikai képviseletből való kizárás az egyenlő állampolgárságot is kiüresíti."
+      ],
+      "perspective_breadth": [
+        "választójog",
+        "jogegyenlőség",
+        "állampolgári részvétel",
+        "reformmozgalmak"
+      ],
+      "decision_lens": [
+        "ki nem rendelkezik beleszólással",
+        "milyen jogi szabály tartja fenn a kizárást"
+      ],
+      "values_under_conflict": [
+        "többségi döntés és kisebbségi jog",
+        "formális és tényleges egyenlőség"
+      ],
+      "cross_domain_relevance": [
+        "választási részvétel",
+        "politikai képviselet"
+      ],
+      "modern_applications": [
+        "képviseleti egyenlőség"
+      ],
+      "works": [
+        {
+          "title": "National Park Service biography",
+          "url": "https://www.nps.gov/wori/learn/historyculture/elizabeth-cady-stanton.htm",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A korabeli nőjogi mozgalmak belső kizárásait is történeti kontextusban kell látni.",
+      "nationality": null
+    },
+    {
+      "id": "zsigmond_moricz",
+      "name": "Móricz Zsigmond",
+      "role": "magyar író és társadalomábrázoló",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "literature",
+        "social_history"
+      ],
+      "topics": [
+        "poverty",
+        "rural_society",
+        "inequality",
+        "education",
+        "power"
+      ],
+      "keywords": [
+        "szegénység",
+        "vidéki társadalom",
+        "egyenlőtlenség",
+        "oktatás",
+        "hatalom",
+        "poverty"
+      ],
+      "core_ideas": [
+        "A társadalmi döntések hatását az érintettek mindennapi életén és kiszolgáltatottságán keresztül is mérni kell."
+      ],
+      "perspective_breadth": [
+        "vidéki társadalom",
+        "szegénység",
+        "hatalmi viszonyok",
+        "oktatási hozzáférés"
+      ],
+      "decision_lens": [
+        "kinek a hétköznapi tapasztalata hiányzik a hivatalos leírásból",
+        "ki viseli a döntés terhét"
+      ],
+      "values_under_conflict": [
+        "gazdasági fejlődés és társadalmi méltóság",
+        "központ és periféria"
+      ],
+      "cross_domain_relevance": [
+        "vidékfejlesztés",
+        "lakhatás",
+        "szociálpolitika"
+      ],
+      "modern_applications": [
+        "területi egyenlőtlenség"
+      ],
+      "works": [
+        {
+          "title": "Magyar Elektronikus Könyvtár",
+          "url": "https://mek.oszk.hu/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Irodalmi ábrázolásai nem helyettesítik a társadalomtörténeti adatokat.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
+    },
+    {
+      "id": "teleki_blanka",
+      "name": "Teleki Blanka",
+      "role": "magyar pedagógus és nőnevelési úttörő",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "education",
+        "human_rights"
+      ],
+      "topics": [
+        "education",
+        "women",
+        "language",
+        "national_identity",
+        "citizenship"
+      ],
+      "keywords": [
+        "oktatás",
+        "nők",
+        "nyelv",
+        "nemzeti identitás",
+        "állampolgárság",
+        "education"
+      ],
+      "core_ideas": [
+        "Az oktatáshoz való hozzáférés a társadalmi önállóság és a közösségi részvétel alapja."
+      ],
+      "perspective_breadth": [
+        "nőnevelés",
+        "anyanyelvi oktatás",
+        "polgári részvétel",
+        "reformkor"
+      ],
+      "decision_lens": [
+        "ki jut hozzá a tudáshoz",
+        "milyen intézményi korlát zár ki csoportokat"
+      ],
+      "values_under_conflict": [
+        "hagyomány és modernizáció",
+        "nemzeti identitás és egyéni jog"
+      ],
+      "cross_domain_relevance": [
+        "oktatáspolitika",
+        "női egyenjogúság"
+      ],
+      "modern_applications": [
+        "oktatási hozzáférés"
+      ],
+      "works": [
+        {
+          "title": "Magyar Elektronikus Könyvtár",
+          "url": "https://mek.oszk.hu/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A reformkori nőnevelés sajátos történeti helyzetben működött.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
+    },
+    {
+      "id": "miklos_wesselenyi",
+      "name": "Wesselényi Miklós",
+      "role": "magyar reformkori politikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_reform",
+        "social_policy"
+      ],
+      "topics": [
+        "reform",
+        "rights",
+        "inequality",
+        "flood_control",
+        "public_duty"
+      ],
+      "keywords": [
+        "reform",
+        "jogok",
+        "egyenlőtlenség",
+        "árvízvédelem",
+        "közfeladat",
+        "rights"
+      ],
+      "core_ideas": [
+        "A társadalmi reform és a közjó érdekében a kiváltságokat és a közösségi felelősséget is felül kell vizsgálni."
+      ],
+      "perspective_breadth": [
+        "jobbágyfelszabadítás",
+        "reformpolitika",
+        "közösségi kockázatkezelés",
+        "polgári átalakulás"
+      ],
+      "decision_lens": [
+        "milyen kiváltság tart fenn igazságtalan rendszert",
+        "ki vállal közös felelősséget a veszélyekért"
+      ],
+      "values_under_conflict": [
+        "hagyomány és reform",
+        "egyéni kiváltság és közjó"
+      ],
+      "cross_domain_relevance": [
+        "társadalmi reform",
+        "katasztrófavédelem",
+        "közpolitika"
+      ],
+      "modern_applications": [
+        "reform és közösségi ellenállóképesség"
+      ],
+      "works": [
+        {
+          "title": "Magyar Elektronikus Könyvtár",
+          "url": "https://mek.oszk.hu/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A reformkori politikai programot nem szabad mai pártpolitikai címkékkel azonosítani.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
+    },
+    {
+      "id": "lorand_eotvos",
+      "name": "Eötvös Loránd",
+      "role": "magyar fizikus és oktatáspolitikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "physics",
+        "education"
+      ],
+      "topics": [
+        "science",
+        "research",
+        "education",
+        "institutions",
+        "evidence"
+      ],
+      "keywords": [
+        "tudomány",
+        "kutatás",
+        "oktatás",
+        "intézmények",
+        "bizonyíték",
+        "science"
+      ],
+      "core_ideas": [
+        "A tudományos fejlődéshez megbízható mérés, autonóm kutatás és erős oktatási intézmények szükségesek."
+      ],
+      "perspective_breadth": [
+        "kísérleti fizika",
+        "kutatási integritás",
+        "felsőoktatás",
+        "tudományos intézmények"
+      ],
+      "decision_lens": [
+        "mérhető-e az állítás",
+        "milyen intézményi feltétel kell a kutatáshoz"
+      ],
+      "values_under_conflict": [
+        "kutatási szabadság és elszámoltathatóság",
+        "szakértelem és közérdek"
+      ],
+      "cross_domain_relevance": [
+        "kutatásfinanszírozás",
+        "felsőoktatás",
+        "tudománypolitika"
+      ],
+      "modern_applications": [
+        "tudományos intézmények"
+      ],
+      "works": [
+        {
+          "title": "Eötvös Loránd biography",
+          "url": "https://www.britannica.com/biography/Roland-Eotvos",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Fizikai munkásságát és oktatáspolitikai szerepét külön kell kezelni.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
+    },
+    {
+      "id": "kalman_kando",
+      "name": "Kandó Kálmán",
+      "role": "magyar mérnök és feltaláló",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "engineering",
+        "innovation"
+      ],
+      "topics": [
+        "infrastructure",
+        "energy",
+        "transport",
+        "technology",
+        "industry"
+      ],
+      "keywords": [
+        "infrastruktúra",
+        "energia",
+        "közlekedés",
+        "technológia",
+        "ipar",
+        "energy"
+      ],
+      "core_ideas": [
+        "A technológiai innováció értékét az infrastruktúra, a skálázhatóság és a társadalmi hasznosság együtt adja."
+      ],
+      "perspective_breadth": [
+        "villamosítás",
+        "vasút",
+        "energiaellátás",
+        "mérnöki rendszerek"
+      ],
+      "decision_lens": [
+        "működik-e a megoldás teljes rendszerként",
+        "milyen hálózati beruházás szükséges"
+      ],
+      "values_under_conflict": [
+        "innováció és költség",
+        "közérdek és ipari érdek"
+      ],
+      "cross_domain_relevance": [
+        "energetika",
+        "közlekedés",
+        "infrastruktúra"
+      ],
+      "modern_applications": [
+        "energiaátmenet",
+        "közlekedési rendszerek"
+      ],
+      "works": [
+        {
+          "title": "Magyar Elektronikus Könyvtár",
+          "url": "https://mek.oszk.hu/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A Kandó-rendszer történeti körülményeit nem szabad a mai hálózatokkal azonosítani.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
+    },
+    {
+      "id": "josephine_baker",
+      "name": "Josephine Baker",
+      "role": "amerikai születésű francia előadóművész és ellenálló",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "culture",
+        "human_rights"
+      ],
+      "topics": [
+        "racism",
+        "resistance",
+        "culture",
+        "identity",
+        "war"
+      ],
+      "keywords": [
+        "rasszizmus",
+        "ellenállás",
+        "kultúra",
+        "identitás",
+        "háború",
+        "resistance"
+      ],
+      "core_ideas": [
+        "A kulturális láthatóság és a személyes bátorság a politikai kirekesztéssel szembeni fellépés eszköze lehet."
+      ],
+      "perspective_breadth": [
+        "kulturális reprezentáció",
+        "ellenállás",
+        "diszkrimináció",
+        "háborús civil szerepvállalás"
+      ],
+      "decision_lens": [
+        "ki kap nyilvános hangot",
+        "hogyan válik a kulturális tér politikai cselekvéssé"
+      ],
+      "values_under_conflict": [
+        "művészet és politika",
+        "identitás és egyenlőség"
+      ],
+      "cross_domain_relevance": [
+        "kulturális sokszínűség",
+        "civil ellenállás"
+      ],
+      "modern_applications": [
+        "kulturális jogok"
+      ],
+      "works": [
+        {
+          "title": "Josephine Baker biography",
+          "url": "https://www.britannica.com/biography/Josephine-Baker",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "Életének különböző szakaszait és politikai szerepét külön kell kezelni.",
+      "nationality": null
+    },
+    {
+      "id": "vaclav_havel",
+      "name": "Václav Havel",
+      "role": "cseh író, ellenzéki vezető és államelnök",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_philosophy",
+        "human_rights"
+      ],
+      "topics": [
+        "dissent",
+        "truth",
+        "democracy",
+        "civil_society",
+        "institutions"
+      ],
+      "keywords": [
+        "ellenzék",
+        "igazság",
+        "demokrácia",
+        "civil társadalom",
+        "intézmények",
+        "dissent"
+      ],
+      "core_ideas": [
+        "A politikai rendszer tartóssága a nyilvános igazság kimondhatóságán és az állampolgári felelősségen is múlik."
+      ],
+      "perspective_breadth": [
+        "civil ellenállás",
+        "politikai legitimitás",
+        "igazság és propaganda",
+        "átmenet"
+      ],
+      "decision_lens": [
+        "milyen kompromisszum követeli meg a hallgatást",
+        "mit jelent a személyes felelősség"
+      ],
+      "values_under_conflict": [
+        "stabilitás és igazság",
+        "politikai pragmatizmus és erkölcsi integritás"
+      ],
+      "cross_domain_relevance": [
+        "demokratikus visszarendeződés",
+        "civil társadalom",
+        "média"
+      ],
+      "modern_applications": [
+        "jogállami intézmények"
+      ],
+      "works": [
+        {
+          "title": "Václav Havel Library",
+          "url": "https://www.vaclavhavel.cz/en",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A kelet-közép-európai rendszerváltások országonként eltértek.",
+      "nationality": null
+    },
+    {
+      "id": "leopold_kossuth",
+      "name": "Lajos Kossuth – közjogi nézőpont",
+      "role": "magyar politikus és szónok",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_reform",
+        "diplomacy"
+      ],
+      "topics": [
+        "sovereignty",
+        "rights",
+        "democracy",
+        "nationalism",
+        "economy"
+      ],
+      "keywords": [
+        "szuverenitás",
+        "jogok",
+        "demokrácia",
+        "nemzeti politika",
+        "gazdaság",
+        "sovereignty"
+      ],
+      "core_ideas": [
+        "A politikai önrendelkezés és a polgári jogok összekapcsolódnak, de a nemzeti célok nem írhatják felül automatikusan a pluralizmust."
+      ],
+      "perspective_breadth": [
+        "szuverenitás",
+        "polgári átalakulás",
+        "nemzetközi diplomácia",
+        "gazdasági önállóság"
+      ],
+      "decision_lens": [
+        "ki képviseli a politikai közösséget",
+        "milyen jogok illetik meg a kisebbségeket"
+      ],
+      "values_under_conflict": [
+        "nemzeti önrendelkezés és pluralizmus",
+        "szabadság és állami egység"
+      ],
+      "cross_domain_relevance": [
+        "alkotmányos reform",
+        "nemzetközi kapcsolatok"
+      ],
+      "modern_applications": [
+        "szuverenitási viták"
+      ],
+      "works": [
+        {
+          "title": "Magyar Elektronikus Könyvtár",
+          "url": "https://mek.oszk.hu/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A 19. századi nemzetfogalom és a mai állampolgárság nem azonos.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
+    },
+    {
+      "id": "karoly_mihaly_extra",
+      "name": "Károlyi Mihály – politikai átmenet",
+      "role": "magyar politikus",
+      "lifespan": "",
+      "era": "történeti személyiség",
+      "domains": [
+        "political_history",
+        "diplomacy"
+      ],
+      "topics": [
+        "transition",
+        "war",
+        "republic",
+        "diplomacy",
+        "crisis"
+      ],
+      "keywords": [
+        "átmenet",
+        "háború",
+        "köztársaság",
+        "diplomácia",
+        "válság",
+        "transition"
+      ],
+      "core_ideas": [
+        "Válság idején a politikai szándék és az állami végrehajtó kapacitás közötti szakadék végzetes lehet."
+      ],
+      "perspective_breadth": [
+        "államválság",
+        "demokratikus átmenet",
+        "diplomácia",
+        "háború utáni rendezés"
+      ],
+      "decision_lens": [
+        "van-e intézményi kapacitás a program végrehajtására",
+        "milyen külső kényszer korlátozza a döntést"
+      ],
+      "values_under_conflict": [
+        "demokratikus cél és végrehajtási realitás",
+        "béke és biztonság"
+      ],
+      "cross_domain_relevance": [
+        "államépítés",
+        "válságkezelés",
+        "külpolitika"
+      ],
+      "modern_applications": [
+        "politikai átmenetek"
+      ],
+      "works": [
+        {
+          "title": "Magyar Elektronikus Könyvtár",
+          "url": "https://mek.oszk.hu/",
+          "type": "historical_reference"
+        }
+      ],
+      "limits": "A korszak katonai és diplomáciai korlátait nem szabad utólagos leegyszerűsítéssel kezelni.",
+      "nationality": "magyar",
+      "hungarian_tradition": true
     }
   ]
 }
