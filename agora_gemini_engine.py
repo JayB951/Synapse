@@ -684,7 +684,7 @@ def _simulation_result_is_valid(result, figure_name):
         return False
     position = str(result.get("position") or "").strip()
     question = str(result.get("provocative_question") or "").strip()
-    if not position or not question.endswith("?") or len(question.split()) < 6:
+    if not position or not question.endswith("?") or len(question.split()) < 4:
         return False
     forbidden = (
         r"^a hír szerint\b", r"folyamatosan frissülő cikkben",
