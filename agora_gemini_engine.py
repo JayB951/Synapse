@@ -495,7 +495,7 @@ def _event_payload(event):
     articles = []
     for item in event.get("articles", [])[:1]:
         articles.append({
-            "title": _clean_news_context(item.get("title")),
+            "title": _clean_news_title(item.get("title")),
             "summary": _clean_news_context(item.get("summary")),
         })
     return {
@@ -766,13 +766,18 @@ def simulate_historical_figure(event, profile, client):
         result = client.generate_json(system, payload, SIMULATION_SCHEMA) if client else {}
     except Exception as exc:
         LOGGER.warning("AGORA %s véleménygenerálás nem érhető el; helyi tartalék készül: %s", profile.get("name"), exc)
-    position = _clean_news_context((result or {}).get("position"))
-    question = _clean_news_context((result or {}).get("provocative_question"))
+    position = _clean_news_context((result or {}).get("position") or (result or {}).get("opinion") or (result or {}).get("reflection") or (result or {}).get("commentary") or (result or {}).get("text"))
+    question = _clean_news_context((result or {}).get("provocative_question") or (result or {}).get("question"))
     fallback_used = not _simulation_result_is_valid(
-        {"position": position, "provocative_question": question,
-         "direct_quote_used": (result or {}).get("direct_quote_used", False)},
+        {"position": position, "provocative_question": question},
         profile.get("name") or "történelmi személy",
     )
+    if fallback_used and result:
+        LOGGER.warning(
+            "AGORA %s: a modellválasz nem használható véleményként (mezők=%s); "
+            "ellenőrzött helyi tartalék következik.",
+            profile.get("name"), sorted(str(key) for key in result.keys()),
+        )
     if fallback_used:
         fallback = _fallback_historical_simulation(event, profile, titles)
         position, question = fallback["position"], fallback["provocative_question"]
