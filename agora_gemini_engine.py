@@ -495,11 +495,31 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     result=client.generate_json(system,payload,SELECTION_SCHEMA)
     ids=result.get("selected_figure_ids")
     by_id={x["id"]:x for x in figures}
-    if not isinstance(ids,list) or len(ids)!=2 or len(set(ids))!=2 or any(x not in by_id for x in ids):
-        raise GeminiError("Az AGORA szereplőválasztójának pontosan két különböző katalógusszemélyt kell választania.")
-    if set(ids)&recent and len([x for x in figures if x["id"] not in recent])>=2:
-        raise GeminiError("A friss történelmi személyek kiválasztása nem teljesült; költséges második AI-kérést nem indítok.")
-    selected=[by_id[x] for x in ids]
+    valid_ids = (
+        isinstance(ids, list)
+        and len(ids) == 2
+        and len(set(ids)) == 2
+        and all(x in by_id for x in ids)
+    )
+    if valid_ids:
+        selected = [by_id[x] for x in ids]
+    else:
+        # A selection model is advisory, not a publication dependency.
+        # Use the already-ranked, event-relevant local candidates instead of
+        # aborting the entire AGORA edition or spending tokens on another call.
+        selected = figures[:2]
+        if len(selected) < 2:
+            raise GeminiError("Az AGORA katalógusában nincs két használható történelmi személy.")
+        logger.warning(
+            "AGORA: hibás személyválasztó-válasz; a két legjobb helyi profil kerül felhasználásra."
+        )
+    if set(x["id"] for x in selected) & recent:
+        fresh = [x for x in figures if x["id"] not in recent]
+        if len(fresh) >= 2:
+            selected = fresh[:2]
+            logger.warning(
+                "AGORA: ismétlődő szereplőválasztó-válasz; két friss, rangsorolt profil kerül felhasználásra."
+            )
     return {"event_id":event.get("event_id"),"candidate_count":len(figures),"selected_count":2,
       "figures":[{"figure_id":x["id"],"name":x["name"],"role":x.get("role"),"nationality":x.get("nationality"),"core_ideas":x.get("core_ideas",[]),"works":x.get("works",[]),"limits":x.get("limits"),"selection_rationale_internal":result.get("internal_rationale","")} for x in selected],
       "selection_policy":{"method":"event_specific_contrastive_documented_profile","recent_figure_ids_considered":sorted(recent),"political_affinity_used":False,"forced_fill":False},"status":"matched"}
