@@ -134,9 +134,14 @@ def get_candidates(supabase, section_code, limit=100, edition_date=None, content
     # selector applies cross-edition deduplication after retrieval, so fetching
     # only the requested item count can leave a section empty when its first
     # candidate was already published.
-    if content_type is not None or section_code == "music_of_the_day":
+    if section_code == "music_of_the_day":
+        # Music candidates are deliberately date-scoped and the collector
+        # publishes a small, curated daily shortlist.
         fetch_limit = limit
     else:
+        # Content-type-scoped sections (notably the two AGORA editions and
+        # Monster Hunt) still need a reserve: global deduplication runs after
+        # retrieval and may reject the highest-ranked candidate.
         fetch_limit = max(limit * 25, 100)
     response = (
         query
