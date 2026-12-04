@@ -26,6 +26,16 @@ class WhatIfCollectorTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "teljes szószám=425"):
                     what_if_collector.generate_story("The Matrix", 1999)
 
+    def test_record_can_be_published_without_optional_wikipedia_image(self):
+        with patch.object(
+            what_if_collector, "generate_story",
+            return_value=("A döntő pillanat másképp alakul.", "Alternatív történet " * 30),
+        ):
+            record = what_if_collector.build_record("2026-12-04", ("The Matrix", 1999), None)
+        self.assertIsNone(record["image_url"])
+        self.assertEqual(record["section_code"], "what_if")
+        self.assertEqual(record["metadata"]["word_limit"], 420)
+
     def test_record_contains_film_year_image_and_story_metadata(self):
         with patch.object(
             what_if_collector, "generate_story",
