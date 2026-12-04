@@ -267,6 +267,7 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
                     "candidate_count": len(fallback_pool),
                     "status": "selected",
                     "selection_method": method,
+                    "preferred_source": preferred_source_codes.get(scope, "") if preferred_event is not None else "",
                     "ai_selection_fallback": True,
                 }
 
