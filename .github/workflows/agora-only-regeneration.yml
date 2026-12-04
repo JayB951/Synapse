@@ -95,3 +95,5 @@ jobs:
 # Re-run with corrected concise-question validation after regression suite passed.
 
 # Re-run after fixing headline-only sanitization and structured opinion extraction.
+
+# Re-run after treating empty Cloudflare opinion payloads as a failover condition.
