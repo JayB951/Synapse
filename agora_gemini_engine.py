@@ -385,16 +385,16 @@ TRANSLATION_SCHEMA = {
 
 def translate_event_to_hungarian(event, client):
     """Translate the international news presentation into fluent Hungarian, retaining source facts."""
-    articles = event.get("articles") or []
+    articles = (event.get("articles") or [])[:1]
     if not articles:
-        raise GeminiError("A nemzetközi hír fordításához nincs cikkanyag.")
+        raise GeminiError("A nemzetközi hír fordításához nincs elsődleges cikkanyag.")
     system = (
         "Fordítóként dolgozol a WORLD SHARDS magyar nyelvű magazinjának. "
-        "Fordítsd magyarra a nemzetközi esemény címét és minden cikk címét, összefoglalóját. "
+        "Fordítsd magyarra a nemzetközi esemény címét és az elsődleges cikk címét, összefoglalóját. "
         "Ne hagyj meg idegen nyelvű címet vagy összefoglalót. Ne adj hozzá új tényt, "
         "ne rövidíts lényeges információt, ne változtasd meg a neveket, számokat, dátumokat "
         "vagy állítások jelentését. Természetes, pontos, szerkesztett magyar nyelvet használj. "
-        "Az articles tömb sorrendje és elemszáma egyezzen a bemenettel. Csak JSON-t adj."
+        "Csak az elsődleges cikket fordítsd, ne készíts több cikkes tömböt. Csak JSON-t adj."
     )
     payload = {
         "event_title": event.get("representative_title") or event.get("title"),
