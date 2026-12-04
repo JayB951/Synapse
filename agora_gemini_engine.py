@@ -709,7 +709,8 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
         )
     else:
         raise NoRelevantHistoricalPair("Az AGORA relevanciakapujában nem maradt két megfelelő történelmi szereplő.")
-    if set(selected_ids) & recent:
+    selected_current_ids = {item[0].get("id") for item in selected}
+    if selected_current_ids & recent:
         fresh_valid = [item for item in valid if item[0].get("id") not in recent]
         if len(fresh_valid) >= 2:
             selected = fresh_valid[:2]
