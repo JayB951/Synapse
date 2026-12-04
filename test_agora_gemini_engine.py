@@ -289,7 +289,11 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(package["briefs"][0]["position"], "A korábban elfogadott Machiavelli-vélemény.")
         self.assertEqual(package["briefs"][1]["position"], "A korábban elfogadott Montesquieu-vélemény.")
         self.assertEqual(package["verdict"], "A korábban elfogadott VITA-szöveg.")
-        self.assertEqual(client.calls, [])
+        self.assertNotEqual(
+            package["briefs"][0]["provocative_question"],
+            package["briefs"][1]["provocative_question"],
+        )
+        self.assertEqual(len(client.calls), 1)
 
     def test_only_named_failed_opinion_is_regenerated_and_debate_follows_it(self):
         event = {
@@ -312,6 +316,8 @@ class TwoVoiceAgoraTests(unittest.TestCase):
                          "Ezért a döntés következményeit független intézménynek kell vizsgálnia.",
              "provocative_question": "Ki ellenőrzi a döntés végrehajtását?",
              "direct_quote_used": False},
+            {"first_question": "Milyen bizonyíték igazolja, hogy a döntés ténylegesen eléri a kitűzött célt?",
+             "second_question": "Melyik független intézmény védi meg az érintettek jogait a döntéshozó önkényétől?"},
             {"verdict": "A két álláspont most már valóban az ellenőrzés és a politikai cselekvés határán ütközik."},
         ])
         with patch.dict("os.environ", {
@@ -324,7 +330,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(package["briefs"][0]["position"], "A megtartandó Machiavelli-vélemény.")
         self.assertIn("új Montesquieu-vélemény", package["briefs"][1]["position"])
         self.assertIn("valóban", package["verdict"])
-        self.assertEqual(len(client.calls), 2)
+        self.assertEqual(len(client.calls), 3)
 
     def test_package_rejects_three_people(self):
         selection = {"figures": [PROFILE, PROFILE2, {**PROFILE, "id": "third"}]}
