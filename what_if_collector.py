@@ -81,9 +81,13 @@ def _offline_story(title, year):
         f"A {title} ({year}) világában ez az apró késlekedés nem oldja fel az eredeti konfliktust, "
         "hanem új irányba tereli. A szereplőknek most nem egyetlen látványos döntés következményeivel, "
         "hanem a bizonytalanság lassú terjedésével kell szembenézniük. Ami korábban egyértelmű szövetségnek "
-        "tűnt, feltételes együttműködéssé válik; a bizalom helyét számítás veszi át. A történet tétje így "
-        "nem pusztán az, hogy ki győz, hanem hogy a szereplők képesek-e közös célt találni, mielőtt a "
-        "késlekedés önálló erővé válik. Ez egy alternatív, nem kanonikus gondolatkísérlet, nem a film "
+        "tűnt, feltételes együttműködéssé válik; a bizalom helyét számítás veszi át. A korábbi terv hívei "
+        "megpróbálják visszaszerezni a kezdeményezést, ellenfeleik viszont felismerik, hogy az idő nekik "
+        "dolgozik. A döntés következtében új szereplők kerülnek alkupozícióba, a régi vezetőknek pedig "
+        "nyilvánosan kell vállalniuk a korábban elhallgatott kockázatokat. A történet központi kérdése "
+        "már nem pusztán az, hogy ki győz, hanem hogy milyen intézmények és szövetségek maradnak életképesek "
+        "az új helyzetben. A konfliktus nem tűnik el: más erőviszonyok között, új költségekkel és új "
+        "felelősségi viszonyokkal folytatódik. Ez egy alternatív, nem kanonikus gondolatkísérlet, nem a film "
         "eredeti cselekményének állítása."
     )
     return turning_point, story
@@ -99,19 +103,25 @@ Először azonosítsd a film valódi, ikonikus fordulópontját vagy kulcsdönt�
 amelynek megváltoztatása a legnagyobb, a film történetéből természetesen következő
 dominóhatást indítaná el. Te válaszd ki a filmből a legjobb, konkrét pillanatot,
 majd változtass meg egyetlen hihető döntést vagy eseményt.
-Írj magyarul eredeti, filmszerű alternatív történetet, legfeljebb 180 szóban
-(200 szó abszolút felső határ). A következményeket bátran és izgalmasan vezesd le,
+Írj magyarul eredeti, filmszerű alternatív történetet 300–360 szóban
+(420 szó abszolút felső határ). A történet legyen nagyjából kétszer olyan részletes,
+mint egy rövid filmes szinopszis. A következményeket bátran és izgalmasan vezesd le,
 de minden fordulatnak legyen világos oka és kapcsolata az eredeti történettel.
 Maradj hű a film szereplőihez, korszakához, világának szabályaihoz és műfajához.
 A történet lehet meglepő, feszült, drámai vagy ironikus, de ne legyen öncélúan
 abszurd, parodisztikus vagy komolytalan. Ne változtasd át más műfajjá a filmet,
 ne hozz be oda nem illő szereplőket, modern technológiát vagy idegen univerzumot.
-A lezárás az adott film központi konfliktusából, tétjéből és hangulatából következzen;
-ne legyen általános tanulság, de ne is legyen oda nem illő poén.
+Mutasd meg a következő láncot: azonnali következmény, a szereplők eltérő reakciója,
+a hatalmi/szövetségi vagy társadalmi erőviszonyok átrendeződése, majd az új egyensúly.
+A végén legyen világos, mi változott meg tartósan, ki nyert és ki veszített, és milyen
+új konfliktus született. Ne ugorj át oksági lépéseket. Például az Oppenheimer esetében
+ne általános atomháborús eszmefuttatást írj: egy konkrét döntés megváltoztatásából
+vezesd le, ki veszi át a Los Alamos vezetését, hogyan módosul a program és milyen
+politikai-tudományos egyensúly jön létre.
 Ne a film cselekményét foglald össze, hanem az egyetlen megváltoztatott fordulat
 hihető, mégis eredeti következményeit meséld el. Ne idézz a filmből, ne másolj
 forgatókönyvet vagy párbeszédet; minden mondat legyen új, saját szöveg.
-A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid, ütős megnevezése","story":"az alternatív történet legfeljebb 200 szóban"}}.
+A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid, ütős megnevezése","story":"az alternatív történet 300–360 szóban, legfeljebb 420 szóban"}}.
 """
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -143,7 +153,7 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             story = str(result.get("story") or "").strip()
             words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
             total_words = len(re.findall(r"\S+", point + " " + story))
-            if not point or len(words) < 35 or total_words > 200:
+            if not point or len(words) < 120 or total_words > 420:
                 raise RuntimeError(f"WHAT IF szöveg érvénytelen: fordulat={bool(point)}, teljes szószám={total_words}.")
             return point, story
         except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
@@ -159,7 +169,7 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             story = str(result.get("story") or "").strip()
             words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
             total_words = len(re.findall(r"\S+", point + " " + story))
-            if point and len(words) >= 35 and total_words <= 200:
+            if point and len(words) >= 120 and total_words <= 420:
                 LOGGER.warning("WHAT IF Cloudflare fallback sikeres.")
                 return point, story
             raise RuntimeError(f"Cloudflare WHAT IF szöveg érvénytelen: {total_words} szó.")
