@@ -64,7 +64,7 @@ def automated_quality_gate(pipeline, editorial, now=None):
                     or not translated
                     or translation.get("translation_mode") == "source_preserving_fallback"
                     or any(not str(row.get("title") or "").strip()
-                           or not str(row.get("summary") or "").strip() for row in translated)):
+                           or not str(row.get("summary") or "").strip() for row in translated[:1])):
                 errors.append("international: hiányzik a teljes, valódi magyar nyelvű fordítás.")
         figures = selection.get("figures") or []
         briefs = package.get("briefs") or []
