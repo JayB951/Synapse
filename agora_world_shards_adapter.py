@@ -6,7 +6,7 @@ from pathlib import Path
 
 import requests
 
-ADAPTER_VERSION = "AGORA_WORLD_SHARDS_ADAPTER_M7.0"
+ADAPTER_VERSION = "AGORA_WORLD_SHARDS_ADAPTER_M7.1"
 REQUIRED_SCOPES = ("hungary", "international")
 
 
