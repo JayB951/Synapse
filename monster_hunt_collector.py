@@ -167,10 +167,12 @@ def _offline_monster_story(edition_date):
 
 def generate_monster_story(edition_date):
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    archetype_index = datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % len(MONSTER_ARCHETYPES)
+    required_monster_type = MONSTER_ARCHETYPES[archetype_index]["type"]
     prompt = f"""
 Készíts egy teljesen új, magyar nyelvű napi szörnyet a WORLD SHARDS fantasy minijátékához.
 Dátum: {edition_date}
-Kötelező mai lénytípus: {MONSTER_ARCHETYPES[datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % len(MONSTER_ARCHETYPES)]["type"]}.
+Kötelező mai lénytípus: {required_monster_type}.
 A napi lénytípust tartsd meg; ne válts temetői, csontvázas vagy zombis témára, kivéve ha a kötelező típus kifejezetten élőhalott.
 A típusok naponta rotálódnak, ezért ne ismételd az előző napi hangulatot, élőhelyet vagy lénycsaládot.
 Válasz kizárólag JSON objektum legyen title, summary, story, image_prompt mezőkkel.
