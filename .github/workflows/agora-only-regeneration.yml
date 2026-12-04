@@ -97,3 +97,5 @@ jobs:
 # Re-run after fixing headline-only sanitization and structured opinion extraction.
 
 # Re-run after treating empty Cloudflare opinion payloads as a failover condition.
+
+# Re-run AGORA with a paired, contrastive question generator; preserve opinions and regenerate questions.
