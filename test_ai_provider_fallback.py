@@ -61,7 +61,7 @@ class CloudflareProviderTests(unittest.TestCase):
 
     @patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False)
     def test_what_if_tries_cloudflare_before_groq(self):
-        story = " ".join(["Ez egy részletes alternatív történet."] * 8)
+        story = " ".join(["Ez egy részletes alternatív történet."] * 24)
         generated = {"turning_point": "A döntés megváltozik.", "story": story}
         with patch.object(what_if_collector, "cloudflare_configured", return_value=True), \
              patch.object(what_if_collector, "cloudflare_generate_json", return_value=generated), \
