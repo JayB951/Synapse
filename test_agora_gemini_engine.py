@@ -238,7 +238,26 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         _assign_distinct_provocative_questions(EVENT, briefs, [PROFILE, PROFILE2], None)
         self.assertNotEqual(briefs[0]["provocative_question"], briefs[1]["provocative_question"])
         self.assertIn("bizonyíték", briefs[0]["provocative_question"])
-        self.assertIn("intézményi", briefs[1]["provocative_question"])
+        self.assertIn("elszámoltatás", briefs[1]["provocative_question"])
+
+    def test_persona_instruction_leak_is_rejected_and_replaced(self):
+        from agora_gemini_engine import _assign_distinct_provocative_questions
+        briefs = [
+            {"figure_name": "Machiavelli", "position": "A cél eredményét mérni kell.",
+             "provocative_question": "Ki felel ezért?"},
+            {"figure_name": "Clara Barton", "position": "A segítségnyújtás felelősségét vizsgálni kell.",
+             "provocative_question": "Ki felel ezért?"},
+        ]
+        client = FakeClient([{
+            "first_question": "Milyen bizonyíték igazolja, hogy a döntés elérte a kitűzött célt?",
+            "second_question": "Clara Barton nézőpontjából ki viseli a döntés árát, és milyen kontroll kényszeríti ki az elszámoltathatóságot?",
+        }])
+        _assign_distinct_provocative_questions(EVENT, briefs, [PROFILE, PROFILE2], client)
+        for brief in briefs:
+            question = brief["provocative_question"].casefold()
+            self.assertNotIn("nézőpontjából", question)
+            self.assertNotIn("clara barton", question)
+            self.assertTrue(question.endswith("?"))
 
     def test_debate_does_not_reject_more_than_two_paragraphs(self):
         from agora_gemini_engine import build_inter_persona_debate
