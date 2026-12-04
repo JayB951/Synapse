@@ -6,7 +6,7 @@ from pathlib import Path
 
 import requests
 
-ADAPTER_VERSION = "AGORA_WORLD_SHARDS_ADAPTER_M7.1"
+ADAPTER_VERSION = "AGORA_WORLD_SHARDS_ADAPTER_M7.2"
 REQUIRED_SCOPES = ("hungary", "international")
 
 EDITORIAL_BOILERPLATE_PATTERNS = (
@@ -116,8 +116,10 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         sources = unique_sources
         if not sources:
             raise ValueError(f"{label}: no verified news source URL.")
-        title = ((translation or {}).get("event_title") or event.get("representative_title")
-                 or data.get("news_selection", {}).get("selected_title") or "Cím nélküli esemény")
+        title = _clean_agora_prose(
+            (translation or {}).get("event_title") or event.get("representative_title")
+            or data.get("news_selection", {}).get("selected_title") or "Cím nélküli esemény"
+        )
         article_summaries = []
         for index, article in enumerate(display_articles):
             translated = translated_articles[index] if index < len(translated_articles) else {}
@@ -126,8 +128,10 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
                 "title": translated.get("title") or article.get("title") or title,
                 "summary": _clean_agora_prose(translated.get("summary") or article.get("summary") or ""),
             })
-        summary = ((article_summaries[0].get("summary") if article_summaries else None)
-                   or event.get("summary") or title)
+        summary = _clean_agora_prose(
+            (article_summaries[0].get("summary") if article_summaries else None)
+            or event.get("summary") or title
+        ) or title
         body = [f"## {title}", _clean_agora_prose(summary)]
         for article_summary in article_summaries[1:]:
             if article_summary.get("summary"):
