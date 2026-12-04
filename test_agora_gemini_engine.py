@@ -164,6 +164,23 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertIn("konkrét döntés", result["position"])
         self.assertFalse(result["deterministic_fallback"])
 
+    def test_empty_primary_opinion_triggers_direct_groq_failover(self):
+        class EmptyPrimaryWithGroq:
+            def generate_json(self, *args, **kwargs):
+                return {"position": "", "provocative_question": ""}
+            def _generate_groq_json(self, system, payload):
+                return {
+                    "position": (
+                        "A döntés csak akkor védhető, ha az átvilágítás szabályait előre rögzítik. "
+                        "A vizsgált hivatal nem kerülhet a vizsgálatot kezdeményező politikai szereplő közvetlen irányítása alá. "
+                        "A nyilvánosság számára ellenőrizhető eredmény nélkül az átvilágítás könnyen politikai eszközzé válik."
+                    ),
+                    "provocative_question": "Ki ellenőrzi az ellenőrzőket?",
+                }
+        result = simulate_historical_figure(EVENT, PROFILE2, EmptyPrimaryWithGroq())
+        self.assertFalse(result["deterministic_fallback"])
+        self.assertIn("átvilágítás szabályait", result["position"])
+
     def test_missing_opinion_uses_real_event_specific_fallback_not_prompt_text(self):
         result = simulate_historical_figure(EVENT, PROFILE, FakeClient([{}]))
         self.assertTrue(result["position"])
