@@ -43,6 +43,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r teaser/requirements.txt
 
+      - name: Compile teaser and archive crypto modules
+        run: python -m py_compile teaser/build_teaser.py artifact_crypto.py
+
       - name: Verify source run is a successful main-branch daily edition
         env:
           GH_REPO: ${{ github.repository }}
