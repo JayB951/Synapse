@@ -533,7 +533,14 @@ def _selection_profile(profile):
         "decision_lens", "values_under_conflict", "cross_domain_relevance",
         "modern_applications", "works", "limits",
     )
-    return {key: profile.get(key) for key in keys}
+    result = {key: profile.get(key) for key in keys}
+    # Selection needs bibliography titles, not full source URLs; keep the full
+    # profile locally for the final opinion-generation call.
+    result["works"] = [
+        {"title": work.get("title"), "type": work.get("type")}
+        for work in (profile.get("works") or [])[:3]
+    ]
+    return result
 
 
 def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
@@ -556,15 +563,16 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     ranked.sort(key=lambda row: (
         -row[1], -(int(row[4]) if prefer_hungarian else 0), str(row[0].get("id") or "")
     ))
-    # A larger shortlist gives the selector meaningful alternatives without
-    # sending the entire expanded catalogue (and its source metadata) to the model.
-    shortlist = ranked[:36]
+    # A wider shortlist gives meaningful alternatives while keeping AI input
+    # bounded; bibliography URLs stay local and are sent only for the selected pair.
+    shortlist = ranked[:28]
     if prefer_hungarian:
         present = {row[0].get("id") for row in shortlist}
-        extra_hu = [row for row in ranked if row[4] and row[0].get("id") not in present][:12]
+        extra_hu = [row for row in ranked if row[4] and row[0].get("id") not in present][:8]
         shortlist.extend(extra_hu)
+    full_profiles_by_id = {row[0]["id"]: row[0] for row in shortlist}
     profiles = [_selection_profile(row[0]) for row in shortlist]
-    by_id = {profile["id"]: profile for profile in profiles}
+    by_id = full_profiles_by_id
 
     candidate_prompt = (
         "Az AGORA híréhez válassz 5–8 lehetséges történelmi személyt a katalógusból. "
