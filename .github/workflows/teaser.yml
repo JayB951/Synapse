@@ -31,12 +31,34 @@ jobs:
         with:
           ref: TEASER
 
-      - name: Install FFmpeg and Python dependencies
+      - name: Install system tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg gnupg
+          sudo -v
+          curl https://rclone.org/install.sh | sudo bash
+
+      - name: Install Python dependencies
+        run: |
           python -m pip install --upgrade pip
           python -m pip install -r teaser/requirements.txt
+
+      - name: Verify source run is a successful main-branch daily edition
+        env:
+          GH_REPO: ${{ github.repository }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          gh run view "$SOURCE_RUN_ID" --repo "$GH_REPO" --json status,conclusion,headBranch,workflowName > source-run.json
+          python - <<'PY'
+          import json
+          run = json.load(open("source-run.json", encoding="utf-8"))
+          if run.get("status") != "completed" or run.get("conclusion") != "success":
+              raise SystemExit("The source run did not complete successfully.")
+          if run.get("headBranch") != "main":
+              raise SystemExit("The source run must originate from main.")
+          if "Daily Automatic Edition" not in (run.get("workflowName") or ""):
+              raise SystemExit("The source run is not the daily edition workflow.")
+          PY
 
       - name: Download encrypted daily edition artifact
         env:
