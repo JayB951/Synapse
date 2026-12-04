@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CATALOG = ROOT / "agora_historical_figures.json"
-MATCHER_VERSION = "AGORA_HISTORICAL_MATCHER_M3.1"
+MATCHER_VERSION = "AGORA_HISTORICAL_MATCHER_M3.2"
 
 
 def normalize(value):
