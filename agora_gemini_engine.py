@@ -731,6 +731,27 @@ def _fallback_historical_simulation(event, profile, source_titles):
         "deterministic_fallback": True,
     }
 
+def _extract_opinion_fields(result):
+    """Accept the canonical fields and common structured-provider aliases."""
+    if not isinstance(result, dict):
+        return "", ""
+    position = (
+        result.get("position") or result.get("opinion") or result.get("reflection")
+        or result.get("commentary") or result.get("opinion_text")
+        or result.get("draft_text") or result.get("text") or ""
+    )
+    question = result.get("provocative_question") or result.get("question") or ""
+    if not position and isinstance(result.get("sections"), list):
+        for section in result["sections"]:
+            if not isinstance(section, dict):
+                continue
+            if str(section.get("id") or "").casefold() in {"position", "opinion", "reflection"}:
+                position = section.get("draft_text") or section.get("text") or ""
+                question = question or section.get("provocative_question") or ""
+                break
+    return str(position or "").strip(), str(question or "").strip()
+
+
 def simulate_historical_figure(event, profile, client):
     """Generate an event-specific opinion; retain a transparent local fallback on provider failure."""
     allowed = profile.get("works") or []
@@ -766,8 +787,9 @@ def simulate_historical_figure(event, profile, client):
         result = client.generate_json(system, payload, SIMULATION_SCHEMA) if client else {}
     except Exception as exc:
         LOGGER.warning("AGORA %s véleménygenerálás nem érhető el; helyi tartalék készül: %s", profile.get("name"), exc)
-    position = _clean_news_context((result or {}).get("position") or (result or {}).get("opinion") or (result or {}).get("reflection") or (result or {}).get("commentary") or (result or {}).get("text"))
-    question = _clean_news_context((result or {}).get("provocative_question") or (result or {}).get("question"))
+    raw_position, raw_question = _extract_opinion_fields(result)
+    position = _clean_news_context(raw_position)
+    question = _clean_news_context(raw_question)
     fallback_used = not _simulation_result_is_valid(
         {"position": position, "provocative_question": question},
         profile.get("name") or "történelmi személy",
