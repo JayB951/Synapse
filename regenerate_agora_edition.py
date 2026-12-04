@@ -183,7 +183,10 @@ def main():
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     result = regenerate(args.edition_date)
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    rendered = json.dumps(result, ensure_ascii=False, indent=2) + "\\n"
+    with open("agora-regeneration-report.json", "w", encoding="utf-8") as handle:
+        handle.write(rendered)
+    print(rendered, end="")
 
 
 if __name__ == "__main__":
