@@ -81,8 +81,8 @@ Az első verzió ingyenes forrásokra és a meglévő GitHub Actions + Supabase 
 
 ### M0 – Alapelvek és specifikáció
 - [x] Napi 2 hír: 1 magyar, 1 nemzetközi.
-- [x] Hírenként 3 történelmi személyiség.
-- [x] Személyenként háromrészes, összefüggő kommentár.
+- [x] Hírenként 2 releváns történelmi személyiség.
+- [x] Személyenként egy konkrét vélemény és egy hírspecifikus visszakérdezés.
 - [x] Hírérték-alapú kiválasztás politikai kvóta nélkül.
 - [x] Forrásalapú történelmi rekonstrukció, kitalált idézetek nélkül.
 
