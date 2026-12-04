@@ -26,9 +26,6 @@ jobs:
     timeout-minutes: 60
     env:
       EDITION_DATE: ${{ inputs.edition_date }}
-      AGORA_REISSUE_MODE: "true"
-      AGORA_REGENERATE_MODE: "true"
-      AGORA_FORCE_UPDATE_EXISTING: "true"
       GEMINI_MODEL: gemini-3.8-flash
       GEMINI_FALLBACK_MODEL: gemini-3.5-flash-lite
     steps:
@@ -54,6 +51,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGORA_REISSUE_MODE: "true"
+          AGORA_REGENERATE_MODE: "true"
+          AGORA_FORCE_UPDATE_EXISTING: "true"
         run: python regenerate_agora_edition.py
 
       - name: Preserve AGORA regeneration report
