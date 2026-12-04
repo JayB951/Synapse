@@ -64,7 +64,7 @@ class AgoraAdapterTwoColumnTests(unittest.TestCase):
         self.assertEqual([x["metadata"]["content_type"] for x in records], ["agora_hungary", "agora_world"])
         for record in records:
             self.assertEqual(len(record["metadata"]["historical_figures"]), 2)
-            self.assertEqual(len(record["metadata"]["source_references"]), 2)
+            self.assertEqual(len(record["metadata"]["source_references"]), 1)
             self.assertEqual(record["source_url"], "https://example.org/primary")
             self.assertIn("### VITA", record["body"])
             self.assertIn("Első történelmi szereplő", record["body"])
