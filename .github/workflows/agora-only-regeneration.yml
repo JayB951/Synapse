@@ -80,3 +80,5 @@ jobs:
 # Retry after preserving broad shortlist with compact profiles.
 
 # Payload compaction trigger: 2026-12-04.
+
+# Trigger regression run for names-only figure selection and source-backed event recovery.
