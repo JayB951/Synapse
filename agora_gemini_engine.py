@@ -897,7 +897,7 @@ def build_inter_persona_debate(event, briefs, profiles, client):
         DEBATE_SCHEMA,
     )
     verdict = str(result.get("verdict") or "").strip()
-    paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n", verdict) if part.strip()]
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", verdict) if part.strip()]
     if not verdict or not 1 <= len(paragraphs) <= 2:
         raise GeminiError("A VITA összegzésnek egy vagy két érdemi, magyar nyelvű bekezdésből kell állnia.")
     return verdict
