@@ -242,7 +242,8 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
                              if _deterministic_event_allowed(item, scope, recent_events=recent_events))
         news_selection = {
             "status": "selected", "selected_event_id": event.get("event_id"),
-            "selection_method": ("frozen_accepted_news" if event.get("frozen_from_accepted_edition")\n                                else "deterministic_rss_source_freshness_and_relevance"),
+            "selection_method": ("frozen_accepted_news" if event.get("frozen_from_accepted_edition")
+                                else "deterministic_rss_source_freshness_and_relevance"),
             "candidate_count": eligible_count, "ai_selection_calls": 0,
         }
         frozen_ids = event.get("frozen_figure_ids") or []
