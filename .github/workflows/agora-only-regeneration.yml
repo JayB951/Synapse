@@ -78,3 +78,5 @@ jobs:
 # Retrigger after compacting historical-selection payloads for Groq TPM.
 
 # Retry after preserving broad shortlist with compact profiles.
+
+# Payload compaction trigger: 2026-12-04.
