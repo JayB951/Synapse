@@ -66,37 +66,113 @@ def _request_json(url, *, headers=None, payload=None, timeout=90):
     return data
 
 
-def _offline_monster_story(edition_date):
-    seed = int(hashlib.sha256(edition_date.encode("utf-8")).hexdigest()[:8], 16)
-    names = ("Ködbe Zárt", "Hamuszívű", "Üvegerdői", "Fekete Derengésű", "Holdtalan")
-    creatures = ("vándor", "őrző", "árnyjáró", "mélységlakó", "harangfaló")
-    name = f"{names[seed % len(names)]} {creatures[(seed // 7) % len(creatures)]}"
-    return {
-        "title": name,
-        "summary": "A régi határkövek között valami minden éjjel közelebb húzza az elnémult harangok hangját.",
-        "story": (
-            "A hegyek közötti ösvényen egykor minden falunak saját harangja szólt, mígnem egy tél után "
-            "mindegyik egyszerre elnémult. Azóta a ködös estéken lépések hallatszanak a kövek mögül, "
-            "de a nyomok mindig visszavezetnek ugyanahhoz az üres harangtoronyhoz. A lény nem vadászik "
-            "azokra, akik eltévednek: inkább emlékeket gyűjt, és minden elvett emlékkel egyre pontosabban "
-            "utánozza az emberi hangokat. Aki meghallja benne egy régen elveszített szerette hangját, "
-            "annak különösen nehéz felismernie, mikor szólítja már a köd túloldaláról. Hajnalban a torony "
-            "ismét üres, de a harang kötelén friss, sáros kéznyom marad."
-        ),
-        "image_prompt": (
-            f"An original dark fantasy bestiary creature called {name}, solitary mysterious humanoid "
-            "shadow creature near an abandoned stone bell tower in dense mountain fog, eerie muted "
-            "moonlight, intricate organic details, cinematic painterly realism, highly detailed, "
-            "single creature, no text, no letters, no watermark, square composition."
-        ),
-    }
+MONSTER_ARCHETYPES = (
+    {
+        "type": "űrbéli hüllő",
+        "title": "Vörös Hold pikkelyőre",
+        "summary": "A kiszáradt kráter peremén valami úgy figyeli az éjszakát, mintha az egész bolygó csak vadászterület volna.",
+        "story": "A régi bányászállomás műszerei minden hajnalban ugyanazt a szabálytalan hőjelet rögzítik a kráter túloldalán. A kutatók először föld alatti gázkitörésre gyanakodtak, míg egy éjszakai felvételen meg nem jelent a pikkelyes lény, amely a vörös kőzet repedései között mozog. Nem támad azonnal: napokig követi a fényforrásokat, megtanulja az állomás ritmusát, majd pontosan akkor bukkan elő, amikor a külső generátorok leállnak. A felszínen csak háromkaromnyi nyom marad, de a megfigyelőtorony üvegén belülről húzódó karcolások jelennek meg.",
+        "image_prompt": "A solitary alien reptilian predator with red mineral scales on a rust-colored moon crater, luminous eyes, strange but believable anatomy, cinematic science-fantasy bestiary art, no text."
+    },
+    {
+        "type": "vulkáni elementál",
+        "title": "Bazaltszívű izzás",
+        "summary": "A hegy gyomrából nem láva, hanem valami lassan lélegző, parázsló alak emelkedik elő.",
+        "story": "A hegyi falvak évszázadok óta ismerik a vulkán hangjait, de az idei morajlásnak szabályos ritmusa van. A pásztorok szerint a fekete kőmező éjszakánként elmozdul, a repedésekből pedig vörös fény szivárog. Egy kutatócsoport hőkamerája végül egy emberformájú alakot rögzít, amelynek testét izzó bazaltlemezek borítják. Amerre jár, a hó azonnal gőzzé válik, de a környező kövek nem olvadnak meg: mintha a lény maga választaná ki, mit hevít fel. A hegy nem kitörni készül. Valami odalent helyet keres magának a felszínen.",
+        "image_prompt": "A towering volcanic elemental made of cracked black basalt and glowing magma seams on a mountain ridge, dramatic ash and ember atmosphere, cinematic fantasy bestiary art, no text."
+    },
+    {
+        "type": "mélytengeri ragadozó",
+        "title": "Kékhasadék árnyéka",
+        "summary": "A kutatóhajó alatt egy hatalmas árnyék követi a fényt, de soha nem úszik teljesen a felszínre.",
+        "story": "A mélytengeri bóják hetek óta olyan hangokat rögzítenek, amelyek nem illenek semmilyen ismert bálna vagy tengeri emlős jeléhez. A legénység először a víz alatti földcsuszamlásra gyanakszik, ám a szonárképen egy hosszú, áttetsző test jelenik meg a kék hasadék peremén. A lény nem üldözi a hajót; inkább a fénykúp szélén marad, mintha a lámpák ritmusát tanulmányozná. Amikor a kutatók lekapcsolják a reflektorokat, a műszerek egyszerre minden irányból közeledő mozgást jeleznek. A tenger felszíne közben teljesen sima marad.",
+        "image_prompt": "A gigantic bioluminescent deep-sea predator with translucent fins and deep blue luminous markings rising from an abyssal trench, cinematic underwater fantasy bestiary art, no text."
+    },
+    {
+        "type": "óriás rovar",
+        "title": "Rézszárnyú zengő",
+        "summary": "A nyári mező fölött rézszínű szárnyak árnyéka borítja be a napot.",
+        "story": "A gabonaföldek fölött először csak mély, elektromos zúgást hallanak. A gazdák drónjai rendre elveszítik a kapcsolatot, a kerítésekre pedig szabályos hatszögmintákban rakódik le a fényes por. Aztán megérkezik a lény: akkora, mint egy kisebb vitorlázógép, páncélja rézszínű, szárnyai áttetszők, és minden fordulónál úgy változtatja a hangját, mintha válaszolna a földből érkező rezgésekre. Nem falja fel a termést. A mező közepén köröz, majd a talajba rejtett üregek fölött megáll. A kérdés már nem az, honnan jött, hanem hogy miért ébredt fel éppen most.",
+        "image_prompt": "A colossal copper-winged insect hovering above a golden field, intricate hexagonal armor, translucent wings, cinematic fantasy bestiary concept art, no text."
+    },
+    {
+        "type": "élő erdei növénylény",
+        "title": "Gyökérkorona őre",
+        "summary": "Az erdőben egyetlen fa sem mozdul, mégis minden ösvény lassan eltűnik.",
+        "story": "Az erdészek azt veszik észre, hogy a régi turistaút egyik napról a másikra más helyre vezet. A jelzőtáblák sértetlenek, a fák évgyűrűi mégis új irányba fordulnak. A tisztáson végül előbukkan a gyökérkoronás lény: törzse több fatörzsből fonódik össze, ágai alatt apró levelek világítanak, mozgását pedig a föld alatt futó gyökérhálózat irányítja. Nem üldözi az embereket, hanem átrendezi körülöttük az erdőt. Aki ugyanazon az úton próbál visszatérni, mindig egy új tisztásra jut. Az erdő mintha eldöntötte volna, kit enged tovább.",
+        "image_prompt": "A majestic living forest creature formed from intertwined trunks, roots and luminous leaves, standing in an ancient woodland clearing, cinematic fantasy bestiary art, no text."
+    },
+    {
+        "type": "mechanikus őrszem",
+        "title": "Óramű-bástya",
+        "summary": "Az elhagyott erőd órája száz éve áll, de ma éjjel újra elindult.",
+        "story": "A hegyi erődben minden fogaskerék berozsdásodott, a főtorony órája mégis pontosan éjfélkor megmozdul. A falak mögül fémes lépések visszhangzanak, majd előlép az őrszem, amelyet valaha egy ismeretlen mérnök épített. Teste páncélozott lemezekből és rugókból áll, arcán nincs szem, csak egy forgó számlap. Nem követi a parancsokat, csupán a régi védelmi útvonalat járja be, és minden ajtót bezár, amely nyitva maradt. A furcsa az, hogy az erőd térképe szerint ilyen folyosó sosem létezett. Valaki új szintet épített a falak mögé.",
+        "image_prompt": "An imposing ancient clockwork sentinel made of brass gears, iron plates and a rotating clock-face mask inside a ruined mountain fortress, cinematic fantasy bestiary art, no text."
+    },
+    {
+        "type": "sivatagi bestia",
+        "title": "Üveghomok futója",
+        "summary": "A dűnék között egy gyors árnyék fut, amely után üveggé olvad a homok.",
+        "story": "A karavánok már rég elkerülik a fehér sivatag közepét, mert a homok ott minden hajnalra sima üveglappá dermed. A kutatók egy hosszú, keskeny lábnyomsort találnak, amely a széllel szemben halad, majd hirtelen eltűnik. Napnyugtakor felbukkan a futó: csontszínű páncélja visszaveri a fényt, hosszú végtagjai alig érintik a talajt. Nem támad a táborra, csak körbejárja, és minden körrel közelebb húzza a dűnéket. A régi térképek szerint a sivatag ezen a ponton véget ér. A homok azonban napról napra tovább terjeszkedik.",
+        "image_prompt": "A fast desert beast with ivory armor and long agile limbs racing across glass-like dunes at sunset, cinematic fantasy bestiary concept art, no text."
+    },
+    {
+        "type": "jégóriás",
+        "title": "Hógerinc vándora",
+        "summary": "A hegycsúcs fölött egy mozgó jégfal árnyéka takarja el a csillagokat.",
+        "story": "A gleccser kutatói egyetlen éjszaka alatt több száz méteres elmozdulást mérnek, de a jég nem lefelé csúszik: felfelé kapaszkodik a hegygerincen. A viharban végül kirajzolódik egy óriási alak, amelynek válláról jégcsapok lógnak, lépései alatt pedig új repedések nyílnak. A lény nem üvölt, nem vadászik, csak lassan halad egy távoli csúcs felé. A meteorológiai állomás adatai szerint a környék hőmérséklete közben emelkedik. Mintha a jégóriás a hideget magával vinné, és a mögötte maradó völgyeket egy egészen más évszakra készítené fel.",
+        "image_prompt": "A colossal ice giant walking along a snowy mountain ridge under aurora lights, crystalline armor and frozen beard, cinematic fantasy bestiary art, no text."
+    },
+    {
+        "type": "árnylény",
+        "title": "Villámfényű visszhang",
+        "summary": "A viharban minden villanás más alakot rajzol a sziklafalra.",
+        "story": "A tengerparti világítótorony személyzete azt jelenti, hogy a fénykürt minden villámlás után egy másodperccel később villan fel. A felvételeken a sziklafal árnyéka közben egyre távolabb kerül a saját testétől. A lény csak a villámok közötti sötétségben látható, és úgy mozog, mintha a fényképekből lépne át a valóságba. A toronyőrök végül rájönnek, hogy a jelenség nem a fényt követi, hanem a megfigyelők tekintetét. Amikor mindenki elfordul, a lény közelebb kerül. A parton reggelre egyetlen árnyék marad, amelynek nincs gazdája.",
+        "image_prompt": "A mysterious shadow creature visible between lightning flashes on a rugged stormy coastline, distorted silhouette and subtle luminous edges, cinematic fantasy bestiary art, no text."
+    },
+    {
+        "type": "élőhalott csontváz",
+        "title": "Csontkorona lovagja",
+        "summary": "A régi csatamezőn egy páncélos alak kelti életre a földbe süllyedt zászlókat.",
+        "story": "A domboldalon minden tavasszal régi fémdarabokat mos ki az eső, de idén a zászlórudak is előbukkannak. Éjszakánként egy csontvázlovag járja végig a mezőt, páncélján nem címer, hanem idegen csillagkép látható. A lény nem keresi a sírokat, és nem gyűjt új csontokat: a földbe süllyedt zászlókat állítja sorba, mintha egy elfelejtett hadseregnek adna parancsot. Hajnalra minden zászló más irányba mutat. A térképészek szerint az így kirajzolódó vonal egy olyan város felé vezet, amelyet még senki sem talált meg.",
+        "image_prompt": "A solitary skeletal knight in weathered star-map armor on an ancient battlefield, raising forgotten banners beneath a cold dawn, cinematic fantasy bestiary art, no text."
+    },
+    {
+        "type": "óriás sárkány",
+        "title": "Felhőhasító sárkány",
+        "summary": "A magas hegyek fölött egy hatalmas szárny árnyéka kettévágja a felhőket.",
+        "story": "A hegyi pásztorok először azt hiszik, hogy vihar közeleg, mert a felhők szabályos körökben kezdenek forogni. Aztán a napfény egy pillanatra eltűnik, és a gerinc fölött átrepül a sárkány. Pikkelyei világosak, mint a csiszolt kő, szárnyai alatt apró légörvények születnek. Nem ereszkedik le a falvakhoz; a magasban köröz, és minden körrel más irányba tereli a szelet. A repülőgépek útvonalát már módosították, a hegyek időjárása viszont kiszámíthatatlanná vált. A lény mintha nem zsákmányt keresne, hanem a levegő rendjét írná át.",
+        "image_prompt": "A majestic enormous pale-scaled dragon soaring above alpine peaks, vast wings carving through storm clouds, cinematic fantasy bestiary art, no text."
+    },
+    {
+        "type": "föld alatti gombalény",
+        "title": "Spórakirály",
+        "summary": "A bányajáratokban apró fények jelennek meg, majd eltűnnek, ha valaki közelebb lép.",
+        "story": "A bezárt bánya mélyén a műszerek szokatlan oxigénszintet mérnek, a falakon pedig fénylő spórák jelennek meg. A mentőcsapat egy hatalmas gombaszerű lényt talál, amelynek kalapja alatt apró, mozgó fények sorakoznak. A spórák nem mérgezők, de mindenki ugyanazt az álmot látja tőlük: egy föld alatti várost, amelynek utcái lassan növekednek. A lény nem üldözi a látogatókat. A járatokat alakítja át, mintha a bánya csak egy mag lenne, amelyből új világot akar növeszteni.",
+        "image_prompt": "A colossal bioluminescent subterranean fungal creature in an abandoned mine, luminous spores and organic tendrils, cinematic fantasy bestiary art, no text."
+    },
+)
 
+
+def _offline_monster_story(edition_date):
+    day_index = datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal()
+    archetype = MONSTER_ARCHETYPES[day_index % len(MONSTER_ARCHETYPES)]
+    return {
+        "title": archetype["title"],
+        "summary": archetype["summary"],
+        "story": archetype["story"],
+        "image_prompt": archetype["image_prompt"],
+        "monster_type": archetype["type"],
+    }
 
 def generate_monster_story(edition_date):
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     prompt = f"""
 Készíts egy teljesen új, magyar nyelvű napi szörnyet a WORLD SHARDS fantasy minijátékához.
 Dátum: {edition_date}
+Kötelező mai lénytípus: {MONSTER_ARCHETYPES[datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % len(MONSTER_ARCHETYPES)]["type"]}.
+A napi lénytípust tartsd meg; ne válts temetői, csontvázas vagy zombis témára, kivéve ha a kötelező típus kifejezetten élőhalott.
+A típusok naponta rotálódnak, ezért ne ismételd az előző napi hangulatot, élőhelyet vagy lénycsaládot.
 Válasz kizárólag JSON objektum legyen title, summary, story, image_prompt mezőkkel.
 - title: rövid, eredeti, emlékezetes szörny-név, ne tartalmazza a dátumot.
 - summary: egy rövid, hangulatos, spoilermentes felvezetés, legfeljebb 2 mondat.
