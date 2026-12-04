@@ -18,6 +18,7 @@ import requests
 
 from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
+from agora_historical_matching import match_figure
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -463,6 +464,24 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     fresh_figures = [x for x in figures if x.get("id") not in recent]
     if len(fresh_figures) >= 2:
         figures = fresh_figures
+
+    # Rank locally before calling the model. Sending all 56 long profiles for
+    # each daily story wastes input tokens and dilutes the event-specific match.
+    ranked = []
+    for profile in figures:
+        match = match_figure(event, profile)
+        relevance = int((match or {}).get("score") or 0)
+        is_hungarian = bool(
+            profile.get("hungarian_tradition")
+            or profile.get("nationality") == "magyar"
+        )
+        ranked.append((profile, relevance, is_hungarian))
+    ranked.sort(key=lambda row: (
+        -row[1],
+        not row[2] if prefer_hungarian else False,
+        str(row[0].get("id") or ""),
+    ))
+    figures = [row[0] for row in ranked[:20]]
     profiles = [{k:x.get(k) for k in ("id","name","role","nationality","hungarian_tradition","lifespan","domains","topics","core_ideas","works","limits")} for x in figures]
     system = ("Válassz pontosan KÉT különböző történelmi személyt a katalógusból az AGORA konkrét híréhez. "
       "A két személynek eltérő, akár ütköző, dokumentált gondolkodásmódot kell képviselnie. "
