@@ -158,6 +158,77 @@ def mark_linked_content_published(supabase, items):
     logger.info("Mind a %s meglévő kiadástétel forrásrekordja published státuszt kapott.", len(content_ids))
 
 
+def discard_incomplete_edition_items(supabase, edition_id, items):
+    """Remove failed/pending sections from today's partial edition and return them to the candidate pool."""
+    incomplete = [
+        item for item in items
+        if not (
+            item.get("processing_status") == "completed"
+            and bool(item.get("display_title"))
+            and bool(item.get("display_summary"))
+            and bool(item.get("display_body"))
+        )
+    ]
+    if not incomplete:
+        return items
+
+    incomplete_ids = [item.get("id") for item in incomplete if item.get("id")]
+    content_ids = list(dict.fromkeys(
+        item.get("content_item_id") for item in incomplete if item.get("content_item_id")
+    ))
+    if len(incomplete_ids) != len(incomplete) or len(content_ids) != len(incomplete):
+        raise RuntimeError("A hibás rovatok biztonságos leválasztása nem lehetséges; a draft megmarad.")
+
+    logger.warning(
+        "Részleges publikálás: %s hibás vagy befejezetlen tétel kimarad: %s",
+        len(incomplete),
+        [f"{item.get('section_code')}@{item.get('position')}" for item in incomplete],
+    )
+    deleted = (
+        supabase.table("shard_edition_items")
+        .delete()
+        .in_("id", incomplete_ids)
+        .execute()
+    )
+    remaining_deleted = (
+        supabase.table("shard_edition_items")
+        .select("id")
+        .in_("id", incomplete_ids)
+        .execute()
+        .data or []
+    )
+    if remaining_deleted:
+        raise RuntimeError("A hibás kiadástételek leválasztása nem igazolható; a draft megmarad.")
+
+    (
+        supabase.table("shard_content_items")
+        .update({"status": "candidate"})
+        .in_("id", content_ids)
+        .execute()
+    )
+
+    remaining = [
+        item for item in items
+        if item.get("id") not in set(incomplete_ids)
+    ]
+    for position, item in enumerate(remaining, start=1):
+        if item.get("position") != position:
+            (
+                supabase.table("shard_edition_items")
+                .update({"position": position})
+                .eq("id", item["id"])
+                .execute()
+            )
+            item["position"] = position
+
+    logger.info(
+        "A kiadás a hibás tételek nélkül folytatható: %s/%s tétel; "
+        "a kimaradt források candidate státusszal másnap újrapróbálhatók.",
+        len(remaining), len(items),
+    )
+    return remaining
+
+
 def main():
     supabase = get_client()
 
@@ -195,6 +266,10 @@ def main():
     if not items:
         raise RuntimeError("A kiadás teljesen üres; publikálás megtagadva.")
 
+    items = discard_incomplete_edition_items(supabase, edition_id, items)
+    if not items:
+        raise RuntimeError("A kiadásban egyetlen teljes rovat sem maradt; publikálás megtagadva.")
+
     actual_counts = Counter(item.get("section_code") for item in items)
     unexpected = {
         section: count for section, count in actual_counts.items()
@@ -211,26 +286,6 @@ def main():
     positions = sorted(item.get("position") for item in items)
     if positions != list(range(1, len(items) + 1)):
         raise RuntimeError(f"A pozíciók nem folytonosak 1–{len(items)} között. A kiadás draft marad.")
-
-    incomplete = []
-    for item in items:
-        required = (
-            item.get("processing_status") == "completed"
-            and bool(item.get("display_title"))
-            and bool(item.get("display_summary"))
-            and bool(item.get("display_body"))
-        )
-        if not required:
-            incomplete.append(
-                f"pozíció={item.get('position')}, rovat={item.get('section_code')}, "
-                f"státusz={item.get('processing_status')}"
-            )
-
-    if incomplete:
-        raise RuntimeError(
-            "Nem minden tartalom teljes: " + "; ".join(incomplete)
-            + ". A kiadás draft marad."
-        )
 
     validate_global_deduplication(supabase, items)
 
