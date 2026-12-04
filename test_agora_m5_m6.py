@@ -11,13 +11,13 @@ def make_scope(scope, event_id, figure_prefix):
          "position": "Az intézkedés konkrét mechanizmusa megmutatja, hogy a szabályozó mely piaci szereplők mozgásterét változtatja meg. "
            "A döntés tényleges hatása attól függ, hogyan reagálnak a beszállítók, a kereskedelmi láncok és a fogyasztók. "
            "A közölt indokokat el kell választani azoktól a következményektől, amelyeket még nem támaszt alá adat.",
-         "provocative_question": "Ki viseli a költséget, ha a szabályozás módosítása után az árak mégsem csökkennek?"},
+         "provocative_question": "Ki viseli a költséget, ha a szabályozás módosítása után az árak mégsem csökkennek?", "relevance_check": {"news_connection": "A konkrét szabályozási döntés közvetlenül érinti a piaci szereplők ösztönzőit és az intézményi felelősséget.", "opinion_angle": "A döntést a politikai hatalom és a piaci ösztönzők tényleges következményei alapján ítélné meg.", "supporting_profile_fields": ["core_ideas", "decision_lens"]}},
         {"figure_id": figure_prefix + "_two", "figure_name": "Második történelmi szereplő",
          "figure_role": "jogfilozófus", "figure_nationality": "francia",
          "position": "A piaci szabadság csak akkor védhető, ha a verseny ténylegesen korlátozza a legerősebb szereplőket. "
            "A kiskereskedelmi láncok nagyobb árképzési mozgástere nem garantálja, hogy a fogyasztók alacsonyabb árakat kapnak. "
            "A döntés eredményét ezért a tényleges árrések és a beszállítói feltételek alapján kell megítélni.",
-         "provocative_question": "Milyen bizonyíték igazolja, hogy a kivezetés valóban erősíti a fogyasztók helyzetét?"}
+         "provocative_question": "Milyen bizonyíték igazolja, hogy a kivezetés valóban erősíti a fogyasztók helyzetét?", "relevance_check": {"news_connection": "A hír szabályozási változása felveti a végrehajtó hatalom és az intézményi kontroll kapcsolatát.", "opinion_angle": "A döntés hitelességét a jogi korlátok és a tényleges intézményi ellenőrzés alapján mérné.", "supporting_profile_fields": ["core_ideas", "decision_lens"]}}
     ]
     return {
         "status": "generated",
@@ -78,6 +78,12 @@ class AgoraAdapterTwoColumnTests(unittest.TestCase):
             record = build_content_item(pipeline, editorial, {"approved": True, "status": "approved"}, "2026-12-02")
         self.assertEqual(len(record["metadata"]["news_items"]), 2)
         self.assertEqual(len(record["metadata"]["historical_figures"]), 4)
+
+    def test_adapter_refuses_person_without_event_specific_relevance_check(self):
+        pipeline, editorial = fixture()
+        editorial["daily_editorial"]["hungary"]["commentary_package"]["briefs"][0].pop("relevance_check")
+        with self.assertRaisesRegex(ValueError, "event-specific relevance check"):
+            build_content_items(pipeline, editorial, {"approved": True, "status": "approved"}, "2026-12-02")
 
     def test_adapter_refuses_to_publish_world_agora_without_full_hungarian_translation(self):
         pipeline, editorial = fixture()
