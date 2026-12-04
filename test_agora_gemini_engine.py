@@ -345,5 +345,80 @@ class CloudflareJsonRecoveryTests(unittest.TestCase):
 
 
 
+class RelevanceGateFailoverTests(unittest.TestCase):
+    def test_incomplete_cloudflare_relevance_gate_gets_one_groq_retry(self):
+        profiles = [
+            {
+                "id": f"figure_{index}",
+                "name": f"Historical Figure {index}",
+                "role": "gondolkodó",
+                "nationality": "nemzetközi",
+                "domains": ["politika", "társadalom"],
+                "topics": ["intézmények", "hatalom"],
+                "core_ideas": ["A politikai intézmények ellenőrzése és a hatalmi egyensúly alapvető kérdés."],
+                "perspective_breadth": ["A társadalmi és intézményi következményeket együtt vizsgálja."],
+                "decision_lens": ["A döntések következményeit és az elszámoltathatóságot méri."],
+                "values_under_conflict": ["szabadság", "rend"],
+                "cross_domain_relevance": ["politika", "gazdaság"],
+                "modern_applications": ["intézményi ellenőrzés"],
+                "works": [{"title": f"Documented work {index}", "url": f"https://history.example/{index}"}],
+            }
+            for index in range(8)
+        ]
+        candidate_response = {
+            "candidate_figure_ids": [item["id"] for item in profiles],
+            "internal_rationale": "A jelöltek a hír intézményi konfliktusához kapcsolódnak.",
+        }
+        groq_response = {
+            "relevance_checks": [
+                {
+                    "figure_id": item["id"],
+                    "is_relevant": True,
+                    "news_connection": (
+                        "A hír konkrét intézményi ellenőrzési konfliktusa összekapcsolható "
+                        "a személy dokumentált hatalomelméleti gondolataival."
+                    ),
+                    "opinion_angle": (
+                        "A döntés elszámoltathatóságát és a hatalmi egyensúly következményeit "
+                        "kell számon kérni a nyilvánosság előtt."
+                    ),
+                    "supporting_profile_fields": ["core_ideas"],
+                }
+                for item in profiles
+            ],
+            "selected_figure_ids": ["figure_0", "figure_1"],
+            "internal_rationale": "Két különböző, ellenőrzött szempont.",
+        }
+
+        class Client:
+            def __init__(self):
+                self.calls = 0
+                self.groq_calls = 0
+
+            def generate_json(self, system, payload, schema):
+                self.calls += 1
+                return candidate_response if self.calls == 1 else {"relevance_checks": "malformed"}
+
+            def _generate_groq_json(self, system, payload):
+                self.groq_calls += 1
+                return groq_response
+
+        client = Client()
+        with patch("agora_gemini_engine.match_figure", return_value={"score": 0}), \\
+             patch("agora_gemini_engine._broad_profile_score", return_value=0), \\
+             patch("agora_gemini_engine.groq_configured", return_value=True), \\
+             patch("agora_gemini_engine.groq_quota_exhausted", return_value=False):
+            result = select_historical_figures(
+                EVENT, {"figures": profiles}, client
+            )
+
+        self.assertEqual(client.groq_calls, 1)
+        self.assertEqual(result["selected_count"], 2)
+        self.assertEqual(
+            [item["figure_id"] for item in result["figures"]],
+            ["figure_0", "figure_1"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
