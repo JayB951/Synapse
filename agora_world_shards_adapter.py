@@ -107,7 +107,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             if article_summary.get("summary"):
                 body.extend([f"**{article_summary['publisher']}: {article_summary['title']}**",
                              article_summary["summary"]])
-        body.extend([f"Elsődleges hírforrás: {sources[0]['publisher']} – {sources[0]['title']}", ""])
+
         historical_figures = []
         for brief in briefs:
             name = str(brief.get("figure_name") or "").strip()
@@ -138,10 +138,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         if not verdict:
             raise ValueError(f"{label}: missing VITA verdict.")
         body.extend(["### VITA", verdict])
-        if len(sources) > 1:
-            body.extend(["", "### További megerősítő források"])
-            for source in sources[1:]:
-                body.append(f"{source['publisher']}: {source['title']} – {source['url']}")
+
         event_record = {
             "scope": scope, "event_id": event_id, "title": title,
             "score": event.get("score"), "source_count": len(sources),
