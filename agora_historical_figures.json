@@ -4859,8 +4859,8 @@
       "id": "plato",
       "name": "Platón",
       "role": "ókori görög filozófus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "Kr. e. 427–347",
+      "era": "ókori Görögország",
       "domains": [
         "political_philosophy",
         "ethics"
@@ -4944,8 +4944,8 @@
       "id": "confucius",
       "name": "Konfuciusz",
       "role": "kínai filozófus és tanító",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "Kr. e. 551–479",
+      "era": "ókori Kína",
       "domains": [
         "ethics",
         "political_philosophy"
@@ -5027,8 +5027,8 @@
       "id": "seneca",
       "name": "Seneca",
       "role": "római sztoikus filozófus és államférfi",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "Kr. e. 4–Kr. u. 65",
+      "era": "Római Birodalom",
       "domains": [
         "ethics",
         "political_philosophy"
@@ -5112,8 +5112,8 @@
       "id": "marcus_aurelius",
       "name": "Marcus Aurelius",
       "role": "római császár és sztoikus filozófus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "121–180",
+      "era": "Római Birodalom",
       "domains": [
         "ethics",
         "governance"
@@ -5197,8 +5197,8 @@
       "id": "thomas_hobbes",
       "name": "Thomas Hobbes",
       "role": "angol politikai filozófus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1588–1679",
+      "era": "kora újkori Anglia",
       "domains": [
         "political_philosophy",
         "law"
@@ -5282,8 +5282,8 @@
       "id": "john_locke",
       "name": "John Locke",
       "role": "angol filozófus és politikai gondolkodó",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1632–1704",
+      "era": "angol felvilágosodás",
       "domains": [
         "political_philosophy",
         "law"
@@ -5367,8 +5367,8 @@
       "id": "rousseau",
       "name": "Jean-Jacques Rousseau",
       "role": "genfi filozófus és politikai gondolkodó",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1712–1778",
+      "era": "felvilágosodás",
       "domains": [
         "political_philosophy",
         "education"
@@ -5450,8 +5450,8 @@
       "id": "voltaire",
       "name": "Voltaire",
       "role": "francia felvilágosodás kori író és filozófus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1694–1778",
+      "era": "francia felvilágosodás",
       "domains": [
         "ethics",
         "political_philosophy"
@@ -5535,8 +5535,8 @@
       "id": "immanuel_kant",
       "name": "Immanuel Kant",
       "role": "német filozófus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1724–1804",
+      "era": "német felvilágosodás",
       "domains": [
         "ethics",
         "political_philosophy"
@@ -5619,8 +5619,8 @@
       "id": "john_stuart_mill",
       "name": "John Stuart Mill",
       "role": "brit filozófus és közgazdász",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1806–1873",
+      "era": "19. századi Nagy-Britannia",
       "domains": [
         "political_philosophy",
         "economics"
@@ -5703,8 +5703,8 @@
       "id": "max_weber",
       "name": "Max Weber",
       "role": "német szociológus és politikai gondolkodó",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1864–1920",
+      "era": "19–20. századi Németország",
       "domains": [
         "sociology",
         "political_theory"
@@ -5787,8 +5787,8 @@
       "id": "emile_durkheim",
       "name": "Émile Durkheim",
       "role": "francia szociológus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1858–1917",
+      "era": "19–20. századi Franciaország",
       "domains": [
         "sociology",
         "ethics"
@@ -5870,8 +5870,8 @@
       "id": "sigmund_freud",
       "name": "Sigmund Freud",
       "role": "osztrák neurológus és pszichoanalitikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1856–1939",
+      "era": "19–20. századi Európa",
       "domains": [
         "psychology",
         "culture"
@@ -5953,8 +5953,8 @@
       "id": "george_orwell",
       "name": "George Orwell",
       "role": "brit író és esszéista",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1903–1950",
+      "era": "20. századi Nagy-Britannia",
       "domains": [
         "literature",
         "political_criticism"
@@ -6036,8 +6036,8 @@
       "id": "karl_popper",
       "name": "Karl Popper",
       "role": "osztrák–brit filozófus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1902–1994",
+      "era": "20. század",
       "domains": [
         "philosophy",
         "political_theory"
@@ -6119,8 +6119,8 @@
       "id": "michel_foucault",
       "name": "Michel Foucault",
       "role": "francia filozófus és társadalomelméleti gondolkodó",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1926–1984",
+      "era": "20. századi Franciaország",
       "domains": [
         "philosophy",
         "sociology"
@@ -6203,8 +6203,8 @@
       "id": "john_rawls",
       "name": "John Rawls",
       "role": "amerikai politikai filozófus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1921–2002",
+      "era": "20. századi Egyesült Államok",
       "domains": [
         "political_philosophy",
         "ethics"
@@ -6287,8 +6287,8 @@
       "id": "friedrich_hayek",
       "name": "Friedrich Hayek",
       "role": "osztrák–brit közgazdász és politikai filozófus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1899–1992",
+      "era": "20. századi Európa",
       "domains": [
         "economics",
         "political_philosophy"
@@ -6371,8 +6371,8 @@
       "id": "milton_friedman",
       "name": "Milton Friedman",
       "role": "amerikai közgazdász",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1912–2006",
+      "era": "20. századi Egyesült Államok",
       "domains": [
         "economics",
         "public_policy"
@@ -6454,8 +6454,8 @@
       "id": "joseph_schumpeter",
       "name": "Joseph Schumpeter",
       "role": "osztrák közgazdász",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1883–1950",
+      "era": "19–20. század",
       "domains": [
         "economics",
         "innovation"
@@ -6536,8 +6536,8 @@
       "id": "karl_polanyi",
       "name": "Karl Polanyi",
       "role": "magyar származású gazdaságtörténész",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1886–1964",
+      "era": "20. század",
       "domains": [
         "economic_history",
         "sociology"
@@ -6621,8 +6621,8 @@
       "id": "nelson_mandela",
       "name": "Nelson Mandela",
       "role": "dél-afrikai apartheidellenes vezető és államelnök",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1918–2013",
+      "era": "20. századi Dél-Afrika",
       "domains": [
         "political_leadership",
         "human_rights"
@@ -6704,8 +6704,8 @@
       "id": "abraham_lincoln",
       "name": "Abraham Lincoln",
       "role": "amerikai elnök",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1809–1865",
+      "era": "19. századi Egyesült Államok",
       "domains": [
         "political_leadership",
         "law"
@@ -6788,8 +6788,8 @@
       "id": "eleanor_roosevelt",
       "name": "Eleanor Roosevelt",
       "role": "amerikai diplomata és emberi jogi aktivista",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1884–1962",
+      "era": "20. századi Egyesült Államok",
       "domains": [
         "human_rights",
         "diplomacy"
@@ -6870,8 +6870,8 @@
       "id": "mustafa_kemal_ataturk",
       "name": "Mustafa Kemal Atatürk",
       "role": "török államalapító és reformpolitikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1881–1938",
+      "era": "modern Törökország alapítása",
       "domains": [
         "state_building",
         "political_reform"
@@ -6952,8 +6952,8 @@
       "id": "otto_von_bismarck",
       "name": "Otto von Bismarck",
       "role": "porosz miniszterelnök és német kancellár",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1815–1898",
+      "era": "19. századi Poroszország és Németország",
       "domains": [
         "statecraft",
         "diplomacy"
@@ -7034,8 +7034,8 @@
       "id": "benjamin_disraeli",
       "name": "Benjamin Disraeli",
       "role": "brit miniszterelnök és író",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1804–1881",
+      "era": "viktoriánus Nagy-Britannia",
       "domains": [
         "political_leadership",
         "social_policy"
@@ -7116,8 +7116,8 @@
       "id": "alexander_hamilton",
       "name": "Alexander Hamilton",
       "role": "amerikai államalapító és pénzügyi politikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1755–1804",
+      "era": "az Egyesült Államok alapítása",
       "domains": [
         "economics",
         "state_building"
@@ -7199,8 +7199,8 @@
       "id": "charles_darwin",
       "name": "Charles Darwin",
       "role": "brit természettudós",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1809–1882",
+      "era": "viktoriánus Nagy-Britannia",
       "domains": [
         "biology",
         "science"
@@ -7281,8 +7281,8 @@
       "id": "galileo_galilei",
       "name": "Galileo Galilei",
       "role": "itáliai csillagász és fizikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1564–1642",
+      "era": "tudományos forradalom",
       "domains": [
         "science",
         "scientific_method"
@@ -7364,8 +7364,8 @@
       "id": "isaac_newton",
       "name": "Isaac Newton",
       "role": "angol fizikus és matematikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1643–1727",
+      "era": "tudományos forradalom",
       "domains": [
         "science",
         "mathematics"
@@ -7446,8 +7446,8 @@
       "id": "marie_curie",
       "name": "Marie Curie",
       "role": "lengyel–francia fizikus és kémikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1867–1934",
+      "era": "19–20. századi Európa",
       "domains": [
         "science",
         "medicine"
@@ -7528,8 +7528,8 @@
       "id": "louis_pasteur",
       "name": "Louis Pasteur",
       "role": "francia mikrobiológus és kémikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1822–1895",
+      "era": "19. századi Franciaország",
       "domains": [
         "medicine",
         "science"
@@ -7610,8 +7610,8 @@
       "id": "alexander_fleming",
       "name": "Alexander Fleming",
       "role": "skót orvos és mikrobiológus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1881–1955",
+      "era": "20. századi orvostudomány",
       "domains": [
         "medicine",
         "science"
@@ -7691,8 +7691,8 @@
       "id": "ada_lovelace",
       "name": "Ada Lovelace",
       "role": "brit matematikus és számítástechnikai úttörő",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1815–1852",
+      "era": "viktoriánus Nagy-Britannia",
       "domains": [
         "computing",
         "mathematics"
@@ -7773,8 +7773,8 @@
       "id": "john_von_neumann",
       "name": "Neumann János",
       "role": "magyar–amerikai matematikus és számítógép-tudós",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1903–1957",
+      "era": "20. századi magyar–amerikai tudomány",
       "domains": [
         "mathematics",
         "computing",
@@ -7859,8 +7859,8 @@
       "id": "dennis_gabor",
       "name": "Gábor Dénes",
       "role": "magyar fizikus és feltaláló",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1900–1979",
+      "era": "20. századi magyar–brit tudomány",
       "domains": [
         "physics",
         "innovation"
@@ -7941,8 +7941,8 @@
       "id": "janos_bolyai",
       "name": "Bolyai János",
       "role": "magyar matematikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1802–1860",
+      "era": "19. századi Magyarország",
       "domains": [
         "mathematics",
         "science"
@@ -8022,8 +8022,8 @@
       "id": "simone_de_beauvoir",
       "name": "Simone de Beauvoir",
       "role": "francia filozófus és író",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1908–1986",
+      "era": "20. századi Franciaország",
       "domains": [
         "ethics",
         "social_theory"
@@ -8104,8 +8104,8 @@
       "id": "w_e_b_du_bois",
       "name": "W. E. B. Du Bois",
       "role": "amerikai szociológus és polgárjogi gondolkodó",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1868–1963",
+      "era": "19–20. századi Egyesült Államok",
       "domains": [
         "sociology",
         "human_rights"
@@ -8186,8 +8186,8 @@
       "id": "franklin_d_roosevelt",
       "name": "Franklin D. Roosevelt",
       "role": "amerikai elnök",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1882–1945",
+      "era": "20. századi Egyesült Államok",
       "domains": [
         "political_leadership",
         "economics"
@@ -8268,8 +8268,8 @@
       "id": "harry_truman",
       "name": "Harry S. Truman",
       "role": "amerikai elnök",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1884–1972",
+      "era": "20. századi Egyesült Államok",
       "domains": [
         "diplomacy",
         "statecraft"
@@ -8349,8 +8349,8 @@
       "id": "robert_kennedy",
       "name": "Robert F. Kennedy",
       "role": "amerikai politikus és igazságügyi miniszter",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1925–1968",
+      "era": "20. századi Egyesült Államok",
       "domains": [
         "political_leadership",
         "human_rights"
@@ -8430,8 +8430,8 @@
       "id": "elizabeth_i",
       "name": "I. Erzsébet",
       "role": "angol királynő",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1533–1603",
+      "era": "Tudor-kori Anglia",
       "domains": [
         "statecraft",
         "diplomacy"
@@ -8510,8 +8510,8 @@
       "id": "queen_victoria",
       "name": "Viktória királynő",
       "role": "brit uralkodó",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1819–1901",
+      "era": "viktoriánus Nagy-Britannia",
       "domains": [
         "statecraft",
         "social_history"
@@ -8592,8 +8592,8 @@
       "id": "mary_wollstonecraft",
       "name": "Mary Wollstonecraft",
       "role": "brit filozófus és nőjogi gondolkodó",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1759–1797",
+      "era": "brit felvilágosodás",
       "domains": [
         "political_philosophy",
         "education"
@@ -8673,8 +8673,8 @@
       "id": "mary_parker_follett",
       "name": "Mary Parker Follett",
       "role": "amerikai társadalomelméleti gondolkodó és vezetéskutató",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1868–1933",
+      "era": "20. század eleji Egyesült Államok",
       "domains": [
         "management",
         "political_theory"
@@ -8755,8 +8755,8 @@
       "id": "elizabeth_cady_stanton",
       "name": "Elizabeth Cady Stanton",
       "role": "amerikai nőjogi aktivista",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1815–1902",
+      "era": "19. századi Egyesült Államok",
       "domains": [
         "human_rights",
         "political_reform"
@@ -8836,8 +8836,8 @@
       "id": "zsigmond_moricz",
       "name": "Móricz Zsigmond",
       "role": "magyar író és társadalomábrázoló",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1879–1942",
+      "era": "20. századi Magyarország",
       "domains": [
         "literature",
         "social_history"
@@ -8919,8 +8919,8 @@
       "id": "teleki_blanka",
       "name": "Teleki Blanka",
       "role": "magyar pedagógus és nőnevelési úttörő",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1806–1862",
+      "era": "magyar reformkor",
       "domains": [
         "education",
         "human_rights"
@@ -9000,8 +9000,8 @@
       "id": "miklos_wesselenyi",
       "name": "Wesselényi Miklós",
       "role": "magyar reformkori politikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1796–1850",
+      "era": "magyar reformkor",
       "domains": [
         "political_reform",
         "social_policy"
@@ -9083,8 +9083,8 @@
       "id": "lorand_eotvos",
       "name": "Eötvös Loránd",
       "role": "magyar fizikus és oktatáspolitikus",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1848–1919",
+      "era": "dualizmus kori Magyarország",
       "domains": [
         "physics",
         "education"
@@ -9165,8 +9165,8 @@
       "id": "kalman_kando",
       "name": "Kandó Kálmán",
       "role": "magyar mérnök és feltaláló",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1869–1931",
+      "era": "dualizmus és két világháború közötti Magyarország",
       "domains": [
         "engineering",
         "innovation"
@@ -9249,8 +9249,8 @@
       "id": "josephine_baker",
       "name": "Josephine Baker",
       "role": "amerikai születésű francia előadóművész és ellenálló",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1906–1975",
+      "era": "20. századi Franciaország és Egyesült Államok",
       "domains": [
         "culture",
         "human_rights"
@@ -9329,8 +9329,8 @@
       "id": "vaclav_havel",
       "name": "Václav Havel",
       "role": "cseh író, ellenzéki vezető és államelnök",
-      "lifespan": "",
-      "era": "történeti személyiség",
+      "lifespan": "1936–2011",
+      "era": "20–21. századi Csehszlovákia és Csehország",
       "domains": [
         "political_philosophy",
         "human_rights"
