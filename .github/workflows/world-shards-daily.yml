@@ -31,11 +31,11 @@ jobs:
           from datetime import datetime
           from zoneinfo import ZoneInfo
           now = datetime.now(ZoneInfo("Europe/Budapest"))
-          # GitHub scheduled runs can be delayed by several hours. Do not require an exact hour:
-          # the edition builder is idempotent and skips an already-published date.
-          # The UTC schedule spans both DST offsets and starts at local midnight, then retries hourly.
-          # Repeated runs are safe because edition_builder is idempotent.
-          print(f"run={'true' if now.hour < 6 else 'false'}")
+          # Do not discard a scheduled attempt merely because GitHub started it late.
+          # The only local 23:00 event is the previous-date UTC 22:00 winter cron;
+          # all other scheduled attempts belong to today's edition and may catch up after 06:00.
+          # Idempotent publication checks prevent a second edition or duplicate delivery.
+          print(f"run={'false' if now.hour == 23 else 'true'}")
           PY
 
   daily-edition:
