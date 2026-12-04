@@ -742,17 +742,20 @@ def _fallback_historical_simulation(event, profile, source_titles):
 def simulate_historical_figure(event, profile, client):
     allowed=profile.get("works",[])
     titles=[x.get("title") for x in allowed if x.get("title")]
-    system=("Az AGORA egyik történelmi vitapartnerének hangján írj MAGYARUL, 2–5 összetett mondatban, 35–120 szóban. "
+    system=("Írj MAGYARUL egy karakteres, konkrét VÉLEMÉNYT a hírről 2–5 összetett mondatban, 35–120 szóban. "
       "Kizárólag a hír tényeire reagálj, ne írj általános esszét. Pontosítsd az intézkedés tárgyát, az időrendet, "
       "a bevezető és módosító/kivezető döntéshozót, az eredeti célt és a most közölt indokot, amennyiben a hír ezeket közli. "
       "Gazdasági hírnél ne mosd össze a termelőt, beszállítót, kiskereskedelmi láncot, fogyasztót, államot és szabályozót; "
       "nevezd meg, kinek a költsége, bevétele, árrése vagy piaci ereje változik. Ha adat hiányzik, jelezd a bizonytalanságot. "
       "TILOS tényt, motivációt vagy oksági kapcsolatot kitalálni. Különítsd el a közölt tényt, értelmezést és feltételes kockázatot. "
-      "A történelmi személy dokumentált elveiből indulj ki; legyen karakteres, konkrét és provokatív, ne mai pártpolitikai szócső. "
+      "NE játssz szerepet, ne írj első személyű történelmi szerepjátékot, és ne fogalmazz általános világnézeti esszét. "
+      "A személy dokumentált értékrendje és döntési logikája alapján mondd ki a sajátos ítéletet a konkrét hírről: "
+      "mi a helyes vagy hibás döntés, kinek kedvez, milyen következménnyel jár, és miben vitatkozna a másik emberrel. "
+      "A szöveg legyen karakteres, konkrét és provokatív, ne mai pártpolitikai szócső. "
       "Kerüld az üres AI-közhelyeket és a másik vitapartner álláspontjának ismétlését. Egy éles, konkrét kérdést külön mezőben adj meg. "
       "Ne használj szó szerinti idézetet; csak a megadott történeti forrásokat használd. A szöveg hipotetikus rekonstrukció. "
       "Minden kötelező mezőt tölts ki; a provocative_question legalább hat szóból álló, kérdőjellel záruló kérdés legyen. Csak JSON.")
-    payload={"news":_event_payload(event),"historical_person":{"id":profile.get("id"),"name":profile.get("name"),"role":profile.get("role"),"nationality":profile.get("nationality"),"lifespan":profile.get("lifespan"),"domains":profile.get("domains",[]),"topics":profile.get("topics",[]),"documented_core_ideas":profile.get("core_ideas",[]),"documented_works":allowed,"historical_limits":profile.get("limits")},"required_analysis":["pontos intézkedés és mechanizmus","döntéshozók és időrend, ha ismert","eredeti cél és mostani indok, ha közölt","érintett szereplők és ütköző érdekek","a személy saját dokumentált elveiből fakadó ítélet"],"allowed_historical_source_titles":titles}
+    payload={"news":_event_payload(event),"historical_person":{"id":profile.get("id"),"name":profile.get("name"),"role":profile.get("role"),"nationality":profile.get("nationality"),"lifespan":profile.get("lifespan"),"domains":profile.get("domains",[]),"topics":profile.get("topics",[]),"documented_core_ideas":profile.get("core_ideas",[]),"perspective_breadth":profile.get("perspective_breadth",[]),"decision_lens":profile.get("decision_lens",[]),"values_under_conflict":profile.get("values_under_conflict",[]),"cross_domain_relevance":profile.get("cross_domain_relevance",[]),"modern_applications":profile.get("modern_applications",[]),"documented_works":allowed,"historical_limits":profile.get("limits")},"required_analysis":["pontos intézkedés és mechanizmus","döntéshozók és időrend, ha ismert","eredeti cél és mostani indok, ha közölt","érintett szereplők és ütköző érdekek","a személy saját dokumentált elveiből fakadó ítélet"],"allowed_historical_source_titles":titles}
     try:
         result=client.generate_json(system,payload,SIMULATION_SCHEMA)
     except GeminiError as exc:
@@ -760,23 +763,17 @@ def simulate_historical_figure(event, profile, client):
         result={}
 
     if not _simulation_result_is_valid(result,profile.get("name")):
-        LOGGER.warning(
-            "AGORA %s kommentárja hiányos; javító AI-hívás helyett "
-            "azonnali, forrásalapú determinisztikus tartalék következik.",
-            profile.get("name"),
+        raise GeminiError(
+            f"AGORA {profile.get('name')}: a normál véleménygenerálás nem ment át a minőségellenőrzésen; "
+            "a vészhelyzeti véleménygenerálásra kell váltani."
         )
-        result=_fallback_historical_simulation(event,profile,titles)
 
     position=str(result.get("position") or "").strip()
     question=str(result.get("provocative_question") or "").strip()
     notes=result.get("evidence_notes")
     cited=result.get("source_titles")
     if result.get("direct_quote_used") is True:
-        result=_fallback_historical_simulation(event,profile,titles)
-        position=result["position"]
-        question=result["provocative_question"]
-        notes=result["evidence_notes"]
-        cited=result["source_titles"]
+        raise GeminiError(f"{profile.get('name')}: a normál véleménygenerálás ellenőrizetlen szó szerinti idézetet jelölt.")
     _validate_agora_position(position,profile.get("name"))
     if not titles: raise GeminiError(f"{profile.get('name')}: nincs dokumentált katalógusforrás.")
     if not isinstance(cited,list) or not cited or any(x not in titles for x in cited): cited=[titles[0]]
