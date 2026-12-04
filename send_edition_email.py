@@ -267,6 +267,8 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
                 )
             body = "\n\n".join(str(part).strip() for part in body_parts if str(part or "").strip())
 
+        monster_table_html = ""
+        monster_table_plain = []
         if section_code == "monster_hunt":
             game = source_metadata.get("monster_hunt") or {}
             classes = game.get("classes") or {}
@@ -275,17 +277,39 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
                 "JÁTÉK MENETE",
                 "Válassz Harcost, Mágust vagy Tolvajt, majd dobj egy valódi hatoldalú kockával. "
                 "A dobás eredményét a weboldalon rögzítheted; a játék logikája a betöltés után offline működik.",
-                "A KASZTOK HAT-HAT ÁLLANDÓ TÁMADÁSA",
+                "A kasztok hat állandó támadása táblázatban:",
             ]
+            table_rows = []
             for class_key in ("warrior", "mage", "thief"):
                 class_data = classes.get(class_key) or {}
                 class_name = class_data.get("name") or class_key
-                game_parts.append(class_name)
                 for attack in class_data.get("attacks") or []:
-                    game_parts.append(
-                        "• " + str(attack.get("name") or "Támadás")
-                        + (": " + str(attack.get("description")) if attack.get("description") else "")
-                    )
+                    attack_name = str(attack.get("name") or "Támadás")
+                    description = str(attack.get("description") or "")
+                    table_rows.append((class_name, attack_name, description))
+            monster_table_plain = [
+                "KASZT | TÁMADÁS | LEÍRÁS",
+                *[f"{class_name} | {attack_name} | {description}"
+                  for class_name, attack_name, description in table_rows],
+                "",
+            ]
+            row_html = "".join(
+                '<tr>'
+                f'<td style="padding:7px 8px;border-bottom:1px solid #e6e1d8;vertical-align:top;">{html.escape(class_name)}</td>'
+                f'<th scope="row" style="padding:7px 8px;border-bottom:1px solid #e6e1d8;text-align:left;vertical-align:top;">{html.escape(attack_name)}</th>'
+                f'<td style="padding:7px 8px;border-bottom:1px solid #e6e1d8;vertical-align:top;color:#555;">{html.escape(description)}</td>'
+                '</tr>'
+                for class_name, attack_name, description in table_rows
+            )
+            monster_table_html = (
+                '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+                'style="margin:12px 0 20px;border-collapse:collapse;font-size:12px;line-height:1.45;">'
+                '<thead><tr style="background:#f4f1ea;">'
+                '<th style="padding:8px;text-align:left;">Kaszt</th>'
+                '<th style="padding:8px;text-align:left;">Támadás</th>'
+                '<th style="padding:8px;text-align:left;">Leírás</th>'
+                '</tr></thead><tbody>' + row_html + '</tbody></table>'
+            )
             game_parts.append("A MAI NYERŐ TÁMADÁSOK ÉS DOBÁSÉRTÉKEK")
             for class_key in ("warrior", "mage", "thief"):
                 class_data = classes.get(class_key) or {}
@@ -312,6 +336,8 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             plain.extend([f"Kép: {image_url}", ""])
         if agora_figures_plain:
             plain.extend(agora_figures_plain + [""])
+        if monster_table_plain:
+            plain.extend(monster_table_plain)
         plain.extend([body, ""])
 
         body_paragraphs = "".join(
@@ -363,7 +389,7 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             '<article style="margin:0 0 26px;padding:0 0 18px;border-bottom:1px solid #e6e1d8;">'
             f'<h3 style="margin:0 0 8px;color:#182538;font-size:19px;">{html.escape(title)}</h3>'
             f'<p style="margin:0 0 14px;color:#555;font-style:italic;line-height:1.5;">{html.escape(summary)}</p>'
-            f'{image_html}{agora_figures_html}{source_html}{body_paragraphs}{rating_html}</article>'
+            f'{image_html}{agora_figures_html}{monster_table_html}{source_html}{body_paragraphs}{rating_html}</article>'
         )
 
         agora_note = item.get("editor_note") if section_code == "research_frontier" else None
