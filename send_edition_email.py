@@ -546,6 +546,10 @@ def main():
     if not send_email(plain_body, html_body, date_label):
         raise RuntimeError("Az SMTP-küldés nem igazolható; a napi workflow hibával álljon le.")
     save_delivery_receipt(edition)
+    output_path = os.getenv("GITHUB_OUTPUT")
+    if output_path:
+        with open(output_path, "a", encoding="utf-8") as output:
+            output.write("delivery_sent=true\\n")
 
 if __name__ == "__main__":
     main()
