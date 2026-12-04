@@ -531,10 +531,9 @@ def select_edition_items(supabase, edition_date):
             ]
             chosen = destination[:1] + life[:1] + exoplanets[:1]
             if len(chosen) != limit:
-                raise RuntimeError(
-                    "A Világjáró három eleme nem áll rendelkezésre: "
-                    f"földi úti cél={len(destination)}, GBIF élőlény={len(life)}, "
-                    f"NASA exobolygó={len(exoplanets)}."
+                logger.warning(
+                    "Világjáró részleges: földi úti cél=%s, GBIF élőlény=%s, NASA exobolygó=%s.",
+                    len(destination), len(life), len(exoplanets)
                 )
         elif section_code == "art_of_the_day":
             recent_styles, recent_artists = get_recent_art_history(supabase)
@@ -752,10 +751,8 @@ def add_agora_to_existing_edition(supabase, edition, edition_date):
             content_type=content_type,
         )
         if not candidates:
-            raise RuntimeError(
-                f"Hiányzik a(z) {content_type} napi AGORA-tartalma; "
-                "a meglévő kiadvány változatlan maradt."
-            )
+            logger.warning("Hiányzik a(z) %s napi AGORA-tartalma; részleges kiadás készül.", content_type)
+            continue
         missing.append((content_type, candidates[0]))
 
     if not missing:
@@ -1011,7 +1008,8 @@ def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
             continue
         candidates = get_candidates(supabase, code, limit=1, edition_date=edition_date)
         if not candidates:
-            raise RuntimeError(f"Hiányzik a mai {code} tartalom; a draft nem módosult.")
+            logger.warning("A mai %s tartalom hiányzik; részleges kiadás készül.", code)
+            continue
         missing.append((code, candidates[0]))
     if not missing:
         logger.info("A két új rovat már szerepel a draftban.")
@@ -1218,12 +1216,12 @@ def main():
 
     selected_items = select_edition_items(supabase, edition_date)
 
+    if not selected_items:
+        raise RuntimeError("Egyetlen rovat tartalma sem áll rendelkezésre; a kiadás nem hozható létre.")
     if len(selected_items) < EXPECTED_ITEMS:
-        raise RuntimeError(
-            f"A napi kiadványhoz legalább {EXPECTED_ITEMS} elem szükséges, "
-            f"de csak {len(selected_items)} választható ki. "
-            "Ellenőrizd, hogy a napi Music of the Day gyűjtés lefutott-e, "
-            "és minden rovatban van-e jelölt. A kiadvány nem jött létre."
+        logger.warning(
+            "Részleges napi kiadás: %s/%s tartalom választható ki; a hiányzó rovatok kimaradnak.",
+            len(selected_items), EXPECTED_ITEMS
         )
 
     edition = create_edition(
