@@ -68,6 +68,7 @@ def _build_emergency_commentary_package(event, historical, client=None):
                 "profile_limitations": profile.get("limits"),
             },
             "position": position,
+            "relevance_check": profile.get("relevance_check") or {},
             "provocative_question": (
                 f"{name} mércéjével ki viseli a felelősséget, ha a döntés következményei eltérnek a meghirdetett céltól?"
             ),
