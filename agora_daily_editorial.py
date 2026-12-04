@@ -25,7 +25,7 @@ from agora_news_selection import (
     select_international_news_event,
 )
 
-ENGINE_VERSION = "AGORA_DAILY_EDITORIAL_M4.6"
+ENGINE_VERSION = "AGORA_DAILY_EDITORIAL_M4.7"
 
 LOGGER = logging.getLogger(__name__)
 
