@@ -188,8 +188,11 @@ def _deterministic_event_allowed(event, scope, recent_events=None):
     if event.get("scope") != scope or not _has_source_url(event):
         return False
     title = str(event.get("representative_title") or event.get("title") or "").casefold()
-    summaries = " ".join(str(a.get("summary") or "") for a in event.get("articles") or []).casefold()
-    text = title + " " + summaries
+    article_text = " ".join(
+        str(a.get("title") or "") + " " + str(a.get("summary") or "")
+        for a in event.get("articles") or []
+    ).casefold()
+    text = title + " " + article_text
     if scope == "international":
         excluded = ("sport", "football", "soccer", "basketball", "tennis", "match result",
                     "celebrity", "singer", "album", "concert", "tour dates", "died", "death",
