@@ -1,0 +1,35 @@
+name: AGORA regression tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "agora_automation.py"
+      - "agora_daily_editorial.py"
+      - "agora_gemini_engine.py"
+      - "agora_world_shards_adapter.py"
+      - "test_agora_automation.py"
+      - "test_agora_daily_editorial.py"
+      - "test_agora_gemini_engine.py"
+      - "test_agora_m5_m6.py"
+      - "test_agora_historical_content.py"
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-cache-dir -r requirements.txt
+      - name: Run AGORA regression tests
+        run: |
+          python -m unittest test_agora_automation.py test_agora_daily_editorial.py test_agora_gemini_engine.py test_agora_m5_m6.py test_agora_historical_content.py -v
