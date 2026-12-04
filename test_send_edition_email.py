@@ -203,6 +203,7 @@ class EditionEmailTests(unittest.TestCase):
                         {
                             "name": "Deák Ferenc",
                             "role": "magyar államférfi",
+                            "lifespan": "1803–1876",
                             "position": "A jogbiztonság és a felelős intézményi működés alapján kell megítélni a döntést.",
                             "provocative_question": "Ki vállalja a felelősséget a döntés következményeiért?",
                             "image_url": "https://images.example.org/deak.jpg",
@@ -219,6 +220,8 @@ class EditionEmailTests(unittest.TestCase):
         self.assertIn("Portré: https://images.example.org/deak.jpg", plain)
         self.assertIn('src="https://images.example.org/deak.jpg"', rendered)
         self.assertIn("Deák Ferenc", rendered)
+        self.assertIn("1803–1876", rendered)
+        self.assertIn("1803–1876", plain)
 
     def test_agora_email_uses_neutral_50_50_graphic_and_edition_specific_links(self):
         sources = {
