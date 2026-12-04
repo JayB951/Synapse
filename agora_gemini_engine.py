@@ -383,60 +383,79 @@ TRANSLATION_SCHEMA = {
 }
 
 
+def _translate_text_free(text):
+    """Translate public news text to Hungarian without consuming an LLM quota."""
+    value = str(text or "").strip()
+    if not value:
+        return ""
+    response = requests.get(
+        "https://translate.googleapis.com/translate_a/single",
+        params={"client": "gtx", "sl": "auto", "tl": "hu", "dt": "t", "q": value},
+        headers={"User-Agent": "WorldShards/1.0"},
+        timeout=20,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    segments = payload[0] if isinstance(payload, list) and payload else []
+    translated = "".join(
+        str(segment[0]) for segment in segments
+        if isinstance(segment, list) and segment and segment[0]
+    ).strip()
+    if not translated:
+        raise GeminiError("Az ingyenes fordító üres választ adott.")
+    return translated
+
+
 def translate_event_to_hungarian(event, client):
-    """Translate the international news presentation into fluent Hungarian, retaining source facts."""
+    """Translate only the displayed lead story; try free translation before spending AI tokens."""
     articles = (event.get("articles") or [])[:1]
     if not articles:
         raise GeminiError("A nemzetközi hír fordításához nincs elsődleges cikkanyag.")
+    original = articles[0]
+    original_title = str(original.get("title") or event.get("representative_title") or "").strip()
+    original_summary = str(original.get("summary") or "").strip()
+    try:
+        title = _translate_text_free(event.get("representative_title") or original_title)
+        translated_title = _translate_text_free(original_title)
+        translated_summary = _translate_text_free(original_summary) if original_summary else ""
+        if title and translated_title and (not original_summary or translated_summary):
+            return {
+                "event_title": title,
+                "articles": [{"title": translated_title, "summary": translated_summary}],
+                "language": "hu",
+                "translation_mode": "free_translation_service",
+            }
+    except Exception as exc:
+        LOGGER.warning("Az ingyenes fordító nem adott teljes magyar szöveget; AI-fordítás következik: %s", exc)
+
     system = (
         "Fordítóként dolgozol a WORLD SHARDS magyar nyelvű magazinjának. "
         "Fordítsd magyarra a nemzetközi esemény címét és az elsődleges cikk címét, összefoglalóját. "
         "Ne hagyj meg idegen nyelvű címet vagy összefoglalót. Ne adj hozzá új tényt, "
         "ne rövidíts lényeges információt, ne változtasd meg a neveket, számokat, dátumokat "
         "vagy állítások jelentését. Természetes, pontos, szerkesztett magyar nyelvet használj. "
-        "Csak az elsődleges cikket fordítsd, ne készíts több cikkes tömböt. Csak JSON-t adj."
+        "Csak az elsődleges cikket fordítsd. Csak JSON-t adj."
     )
     payload = {
         "event_title": event.get("representative_title") or event.get("title"),
-        "articles": [
-            {"title": item.get("title"), "summary": item.get("summary")}
-            for item in articles
-        ],
+        "articles": [{"title": original.get("title"), "summary": original.get("summary")}],
     }
     result = client.generate_json(system, payload, TRANSLATION_SCHEMA)
     translated = result.get("articles")
     if not isinstance(translated, list) or not translated:
         raise GeminiError("A nemzetközi hír elsődleges cikkének fordítása hiányzik.")
-    translated = translated[:len(articles)]
-    title = str(result.get("event_title_hu") or "").strip()
-    clean_articles = []
-    for original, translated_article in zip(articles, translated):
-        translated_title = str(translated_article.get("title_hu") or "").strip()
-        translated_summary = str(translated_article.get("summary_hu") or "").strip()
-        if not translated_title or (original.get("summary") and not translated_summary):
-            raise GeminiError("A nemzetközi hír valamelyik címe vagy összefoglalója nem lett lefordítva.")
-        clean_articles.append({
-            "title": translated_title,
-            "summary": translated_summary,
-        })
-
-    # Some otherwise usable model responses omit only the event-level headline.
-    # Reuse the first translated article headline rather than discarding the
-    # entire AGORA package and leaving the daily edition two items short.
-    if not title:
-        title = next((item["title"] for item in clean_articles if item.get("title")), "")
-        if title:
-            LOGGER.warning(
-                "A fordító nem adott külön eseménycímet; az első lefordított cikkcím lett használva."
-            )
-        else:
-            title = "Nemzetközi hírek"
-            LOGGER.warning(
-                "A fordító nem adott eseménycímet; semleges magyar AGORA-cím lett használva."
-            )
-
-    return {"event_title": title, "articles": clean_articles, "language": "hu"}
-
+    translated_article = translated[0]
+    translated_title = str(translated_article.get("title_hu") or "").strip()
+    translated_summary = str(translated_article.get("summary_hu") or "").strip()
+    if not translated_title or (original_summary and not translated_summary):
+        raise GeminiError("A nemzetközi hír valamelyik címe vagy összefoglalója nem lett lefordítva.")
+    title = str(result.get("event_title_hu") or translated_title).strip()
+    return {
+        "event_title": title,
+        "articles": [{"title": translated_title, "summary": translated_summary}],
+        "language": "hu",
+        "translation_mode": "ai_translation_fallback",
+    }
 
 def _event_payload(event):
     return {
