@@ -510,7 +510,7 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
         selected = figures[:2]
         if len(selected) < 2:
             raise GeminiError("Az AGORA katalógusában nincs két használható történelmi személy.")
-        logger.warning(
+        LOGGER.warning(
             "AGORA: hibás személyválasztó-válasz; a két legjobb helyi profil kerül felhasználásra."
         )
     if set(x["id"] for x in selected) & recent:
