@@ -43,7 +43,7 @@ GitHub only exposes workflow_dispatch reliably when the workflow file is also pr
 When ready, create or update teaser/request.json on the TEASER branch with the successful daily run ID and matching edition date:
 
     {
-      "source_run_id": "47358996020",
+      "source_run_id": "1234567890",
       "edition_date": "2026-12-04"
     }
 
