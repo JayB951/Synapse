@@ -9,6 +9,32 @@ import requests
 ADAPTER_VERSION = "AGORA_WORLD_SHARDS_ADAPTER_M7.1"
 REQUIRED_SCOPES = ("hungary", "international")
 
+EDITORIAL_BOILERPLATE_PATTERNS = (
+    r"^a hír szerint\\b",
+    r"folyamatosan frissülő cikkben",
+    r"számol be az elhangzottakról",
+    r"gondolkodásának egyik dokumentált kiindulópontja",
+    r"az alábbi utasítás",
+    r"írj magyarul",
+)
+
+
+def _clean_agora_prose(value):
+    """Strip source-feed boilerplate and model-instruction leakage from published prose."""
+    import re
+    text = re.sub(r"\\s+", " ", str(value or "")).strip()
+    kept = []
+    for sentence in re.split(r"(?<=[.!?])\\s+", text):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        if any(re.search(pattern, sentence, flags=re.IGNORECASE)
+               for pattern in EDITORIAL_BOILERPLATE_PATTERNS):
+            continue
+        kept.append(sentence)
+    return " ".join(kept).strip()
+
+
 
 def _portrait_url(name, nationality=None):
     """Best-effort real Wikipedia thumbnail; never block publication on image lookup."""
@@ -98,11 +124,11 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             article_summaries.append({
                 "publisher": article.get("source_name") or article.get("source_code") or "Hírforrás",
                 "title": translated.get("title") or article.get("title") or title,
-                "summary": translated.get("summary") or article.get("summary") or "",
+                "summary": _clean_agora_prose(translated.get("summary") or article.get("summary") or ""),
             })
         summary = ((article_summaries[0].get("summary") if article_summaries else None)
                    or event.get("summary") or title)
-        body = [f"## {title}", str(summary).strip()]
+        body = [f"## {title}", _clean_agora_prose(summary)]
         for article_summary in article_summaries[1:]:
             if article_summary.get("summary"):
                 body.extend([f"**{article_summary['publisher']}: {article_summary['title']}**",
@@ -112,8 +138,8 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         for brief in briefs:
             name = str(brief.get("figure_name") or "").strip()
             role = str(brief.get("figure_role") or "").strip()
-            position = str(brief.get("position") or "").strip()
-            question = str(brief.get("provocative_question") or "").strip()
+            position = _clean_agora_prose(brief.get("position"))
+            question = _clean_agora_prose(brief.get("provocative_question"))
             if not name or not position:
                 raise ValueError(f"{label}: a historical opinion record must have a name and non-empty text.")
             # Persona selection is deterministic and intentionally has no AI relevance/quality gate.
@@ -134,7 +160,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
                 "A megszólalás dokumentált történelmi nézetek alapján készült hipotetikus rekonstrukció.",
                 "",
             ])
-        verdict = str(package.get("verdict") or "").strip()
+        verdict = _clean_agora_prose(package.get("verdict"))
         if not verdict:
             raise ValueError(f"{label}: missing VITA verdict.")
         body.extend(["### VITA", verdict])
