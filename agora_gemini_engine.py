@@ -687,7 +687,7 @@ def _simulation_result_is_valid(result, figure_name):
     if not position or not question.endswith("?") or len(question.split()) < 6:
         return False
     forbidden = (
-        r"^a hír szerint\\b", r"folyamatosan frissülő cikkben",
+        r"^a hír szerint\b", r"folyamatosan frissülő cikkben",
         r"számol be az elhangzottakról", r"gondolkodásának egyik dokumentált kiindulópontja",
         r"az alábbi utasítás", r"írj magyarul", r"vélemény helyett",
     )
