@@ -173,6 +173,7 @@ jobs:
 
       - name: Világjáró – GBIF élőlény és NASA exobolygó
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_world_explorer_space != 'true'
+        continue-on-error: true
         timeout-minutes: 8
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -186,6 +187,7 @@ jobs:
 
       - name: WHAT IF – alternatív filmtörténet előállítása
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_what_if != 'true'
+        continue-on-error: true
         timeout-minutes: 8
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -202,6 +204,7 @@ jobs:
 
       - name: Napi szörnyvadászat – történet, dobáskiosztás és AI-kép
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_monster_hunt != 'true'
+        continue-on-error: true
         timeout-minutes: 10
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -299,7 +302,9 @@ jobs:
 
       - name: Teljessegi ellenorzes es automatikus publikacio (teljes vagy reszleges)
         id: publish
-        if: always() && steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true'
+        # Publikálni csak sikeresen összeállított draftot szabad; egy collector hibája
+        # után a continue-on-error lehetővé teszi a builder számára a részleges kiadást.
+        if: always() && steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true' && steps.edition_builder.outcome == 'success'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
