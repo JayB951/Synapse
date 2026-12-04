@@ -671,23 +671,34 @@ def _simulation_result_is_valid(result, figure_name):
 
 
 def _fallback_historical_simulation(event, profile, source_titles):
-    """Last-resort, explicitly disclosed reconstruction when a model omits required fields."""
+    """Create an actual event-specific argument when every text model is unavailable."""
     name = str(profile.get("name") or "A történelmi vitapartner")
     core = profile.get("core_ideas") or []
-    documented_basis = str(core[0] if core else profile.get("role") or "dokumentált történelmi szerep")
-    event_title = str(event.get("representative_title") or event.get("title") or "a közölt esemény")
+    lens = str(core[0] if core else profile.get("role") or "a hatalom és a közösségi felelősség viszonya")
+    title = str(event.get("representative_title") or event.get("title") or "a közölt esemény").strip()
+    articles = event.get("articles") or []
+    lead = articles[0] if articles else {}
+    summary = str(lead.get("summary") or event.get("summary") or "").strip()
+    summary = summary[:900].rstrip()
+    # Do not echo the model's task instructions. State a defensible position,
+    # apply the person's documented lens to the actual report, and mark uncertainty.
+    if summary:
+        factual_context = f"A hír szerint {summary[0].lower() + summary[1:] if len(summary) > 1 else summary}"
+    else:
+        factual_context = f"A hír címe – „{title}” – önmagában csak a vita tárgyát jelöli ki, a döntés indokait és következményeit nem bizonyítja."
     position = (
-        f"{name} dokumentált történelmi szerepéből és nézeteiből ({documented_basis}) kiindulva "
-        "a hírben szereplő döntésnél a hatalom, az intézményi felelősség és a következmények viszonyát kell vizsgálni. "
-        f"A hír címe: {event_title}. Ez önmagában nem bizonyítja a döntéshozók szándékát; "
-        "a közölt tényeket és az intézkedés tényleges hatását külön kell mérlegelni."
+        f"{factual_context} {name} gondolkodásának egyik dokumentált kiindulópontja, hogy {lens[0].lower() + lens[1:] if len(lens) > 1 else lens} "
+        f"Ezért ebben az ügyben nem fogadnám el a döntés igazolásaként sem a politikai jelszót, sem a döntéshozó tekintélyét: "
+        f"azt kell megmutatni, hogy a választott megoldás kinek ad ténylegesen nagyobb mozgásteret, kitől vesz el jogot vagy lehetőséget, "
+        f"és milyen ellenőrizhető következménnyel jár. A rendelkezésre álló híranyag alapján a szándék nem olvasható ki biztosan; "
+        f"a döntést ezért a nyilvánosan ellenőrizhető hatása, nem a neki tulajdonított indok alapján kell megítélni."
     )
     return {
         "position": position,
         "provocative_question": "Milyen ellenőrizhető tény igazolja a közölt indokot, és ki ellenőrzi a döntéshozót?",
-        "evidence_notes": ["A tartalék a hírben közölt címre és a történelmi profil dokumentált alapelveire támaszkodik; nem állít nem közölt tényt."],
+        "evidence_notes": [f"A vélemény a hírben közölt információra és a történelmi profil dokumentált alapelvére épül: {lens}"],
         "source_titles": [source_titles[0]] if source_titles else [],
-        "historical_disclosure": "A modell hiányos válasza miatt dokumentált történelmi profilból készült hipotetikus szerkesztői rekonstrukció.",
+        "historical_disclosure": "A modell hiányos válasza miatt dokumentált történelmi nézetekből készült hipotetikus szerkesztői vélemény.",
         "direct_quote_used": False,
         "deterministic_fallback": True,
     }
@@ -754,14 +765,26 @@ DEBATE_SCHEMA={"type":"OBJECT","properties":{"verdict":{"type":"STRING"}},"requi
 
 
 def build_inter_persona_debate(event, briefs, profiles, client):
-    """Generate a natural debate synthesis; local fallback prevents provider errors blocking AGORA."""
+    """Generate a debate grounded in both actual opinions; preserve that substance on provider failure."""
     names = [str(item.get("name") or item.get("figure_name") or "a vitapartner") for item in profiles]
-    fallback = (
-        f"{names[0]} érvelése a saját alapelveiből következően más kérdést tesz első helyre, mint {names[1]} álláspontja. "
-        "Az első nézőpont erőssége, hogy megmutatja a döntés közvetlen következményeit, a másodiké pedig az, "
-        "hogy az intézményi és hosszabb távú hatásokat is számon kéri. A vita nem oldható fel puszta középutas "
-        "megoldással: a döntés mércéje az, hogy a vállalt cél és a ténylegesen viselt költség összhangban van-e."
-    )
+    opinions = [str(item.get("position") or "").strip() for item in briefs]
+    first = opinions[0] if len(opinions) > 0 else ""
+    second = opinions[1] if len(opinions) > 1 else ""
+    title = str(event.get("representative_title") or event.get("title") or "a közölt ügy")
+    if first and second:
+        fallback = (
+            f"{names[0]} álláspontjának lényege: {first}\n\n"
+            f"{names[1]} másik mércét állít ezzel szembe: {second}\n\n"
+            "A két érvelés ott találkozik és ütközik, hogy ugyanazt a döntést nem elég a meghirdetett célja alapján megítélni: "
+            "azt is bizonyítani kell, hogy a tényleges következmények megfelelnek-e ennek a célnak, és van-e független kontroll, "
+            f"amely számon kéri az eltérést. A vita ezért a „{title}” ügyében nem puszta nézetkülönbség, hanem arról szól, "
+            "milyen bizonyíték alapján fogadható el a döntés, és ki viseli a tévedés költségét."
+        )
+    else:
+        fallback = (
+            f"A „{title}” ügyében a vita tétje az, hogy a döntés igazolását a kimondott cél vagy a mérhető következmény adja-e. "
+            "A rendelkezésre álló információ nem teszi lehetővé a szándékok biztos megállapítását; ezért a felelősség és az ellenőrizhető hatás marad a mérce."
+        )
     if not client:
         return fallback
     system = (
