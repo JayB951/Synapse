@@ -107,12 +107,14 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         result = select_historical_figures(
             event, {"figures": [*fillers, machiavelli, montesquieu]}, client
         )
-        submitted = client.calls[0][1]["historical_catalogue"]
+        submitted = client.calls[0][1]["historical_name_index"]
         submitted_ids = {item["id"] for item in submitted}
         self.assertLessEqual(len(submitted), 16)
-        self.assertTrue(all(len(item.get('core_ideas', [])) <= 1 for item in submitted))
-        self.assertTrue(all(len(value) <= 100 for item in submitted for value in item.get('core_ideas', [])))
+        self.assertTrue(all(set(item).issubset({"id", "name", "role", "domains", "topics"}) for item in submitted))
         self.assertTrue({"machiavelli", "montesquieu"}.issubset(submitted_ids))
+        detailed = client.calls[1][1]["candidate_profiles"]
+        self.assertTrue(all(len(item.get("core_ideas", [])) <= 1 for item in detailed))
+        self.assertTrue(all(len(value) <= 100 for item in detailed for value in item.get("core_ideas", [])))
         self.assertEqual(result["selected_count"], 2)
 
     def test_selector_falls_back_to_ranked_profiles_for_malformed_ai_selection(self):
@@ -139,6 +141,30 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             {item["id"] for item in client.calls[0][1]["historical_catalogue"]},
             {"cicero", "aristotle"},
         )
+
+    def test_selector_keeps_two_names_when_relevance_provider_fails(self):
+        class BrokenRelevanceClient(FakeClient):
+            def generate_json(self, system, payload, schema):
+                self.calls.append((system, payload, schema))
+                if len(self.calls) == 1:
+                    return candidate_response(["machiavelli", "montesquieu"])
+                raise GeminiError("all relevance providers unavailable")
+
+        result = select_historical_figures(
+            EVENT, {"figures": [PROFILE, PROFILE2]},
+            BrokenRelevanceClient([])
+        )
+        self.assertEqual(result["selected_count"], 2)
+        self.assertEqual(len(result["figures"]), 2)
+        self.assertTrue(result["selection_policy"]["forced_fill"])
+        self.assertTrue(all(
+            item["relevance_check"]["connection_type"] == "indirect_analytical_lens"
+            for item in result["figures"]
+        ))
+        self.assertTrue(all(
+            item["relevance_check"]["is_relevant"] is False
+            for item in result["figures"]
+        ))
 
     def test_simulator_returns_one_concrete_position_and_no_three_part_sections(self):
         client = FakeClient([position_response()])
