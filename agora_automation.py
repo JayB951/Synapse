@@ -354,6 +354,11 @@ def _load_frozen_agora_events(supabase, edition_date):
             "articles": articles,
             "summary": articles[0].get("summary") or "",
             "frozen_from_accepted_edition": True,
+            "frozen_figure_ids": [
+                str(figure.get("figure_id") or "")
+                for figure in (metadata.get("historical_figures") or [])
+                if figure.get("figure_id")
+            ][:2],
         }
         if scope == "international":
             event["hungarian_translation"] = {
