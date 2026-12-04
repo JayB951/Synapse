@@ -865,17 +865,42 @@ DEBATE_SCHEMA={"type":"OBJECT","properties":{"verdict":{"type":"STRING"}},"requi
 
 
 def build_inter_persona_debate(event, briefs, profiles, client):
-    if len(briefs)!=2 or len(profiles)!=2 or profiles[0].get("id")==profiles[1].get("id"):
+    if len(briefs) != 2 or len(profiles) != 2 or profiles[0].get("id") == profiles[1].get("id"):
         raise GeminiError("A vitához pontosan két különböző történelmi személy szükséges.")
-    system=("Írj VITA-zárást magyarul a két konkrét vélemény után, 2–3 mondatban, 25–70 szóban. "
-      "Ne ismételd meg a hírt vagy a kommentárokat. Mondd ki, melyik érvelés miben téved és miért, "
-      "illetve miben van igaza a másiknak. Ne kényszeríts középutat, és ne állíts nem bizonyított tényt. Csak JSON.")
-    result=client.generate_json(system,{"news":_event_payload(event),"opinions":[{"figure_id":b.get("figure_id"),"name":b.get("figure_name"),"core_ideas":(b.get("historical_basis") or {}).get("core_ideas",[]),"opinion":b.get("position")} for b in briefs]},DEBATE_SCHEMA)
-    verdict=str(result.get("verdict") or "").strip()
-    sentences=[x for x in re.split(r"(?<=[.!?])\s+",verdict) if x.strip()]
-    if not 2<=len(sentences)<=3 or not 25<=len(verdict.split())<=70: raise GeminiError("A VITA zárásnak 2–3 mondatból és 25–70 szóból kell állnia.")
-    return verdict
 
+    system = (
+        "Írj magyar nyelvű VITA-összegzést a két konkrét vélemény után. "
+        "A szöveg természetes terjedelmű, egy vagy két jól felépített bekezdés legyen; "
+        "ne igazodj mesterséges mondat- vagy szószámhoz. "
+        "Érdemben ütköztesd a két álláspontot: mutasd meg, melyik érvelés melyik ponton meggyőző, "
+        "hol téved vagy hagy figyelmen kívül fontos következményt, és mi az a valódi ellentét, "
+        "amelyet nem lehet egyszerű középutas mondattal feloldani. "
+        "A hír konkrét tényeiből és a két már megírt véleményből indulj ki; "
+        "ne ismételd el a hírt vagy a kommentárokat, ne találj ki tényt, "
+        "és ne próbálj mindenáron győztest hirdetni. "
+        "A végén adj világos, tartalmi mérleget arról, mi marad nyitott kérdés. Csak JSON-t adj."
+    )
+    result = client.generate_json(
+        system,
+        {
+            "news": _event_payload(event),
+            "opinions": [
+                {
+                    "figure_id": brief.get("figure_id"),
+                    "name": brief.get("figure_name"),
+                    "core_ideas": (brief.get("historical_basis") or {}).get("core_ideas", []),
+                    "opinion": brief.get("position"),
+                }
+                for brief in briefs
+            ],
+        },
+        DEBATE_SCHEMA,
+    )
+    verdict = str(result.get("verdict") or "").strip()
+    paragraphs = [part.strip() for part in re.split(r"\\n\\s*\\n", verdict) if part.strip()]
+    if not verdict or not 1 <= len(paragraphs) <= 2:
+        raise GeminiError("A VITA összegzésnek egy vagy két érdemi, magyar nyelvű bekezdésből kell állnia.")
+    return verdict
 
 def build_gemini_commentary_package(event, selection, client):
     profiles=[{**x,"id":x.get("id") or x.get("figure_id")} for x in (selection.get("figures") or [])]
