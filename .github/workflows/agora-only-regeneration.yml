@@ -85,4 +85,4 @@ jobs:
 
 # Re-run after updating the adapter and structural publication checks.
 
-# Final architecture validation and publication run; free translation before AI fallback.
+# Validate actual opinion and debate fallback text; publish corrected AGORA records.
