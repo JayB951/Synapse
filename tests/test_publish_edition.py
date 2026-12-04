@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-import publish_edition\nimport edition_builder
+import publish_edition
+import edition_builder
 
 
 class PublishEditionSafetyTests(unittest.TestCase):
