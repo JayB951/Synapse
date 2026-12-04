@@ -15,6 +15,7 @@ from agora_historical_matching import (
 from agora_gemini_engine import (
     DEFAULT_MODEL,
     GeminiClient,
+    NoRelevantHistoricalPair,
     build_gemini_commentary_package,
     select_historical_figures as gemini_select_historical_figures,
     simulate_historical_figure,
@@ -116,11 +117,16 @@ def _build_emergency_commentary_package(event, historical, client=None):
         works = [work for work in (profile.get("works") or []) if str(work.get("url") or "").startswith("https://")]
         if not works:
             raise ValueError(f"{name}: nincs ellenőrizhető történeti forrás a profilban.")
+        relevance = profile.get("relevance_check") or {}
+        connection = str(relevance.get("news_connection") or "").strip()
+        angle = str(relevance.get("opinion_angle") or "").strip()
+        if not connection or not angle:
+            raise ValueError(f"{name}: a relevanciakapuból hiányzik a hírhez kötött véleményirány.")
         position = (
-            f"{name} dokumentált gondolkodásának kiindulópontja: {idea} "
-            f"A(z) „{news_title}” ügyében ezért nem elég a bejelentés szándékát vizsgálni: "
-            "az intézményi szabályokat, az érintettek tényleges mozgásterét és a döntés mérhető következményeit is külön kell választani. "
-            "A történelmi párhuzam nem bizonyítja a mai szereplők motivációját, de segít felismerni, hol válik a hatalom ellenőrizetlenné."
+            f"{name} dokumentált gondolkodása alapján: {angle} "
+            f"A konkrét kapcsolódás: {connection} "
+            "Ez hipotetikus történelmi rekonstrukció, nem a személynek tulajdonított mai kijelentés; "
+            "a hírben nem közölt szándékot vagy oksági kapcsolatot nem állít."
         )
         briefs.append({
             "figure_id": profile.get("figure_id") or profile.get("id"),
@@ -319,33 +325,43 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
                     prefer_hungarian=(scope == "hungary"),
                     recent_figure_ids=recent_figure_ids,
                 )
-                selected_ids = {item.get("figure_id") for item in historical.get("figures", [])}
-                if selected_ids & used_figure_ids:
-                    raise ValueError("Az AGORA ugyanazt a történelmi személyt két hírhez is kiválasztotta.")
+            except NoRelevantHistoricalPair as error:
+                LOGGER.warning("AGORA %s: nincs két releváns, ellenőrzött történelmi szereplő; a rovat kimarad: %s", scope, error)
+                result[scope] = {
+                    "status": "no_relevant_historical_pair",
+                    "news_selection": news_selection,
+                    "historical_selection": None,
+                    "commentary_package": None,
+                    "emergency_personality_fallback": False,
+                }
+                continue
+
+            selected_ids = {item.get("figure_id") for item in historical.get("figures", [])}
+            if len(selected_ids) != 2 or selected_ids & used_figure_ids:
+                LOGGER.warning("AGORA %s: a kiválasztott pár nem egyedi vagy ismétlődik; a rovat kimarad.", scope)
+                result[scope] = {
+                    "status": "invalid_or_repeated_historical_pair",
+                    "news_selection": news_selection,
+                    "historical_selection": historical,
+                    "commentary_package": None,
+                    "emergency_personality_fallback": False,
+                }
+                continue
+
+            try:
                 package = build_gemini_commentary_package(event, historical, gemini_client)
             except Exception as error:
                 LOGGER.exception(
-                    "AGORA %s normál személyválasztása vagy kommentárgenerálása elakadt; "
-                    "a rögzített vészhelyzeti személypár következik: %s",
+                    "AGORA %s normál véleménygenerálása nem sikerült; a már relevancián átment "
+                    "két személyre épülő vészhelyzeti vélemény következik: %s",
                     scope, error,
-                )
-                historical = _emergency_persona_selection(
-                    event, catalog, scope,
-                    excluded_figure_ids=set(used_figure_ids) | set(recent_figure_ids or []),
                 )
                 emergency_persona_fallback = True
                 package = _build_emergency_commentary_package(event, historical)
-                used_figure_ids.update(item.get("figure_id") for item in historical.get("figures", []))
-            if not emergency_persona_fallback:
-                used_figure_ids.update(
-                    item.get("figure_id") for item in historical.get("figures", [])
-                )
-            else:
                 package["emergency_personality_fallback"] = True
-                package["emergency_persona_ids"] = [
-                    item.get("figure_id") for item in historical.get("figures", [])
-                ]
-                package["emergency_persona_rotation_and_duplicate_filters_bypassed"] = True
+                package["emergency_persona_ids"] = sorted(selected_ids)
+                package["emergency_persona_rotation_and_duplicate_filters_bypassed"] = False
+            used_figure_ids.update(selected_ids)
             status = package["status"]
         else:
             historical = select_historical_figures(event, catalog, limit=figure_limit)
