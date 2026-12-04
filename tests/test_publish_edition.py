@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-import publish_edition
+import publish_edition\nimport edition_builder
 
 
 class PublishEditionSafetyTests(unittest.TestCase):
@@ -18,6 +18,64 @@ class PublishEditionSafetyTests(unittest.TestCase):
         self.assertEqual(publish_edition.EXPECTED_COUNTS["vs"], 1)
         self.assertEqual(publish_edition.EXPECTED_COUNTS["captain_bridge"], 1)
         self.assertNotIn("agora", publish_edition.EXPECTED_COUNTS)
+
+    def _full_edition_items(self):
+        items = []
+        for section, count in publish_edition.EXPECTED_COUNTS.items():
+            for index in range(count):
+                note = "Automatikusan kiválasztva."
+                if section == "research_frontier" and index == 0:
+                    note = "MAGYAR AGORA"
+                elif section == "research_frontier" and index == 1:
+                    note = "WORLD AGORA"
+                items.append({"section_code": section, "editor_note": note})
+        return items
+
+    def test_full_publication_gate_accepts_exact_twenty_items_and_both_agora_blocks(self):
+        items = self._full_edition_items()
+        self.assertEqual(len(items), 20)
+        publish_edition.validate_full_edition(items)
+
+    def test_full_publication_gate_rejects_missing_battlefield(self):
+        items = [
+            item for item in self._full_edition_items()
+            if item["section_code"] != "battlefield"
+        ]
+        with self.assertRaisesRegex(RuntimeError, "20/20"):
+            publish_edition.validate_full_edition(items)
+
+    def test_full_publication_gate_rejects_missing_agora_even_when_count_is_twenty(self):
+        items = self._full_edition_items()
+        items = [
+            {**item, "editor_note": "Automatikusan kiválasztva."}
+            if item["editor_note"] == "WORLD AGORA" else item
+            for item in items
+        ]
+        with self.assertRaisesRegex(RuntimeError, "AGORA-eltérések"):
+            publish_edition.validate_full_edition(items)
+
+    def test_builder_requires_exact_twenty_item_composition(self):
+        items = []
+        for section, count in edition_builder.expected_edition_section_counts().items():
+            for index in range(count):
+                metadata = {}
+                note = "Automatikusan kiválasztva."
+                if section == "research_frontier" and index == 0:
+                    metadata["content_type"] = "agora_hungary"
+                    note = "MAGYAR AGORA"
+                elif section == "research_frontier" and index == 1:
+                    metadata["content_type"] = "agora_world"
+                    note = "WORLD AGORA"
+                items.append({"section_code": section, "editor_note": note, "metadata": metadata})
+        edition_builder.validate_edition_selection(items)
+
+    def test_builder_rejects_missing_battlefield_before_creating_draft(self):
+        items = [
+            item for item in self._full_edition_items()
+            if item["section_code"] != "battlefield"
+        ]
+        with self.assertRaisesRegex(RuntimeError, "Hiányos draft nem jöhet létre"):
+            edition_builder.validate_edition_selection(items)
 
     def test_target_date_uses_budapest_timezone(self):
         value = publish_edition.get_target_edition_date()

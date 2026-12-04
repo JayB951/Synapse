@@ -258,6 +258,28 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             True,
         )
 
+    def test_cloudflare_quota_marker_uses_budapest_calendar_date(self):
+        import json
+        import tempfile
+        from datetime import datetime as RealDateTime
+        from pathlib import Path
+        from zoneinfo import ZoneInfo
+
+        local_now = RealDateTime(2026, 12, 4, 23, 30, tzinfo=ZoneInfo("Europe/Budapest"))
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "cloudflare-quota.json"
+            with (
+                patch.object(edition_processor, "CLOUDFLARE_QUOTA_MARKER", marker),
+                patch.object(
+                    edition_processor,
+                    "datetime",
+                    Mock(now=Mock(return_value=local_now)),
+                ),
+            ):
+                edition_processor.mark_cloudflare_quota_exhausted("daily limit reached")
+            saved = json.loads(marker.read_text(encoding="utf-8"))
+        self.assertEqual(saved["date"], "2026-12-04")
+
     def test_cloudflare_keeps_legacy_response_shape(self):
         class FakeResponse:
             status_code = 200

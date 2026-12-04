@@ -1,6 +1,6 @@
 """
 WORLD SHARDS – Automatic publication gate
-Publishes validated full or partial Budapest-local editions.
+Publishes only a fully validated 20/20 Budapest-local edition.
 """
 import json
 import logging
@@ -54,6 +54,30 @@ def write_github_output(**values):
     with open(output_path, "a", encoding="utf-8") as output:
         for key, value in values.items():
             output.write(f"{key}={str(value).lower() if isinstance(value, bool) else value}\n")
+
+
+def validate_full_edition(items):
+    """Reject every incomplete automatic edition before archive, DB publication, or email."""
+    actual_counts = Counter(item.get("section_code") for item in items)
+    missing_sections = {
+        section: expected - actual_counts.get(section, 0)
+        for section, expected in EXPECTED_COUNTS.items()
+        if actual_counts.get(section, 0) != expected
+    }
+    editor_notes = Counter(item.get("editor_note") for item in items)
+    missing_agora = [
+        note for note in ("MAGYAR AGORA", "WORLD AGORA")
+        if editor_notes.get(note, 0) != 1
+    ]
+    if len(items) != EXPECTED_TOTAL or missing_sections or missing_agora:
+        raise RuntimeError(
+            "A teljes automatikus kiadás kapuja blokkolta a publikálást: "
+            f"{len(items)}/{EXPECTED_TOTAL} tétel; "
+            f"rovateltérések={missing_sections or 'nincs'}; "
+            f"AGORA-eltérések={missing_agora or 'nincs'}. "
+            "A draft megmarad javításra; részleges kiadás automatikusan nem küldhető."
+        )
+    return actual_counts
 
 
 def save_local_archive(edition, items, supabase):
@@ -294,6 +318,9 @@ def main():
         for section, expected in EXPECTED_COUNTS.items()
         if actual_counts.get(section, 0) < expected
     }
+    # A 20/20 és a két külön AGORA-blokk kötelező. A részleges publikáció
+    # kizárólag a külön, kézi vészpublikáló workflow feladata.
+    validate_full_edition(items)
     metadata = edition.get("metadata") if isinstance(edition.get("metadata"), dict) else {}
     metadata["publication_mode"] = "partial" if missing_sections else "full"
     metadata["missing_sections"] = missing_sections

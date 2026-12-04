@@ -28,7 +28,7 @@ SECTION_LIMITS = {
 }
 
 CLOSING_LIMIT = 2
-# Both AGORA sections are required for every new 18-item edition.
+# Both AGORA sections are required for every new 20-item edition.
 AGORA_SECTION_LIMITS = {
     "agora_hungary": 1,
     "agora_world": 1,
@@ -40,6 +40,40 @@ AGORA_EDITOR_NOTES = {
 }
 BASE_EXPECTED_ITEMS = sum(SECTION_LIMITS.values()) + CLOSING_LIMIT
 EXPECTED_ITEMS = BASE_EXPECTED_ITEMS + sum(AGORA_SECTION_LIMITS.values())
+
+def expected_edition_section_counts():
+    expected = dict(SECTION_LIMITS)
+    expected["research_frontier"] += sum(AGORA_SECTION_LIMITS.values())
+    expected["closing"] = CLOSING_LIMIT
+    return expected
+
+
+def validate_edition_selection(items):
+    """Require the exact 20-item editorial composition before creating or repairing a draft."""
+    expected = expected_edition_section_counts()
+    actual = Counter(item.get("section_code") for item in items)
+    notes = Counter(
+        item.get("editor_note")
+        or AGORA_EDITOR_NOTES.get((item.get("metadata") or {}).get("content_type"))
+        for item in items
+    )
+    missing = {
+        section: count - actual.get(section, 0)
+        for section, count in expected.items()
+        if actual.get(section, 0) != count
+    }
+    missing_agora = [
+        note for note in AGORA_EDITOR_NOTES.values()
+        if notes.get(note, 0) != 1
+    ]
+    if len(items) != EXPECTED_ITEMS or missing or missing_agora:
+        raise RuntimeError(
+            "A napi kiadás nem teljes 20/20-as összeállítás: "
+            f"{len(items)}/{EXPECTED_ITEMS}; rovateltérések={missing or 'nincs'}; "
+            f"AGORA-eltérések={missing_agora or 'nincs'}. "
+            "Hiányos draft nem jöhet létre."
+        )
+
 
 CONTENT_FIELDS = (
     "id,section_code,title,summary,body,source_name,source_url,"
@@ -612,6 +646,7 @@ def add_music_to_existing_edition(supabase, edition, edition_date):
         BASE_EXPECTED_ITEMS - 2,
         BASE_EXPECTED_ITEMS - 1,
         BASE_EXPECTED_ITEMS,
+        EXPECTED_ITEMS - 1,
     }
     if len(existing_items) not in allowed_existing_counts:
         raise RuntimeError(
@@ -1064,6 +1099,199 @@ def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
     logger.info("VS. és Kapitány a hídon hozzáadva a meglévő draft kiadáshoz.")
 
 
+def add_missing_required_sections_to_existing_edition(supabase, edition, edition_date):
+    """Backfill every missing section in an existing draft without replacing completed items."""
+    if edition.get("status") != "draft":
+        raise RuntimeError("A teljes rovat-visszatöltés csak draft kiadáson végezhető.")
+
+    rows = (
+        supabase.table("shard_edition_items")
+        .select("id,content_item_id,section_code,position,editor_note")
+        .eq("edition_id", edition["id"])
+        .order("position")
+        .execute()
+        .data or []
+    )
+    existing_ids = {
+        row.get("content_item_id") for row in rows if row.get("content_item_id")
+    }
+    existing_content = []
+    if existing_ids:
+        response = (
+            supabase.table("shard_content_items")
+            .select("id,metadata")
+            .in_("id", list(existing_ids))
+            .execute()
+        )
+        existing_content = response.data or []
+    metadata_by_id = {
+        str(item.get("id")): item.get("metadata") or {}
+        for item in existing_content
+    }
+    normalized_existing = [
+        {
+            "section_code": row.get("section_code"),
+            "editor_note": row.get("editor_note"),
+            "metadata": metadata_by_id.get(str(row.get("content_item_id")), {}),
+        }
+        for row in rows
+    ]
+
+    if len(rows) == EXPECTED_ITEMS:
+        validate_edition_selection(normalized_existing)
+        return
+
+    candidates = select_edition_items(supabase, edition_date)
+    counts = Counter(row.get("section_code") for row in rows)
+    notes = Counter(row.get("editor_note") for row in rows)
+    regular_research_count = (
+        counts.get("research_frontier", 0)
+        - notes.get(AGORA_EDITOR_NOTES["agora_hungary"], 0)
+        - notes.get(AGORA_EDITOR_NOTES["agora_world"], 0)
+    )
+    world_types = set()
+    closing_has_comic = False
+    closing_has_joke = False
+    for row in rows:
+        metadata = metadata_by_id.get(str(row.get("content_item_id")), {})
+        if row.get("section_code") == "world_explorer":
+            world_type = metadata.get("world_explorer_type")
+            world_types.add(world_type if world_type in {"life", "exoplanet"} else "destination")
+        elif row.get("section_code") == "closing":
+            closing_has_comic = closing_has_comic or metadata.get("comic_number") is not None
+            closing_has_joke = closing_has_joke or metadata.get("joke_id") is not None
+
+    additions = []
+    for item in candidates:
+        item_id = item.get("id")
+        if not item_id or item_id in existing_ids:
+            continue
+        section = item.get("section_code")
+        metadata = item.get("metadata") or {}
+        content_type = metadata.get("content_type")
+
+        if section == AGORA_DB_SECTION_CODE and content_type in AGORA_SECTION_LIMITS:
+            note = AGORA_EDITOR_NOTES[content_type]
+            if notes.get(note, 0) >= 1:
+                continue
+            notes[note] += 1
+        elif section == "research_frontier":
+            if regular_research_count >= SECTION_LIMITS["research_frontier"]:
+                continue
+            regular_research_count += 1
+        elif section == "world_explorer":
+            world_type = metadata.get("world_explorer_type")
+            world_type = world_type if world_type in {"life", "exoplanet"} else "destination"
+            if world_type in world_types:
+                continue
+            world_types.add(world_type)
+        elif section == "closing":
+            if metadata.get("comic_number") is not None and closing_has_comic:
+                continue
+            if metadata.get("joke_id") is not None and closing_has_joke:
+                continue
+            if counts.get(section, 0) >= CLOSING_LIMIT:
+                continue
+            closing_has_comic = closing_has_comic or metadata.get("comic_number") is not None
+            closing_has_joke = closing_has_joke or metadata.get("joke_id") is not None
+        else:
+            limit = SECTION_LIMITS.get(section, 0)
+            if not limit or counts.get(section, 0) >= limit:
+                continue
+
+        additions.append(item)
+        counts[section] += 1
+        existing_ids.add(item_id)
+        if len(rows) + len(additions) == EXPECTED_ITEMS:
+            break
+
+    normalized_additions = [
+        {
+            "section_code": item.get("section_code"),
+            "editor_note": AGORA_EDITOR_NOTES.get(
+                (item.get("metadata") or {}).get("content_type"),
+                "Automatikusan kiválasztva.",
+            ),
+            "metadata": item.get("metadata") or {},
+        }
+        for item in additions
+    ]
+    validate_edition_selection(normalized_existing + normalized_additions)
+
+    if not additions:
+        return
+
+    closing_positions = [
+        row.get("position") for row in rows
+        if row.get("section_code") == "closing" and row.get("position") is not None
+    ]
+    insert_position = (
+        min(closing_positions)
+        if closing_positions
+        else max((row.get("position", 0) for row in rows), default=0) + 1
+    )
+    shifted = []
+    try:
+        for row in sorted(
+            [row for row in rows if row.get("position", 0) >= insert_position],
+            key=lambda row: row["position"],
+            reverse=True,
+        ):
+            supabase.table("shard_edition_items").update(
+                {"position": row["position"] + len(additions)}
+            ).eq("id", row["id"]).execute()
+            shifted.append((row["id"], row["position"]))
+
+        links = []
+        for offset, item in enumerate(additions):
+            metadata = item.get("metadata") or {}
+            links.append({
+                "edition_id": edition["id"],
+                "content_item_id": item["id"],
+                "section_code": item["section_code"],
+                "position": insert_position + offset,
+                "editor_note": AGORA_EDITOR_NOTES.get(
+                    metadata.get("content_type"),
+                    "Automatikusan kiválasztva.",
+                ),
+                "processing_status": "pending",
+            })
+        inserted = supabase.table("shard_edition_items").insert(links).execute()
+        if len(inserted.data or []) != len(links):
+            raise RuntimeError("Nem minden hiányzó rovat került vissza a napi draftba.")
+    except Exception:
+        inserted_ids = [
+            row.get("id") for row in (inserted.data or [])
+        ] if "inserted" in locals() else []
+        if inserted_ids:
+            supabase.table("shard_edition_items").delete().in_("id", inserted_ids).execute()
+        for row_id, old_position in sorted(shifted, key=lambda pair: pair[1]):
+            supabase.table("shard_edition_items").update(
+                {"position": old_position}
+            ).eq("id", row_id).execute()
+        raise
+
+    content_ids = [item["id"] for item in additions]
+    supabase.table("shard_content_items").update(
+        {"status": "selected"}
+    ).in_("id", content_ids).execute()
+
+    metadata = edition.get("metadata") or {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+    metadata.update({
+        "planned_item_count": len(rows) + len(additions),
+        "missing_sections_backfilled": True,
+    })
+    supabase.table("shard_editions").update(
+        {"metadata": metadata}
+    ).eq("id", edition["id"]).execute()
+    logger.info(
+        "A hiányzó rovatok visszatöltése sikeres: %s új elem; draft=%s/%s.",
+        len(additions), len(rows) + len(additions), EXPECTED_ITEMS,
+    )
+
+
 def discard_empty_draft(supabase, edition):
     """Remove an orphan draft only when the remote edition has no linked items."""
     if not edition or edition.get("status") != "draft":
@@ -1231,17 +1459,16 @@ def main():
         add_agora_to_existing_edition(supabase, existing, edition_date)
         add_research_to_existing_edition(supabase, existing)
         add_fiction_sections_to_existing_edition(supabase, existing, edition_date)
+        add_missing_required_sections_to_existing_edition(
+            supabase, existing, edition_date
+        )
         return
 
     selected_items = select_edition_items(supabase, edition_date)
 
     if not selected_items:
         raise RuntimeError("Egyetlen rovat tartalma sem áll rendelkezésre; a kiadás nem hozható létre.")
-    if len(selected_items) < EXPECTED_ITEMS:
-        logger.warning(
-            "Részleges napi kiadás: %s/%s tartalom választható ki; a hiányzó rovatok kimaradnak.",
-            len(selected_items), EXPECTED_ITEMS
-        )
+    validate_edition_selection(selected_items)
 
     edition = create_edition(
         supabase,

@@ -1,6 +1,6 @@
 import unittest
 
-from edition_stage_checkpoint import readiness_from_rows
+from edition_stage_checkpoint import draft_is_complete, readiness_from_rows
 
 
 def record(section, metadata=None, image_url=None, body="A saved daily item"):
@@ -15,6 +15,38 @@ def record(section, metadata=None, image_url=None, body="A saved daily item"):
 
 
 class EditionStageCheckpointTests(unittest.TestCase):
+    def test_incomplete_draft_does_not_skip_collectors(self):
+        sections = [
+            "research_frontier", "research_frontier", "research_frontier",
+            "research_frontier", "research_frontier", "art_of_the_day",
+            "the_thinker", "fundamentals", "what_if", "world_explorer",
+            "world_explorer", "world_explorer", "unsolved", "music_of_the_day",
+            "monster_hunt", "vs", "captain_bridge", "closing", "closing",
+        ]
+        links = [
+            {"section_code": section, "editor_note": "Automatikusan kiválasztva.", "position": index}
+            for index, section in enumerate(sections, start=1)
+        ]
+        links[0]["editor_note"] = "MAGYAR AGORA"
+        links[1]["editor_note"] = "WORLD AGORA"
+        self.assertFalse(draft_is_complete(links))
+
+    def test_only_exact_twenty_item_draft_with_two_agora_notes_is_complete(self):
+        sections = [
+            "research_frontier"] * 5 + [
+            "art_of_the_day", "the_thinker", "fundamentals", "battlefield",
+            "what_if", "world_explorer", "world_explorer", "world_explorer",
+            "unsolved", "music_of_the_day", "monster_hunt", "vs",
+            "captain_bridge", "closing", "closing",
+        ]
+        links = [
+            {"section_code": section, "editor_note": "Automatikusan kiválasztva.", "position": index}
+            for index, section in enumerate(sections, start=1)
+        ]
+        links[0]["editor_note"] = "MAGYAR AGORA"
+        links[1]["editor_note"] = "WORLD AGORA"
+        self.assertTrue(draft_is_complete(links))
+
     def test_complete_saved_sections_are_reusable_without_regeneration(self):
         rows = [
             record("research_frontier") for _ in range(3)

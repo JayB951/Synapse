@@ -70,7 +70,7 @@ def cloudflare_quota_exhausted():
 
 def mark_cloudflare_quota_exhausted(detail=""):
     payload = {
-        "date": datetime.now(timezone.utc).date().isoformat(),
+        "date": datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat(),
         "detail": str(detail)[:500],
     }
     try:

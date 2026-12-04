@@ -11,6 +11,7 @@ from collections import Counter
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from content_deduplication import filter_recent_duplicates, load_recently_published
 from resilient_storage import create_resilient_client
 
 LOGGER = logging.getLogger("world-shards-stage-checkpoint")
@@ -66,6 +67,35 @@ def _write_all(run=True):
     )
     for name in names:
         _output(name, not run)
+
+
+def draft_is_complete(link_rows):
+    """Only skip collectors when the draft already has the exact 20-item composition."""
+    expected = {
+        "research_frontier": 5,
+        "art_of_the_day": 1,
+        "the_thinker": 1,
+        "fundamentals": 1,
+        "battlefield": 1,
+        "what_if": 1,
+        "world_explorer": 3,
+        "unsolved": 1,
+        "music_of_the_day": 1,
+        "monster_hunt": 1,
+        "vs": 1,
+        "captain_bridge": 1,
+        "closing": 2,
+    }
+    counts = Counter(row.get("section_code") for row in link_rows)
+    notes = Counter(row.get("editor_note") for row in link_rows)
+    positions = sorted(row.get("position") for row in link_rows)
+    return (
+        len(link_rows) == 20
+        and all(counts.get(section, 0) == amount for section, amount in expected.items())
+        and notes.get("MAGYAR AGORA", 0) == 1
+        and notes.get("WORLD AGORA", 0) == 1
+        and positions == list(range(1, 21))
+    )
 
 
 def readiness_from_rows(rows, edition_date):
@@ -147,20 +177,31 @@ def main():
         if draft:
             links = (
                 client.table("shard_edition_items")
-                .select("id")
+                .select("id,section_code,editor_note,position")
                 .eq("edition_id", draft["id"])
-                .limit(1)
+                .order("position")
                 .execute()
             )
-            if links.data:
+            if links.data and draft_is_complete(links.data):
                 LOGGER.info(
-                    "A mai draft már tartalmaz kiválasztott elemeket; a gyűjtőlépések kimaradnak, "
-                    "az edition_builder a hiányzó rovatokat javítja."
+                    "A mai draft már mind a 20 tételt tartalmazza; a gyűjtők nem generálnak duplikátumot."
                 )
                 _write_all(run=False)
                 return
+            if links.data:
+                LOGGER.warning(
+                    "A mai draft hiányos (%s/20); a hiányzó rovatokhoz szükséges gyűjtések újra engedélyezve.",
+                    len(links.data),
+                )
 
         rows = _records(client)
+        history = load_recently_published(client)
+        rows, duplicates = filter_recent_duplicates(rows, history)
+        if duplicates:
+            LOGGER.info(
+                "A checkpoint %s már publikált vagy ismétlődő jelöltet kiszűrt.",
+                len(duplicates),
+            )
         readiness = readiness_from_rows(rows, edition_date)
         LOGGER.info("Mai tartalom-ellenőrzés (%s): %s", edition_date, readiness)
         _output("skip_all_collectors", False)
