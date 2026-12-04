@@ -79,11 +79,14 @@ class AgoraAdapterTwoColumnTests(unittest.TestCase):
         self.assertEqual(len(record["metadata"]["news_items"]), 2)
         self.assertEqual(len(record["metadata"]["historical_figures"]), 4)
 
-    def test_adapter_refuses_person_without_event_specific_relevance_check(self):
+    def test_adapter_accepts_deterministic_person_without_ai_relevance_gate(self):
         pipeline, editorial = fixture()
         editorial["daily_editorial"]["hungary"]["commentary_package"]["briefs"][0].pop("relevance_check")
-        with self.assertRaisesRegex(ValueError, "event-specific relevance check"):
-            build_content_items(pipeline, editorial, {"approved": True, "status": "approved"}, "2026-12-02")
+        records = build_content_items(
+            pipeline, editorial, {"approved": True, "status": "approved"}, "2026-12-02"
+        )
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["metadata"]["content_type"], "agora_hungary")
 
     def test_adapter_refuses_to_publish_world_agora_without_full_hungarian_translation(self):
         pipeline, editorial = fixture()
