@@ -212,6 +212,8 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
 
         agora_note = item.get("editor_note") if section_code == "research_frontier" else None
         source_metadata = source.get("metadata") if isinstance(source.get("metadata"), dict) else {}
+        agora_figures_plain = []
+        agora_figures_html = ""
         if agora_note in ("MAGYAR AGORA", "WORLD AGORA") and source_metadata.get("historical_figures"):
             news = (source_metadata.get("news_items") or [{}])[0]
             title = news.get("title") or title
@@ -222,12 +224,39 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             if source_refs:
                 source_name = source_refs[0].get("publisher") or source_name
                 source_url = safe_source_url(source_refs[0].get("url")) or source_url
-            body_parts = []
+            figure_html_parts = []
             for figure in source_metadata.get("historical_figures") or []:
-                name = figure.get("name") or "Történelmi megszólaló"
-                body_parts.extend([name, figure.get("role") or "", figure.get("position") or ""])
-                if figure.get("provocative_question"):
-                    body_parts.append("Kérdés: " + figure["provocative_question"])
+                name = str(figure.get("name") or "Történelmi megszólaló")
+                role = str(figure.get("role") or "")
+                position = str(figure.get("position") or "")
+                question = str(figure.get("provocative_question") or "")
+                portrait_url = safe_source_url(figure.get("image_url"))
+                agora_figures_plain.extend([name, role, position])
+                if question:
+                    agora_figures_plain.append("Kérdés: " + question)
+                if portrait_url:
+                    agora_figures_plain.append("Portré: " + portrait_url)
+                portrait_html = (
+                    f'<img src="{html.escape(portrait_url, quote=True)}" '
+                    f'alt="{html.escape(name, quote=True)}" '
+                    'width="76" height="76" style="display:block;width:76px;height:76px;'
+                    'object-fit:cover;border-radius:50%;" />'
+                    if portrait_url else ""
+                )
+                figure_html_parts.append(
+                    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+                    'style="margin:14px 0;border-collapse:collapse;"><tr>'
+                    '<td width="88" valign="top" style="padding:0 12px 0 0;">'
+                    + portrait_html +
+                    '</td><td valign="top" style="font-size:14px;line-height:1.6;">'
+                    f'<div style="font-weight:bold;color:#243044;">{html.escape(name)}</div>'
+                    f'<div style="font-size:12px;color:#777;margin-bottom:6px;">{html.escape(role)}</div>'
+                    f'<div style="white-space:pre-line;">{html.escape(position)}</div>'
+                    + (f'<div style="margin-top:7px;font-style:italic;color:#6e572b;">Kérdés: {html.escape(question)}</div>' if question else "")
+                    + '</td></tr></table>'
+                )
+            agora_figures_html = "".join(figure_html_parts)
+            body_parts = []
             if source_metadata.get("agora_verdict"):
                 body_parts.extend(["VITA", source_metadata["agora_verdict"]])
             if len(source_refs) > 1:
@@ -281,6 +310,8 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             plain.extend([source_line, ""])
         if image_url:
             plain.extend([f"Kép: {image_url}", ""])
+        if agora_figures_plain:
+            plain.extend(agora_figures_plain + [""])
         plain.extend([body, ""])
 
         body_paragraphs = "".join(
@@ -332,7 +363,7 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             '<article style="margin:0 0 26px;padding:0 0 18px;border-bottom:1px solid #e6e1d8;">'
             f'<h3 style="margin:0 0 8px;color:#182538;font-size:19px;">{html.escape(title)}</h3>'
             f'<p style="margin:0 0 14px;color:#555;font-style:italic;line-height:1.5;">{html.escape(summary)}</p>'
-            f'{image_html}{source_html}{body_paragraphs}{rating_html}</article>'
+            f'{image_html}{agora_figures_html}{source_html}{body_paragraphs}{rating_html}</article>'
         )
 
         agora_note = item.get("editor_note") if section_code == "research_frontier" else None
