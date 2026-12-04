@@ -585,10 +585,10 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     ))
     # A wider shortlist gives meaningful alternatives while keeping AI input
     # bounded; bibliography URLs stay local and are sent only for the selected pair.
-    shortlist = ranked[:12]
+    shortlist = ranked[:28]
     if prefer_hungarian:
         present = {row[0].get("id") for row in shortlist}
-        extra_hu = [row for row in ranked if row[4] and row[0].get("id") not in present][:4]
+        extra_hu = [row for row in ranked if row[4] and row[0].get("id") not in present][:8]
         shortlist.extend(extra_hu)
     full_profiles_by_id = {row[0]["id"]: row[0] for row in shortlist}
     profiles = [_selection_profile(row[0]) for row in shortlist]
