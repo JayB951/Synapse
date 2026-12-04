@@ -819,11 +819,46 @@ def build_gemini_commentary_package(event, selection, client):
     profiles=[{**x,"id":x.get("id") or x.get("figure_id")} for x in (selection.get("figures") or [])]
     if len(profiles)!=2 or any(not x.get("id") for x in profiles) or len({x["id"] for x in profiles})!=2:
         raise GeminiError("Az AGORA csomag pontosan két különböző személyt igényel.")
-    briefs=[simulate_historical_figure(event,x,client) for x in profiles]
-    for brief, profile in zip(briefs, profiles):
+    frozen_positions = event.get("frozen_positions") or {}
+    regenerate_setting = os.getenv("AGORA_REGENERATE_OPINIONS", "").strip().casefold()
+    if regenerate_setting == "all":
+        regenerate_ids = {profile["id"] for profile in profiles}
+    else:
+        regenerate_ids = {value.strip() for value in regenerate_setting.split(",") if value.strip()}
+    briefs = []
+    regenerated_any = False
+    for profile in profiles:
+        figure_id = profile["id"]
+        saved = frozen_positions.get(figure_id) or {}
+        if saved.get("position") and figure_id not in regenerate_ids:
+            brief = {
+                "figure_id": figure_id,
+                "figure_name": saved.get("figure_name") or profile.get("name"),
+                "figure_role": saved.get("figure_role") or profile.get("role"),
+                "figure_nationality": saved.get("figure_nationality") or profile.get("nationality"),
+                "event_id": event.get("event_id"),
+                "event_title": event.get("representative_title") or event.get("title"),
+                "historical_basis": {"core_ideas": profile.get("core_ideas", []),
+                                     "works": profile.get("works") or [],
+                                     "profile_limitations": profile.get("limits")},
+                "position": saved["position"],
+                "provocative_question": saved.get("provocative_question") or "",
+                "historical_disclosure": "Korábban rögzített hipotetikus történelmi vélemény.",
+                "deterministic_fallback": False,
+                "publication_status": "reused_existing",
+            }
+        else:
+            brief = simulate_historical_figure(event, profile, client)
+            regenerated_any = True
         brief["relevance_check"] = profile.get("relevance_check") or {}
         brief["selection_rationale_internal"] = profile.get("selection_rationale_internal") or ""
-    verdict=build_inter_persona_debate(event,briefs,profiles,client)
+        briefs.append(brief)
+    force_debate = os.getenv("AGORA_REGENERATE_DEBATE", "").strip().casefold() == "true"
+    saved_verdict = str(event.get("frozen_verdict") or "").strip()
+    if saved_verdict and not force_debate and not regenerated_any:
+        verdict = saved_verdict
+    else:
+        verdict = build_inter_persona_debate(event, briefs, profiles, client)
     return {"engine":"AGORA_GEMINI_TWO_POSITION_DEBATE_M2.0","event_id":event.get("event_id"),
       "event_title":event.get("representative_title") or event.get("title"),"figure_count":2,
       "commentary_count":2,"debate_count":1,"debate_enabled":True,"briefs":briefs,"verdict":verdict,
