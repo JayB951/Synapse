@@ -7,7 +7,7 @@ import logging
 import os
 from pathlib import Path
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from resilient_storage import create_resilient_client
@@ -310,7 +310,7 @@ def main():
     try:
         update_response = (
             supabase.table("shard_editions")
-            .update({"status": "published", "metadata": metadata})
+            .update({"status": "published", "published_at": datetime.now(timezone.utc).isoformat(), "metadata": metadata})
             .eq("id", edition_id)
             .eq("status", "draft")
             .execute()
