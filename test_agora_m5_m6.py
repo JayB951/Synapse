@@ -47,7 +47,7 @@ def fixture():
         event = {"event_id": event_id, "scope": scope, "representative_title": title,
             "summary": "A hír rövid, magyar nyelvű összefoglalója.", "articles": articles}
         if scope == "international":
-            event["hungarian_translation"] = {"event_title": "Lefordított nemzetközi hír",
+            event["hungarian_translation"] = {"language": "hu", "event_title": "Lefordított nemzetközi hír",
                 "event_summary": "A nemzetközi esemény magyar összefoglalója.",
                 "articles": [{"title": "Magyar cím", "summary": "Magyar összefoglaló."}] * 2}
         groups.append(event)
@@ -78,6 +78,12 @@ class AgoraAdapterTwoColumnTests(unittest.TestCase):
             record = build_content_item(pipeline, editorial, {"approved": True, "status": "approved"}, "2026-12-02")
         self.assertEqual(len(record["metadata"]["news_items"]), 2)
         self.assertEqual(len(record["metadata"]["historical_figures"]), 4)
+
+    def test_adapter_refuses_to_publish_world_agora_without_full_hungarian_translation(self):
+        pipeline, editorial = fixture()
+        pipeline["groups"][1].pop("hungarian_translation")
+        with self.assertRaisesRegex(ValueError, "Hungarian translation is mandatory"):
+            build_content_items(pipeline, editorial, {"approved": True, "status": "approved"}, "2026-12-02")
 
     def test_adapter_rejects_three_person_package(self):
         pipeline, editorial = fixture()
