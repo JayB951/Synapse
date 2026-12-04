@@ -635,17 +635,28 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     if len(checks_by_id) != len(checks) or set(checks_by_id) != expected_candidate_ids:
         raise NoRelevantHistoricalPair("Az AGORA relevanciakapujának minden jelöltet külön értékelnie kell.")
     valid = []
+    allowed_support_fields = {
+        "core_ideas", "perspective_breadth", "decision_lens", "values_under_conflict",
+        "cross_domain_relevance", "modern_applications", "topics", "domains", "keywords",
+    }
     for candidate in candidates:
         check = checks_by_id.get(candidate.get("id")) or {}
         connection = str(check.get("news_connection") or "").strip()
         angle = str(check.get("opinion_angle") or "").strip()
         supported_fields = check.get("supporting_profile_fields")
+        supported_fields_valid = (
+            isinstance(supported_fields, list)
+            and bool(supported_fields)
+            and all(
+                field in allowed_support_fields and bool(candidate.get(field))
+                for field in supported_fields
+            )
+        )
         if (
             check.get("is_relevant") is True
             and len(connection.split()) >= 12
             and len(angle.split()) >= 10
-            and isinstance(supported_fields, list)
-            and supported_fields
+            and supported_fields_valid
         ):
             valid.append((candidate, check))
     selected_ids = gate.get("selected_figure_ids")
