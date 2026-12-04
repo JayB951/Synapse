@@ -2532,16 +2532,13 @@ def verify_edition_completion(
         f"Kiadvány állapota: {completed}/{total} kész."
     )
 
-    if total != EXPECTED_ITEMS:
-
+    if total < 1 or total > EXPECTED_ITEMS:
         logger.warning(
-            f"A kiadvány elemszáma {total}, "
-            f"nem {EXPECTED_ITEMS}."
+            f"A kiadvány elemszáma {total}; a megengedett tartomány 1–{EXPECTED_ITEMS}."
         )
-
         return False
 
-    return total == EXPECTED_ITEMS and completed == total
+    return completed == total
 
 
 # ============================================================
@@ -3212,18 +3209,16 @@ def process_edition(
             f"Jelenlegi állapot: {completed}/{total} kész."
         )
 
-        if total != EXPECTED_ITEMS:
-
+        if total < 1 or total > EXPECTED_ITEMS:
             raise RuntimeError(
-                f"A kiadványban {total} elem található, "
-                f"de {EXPECTED_ITEMS} szükséges. "
-                "A feldolgozás nem indul el."
+                f"A kiadványban {total} elem található; a feldolgozható tartomány "
+                f"1–{EXPECTED_ITEMS}. A feldolgozás nem indul el."
             )
 
         if completed == total:
 
             logger.info(
-                "Mind a 16 tartalom elkészült."
+                f"Mind a {total} kiadványtétel elkészült."
             )
 
             logger.info(
@@ -3421,7 +3416,7 @@ def process_edition(
         ):
 
             logger.info(
-                "Mind a 16 tartalom elkészült."
+                f"Mind a {len(get_all_edition_items(supabase, edition_id))} kiadványtétel elkészült."
             )
 
             logger.info(
