@@ -1,6 +1,6 @@
 import unittest
 
-from agora_daily_editorial import _has_source_url, _preferred_source_event, build_editorial_output
+from agora_daily_editorial import _best_available_event, _has_source_url, _preferred_source_event, build_editorial_output
 from agora_historical_figures_testdata import CATALOG
 
 
@@ -52,6 +52,19 @@ class PreferredSourceFallbackTests(unittest.TestCase):
         ]
         selected = _preferred_source_event(groups, "international", "bbc_world")
         self.assertEqual(selected["event_id"], "bbc-first")
+
+    def test_best_available_fallback_prefers_broader_source_coverage(self):
+        events = [
+            {"event_id": "single", "scope": "international", "latest_published_at": "2026-12-04T08:00:00Z",
+             "articles": [{"source_code": "one", "url": "https://one.example/story", "summary": "A short summary."}]},
+            {"event_id": "multi", "scope": "international", "latest_published_at": "2026-12-04T07:00:00Z",
+             "articles": [
+                 {"source_code": "one", "url": "https://one.example/story", "summary": "A detailed report with important facts."},
+                 {"source_code": "two", "url": "https://two.example/story", "summary": "Independent corroborating coverage."},
+             ]},
+        ]
+        selected = _best_available_event(events, "international")
+        self.assertEqual(selected["event_id"], "multi")
 
     def test_ignores_preferred_source_records_without_real_article_urls(self):
         groups = [{"event_id": "bad", "scope": "hungary", "articles": [
