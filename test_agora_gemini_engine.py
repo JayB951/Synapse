@@ -197,6 +197,8 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         client = FakeClient([
             {"position": "Első, rövid vélemény.", "provocative_question": "Ki felel ezért?"},
             {"position": "Második, eltérő rövid vélemény.", "provocative_question": "Mi ennek az ára?"},
+            {"first_question": "Milyen mérhető eredmény igazolja, hogy a döntés valóban teljesíti a kitűzött gazdasági célt?",
+             "second_question": "Melyik független intézmény védi meg az érintetteket, ha a döntéshozó visszaél a megnövekedett hatalmával?"},
             {"verdict": "A két álláspont valódi ellentétet mutat."},
         ])
         package = build_gemini_commentary_package(EVENT, selection, client)
@@ -205,6 +207,38 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(package["debate_count"], 1)
         self.assertEqual(len(package["briefs"]), 2)
         self.assertEqual(package["verdict"], "A két álláspont valódi ellentétet mutat.")
+
+    def test_question_pair_has_distinct_substantive_dimensions(self):
+        from agora_gemini_engine import _assign_distinct_provocative_questions, _question_similarity
+        briefs = [
+            {"figure_name": "Machiavelli", "position": "A döntés működőképességét mérni kell.",
+             "provocative_question": "Ki felel ezért?"},
+            {"figure_name": "Montesquieu", "position": "A döntéshozót ellenőrizni kell.",
+             "provocative_question": "Ki felel ezért?"},
+        ]
+        client = FakeClient([{
+            "first_question": "Milyen mérhető eredmény bizonyítja, hogy az intézkedés tényleg elérte a célját?",
+            "second_question": "Melyik független intézmény korlátozza a döntéshozó hatalmát, ha az sérti az érintettek jogait?",
+        }])
+        _assign_distinct_provocative_questions(EVENT, briefs, [PROFILE, PROFILE2], client)
+        self.assertNotEqual(briefs[0]["provocative_question"], briefs[1]["provocative_question"])
+        self.assertLess(_question_similarity(
+            briefs[0]["provocative_question"], briefs[1]["provocative_question"]), 0.48)
+        self.assertIn("mérhető eredmény", briefs[0]["provocative_question"])
+        self.assertIn("független intézmény", briefs[1]["provocative_question"])
+
+    def test_duplicate_question_pair_uses_two_distinct_fallback_angles(self):
+        from agora_gemini_engine import _assign_distinct_provocative_questions
+        briefs = [
+            {"figure_name": "Machiavelli", "position": "A cél eredményét mérni kell.",
+             "provocative_question": "Ki felel ezért?"},
+            {"figure_name": "Montesquieu", "position": "A hatalmat ellenőrizni kell.",
+             "provocative_question": "Ki felel ezért?"},
+        ]
+        _assign_distinct_provocative_questions(EVENT, briefs, [PROFILE, PROFILE2], None)
+        self.assertNotEqual(briefs[0]["provocative_question"], briefs[1]["provocative_question"])
+        self.assertIn("bizonyíték", briefs[0]["provocative_question"])
+        self.assertIn("intézményi", briefs[1]["provocative_question"])
 
     def test_debate_does_not_reject_more_than_two_paragraphs(self):
         from agora_gemini_engine import build_inter_persona_debate
