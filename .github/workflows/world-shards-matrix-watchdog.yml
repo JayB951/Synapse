@@ -23,6 +23,7 @@ jobs:
     steps:
       - name: Ellenőrzés – publikáció és e-mail ténylegesen megtörtént-e
         id: check
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -195,17 +196,18 @@ jobs:
           PY
 
       - name: HIBA A MÁTRIXBAN értesítő e-mail küldése
-        if: steps.check.outputs.alert == 'true'
+        if: steps.check.outputs.alert == 'true' || steps.check.outcome == 'failure'
         env:
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
-          FAILURE_NAME: ${{ steps.check.outputs.failure_name }}
-          RUN_URL: ${{ steps.check.outputs.run_url }}
+          FAILURE_NAME: ${{ steps.check.outputs.failure_name || 'A 06:05-ös őrző nem tudta ellenőrizni a napi kézbesítést' }}
+          RUN_URL: ${{ steps.check.outputs.run_url || '' }}
         run: |
           python - <<'PY'
           import os
           import smtplib
+          import time
           from datetime import datetime
           from email.message import EmailMessage
           from zoneinfo import ZoneInfo
@@ -241,9 +243,32 @@ jobs:
           body += "\nAutomatikus rendszerértesítés – WORLD SHARDS"
           message.set_content(body)
 
-          with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as smtp:
-              smtp.login(sender, password)
-              smtp.send_message(message)
-
-          print("HIBA A MÁTRIXBAN értesítés elküldve.")
+          errors = []
+          sent = False
+          for attempt, delay in enumerate((0, 10, 30), start=1):
+              if delay:
+                  time.sleep(delay)
+              for transport in ("ssl", "starttls"):
+                  try:
+                      if transport == "ssl":
+                          with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as smtp:
+                              smtp.login(sender, password)
+                              smtp.send_message(message)
+                      else:
+                          with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as smtp:
+                              smtp.ehlo()
+                              smtp.starttls()
+                              smtp.ehlo()
+                              smtp.login(sender, password)
+                              smtp.send_message(message)
+                      print(f"HIBA A MÁTRIXBAN értesítés elküldve ({transport}, {attempt}. próbálkozás).")
+                      sent = True
+                      break
+                  except Exception as error:
+                      errors.append(f"{transport}/{attempt}: {type(error).__name__}: {error}")
+                      print("SMTP-küldési hiba:", errors[-1])
+              if sent:
+                  break
+          if not sent:
+              raise RuntimeError("A 06:05-ös riasztás SMTP-küldése sikertelen: " + " | ".join(errors[-6:]))
           PY
