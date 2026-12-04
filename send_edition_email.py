@@ -164,7 +164,7 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
         edition.get("introduction") or "A napi WORLD SHARDS kiadása.",
         "",
         (
-            f"FIGYELEM: kvótakimerülés miatt kézzel publikált részleges kiadás: "
+            f"FIGYELEM: automatikusan publikált részleges kiadás: "
             f"{len(items)}/{EXPECTED_TOTAL} elkészült tartalom. A hiányzó rovatok nem készültek el."
             if (edition.get("metadata") or {}).get("publication_mode") == "partial"
             else f"A kiadás mind a {EXPECTED_TOTAL} tartalma, rovatonként rendezve:"
@@ -374,10 +374,10 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
 <header style="padding:10px 0 24px;border-bottom:4px solid #c8a96a;">
 <div style="font-size:12px;letter-spacing:3px;color:#8a744d;">NAPI DIGITÁLIS MAGAZIN</div>
 <h1 style="margin:8px 0;color:#182538;font-family:Georgia,serif;">WORLD SHARDS</h1>
-<p style="margin:0;color:#666;">{html.escape(date_label)} · A teljes napi kiadás</p>
+<p style="margin:0;color:#666;">{html.escape(date_label)} · {"Részleges napi kiadás" if (edition.get("metadata") or {}).get("publication_mode") == "partial" else "Teljes napi kiadás"}</p>
 </header>
 <p style="line-height:1.6;">{html.escape(edition.get("introduction") or "A világ legérdekesebb felfedezései egyetlen kiadásban.")}</p>
-<p style="color:#666;font-size:13px;">{EXPECTED_TOTAL} szerkesztett tartalom, köztük a Magyar és a nemzetközi AGORA</p>
+<p style="color:#666;font-size:13px;">{len(items)}/{EXPECTED_TOTAL} szerkesztett tartalom · {"A hiányzó rovatokat a következő napon újrapróbáljuk." if (edition.get("metadata") or {}).get("publication_mode") == "partial" else "Magyar és nemzetközi AGORA-val."}</p>
 {''.join(html_sections)}
 <footer style="margin-top:30px;padding-top:18px;border-top:2px solid #c8a96a;">
 <a href="{MAGAZINE_URL}" style="color:#6e572b;">WORLD SHARDS – online magazin</a>
@@ -463,7 +463,7 @@ def send_email(plain_body, html_body, date_label):
         )
 
     message = EmailMessage()
-    message["Subject"] = f"WORLD SHARDS – teljes napi kiadás ({date_label})"
+    message["Subject"] = f"WORLD SHARDS – {'részleges' if (edition.get('metadata') or {}).get('publication_mode') == 'partial' else 'teljes'} napi kiadás ({date_label})"
     message["From"] = sender
     message["To"] = recipient
     message.set_content(plain_body)
@@ -474,7 +474,7 @@ def send_email(plain_body, html_body, date_label):
             with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as smtp:
                 smtp.login(sender, password)
                 smtp.send_message(message)
-            logger.info("A teljes napi kiadás e-mailben elküldve: %s", recipient)
+            logger.info("A napi kiadás e-mailben elküldve: %s", recipient)
             return True
         except smtplib.SMTPResponseException as exc:
             transient = 400 <= int(getattr(exc, "smtp_code", 0)) < 500
