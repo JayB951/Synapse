@@ -255,13 +255,13 @@ def generate_monster_image(prompt):
         raise RuntimeError("Hiányzik a CLOUDFLARE_ACCOUNT_ID vagy CLOUDFLARE_API_TOKEN GitHub Secret.")
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{CLOUDFLARE_MODEL}"
     last_error = None
-    for attempt in range(3):
+    for attempt in range(2):
         try:
             result = _request_json(
                 url,
                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
                 payload={"prompt": prompt, "steps": 4},
-                timeout=180,
+                timeout=60,
             )
             encoded = (result.get("result") or {}).get("image")
             if not encoded:
@@ -272,9 +272,9 @@ def generate_monster_image(prompt):
             return image_bytes
         except Exception as error:
             last_error = error
-            if attempt < 2:
+            if attempt < 1:
                 import time
-                time.sleep(3 * (attempt + 1))
+                time.sleep(2)
     raise RuntimeError(f"A napi szörnykép generálása sikertelen: {last_error}")
 
 
@@ -359,15 +359,21 @@ def main():
         return
 
     story = generate_monster_story(edition_date)
-    image_bytes = generate_monster_image(story["image_prompt"])
-    image_url = upload_image_to_github(image_bytes, edition_date)
+    image_url = None
+    try:
+        image_bytes = generate_monster_image(story["image_prompt"])
+        image_url = upload_image_to_github(image_bytes, edition_date)
+    except Exception as error:
+        # The game and its daily story are publishable without artwork.
+        # Image generation/storage must never hold the whole edition hostage.
+        LOGGER.warning("A napi szörny története elkészült, de a kép most nem érhető el: %s", error)
     game = build_daily_game(edition_date)["monster_hunt"]
     game.update({"monster_name": story["title"], "story": story["story"], "image_url": image_url})
     metadata = {
         "content_type": "monster_hunt",
         "edition_date": edition_date,
         "monster_hunt": game,
-        "image_provider": "Cloudflare Workers AI / FLUX.1 Schnell",
+        "image_provider": "Cloudflare Workers AI / FLUX.1 Schnell" if image_url else "Kép nélkül – a történet és a játék elérhető",
     }
     record = {
         "section_code": "monster_hunt",
