@@ -87,3 +87,5 @@ jobs:
 # Re-run after updating the adapter and structural publication checks.
 
 # Validate actual opinion and debate fallback text; publish corrected AGORA records.
+
+# AGORA-only rerun: strip publisher boilerplate and reject leaked opinion prompts.
