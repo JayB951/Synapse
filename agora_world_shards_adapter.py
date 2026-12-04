@@ -98,7 +98,7 @@ def _portrait_url(name, nationality=None):
                 params={"action": "query", "titles": name, "prop": "pageimages",
                         "format": "json", "pithumbsize": 320},
                 timeout=8,
-                headers={"User-Agent": "WorldShards/1.1 (AGORA editorial portraits; contact: admin@worldshards.example)"},
+                headers={"User-Agent": "WorldShards/1.1 (AGORA editorial portraits)"},
             )
             response.raise_for_status()
             pages = response.json().get("query", {}).get("pages", {})
