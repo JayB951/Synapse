@@ -627,6 +627,36 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
         "required_final_count": 2,
     }
     gate = client.generate_json(relevance_prompt, relevance_payload, RELEVANCE_SCHEMA)
+
+    def complete_relevance_checks(candidate_gate):
+        candidate_checks = candidate_gate.get("relevance_checks")
+        if not isinstance(candidate_checks, list):
+            return False
+        candidate_by_id = {
+            item.get("figure_id"): item
+            for item in candidate_checks
+            if isinstance(item, dict)
+        }
+        expected_ids = {item.get("id") for item in candidates}
+        return (
+            len(candidate_by_id) == len(candidate_checks)
+            and set(candidate_by_id) == expected_ids
+        )
+
+    # Cloudflare may return syntactically valid JSON while omitting required
+    # candidate checks. In that case, try Groq once before rejecting the scope;
+    # never weaken the relevance gate or auto-approve an unchecked person.
+    if not complete_relevance_checks(gate):
+        groq_fallback = getattr(client, "_generate_groq_json", None)
+        if callable(groq_fallback) and groq_configured() and not groq_quota_exhausted():
+            LOGGER.warning(
+                "AGORA: hiányos Cloudflare relevanciaválasz; egyszeri Groq-ellenőrzés következik."
+            )
+            try:
+                gate = groq_fallback(relevance_prompt, relevance_payload)
+            except Exception as error:
+                LOGGER.warning("AGORA Groq relevancia-visszaellenőrzés sikertelen: %s", error)
+
     checks = gate.get("relevance_checks")
     if not isinstance(checks, list):
         raise NoRelevantHistoricalPair("AGORA relevanciakapujának válasza hibás.")
@@ -660,12 +690,25 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
         ):
             valid.append((candidate, check))
     selected_ids = gate.get("selected_figure_ids")
-    if not isinstance(selected_ids, list) or len(selected_ids) != 2 or len(set(selected_ids)) != 2:
-        raise NoRelevantHistoricalPair("Az AGORA relevanciakapujában nem maradt két megfelelő történelmi szereplő.")
     valid_by_id = {profile.get("id"): (profile, check) for profile, check in valid}
-    if any(item not in valid_by_id for item in selected_ids):
-        raise NoRelevantHistoricalPair("Az AGORA kiválasztott párosa nem ment át az egyenkénti relevanciavizsgálaton.")
-    selected = [valid_by_id[item] for item in selected_ids]
+    selected_ids_valid = (
+        isinstance(selected_ids, list)
+        and len(selected_ids) == 2
+        and len(set(selected_ids)) == 2
+        and all(item in valid_by_id for item in selected_ids)
+    )
+    if selected_ids_valid:
+        selected = [valid_by_id[item] for item in selected_ids]
+    elif len(valid) >= 2:
+        # Every candidate has already passed the independent per-person gate.
+        # If the model omitted only its final pair field, choose the top two
+        # validated candidates from the deterministic relevance-ranked order.
+        selected = valid[:2]
+        LOGGER.warning(
+            "AGORA: hibás végső párosítási mező; két már külön-külön ellenőrzött jelölt kerül kiválasztásra."
+        )
+    else:
+        raise NoRelevantHistoricalPair("Az AGORA relevanciakapujában nem maradt két megfelelő történelmi szereplő.")
     if set(selected_ids) & recent:
         fresh_valid = [item for item in valid if item[0].get("id") not in recent]
         if len(fresh_valid) >= 2:
