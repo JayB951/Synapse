@@ -404,7 +404,7 @@ class RelevanceGateFailoverTests(unittest.TestCase):
                 return groq_response
 
         client = Client()
-        with patch("agora_gemini_engine.match_figure", return_value={"score": 0}), patch("agora_gemini_engine._broad_profile_score", return_value=0), patch("agora_gemini_engine.groq_configured", return_value=True), patch("agora_gemini_engine.groq_quota_exhausted", return_value=False): 0}), \\
+        with patch("agora_gemini_engine.match_figure", return_value={"score": 0}), patch("agora_gemini_engine._broad_profile_score", return_value=0), patch("agora_gemini_engine.groq_configured", return_value=True), patch("agora_gemini_engine.groq_quota_exhausted", return_value=False):
              patch("agora_gemini_engine._broad_profile_score", return_value=0), \\
              patch("agora_gemini_engine.groq_configured", return_value=True), \\
              patch("agora_gemini_engine.groq_quota_exhausted", return_value=False):
