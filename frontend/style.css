@@ -156,7 +156,8 @@
 .agora-speaker-image{width:76px;height:92px;object-fit:cover;object-position:center top;border-radius:4px;background:#202b39}
 .agora-speaker-copy{min-width:0}
 .agora-speaker-name{font:700 15px/1.3 Manrope,sans-serif;color:var(--cyan);margin:0 0 3px}
-.agora-speaker-role{font:10px/1.5 'DM Mono',monospace;color:#91a0b2;margin:0 0 10px}
+.agora-speaker-role{font:10px/1.5 'DM Mono',monospace;color:#91a0b2;margin:0 0 2px}
+.agora-speaker-lifespan{font:10px/1.5 'DM Mono',monospace;color:#91a0b2;margin:0 0 10px}
 .agora-speaker-position{font:13px/1.8 'DM Sans',sans-serif;color:#c0cad5;margin:0 0 9px;overflow-wrap:anywhere}
 .agora-speaker-question{font:italic 12px/1.65 'DM Sans',sans-serif;color:#d9bd83;margin:0}
 .agora-verdict{margin:12px 0 18px;padding:14px 15px;background:rgba(197,166,107,.08);border-left:2px solid #c5a66b}
