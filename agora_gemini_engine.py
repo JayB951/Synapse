@@ -539,12 +539,12 @@ def _selection_profile(profile):
         values = profile.get(key) or []
         if not isinstance(values, list):
             values = [values]
-        result[key] = [str(value)[:180] for value in values[:2] if value]
+        result[key] = [str(value)[:100] for value in values[:1] if value]
     result["works"] = [
-        {"title": str(work.get("title") or "")[:120], "type": work.get("type")}
-        for work in (profile.get("works") or [])[:2]
+        {"title": str(work.get("title") or "")[:80], "type": work.get("type")}
+        for work in (profile.get("works") or [])[:1]
     ]
-    result["limits"] = str(profile.get("limits") or "")[:240]
+    result["limits"] = str(profile.get("limits") or "")[:120]
     return result
 
 
@@ -554,11 +554,11 @@ def _selection_event_payload(event):
     payload["articles"] = [
         {
             "publisher": item.get("publisher"),
-            "title": str(item.get("title") or "")[:180],
+            "title": str(item.get("title") or "")[:150],
             "published_at": item.get("published_at"),
-            "summary": str(item.get("summary") or "")[:650],
+            "summary": str(item.get("summary") or "")[:400],
         }
-        for item in payload.get("articles", [])[:3]
+        for item in payload.get("articles", [])[:2]
     ]
     return payload
 
@@ -585,10 +585,10 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     ))
     # A wider shortlist gives meaningful alternatives while keeping AI input
     # bounded; bibliography URLs stay local and are sent only for the selected pair.
-    shortlist = ranked[:28]
+    shortlist = ranked[:12]
     if prefer_hungarian:
         present = {row[0].get("id") for row in shortlist}
-        extra_hu = [row for row in ranked if row[4] and row[0].get("id") not in present][:8]
+        extra_hu = [row for row in ranked if row[4] and row[0].get("id") not in present][:4]
         shortlist.extend(extra_hu)
     full_profiles_by_id = {row[0]["id"]: row[0] for row in shortlist}
     profiles = [_selection_profile(row[0]) for row in shortlist]
