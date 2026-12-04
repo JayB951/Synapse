@@ -23,6 +23,13 @@ CATALOG = {
     ]
 }
 
+for _profile in CATALOG["figures"]:
+    _profile["perspective_breadth"] = ["intézményi működés", *_profile["topics"]]
+    _profile["decision_lens"] = [*_profile["core_ideas"], "A rövid és hosszú távú következményeket külön mérlegeli."]
+    _profile["values_under_conflict"] = ["szabadság", "közjó"]
+    _profile["cross_domain_relevance"] = ["politika", "gazdaság"]
+    _profile["modern_applications"] = ["közpolitikai döntések", "intézményi ellenőrzés"]
+
 
 class HistoricalMatchingTests(unittest.TestCase):
     def test_catalog_validation(self):
