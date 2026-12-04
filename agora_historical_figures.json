@@ -52,13 +52,16 @@
         "ethics"
       ],
       "decision_lens": [
-        "A politikai közösség célja a közjó; az alkotmányos berendezkedés és a polgári erény meghatározó."
+        "A politikai közösség célja a közjó; az alkotmányos berendezkedés és a polgári erény meghatározó.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "governance",
         "democracy",
         "education",
-        "ethics"
+        "ethics",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "political_philosophy",
@@ -72,7 +75,8 @@
         "governance",
         "democracy",
         "education",
-        "ethics"
+        "ethics",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -129,13 +133,16 @@
         "political_philosophy"
       ],
       "decision_lens": [
-        "A köztársaság közös ügy; a törvényesség, a kötelesség és a közéleti felelősség összetartó erő."
+        "A köztársaság közös ügy; a törvényesség, a kötelesség és a közéleti felelősség összetartó erő.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "rule_of_law",
         "republic",
         "governance",
-        "diplomacy"
+        "diplomacy",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "law",
@@ -149,7 +156,8 @@
         "rule_of_law",
         "republic",
         "governance",
-        "diplomacy"
+        "diplomacy",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -211,14 +219,17 @@
         "statecraft"
       ],
       "decision_lens": [
-        "A politikai cselekvést a hatalom, az intézmények, a konfliktus és az állami fennmaradás realista elemzésével vizsgálta."
+        "A politikai cselekvést a hatalom, az intézmények, a konfliktus és az állami fennmaradás realista elemzésével vizsgálta.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "power",
         "governance",
         "war",
         "republic",
-        "diplomacy"
+        "diplomacy",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "political_theory",
@@ -234,7 +245,8 @@
         "governance",
         "war",
         "republic",
-        "diplomacy"
+        "diplomacy",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -287,13 +299,16 @@
         "political_philosophy"
       ],
       "decision_lens": [
-        "A szabadság intézményi biztosítékait a hatalom megosztásában és a hatalom korlátozásában látta."
+        "A szabadság intézményi biztosítékait a hatalom megosztásában és a hatalom korlátozásában látta.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "rule_of_law",
         "separation_of_powers",
         "governance",
-        "democracy"
+        "democracy",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "constitutional_law",
@@ -307,7 +322,8 @@
         "rule_of_law",
         "separation_of_powers",
         "governance",
-        "democracy"
+        "democracy",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -362,14 +378,17 @@
         "democratic_theory"
       ],
       "decision_lens": [
-        "A demokrácia társadalmi feltételeit, a többség zsarnokságának veszélyét és a helyi önkormányzat szerepét elemezte."
+        "A demokrácia társadalmi feltételeit, a többség zsarnokságának veszélyét és a helyi önkormányzat szerepét elemezte.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "democracy",
         "civil_society",
         "inequality",
         "centralization",
-        "media"
+        "media",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "political_sociology",
@@ -385,7 +404,8 @@
         "civil_society",
         "inequality",
         "centralization",
-        "media"
+        "media",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -451,14 +471,17 @@
         "moral_philosophy"
       ],
       "decision_lens": [
-        "A piacok működését a munkamegosztás, a verseny, az intézmények és az erkölcsi normák összefüggésében vizsgálta."
+        "A piacok működését a munkamegosztás, a verseny, az intézmények és az erkölcsi normák összefüggésében vizsgálta.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "economics",
         "trade",
         "inequality",
         "labor",
-        "taxation"
+        "taxation",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "economics",
@@ -474,7 +497,8 @@
         "trade",
         "inequality",
         "labor",
-        "taxation"
+        "taxation",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -540,14 +564,17 @@
         "social_theory"
       ],
       "decision_lens": [
-        "A kapitalista termelési viszonyok, az osztályérdekek és a gazdasági hatalom szerkezetét elemezte."
+        "A kapitalista termelési viszonyok, az osztályérdekek és a gazdasági hatalom szerkezetét elemezte.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "labor",
         "inequality",
         "capitalism",
         "class_conflict",
-        "revolution"
+        "revolution",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "political_economy",
@@ -563,7 +590,8 @@
         "inequality",
         "capitalism",
         "class_conflict",
-        "revolution"
+        "revolution",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -622,14 +650,17 @@
         "public_policy"
       ],
       "decision_lens": [
-        "A gazdasági visszaesésekben az összkereslet, a foglalkoztatás és az állami stabilizáció szerepét hangsúlyozta."
+        "A gazdasági visszaesésekben az összkereslet, a foglalkoztatás és az állami stabilizáció szerepét hangsúlyozta.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "economics",
         "recession",
         "unemployment",
         "public_spending",
-        "monetary_policy"
+        "monetary_policy",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "macroeconomics",
@@ -645,7 +676,8 @@
         "recession",
         "unemployment",
         "public_spending",
-        "monetary_policy"
+        "monetary_policy",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -711,14 +743,17 @@
         "totalitarianism"
       ],
       "decision_lens": [
-        "A totalitarizmus, a politikai felelősség, a szabadság és a nyilvános cselekvés feltételeit elemezte."
+        "A totalitarizmus, a politikai felelősség, a szabadság és a nyilvános cselekvés feltételeit elemezte.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "totalitarianism",
         "authoritarianism",
         "propaganda",
         "refugees",
-        "human_rights"
+        "human_rights",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "political_philosophy",
@@ -735,7 +770,8 @@
         "authoritarianism",
         "propaganda",
         "refugees",
-        "human_rights"
+        "human_rights",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -799,13 +835,16 @@
         "háborús döntések"
       ],
       "decision_lens": [
-        "Háborús vezetőként a brit ellenállás, a szövetségi politika és a stratégiai kommunikáció tapasztalata kapcsolható hozzá."
+        "Háborús vezetőként a brit ellenállás, a szövetségi politika és a stratégiai kommunikáció tapasztalata kapcsolható hozzá.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "war",
         "diplomacy",
         "leadership",
-        "democracy"
+        "democracy",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "wartime_leadership",
@@ -819,7 +858,8 @@
         "war",
         "diplomacy",
         "leadership",
-        "democracy"
+        "democracy",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -880,14 +920,17 @@
         "political_ethics"
       ],
       "decision_lens": [
-        "Az erőszakmentes ellenállás, a polgári engedetlenség és az erkölcsi-politikai cselekvés példája."
+        "Az erőszakmentes ellenállás, a polgári engedetlenség és az erkölcsi-politikai cselekvés példája.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "civil_rights",
         "nonviolence",
         "colonialism",
         "protest",
-        "social_change"
+        "social_change",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "nonviolent_resistance",
@@ -903,7 +946,8 @@
         "nonviolence",
         "colonialism",
         "protest",
-        "social_change"
+        "social_change",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -963,14 +1007,17 @@
         "nonviolent_resistance"
       ],
       "decision_lens": [
-        "Az erőszakmentes polgárjogi küzdelmet, az egyenlő méltóságot és az igazságtalan törvényekkel szembeni erkölcsi fellépést képviselte."
+        "Az erőszakmentes polgárjogi küzdelmet, az egyenlő méltóságot és az igazságtalan törvényekkel szembeni erkölcsi fellépést képviselte.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "civil_rights",
         "equality",
         "nonviolence",
         "protest",
-        "democracy"
+        "democracy",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "civil_rights",
@@ -986,7 +1033,8 @@
         "equality",
         "nonviolence",
         "protest",
-        "democracy"
+        "democracy",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1042,12 +1090,15 @@
         "war_studies"
       ],
       "decision_lens": [
-        "A háborút politikai célokhoz kötött, bizonytalansággal és súrlódással terhelt társadalmi-politikai jelenségként elemezte."
+        "A háborút politikai célokhoz kötött, bizonytalansággal és súrlódással terhelt társadalmi-politikai jelenségként elemezte.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "war",
         "military_strategy",
-        "geopolitics"
+        "geopolitics",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "military_strategy",
@@ -1059,7 +1110,8 @@
       "modern_applications": [
         "war",
         "military_strategy",
-        "geopolitics"
+        "geopolitics",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1111,13 +1163,16 @@
         "statecraft"
       ],
       "decision_lens": [
-        "A stratégia, információ, megtévesztés, felkészültség és a harc nélküli győzelem lehetőségeit tárgyalja."
+        "A stratégia, információ, megtévesztés, felkészültség és a harc nélküli győzelem lehetőségeit tárgyalja.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "war",
         "military_strategy",
         "geopolitics",
-        "diplomacy"
+        "diplomacy",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "military_strategy",
@@ -1131,7 +1186,8 @@
         "war",
         "military_strategy",
         "geopolitics",
-        "diplomacy"
+        "diplomacy",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1195,14 +1251,17 @@
         "nursing"
       ],
       "decision_lens": [
-        "A betegellátás, higiénia, intézményi reform és statisztikai bizonyítékok összekapcsolásának úttörője."
+        "A betegellátás, higiénia, intézményi reform és statisztikai bizonyítékok összekapcsolásának úttörője.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "public_health",
         "healthcare",
         "statistics",
         "crisis_management",
-        "women"
+        "women",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "public_health",
@@ -1219,7 +1278,8 @@
         "healthcare",
         "statistics",
         "crisis_management",
-        "women"
+        "women",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1279,14 +1339,17 @@
         "elővigyázatosság"
       ],
       "decision_lens": [
-        "A környezeti beavatkozások ökológiai következményeit és a tudományos bizonyítékok közérthető bemutatását hangsúlyozta."
+        "A környezeti beavatkozások ökológiai következményeit és a tudományos bizonyítékok közérthető bemutatását hangsúlyozta.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "environment",
         "pollution",
         "biodiversity",
         "public_health",
-        "science"
+        "science",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "ecology",
@@ -1302,7 +1365,8 @@
         "pollution",
         "biodiversity",
         "public_health",
-        "science"
+        "science",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1359,14 +1423,17 @@
         "cryptanalysis"
       ],
       "decision_lens": [
-        "A számításelmélet, gépi intelligencia és kriptoanalízis alapvető kérdései kapcsolhatók hozzá."
+        "A számításelmélet, gépi intelligencia és kriptoanalízis alapvető kérdései kapcsolhatók hozzá.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "technology",
         "artificial_intelligence",
         "cybersecurity",
         "privacy",
-        "science"
+        "science",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "computer_science",
@@ -1382,7 +1449,8 @@
         "artificial_intelligence",
         "cybersecurity",
         "privacy",
-        "science"
+        "science",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1442,13 +1510,16 @@
         "science_policy"
       ],
       "decision_lens": [
-        "A modern fizika mellett a tudósok társadalmi felelősségéről, a nukleáris fegyverek veszélyéről és a nemzetközi együttműködésről is írt."
+        "A modern fizika mellett a tudósok társadalmi felelősségéről, a nukleáris fegyverek veszélyéről és a nemzetközi együttműködésről is írt.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "science",
         "nuclear_weapons",
         "technology",
-        "education"
+        "education",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "physics",
@@ -1462,7 +1533,8 @@
         "science",
         "nuclear_weapons",
         "technology",
-        "education"
+        "education",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1524,14 +1596,17 @@
         "hospital_reform"
       ],
       "decision_lens": [
-        "A kórházi fertőzések megelőzését megfigyelésre és következetes higiénés gyakorlatra alapozta, és példája megmutatja, milyen következménye lehet annak, ha az intézmények késve fogadják el a bizonyítékokat."
+        "A kórházi fertőzések megelőzését megfigyelésre és következetes higiénés gyakorlatra alapozta, és példája megmutatja, milyen következménye lehet annak, ha az intézmények késve fogadják el a bizonyítékokat.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "healthcare",
         "hospital_safety",
         "infection_control",
         "medical_evidence",
-        "crisis_management"
+        "crisis_management",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "medicine",
@@ -1548,7 +1623,8 @@
         "hospital_safety",
         "infection_control",
         "medical_evidence",
-        "crisis_management"
+        "crisis_management",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1611,14 +1687,17 @@
         "public_health"
       ],
       "decision_lens": [
-        "A közegészségügyi problémákat rendszerszintű megfigyeléssel, adatokkal és a kockázatok térbeli-társadalmi elemzésével vizsgálta; munkája a bizonyítékokra épülő döntéshozatal jelentőségét mutatja."
+        "A közegészségügyi problémákat rendszerszintű megfigyeléssel, adatokkal és a kockázatok térbeli-társadalmi elemzésével vizsgálta; munkája a bizonyítékokra épülő döntéshozatal jelentőségét mutatja.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "public_health",
         "epidemiology",
         "statistics",
         "risk_management",
-        "evidence_based_policy"
+        "evidence_based_policy",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "medicine",
@@ -1635,7 +1714,8 @@
         "epidemiology",
         "statistics",
         "risk_management",
-        "evidence_based_policy"
+        "evidence_based_policy",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1697,14 +1777,17 @@
         "disaster_response"
       ],
       "decision_lens": [
-        "A sebesültek és katasztrófák áldozatainak szervezett, gyors és méltóságteljes ellátását, valamint a civil segítségnyújtás intézményesítését képviselte."
+        "A sebesültek és katasztrófák áldozatainak szervezett, gyors és méltóságteljes ellátását, valamint a civil segítségnyújtás intézményesítését képviselte.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "disaster_response",
         "emergency_aid",
         "humanitarian_relief",
         "healthcare",
-        "crisis_management"
+        "crisis_management",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "humanitarian_relief",
@@ -1721,7 +1804,8 @@
         "emergency_aid",
         "humanitarian_relief",
         "healthcare",
-        "crisis_management"
+        "crisis_management",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1790,14 +1874,17 @@
         "bureaucracy"
       ],
       "decision_lens": [
-        "A demokratikus politikai kultúra, a félelem nélküli közélet és az intézményi felelősség összefüggéseit elemezte; különös figyelmet fordított a kelet-közép-európai államfejlődés torzulásaira és a nacionalizmus politikai következményeire."
+        "A demokratikus politikai kultúra, a félelem nélküli közélet és az intézményi felelősség összefüggéseit elemezte; különös figyelmet fordított a kelet-közép-európai államfejlődés torzulásaira és a nacionalizmus politikai következményeire.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "democracy",
         "rule_of_law",
         "nationalism",
         "political_culture",
-        "state_institutions"
+        "state_institutions",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "political_philosophy",
@@ -1807,14 +1894,16 @@
         "democracy",
         "rule_of_law",
         "nationalism",
-        "political_culture"
+        "political_culture",
+        "state_institutions"
       ],
       "modern_applications": [
         "democracy",
         "rule_of_law",
         "nationalism",
         "political_culture",
-        "state_institutions"
+        "state_institutions",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1878,14 +1967,17 @@
         "education"
       ],
       "decision_lens": [
-        "A szabadság, egyenlőség és nemzetiség modern eszméinek állami következményeit vizsgálta; az egyéni szabadság intézményi biztosítékait, a hatalom korlátozását és a túlzott központosítás veszélyeit hangsúlyozta."
+        "A szabadság, egyenlőség és nemzetiség modern eszméinek állami következményeit vizsgálta; az egyéni szabadság intézményi biztosítékait, a hatalom korlátozását és a túlzott központosítás veszélyeit hangsúlyozta.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "rule_of_law",
         "liberty",
         "equality",
         "separation_of_powers",
-        "centralization"
+        "centralization",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "political_philosophy",
@@ -1895,14 +1987,16 @@
         "rule_of_law",
         "liberty",
         "equality",
-        "separation_of_powers"
+        "separation_of_powers",
+        "centralization"
       ],
       "modern_applications": [
         "rule_of_law",
         "liberty",
         "equality",
         "separation_of_powers",
-        "centralization"
+        "centralization",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -1958,14 +2052,17 @@
         "Róma"
       ],
       "decision_lens": [
-        "A hun birodalom meghatározó uralkodója. A magyar nemzeti emlékezet később saját eredetmondáiba is beemelte."
+        "A hun birodalom meghatározó uralkodója. A magyar nemzeti emlékezet később saját eredetmondáiba is beemelte.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "birodalom",
         "hadvezetés",
         "Róma",
         "Bizánc",
-        "diplomácia"
+        "diplomácia",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "birodalom",
@@ -1975,14 +2072,16 @@
         "birodalom",
         "hadvezetés",
         "Róma",
-        "Bizánc"
+        "Bizánc",
+        "diplomácia"
       ],
       "modern_applications": [
         "birodalom",
         "hadvezetés",
         "Róma",
         "Bizánc",
-        "diplomácia"
+        "diplomácia",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2036,13 +2135,16 @@
         "törzsszövetség"
       ],
       "decision_lens": [
-        "A honfoglalás kori magyar törzsszövetség meghatározó vezetőjeként él a történeti emlékezetben."
+        "A honfoglalás kori magyar törzsszövetség meghatározó vezetőjeként él a történeti emlékezetben.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "honfoglalás",
         "államszervezés",
         "vezetés",
-        "törzsszövetség"
+        "törzsszövetség",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "honfoglalás",
@@ -2058,7 +2160,8 @@
         "honfoglalás",
         "államszervezés",
         "vezetés",
-        "törzsszövetség"
+        "törzsszövetség",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2116,14 +2219,17 @@
         "történetírás"
       ],
       "decision_lens": [
-        "A Gesta Hungarorum névtelen szerzője a magyar eredet- és honfoglalás-hagyomány egyik legnagyobb hatású alakja."
+        "A Gesta Hungarorum névtelen szerzője a magyar eredet- és honfoglalás-hagyomány egyik legnagyobb hatású alakja.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "krónika",
         "történetírás",
         "honfoglalás",
         "emlékezet",
-        "eredetmonda"
+        "eredetmonda",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "krónika",
@@ -2133,14 +2239,16 @@
         "krónika",
         "történetírás",
         "honfoglalás",
-        "emlékezet"
+        "emlékezet",
+        "eredetmonda"
       ],
       "modern_applications": [
         "krónika",
         "történetírás",
         "honfoglalás",
         "emlékezet",
-        "eredetmonda"
+        "eredetmonda",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2198,14 +2306,17 @@
         "államszervezés"
       ],
       "decision_lens": [
-        "A keresztény magyar királyság intézményrendszerének kiépítője; uralkodása tartós állami keretet teremtett."
+        "A keresztény magyar királyság intézményrendszerének kiépítője; uralkodása tartós állami keretet teremtett.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "államalapítás",
         "államszervezés",
         "egyház",
         "vármegye",
-        "törvény"
+        "törvény",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "államalapítás",
@@ -2215,14 +2326,16 @@
         "államalapítás",
         "államszervezés",
         "egyház",
-        "vármegye"
+        "vármegye",
+        "törvény"
       ],
       "modern_applications": [
         "államalapítás",
         "államszervezés",
         "egyház",
         "vármegye",
-        "törvény"
+        "törvény",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2278,14 +2391,17 @@
         "határvédelem"
       ],
       "decision_lens": [
-        "Uralkodása alatt a királyi hatalom megszilárdult, törvényei a társadalmi rendet és a tulajdon védelmét célozták."
+        "Uralkodása alatt a királyi hatalom megszilárdult, törvényei a társadalmi rendet és a tulajdon védelmét célozták.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "törvény",
         "uralkodás",
         "határvédelem",
         "legitimitás",
-        "lovagi kultúra"
+        "lovagi kultúra",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "törvény",
@@ -2295,14 +2411,16 @@
         "törvény",
         "uralkodás",
         "határvédelem",
-        "legitimitás"
+        "legitimitás",
+        "lovagi kultúra"
       ],
       "modern_applications": [
         "törvény",
         "uralkodás",
         "határvédelem",
         "legitimitás",
-        "lovagi kultúra"
+        "lovagi kultúra",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2358,14 +2476,17 @@
         "várépítés"
       ],
       "decision_lens": [
-        "A tatárjárás után új telepítési, városfejlesztési és várépítési politikával szervezte újjá az országot."
+        "A tatárjárás után új telepítési, városfejlesztési és várépítési politikával szervezte újjá az országot.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "tatárjárás",
         "újjáépítés",
         "várépítés",
         "városfejlődés",
-        "válságkezelés"
+        "válságkezelés",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "tatárjárás",
@@ -2375,14 +2496,16 @@
         "tatárjárás",
         "újjáépítés",
         "várépítés",
-        "városfejlődés"
+        "városfejlődés",
+        "válságkezelés"
       ],
       "modern_applications": [
         "tatárjárás",
         "újjáépítés",
         "várépítés",
         "városfejlődés",
-        "válságkezelés"
+        "válságkezelés",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2438,14 +2561,17 @@
         "honvédelem"
       ],
       "decision_lens": [
-        "Az oszmán terjeszkedéssel szembeni védekezés meghatározó vezetője; 1456-os győzelme európai jelentőségű volt."
+        "Az oszmán terjeszkedéssel szembeni védekezés meghatározó vezetője; 1456-os győzelme európai jelentőségű volt.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "Nándorfehérvár",
         "oszmán",
         "honvédelem",
         "hadvezetés",
-        "koalíció"
+        "koalíció",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "Nándorfehérvár",
@@ -2455,14 +2581,16 @@
         "Nándorfehérvár",
         "oszmán",
         "honvédelem",
-        "hadvezetés"
+        "hadvezetés",
+        "koalíció"
       ],
       "modern_applications": [
         "Nándorfehérvár",
         "oszmán",
         "honvédelem",
         "hadvezetés",
-        "koalíció"
+        "koalíció",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2520,14 +2648,17 @@
         "adóztatás"
       ],
       "decision_lens": [
-        "Megerősítette a királyi hatalmat, állandó zsoldoshadsereget tartott fenn, udvara a reneszánsz kultúra központja lett."
+        "Megerősítette a királyi hatalmat, állandó zsoldoshadsereget tartott fenn, udvara a reneszánsz kultúra központja lett.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "fekete sereg",
         "adóztatás",
         "központosítás",
         "igazságszolgáltatás",
-        "reneszánsz"
+        "reneszánsz",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "fekete_sereg",
@@ -2537,14 +2668,16 @@
         "fekete sereg",
         "adóztatás",
         "központosítás",
-        "igazságszolgáltatás"
+        "igazságszolgáltatás",
+        "reneszánsz"
       ],
       "modern_applications": [
         "fekete sereg",
         "adóztatás",
         "központosítás",
         "igazságszolgáltatás",
-        "reneszánsz"
+        "reneszánsz",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2600,14 +2733,17 @@
         "önfeláldozás"
       ],
       "decision_lens": [
-        "A hagyomány szerint az ostrom során magával rántotta a mélybe a zászlót kitűző oszmán katonát; a magyar hősi emlékezet ismert alakja."
+        "A hagyomány szerint az ostrom során magával rántotta a mélybe a zászlót kitűző oszmán katonát; a magyar hősi emlékezet ismert alakja.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "Nándorfehérvár",
         "hősiesség",
         "önfeláldozás",
         "ostrom",
-        "emlékezet"
+        "emlékezet",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "Nándorfehérvár",
@@ -2617,14 +2753,16 @@
         "Nándorfehérvár",
         "hősiesség",
         "önfeláldozás",
-        "ostrom"
+        "ostrom",
+        "emlékezet"
       ],
       "modern_applications": [
         "Nándorfehérvár",
         "hősiesség",
         "önfeláldozás",
         "ostrom",
-        "emlékezet"
+        "emlékezet",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2680,14 +2818,17 @@
         "nemesség"
       ],
       "decision_lens": [
-        "Az 1514-es keresztes hadjáratból kibontakozó felkelés vezetője lett; a rendi hatalom és a társadalmi elégedetlenség jelképe."
+        "Az 1514-es keresztes hadjáratból kibontakozó felkelés vezetője lett; a rendi hatalom és a társadalmi elégedetlenség jelképe.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "parasztháború",
         "jobbágyság",
         "nemesség",
         "felkelés",
-        "társadalmi konfliktus"
+        "társadalmi konfliktus",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "parasztháború",
@@ -2697,14 +2838,16 @@
         "parasztháború",
         "jobbágyság",
         "nemesség",
-        "felkelés"
+        "felkelés",
+        "társadalmi konfliktus"
       ],
       "modern_applications": [
         "parasztháború",
         "jobbágyság",
         "nemesség",
         "felkelés",
-        "társadalmi konfliktus"
+        "társadalmi konfliktus",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2760,14 +2903,17 @@
         "államreform"
       ],
       "decision_lens": [
-        "A török elleni védekezés és a magyar állam katonai-politikai megújításának sürgetője volt."
+        "A török elleni védekezés és a magyar állam katonai-politikai megújításának sürgetője volt.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "törökellenes politika",
         "hadsereg",
         "államreform",
         "Szigeti veszedelem",
-        "függetlenség"
+        "függetlenség",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "törökellenes_politika",
@@ -2777,14 +2923,16 @@
         "törökellenes politika",
         "hadsereg",
         "államreform",
-        "Szigeti veszedelem"
+        "Szigeti veszedelem",
+        "függetlenség"
       ],
       "modern_applications": [
         "törökellenes politika",
         "hadsereg",
         "államreform",
         "Szigeti veszedelem",
-        "függetlenség"
+        "függetlenség",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2842,14 +2990,17 @@
         "szuverenitás"
       ],
       "decision_lens": [
-        "A Habsburg-uralom elleni szabadságharc politikai és katonai vezetője; a rendi ellenállást államszervezési kísérletté próbálta formálni."
+        "A Habsburg-uralom elleni szabadságharc politikai és katonai vezetője; a rendi ellenállást államszervezési kísérletté próbálta formálni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "szabadságharc",
         "szuverenitás",
         "kuruc",
         "Habsburg",
-        "állam"
+        "állam",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "szabadságharc",
@@ -2859,14 +3010,16 @@
         "szabadságharc",
         "szuverenitás",
         "kuruc",
-        "Habsburg"
+        "Habsburg",
+        "állam"
       ],
       "modern_applications": [
         "szabadságharc",
         "szuverenitás",
         "kuruc",
         "Habsburg",
-        "állam"
+        "állam",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -2922,14 +3075,17 @@
         "közigazgatás"
       ],
       "decision_lens": [
-        "A Habsburg Monarchia központosító reformjainak meghatározó uralkodója; döntései a magyar társadalomra és közigazgatásra is hatottak."
+        "A Habsburg Monarchia központosító reformjainak meghatározó uralkodója; döntései a magyar társadalomra és közigazgatásra is hatottak.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "úrbéri rendelet",
         "oktatás",
         "közigazgatás",
         "adózás",
-        "reform"
+        "reform",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "úrbéri_rendelet",
@@ -2939,14 +3095,16 @@
         "úrbéri rendelet",
         "oktatás",
         "közigazgatás",
-        "adózás"
+        "adózás",
+        "reform"
       ],
       "modern_applications": [
         "úrbéri rendelet",
         "oktatás",
         "közigazgatás",
         "adózás",
-        "reform"
+        "reform",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3004,14 +3162,17 @@
         "Lánchíd"
       ],
       "decision_lens": [
-        "A gazdasági és intézményi modernizáció egyik legfontosabb reformkori alakja; a hitel, infrastruktúra és társadalmi átalakulás gyakorlati programját képviselte."
+        "A gazdasági és intézményi modernizáció egyik legfontosabb reformkori alakja; a hitel, infrastruktúra és társadalmi átalakulás gyakorlati programját képviselte.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "reformkor",
         "Lánchíd",
         "közlekedés",
         "hitel",
-        "modernizáció"
+        "modernizáció",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "reformkor",
@@ -3021,14 +3182,16 @@
         "reformkor",
         "Lánchíd",
         "közlekedés",
-        "hitel"
+        "hitel",
+        "modernizáció"
       ],
       "modern_applications": [
         "reformkor",
         "Lánchíd",
         "közlekedés",
         "hitel",
-        "modernizáció"
+        "modernizáció",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3089,14 +3252,17 @@
         "nemzetközi diplomácia"
       ],
       "decision_lens": [
-        "A reformkor, az 1848–49-es forradalom és szabadságharc, majd az emigráció meghatározó politikai alakja."
+        "A reformkor, az 1848–49-es forradalom és szabadságharc, majd az emigráció meghatározó politikai alakja.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "1848",
         "függetlenség",
         "népképviselet",
         "sajtó",
-        "szabadságharc"
+        "szabadságharc",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "1848",
@@ -3106,14 +3272,16 @@
         "1848",
         "függetlenség",
         "népképviselet",
-        "sajtó"
+        "sajtó",
+        "szabadságharc"
       ],
       "modern_applications": [
         "1848",
         "függetlenség",
         "népképviselet",
         "sajtó",
-        "szabadságharc"
+        "szabadságharc",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3171,14 +3339,17 @@
         "1848"
       ],
       "decision_lens": [
-        "Költészete a politikai szabadság, társadalmi egyenlőség és forradalmi cselekvés nyelvét teremtette meg."
+        "Költészete a politikai szabadság, társadalmi egyenlőség és forradalmi cselekvés nyelvét teremtette meg.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "Nemzeti dal",
         "1848",
         "forradalom",
         "sajtószabadság",
-        "költészet"
+        "költészet",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "Nemzeti_dal",
@@ -3188,14 +3359,16 @@
         "Nemzeti dal",
         "1848",
         "forradalom",
-        "sajtószabadság"
+        "sajtószabadság",
+        "költészet"
       ],
       "modern_applications": [
         "Nemzeti dal",
         "1848",
         "forradalom",
         "sajtószabadság",
-        "költészet"
+        "költészet",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3253,14 +3426,17 @@
         "nyelv"
       ],
       "decision_lens": [
-        "Műveiben a történelmi emlékezet, a hatalom erkölcsi ára és az emberi felelősség kérdéseit vizsgálta."
+        "Műveiben a történelmi emlékezet, a hatalom erkölcsi ára és az emberi felelősség kérdéseit vizsgálta.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "ballada",
         "nyelv",
         "nemzeti emlékezet",
         "hatalom",
-        "erkölcs"
+        "erkölcs",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "ballada",
@@ -3270,14 +3446,16 @@
         "ballada",
         "nyelv",
         "nemzeti emlékezet",
-        "hatalom"
+        "hatalom",
+        "erkölcs"
       ],
       "modern_applications": [
         "ballada",
         "nyelv",
         "nemzeti emlékezet",
         "hatalom",
-        "erkölcs"
+        "erkölcs",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3335,14 +3513,17 @@
         "elmaradottság"
       ],
       "decision_lens": [
-        "A magyar társadalom, a politikai elit, a modernizáció és a nemzeti önkép radikális kritikusa volt."
+        "A magyar társadalom, a politikai elit, a modernizáció és a nemzeti önkép radikális kritikusa volt.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "modernizáció",
         "elmaradottság",
         "politikai elit",
         "publicisztika",
-        "nemzet"
+        "nemzet",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "modernizáció",
@@ -3352,14 +3533,16 @@
         "modernizáció",
         "elmaradottság",
         "politikai elit",
-        "publicisztika"
+        "publicisztika",
+        "nemzet"
       ],
       "modern_applications": [
         "modernizáció",
         "elmaradottság",
         "politikai elit",
         "publicisztika",
-        "nemzet"
+        "nemzet",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3417,14 +3600,17 @@
         "néprajz"
       ],
       "decision_lens": [
-        "A népzenei gyűjtést tudományos alapossággal végezte, miközben különböző népek kulturális örökségét kutatta."
+        "A népzenei gyűjtést tudományos alapossággal végezte, miközben különböző népek kulturális örökségét kutatta.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "népzene",
         "néprajz",
         "identitás",
         "kultúra",
-        "gyűjtőmunka"
+        "gyűjtőmunka",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "népzene",
@@ -3434,14 +3620,16 @@
         "népzene",
         "néprajz",
         "identitás",
-        "kultúra"
+        "kultúra",
+        "gyűjtőmunka"
       ],
       "modern_applications": [
         "népzene",
         "néprajz",
         "identitás",
         "kultúra",
-        "gyűjtőmunka"
+        "gyűjtőmunka",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3499,14 +3687,17 @@
         "oktatás"
       ],
       "decision_lens": [
-        "A szatíra és az abszurd eszközeivel tette láthatóvá a tekintély, az intézményrendszer és a társadalmi konvenciók ellentmondásait."
+        "A szatíra és az abszurd eszközeivel tette láthatóvá a tekintély, az intézményrendszer és a társadalmi konvenciók ellentmondásait.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "szatíra",
         "oktatás",
         "tudomány",
         "közélet",
-        "nyelv"
+        "nyelv",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "szatíra",
@@ -3516,14 +3707,16 @@
         "szatíra",
         "oktatás",
         "tudomány",
-        "közélet"
+        "közélet",
+        "nyelv"
       ],
       "modern_applications": [
         "szatíra",
         "oktatás",
         "tudomány",
         "közélet",
-        "nyelv"
+        "nyelv",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3579,14 +3772,17 @@
         "egyetem"
       ],
       "decision_lens": [
-        "A tudományos kutatás, az egyetemi autonómia és a társadalmi felelősség kérdéseiben is megszólítható."
+        "A tudományos kutatás, az egyetemi autonómia és a társadalmi felelősség kérdéseiben is megszólítható.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "tudomány",
         "kutatás",
         "egyetem",
         "innováció",
-        "egészségügy"
+        "egészségügy",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "tudomány",
@@ -3596,14 +3792,16 @@
         "tudomány",
         "kutatás",
         "egyetem",
-        "innováció"
+        "innováció",
+        "egészségügy"
       ],
       "modern_applications": [
         "tudomány",
         "kutatás",
         "egyetem",
         "innováció",
-        "egészségügy"
+        "egészségügy",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3661,14 +3859,17 @@
         "megtorlás"
       ],
       "decision_lens": [
-        "Az 1956 utáni megtorlások és a későbbi konszolidáció politikájának központi szereplője; rendszere elnyomásra és korlátozott jóléti alkura is épített."
+        "Az 1956 utáni megtorlások és a későbbi konszolidáció politikájának központi szereplője; rendszere elnyomásra és korlátozott jóléti alkura is épített.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "államszocializmus",
         "megtorlás",
         "amnesztia",
         "gulyáskommunizmus",
-        "állambiztonság"
+        "állambiztonság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "államszocializmus",
@@ -3678,14 +3879,16 @@
         "államszocializmus",
         "megtorlás",
         "amnesztia",
-        "gulyáskommunizmus"
+        "gulyáskommunizmus",
+        "állambiztonság"
       ],
       "modern_applications": [
         "államszocializmus",
         "megtorlás",
         "amnesztia",
         "gulyáskommunizmus",
-        "állambiztonság"
+        "állambiztonság",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3743,14 +3946,17 @@
         "ÁVH"
       ],
       "decision_lens": [
-        "A sztálinista diktatúra magyarországi kiépítésének központi politikusa; a politikai terror és a társadalmi ellenőrzés kulcsszereplője."
+        "A sztálinista diktatúra magyarországi kiépítésének központi politikusa; a politikai terror és a társadalmi ellenőrzés kulcsszereplője.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "személyi kultusz",
         "ÁVH",
         "államosítás",
         "kirakatperek",
-        "diktatúra"
+        "diktatúra",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "személyi_kultusz",
@@ -3760,14 +3966,16 @@
         "személyi kultusz",
         "ÁVH",
         "államosítás",
-        "kirakatperek"
+        "kirakatperek",
+        "diktatúra"
       ],
       "modern_applications": [
         "személyi kultusz",
         "ÁVH",
         "államosítás",
         "kirakatperek",
-        "diktatúra"
+        "diktatúra",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3823,14 +4031,17 @@
         "zsidótörvények"
       ],
       "decision_lens": [
-        "A két világháború közötti rendszer és Magyarország második világháborús politikájának meghatározó államfője."
+        "A két világháború közötti rendszer és Magyarország második világháborús politikájának meghatározó államfője.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "Horthy-rendszer",
         "második világháború",
         "zsidótörvények",
         "német megszállás",
-        "kiugrás"
+        "kiugrás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "Horthy-rendszer",
@@ -3840,14 +4051,16 @@
         "Horthy-rendszer",
         "második világháború",
         "zsidótörvények",
-        "német megszállás"
+        "német megszállás",
+        "kiugrás"
       ],
       "modern_applications": [
         "Horthy-rendszer",
         "második világháború",
         "zsidótörvények",
         "német megszállás",
-        "kiugrás"
+        "kiugrás",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3903,14 +4116,17 @@
         "második_világháború"
       ],
       "decision_lens": [
-        "Földrajztudósként és politikusként a geopolitikai gondolkodás és a második világháborús döntési kényszerek összetett alakja."
+        "Földrajztudósként és politikusként a geopolitikai gondolkodás és a második világháborús döntési kényszerek összetett alakja.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "geopolitika",
         "miniszterelnök",
         "második világháború",
         "zsidótörvények",
-        "Jugoszlávia"
+        "Jugoszlávia",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "geopolitika",
@@ -3920,14 +4136,16 @@
         "geopolitika",
         "miniszterelnök",
         "második világháború",
-        "zsidótörvények"
+        "zsidótörvények",
+        "Jugoszlávia"
       ],
       "modern_applications": [
         "geopolitika",
         "miniszterelnök",
         "második világháború",
         "zsidótörvények",
-        "Jugoszlávia"
+        "Jugoszlávia",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -3983,14 +4201,17 @@
         "Trianon"
       ],
       "decision_lens": [
-        "Az első világháború végének összeomlása és az 1918-as politikai átmenet meghatározó szereplője; megítélése vitatott."
+        "Az első világháború végének összeomlása és az 1918-as politikai átmenet meghatározó szereplője; megítélése vitatott.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "őszirózsás forradalom",
         "köztársaság",
         "Trianon",
         "leszerelés",
-        "államválság"
+        "államválság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "őszirózsás_forradalom",
@@ -4000,14 +4221,16 @@
         "őszirózsás forradalom",
         "köztársaság",
         "Trianon",
-        "leszerelés"
+        "leszerelés",
+        "államválság"
       ],
       "modern_applications": [
         "őszirózsás forradalom",
         "köztársaság",
         "Trianon",
         "leszerelés",
-        "államválság"
+        "államválság",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -4063,14 +4286,17 @@
         "1351-es_törvények"
       ],
       "decision_lens": [
-        "Uralkodása alatt a Magyar Királyság regionális hatalmi súlya megerősödött."
+        "Uralkodása alatt a Magyar Királyság regionális hatalmi súlya megerősödött.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "Anjou",
         "lengyel-magyar kapcsolatok",
         "1351-es törvények",
         "hatalom",
-        "diplomácia"
+        "diplomácia",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "Anjou",
@@ -4080,14 +4306,16 @@
         "Anjou",
         "lengyel-magyar kapcsolatok",
         "1351-es törvények",
-        "hatalom"
+        "hatalom",
+        "diplomácia"
       ],
       "modern_applications": [
         "Anjou",
         "lengyel-magyar kapcsolatok",
         "1351-es törvények",
         "hatalom",
-        "diplomácia"
+        "diplomácia",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -4143,14 +4371,17 @@
         "iskola"
       ],
       "decision_lens": [
-        "A 17. századi magyar művelődés és protestáns oktatás jelentős támogatója, intézményépítő szereplő."
+        "A 17. századi magyar művelődés és protestáns oktatás jelentős támogatója, intézményépítő szereplő.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "oktatás",
         "református kultúra",
         "iskola",
         "patronázs",
-        "női hatalom"
+        "női hatalom",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "oktatás",
@@ -4160,14 +4391,16 @@
         "oktatás",
         "református kultúra",
         "iskola",
-        "patronázs"
+        "patronázs",
+        "női hatalom"
       ],
       "modern_applications": [
         "oktatás",
         "református kultúra",
         "iskola",
         "patronázs",
-        "női hatalom"
+        "női hatalom",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -4223,14 +4456,17 @@
         "közönség"
       ],
       "decision_lens": [
-        "A nemzeti színjátszás és a modern tömegkultúra korai sztárjelenségének fontos alakja."
+        "A nemzeti színjátszás és a modern tömegkultúra korai sztárjelenségének fontos alakja.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "színház",
         "népszínmű",
         "közönség",
         "kultúra",
-        "nemzeti identitás"
+        "nemzeti identitás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "színház",
@@ -4240,14 +4476,16 @@
         "színház",
         "népszínmű",
         "közönség",
-        "kultúra"
+        "kultúra",
+        "nemzeti identitás"
       ],
       "modern_applications": [
         "színház",
         "népszínmű",
         "közönség",
         "kultúra",
-        "nemzeti identitás"
+        "nemzeti identitás",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -4305,14 +4543,17 @@
         "iskola"
       ],
       "decision_lens": [
-        "A nevelés, a közösségi kapcsolatok és a magyar nyelvi-kulturális gondolkodás sajátos alakja."
+        "A nevelés, a közösségi kapcsolatok és a magyar nyelvi-kulturális gondolkodás sajátos alakja.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "nevelés",
         "iskola",
         "közösség",
         "nyelv",
-        "pedagógia"
+        "pedagógia",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "nevelés",
@@ -4322,14 +4563,16 @@
         "nevelés",
         "iskola",
         "közösség",
-        "nyelv"
+        "nyelv",
+        "pedagógia"
       ],
       "modern_applications": [
         "nevelés",
         "iskola",
         "közösség",
         "nyelv",
-        "pedagógia"
+        "pedagógia",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -4391,14 +4634,17 @@
         "social_satire"
       ],
       "decision_lens": [
-        "Regényeiben a hatalmi hierarchiák, az intézményi önkény, a kiszolgáltatottság és az emberi lelemény groteszk ellentmondásait jelenítette meg."
+        "Regényeiben a hatalmi hierarchiák, az intézményi önkény, a kiszolgáltatottság és az emberi lelemény groteszk ellentmondásait jelenítette meg.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "bureaucracy",
         "military",
         "social_hierarchy",
         "absurdity",
-        "poverty"
+        "poverty",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "literature",
@@ -4415,7 +4661,8 @@
         "military",
         "social_hierarchy",
         "absurdity",
-        "poverty"
+        "poverty",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -4477,14 +4724,17 @@
         "social_satire"
       ],
       "decision_lens": [
-        "Az egyperces novellák és groteszk művek a hétköznapi élet, a bürokrácia, a hatalom és az emberi kiszolgáltatottság abszurditását tették láthatóvá."
+        "Az egyperces novellák és groteszk művek a hétköznapi élet, a bürokrácia, a hatalom és az emberi kiszolgáltatottság abszurditását tették láthatóvá.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "bureaucracy",
         "authoritarianism",
         "everyday_life",
         "absurdity",
-        "language"
+        "language",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "literature",
@@ -4501,7 +4751,8 @@
         "authoritarianism",
         "everyday_life",
         "absurdity",
-        "language"
+        "language",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -4573,14 +4824,17 @@
         "presidency"
       ],
       "decision_lens": [
-        "Politikai örökségéhez a hidegháborús válságkezelés, a közszolgálat hangsúlyozása, a diplomácia és a polgárjogi reformok melletti kiállás tartozik."
+        "Politikai örökségéhez a hidegháborús válságkezelés, a közszolgálat hangsúlyozása, a diplomácia és a polgárjogi reformok melletti kiállás tartozik.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "leadership",
         "diplomacy",
         "war",
         "cold_war",
-        "civil_rights"
+        "civil_rights",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "presidency",
@@ -4597,7 +4851,8 @@
         "diplomacy",
         "war",
         "cold_war",
-        "civil_rights"
+        "civil_rights",
+        "mai közpolitikai és intézményi döntések"
       ]
     },
     {
@@ -4634,24 +4889,46 @@
         "politikai legitimáció",
         "nevelés és elitképzés",
         "igazságosság",
-        "tudás és dezinformáció"
+        "tudás és dezinformáció",
+        "justice",
+        "education",
+        "governance",
+        "knowledge",
+        "democracy"
       ],
       "decision_lens": [
         "a döntéshozó tudása és erkölcsi alkalmassága",
-        "a közösség hosszú távú rendje"
+        "a közösség hosszú távú rendje",
+        "Az igazságos közösséghez a tudás, a nevelés és a politikai hatalom viszonyát kell vizsgálni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "szabadság és rend",
-        "szakértelem és részvétel"
+        "szakértelem és részvétel",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "oktatáspolitika",
         "technológiai irányítás",
-        "demokratikus intézmények"
+        "demokratikus intézmények",
+        "political_philosophy",
+        "ethics",
+        "justice",
+        "education",
+        "governance",
+        "knowledge",
+        "democracy"
       ],
       "modern_applications": [
         "szakértői döntések demokratikus kontrollja",
-        "médiaértés"
+        "médiaértés",
+        "justice",
+        "education",
+        "governance",
+        "knowledge",
+        "democracy",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -4697,24 +4974,44 @@
         "vezetői felelősség",
         "oktatás",
         "közösségi bizalom",
-        "intézményi kultúra"
+        "intézményi kultúra",
+        "leadership",
+        "education",
+        "duty",
+        "social_order",
+        "ethics"
       ],
       "decision_lens": [
         "a vezető példamutatása",
-        "szerepek és kötelességek összhangja"
+        "szerepek és kötelességek összhangja",
+        "A jó kormányzás az uralkodó személyes példáján, a kötelességtudaton és a társadalmi bizalmon alapul.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "tekintély és erkölcsi felelősség",
-        "egyéni érdek és közjó"
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "közigazgatás",
         "vállalati kultúra",
-        "oktatás"
+        "oktatás",
+        "ethics",
+        "political_philosophy",
+        "leadership",
+        "education",
+        "duty",
+        "social_order"
       ],
       "modern_applications": [
         "közintézményi bizalom",
-        "vezetői elszámoltathatóság"
+        "vezetői elszámoltathatóság",
+        "leadership",
+        "education",
+        "duty",
+        "social_order",
+        "ethics",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -4760,24 +5057,46 @@
         "vagyon és erkölcs",
         "vezetői önuralom",
         "válságkezelés",
-        "emberi méltóság"
+        "emberi méltóság",
+        "power",
+        "wealth",
+        "self_control",
+        "duty",
+        "crisis"
       ],
       "decision_lens": [
         "a döntés jellemet és következményt formál",
-        "a külső siker nem erkölcsi mérce"
+        "a külső siker nem erkölcsi mérce",
+        "A vagyon és hatalom értékét az erkölcsi önuralom és a közösségi felelősség korlátozza.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "vagyon és közjó",
-        "hatalom és önkorlátozás"
+        "hatalom és önkorlátozás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "politikai korrupció",
         "vállalati vezetés",
-        "fogyasztói kultúra"
+        "fogyasztói kultúra",
+        "ethics",
+        "political_philosophy",
+        "power",
+        "wealth",
+        "self_control",
+        "duty",
+        "crisis"
       ],
       "modern_applications": [
         "közpénz és magánérdek",
-        "vezetői felelősség"
+        "vezetői felelősség",
+        "power",
+        "wealth",
+        "self_control",
+        "duty",
+        "crisis",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -4823,24 +5142,46 @@
         "vezetői felelősség",
         "válság és bizonytalanság",
         "igazságosság",
-        "személyes fegyelem"
+        "személyes fegyelem",
+        "leadership",
+        "duty",
+        "crisis",
+        "justice",
+        "self_control"
       ],
       "decision_lens": [
         "mi áll az ellenőrzésem alatt",
-        "kötelesség a személyes előny előtt"
+        "kötelesség a személyes előny előtt",
+        "A vezető feladata a közjó szolgálata, a tények józan mérlegelése és a saját hatalom korlátozása.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "egyéni szabadság és közösségi kötelesség",
-        "hatalom és önkorlátozás"
+        "hatalom és önkorlátozás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "válságkommunikáció",
         "közszolgálat",
-        "vezetői döntéshozatal"
+        "vezetői döntéshozatal",
+        "ethics",
+        "governance",
+        "leadership",
+        "duty",
+        "crisis",
+        "justice",
+        "self_control"
       ],
       "modern_applications": [
         "közintézményi felelősség",
-        "válságban hozott döntések"
+        "válságban hozott döntések",
+        "leadership",
+        "duty",
+        "crisis",
+        "justice",
+        "self_control",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -4886,24 +5227,46 @@
         "állami erőszakmonopólium",
         "biztonság",
         "jog és rend",
-        "társadalmi szerződés"
+        "társadalmi szerződés",
+        "security",
+        "state",
+        "authority",
+        "social_contract",
+        "conflict"
       ],
       "decision_lens": [
         "a rend hiányának költsége",
-        "legitim hatalom és engedelmesség"
+        "legitim hatalom és engedelmesség",
+        "A politikai rend egyik alapfeladata az erőszak és a kiszámíthatatlan konfliktus megfékezése.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "biztonság és szabadság",
-        "állami hatalom és egyéni jog"
+        "állami hatalom és egyéni jog",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "közbiztonság",
         "digitális állami megfigyelés",
-        "válságkezelés"
+        "válságkezelés",
+        "political_philosophy",
+        "law",
+        "security",
+        "state",
+        "authority",
+        "social_contract",
+        "conflict"
       ],
       "modern_applications": [
         "rendkívüli jogrend",
-        "adatvédelem és biztonság"
+        "adatvédelem és biztonság",
+        "security",
+        "state",
+        "authority",
+        "social_contract",
+        "conflict",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -4949,24 +5312,46 @@
         "egyéni jogok",
         "tulajdon és gazdaság",
         "hatalom korlátozása",
-        "tolerancia"
+        "tolerancia",
+        "rights",
+        "property",
+        "consent",
+        "government",
+        "toleration"
       ],
       "decision_lens": [
         "a hatalom megbízás, nem tulajdon",
-        "a jogsértő kormányzat elszámoltatható"
+        "a jogsértő kormányzat elszámoltatható",
+        "A kormányzat legitimációja az egyéni jogok védelméből és a kormányzottak beleegyezéséből ered.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "szabadság és közbiztonság",
-        "tulajdon és közérdek"
+        "tulajdon és közérdek",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "adatvédelem",
         "alkotmányos kontroll",
-        "tulajdonjogi viták"
+        "tulajdonjogi viták",
+        "political_philosophy",
+        "law",
+        "rights",
+        "property",
+        "consent",
+        "government",
+        "toleration"
       ],
       "modern_applications": [
         "állami beavatkozás",
-        "polgári szabadságjogok"
+        "polgári szabadságjogok",
+        "rights",
+        "property",
+        "consent",
+        "government",
+        "toleration",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5011,24 +5396,45 @@
         "társadalmi egyenlőtlenség",
         "népszuverenitás",
         "oktatás",
-        "közösségi identitás"
+        "közösségi identitás",
+        "inequality",
+        "democracy",
+        "social_contract",
+        "education",
+        "citizenship"
       ],
       "decision_lens": [
         "ki alkotja a szabályokat",
-        "a magánérdek hogyan torzítja a közakaratot"
+        "a magánérdek hogyan torzítja a közakaratot",
+        "A politikai közösség legitimitását a közös szabályok és az állampolgári részvétel viszonya határozza meg.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "egyéni autonómia és közakarat",
-        "egyenlőség és szabadság"
+        "egyenlőség és szabadság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "választási rendszerek",
         "oktatási hozzáférés",
-        "társadalmi polarizáció"
+        "társadalmi polarizáció",
+        "political_philosophy",
+        "education",
+        "inequality",
+        "democracy",
+        "social_contract",
+        "citizenship"
       ],
       "modern_applications": [
         "közösségi részvétel",
-        "egyenlőtlenség"
+        "egyenlőtlenség",
+        "inequality",
+        "democracy",
+        "social_contract",
+        "education",
+        "citizenship",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5073,25 +5479,47 @@
         "szólásszabadság",
         "vallási tolerancia",
         "igazságszolgáltatás",
-        "tudományos kritika"
+        "tudományos kritika",
+        "toleration",
+        "free_speech",
+        "religion",
+        "justice",
+        "institutions"
       ],
       "decision_lens": [
         "a tekintély állításait bizonyíték alapján kell vizsgálni",
-        "a véleménykülönbség nem bűn"
+        "a véleménykülönbség nem bűn",
+        "A dogmatizmus és az intézményi önkény ellen a kritika, a tolerancia és a bizonyíték védelme szükséges.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "szabadság és közrend",
-        "tolerancia és dogma"
+        "tolerancia és dogma",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "média",
         "tudománykommunikáció",
-        "jogállam"
+        "jogállam",
+        "ethics",
+        "political_philosophy",
+        "toleration",
+        "free_speech",
+        "religion",
+        "justice",
+        "institutions"
       ],
       "modern_applications": [
         "cenzúra",
         "dezinformáció",
-        "intézményi visszaélés"
+        "intézményi visszaélés",
+        "toleration",
+        "free_speech",
+        "religion",
+        "justice",
+        "institutions",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5136,24 +5564,46 @@
         "emberi méltóság",
         "nemzetközi jog",
         "erkölcsi kötelesség",
-        "autonómia"
+        "autonómia",
+        "human_dignity",
+        "law",
+        "autonomy",
+        "peace",
+        "duty"
       ],
       "decision_lens": [
         "az elv általánosítható-e",
-        "eszközzé tesz-e embereket"
+        "eszközzé tesz-e embereket",
+        "Az embereket önmagukban célnak kell tekinteni; a jog és az erkölcs nem igazolható puszta hasznossággal.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "hasznosság és méltóság",
-        "állami érdek és egyetemes jog"
+        "állami érdek és egyetemes jog",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "mesterséges intelligencia etikája",
         "emberi jogok",
-        "nemzetközi intézmények"
+        "nemzetközi intézmények",
+        "ethics",
+        "political_philosophy",
+        "human_dignity",
+        "law",
+        "autonomy",
+        "peace",
+        "duty"
       ],
       "modern_applications": [
         "algoritmikus döntések",
-        "háború és béke"
+        "háború és béke",
+        "human_dignity",
+        "law",
+        "autonomy",
+        "peace",
+        "duty",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5198,24 +5648,46 @@
         "egyéni szabadság",
         "szólásszabadság",
         "nők jogai",
-        "közpolitikai hasznosság"
+        "közpolitikai hasznosság",
+        "liberty",
+        "free_speech",
+        "equality",
+        "education",
+        "utilitarianism"
       ],
       "decision_lens": [
         "ki szenved tényleges sérelmet",
-        "a többség elnyomja-e a kisebbséget"
+        "a többség elnyomja-e a kisebbséget",
+        "A szabadság korlátozásához mások sérelmének igazolható veszélye szükséges.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "szabadság és védelem",
-        "egyéni jog és közérdek"
+        "egyéni jog és közérdek",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "platformszabályozás",
         "szólásszabadság",
-        "egyenlő hozzáférés"
+        "egyenlő hozzáférés",
+        "political_philosophy",
+        "economics",
+        "liberty",
+        "free_speech",
+        "equality",
+        "education",
+        "utilitarianism"
       ],
       "modern_applications": [
         "online cenzúra",
-        "kisebbségi jogok"
+        "kisebbségi jogok",
+        "liberty",
+        "free_speech",
+        "equality",
+        "education",
+        "utilitarianism",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5260,24 +5732,46 @@
         "bürokrácia",
         "legitimáció",
         "vezetői felelősség",
-        "gazdaság és kultúra"
+        "gazdaság és kultúra",
+        "bureaucracy",
+        "authority",
+        "power",
+        "economy",
+        "religion"
       ],
       "decision_lens": [
         "milyen típusú tekintély működik",
-        "az eszközracionalitás kiszorítja-e az értékeket"
+        "az eszközracionalitás kiszorítja-e az értékeket",
+        "A modern hatalom a legitimáció, a bürokrácia és az intézményi racionalizálás révén működik.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "hatékonyság és legitimáció",
-        "szakértelem és demokratikus kontroll"
+        "szakértelem és demokratikus kontroll",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "közigazgatás",
         "vállalati irányítás",
-        "politikai kommunikáció"
+        "politikai kommunikáció",
+        "sociology",
+        "political_theory",
+        "bureaucracy",
+        "authority",
+        "power",
+        "economy",
+        "religion"
       ],
       "modern_applications": [
         "szabályozási állam",
-        "közszolgálati elszámoltathatóság"
+        "közszolgálati elszámoltathatóság",
+        "bureaucracy",
+        "authority",
+        "power",
+        "economy",
+        "religion",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5321,24 +5815,46 @@
         "közösségi normák",
         "társadalmi integráció",
         "oktatás",
-        "intézményi bizalom"
+        "intézményi bizalom",
+        "social_cohesion",
+        "education",
+        "institutions",
+        "inequality",
+        "religion"
       ],
       "decision_lens": [
         "milyen közös szabály tartja össze a közösséget",
-        "hol keletkezik anómia"
+        "hol keletkezik anómia",
+        "A társadalmi rendet közös normák, intézmények és kölcsönös függések tartják fenn.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "egyéni autonómia és társadalmi integráció",
-        "szolidaritás és kényszer"
+        "szolidaritás és kényszer",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "polarizáció",
         "közösségi média",
-        "oktatás"
+        "oktatás",
+        "sociology",
+        "ethics",
+        "social_cohesion",
+        "education",
+        "institutions",
+        "inequality",
+        "religion"
       ],
       "modern_applications": [
         "társadalmi bizalom",
-        "intézményi szétesés"
+        "intézményi szétesés",
+        "social_cohesion",
+        "education",
+        "institutions",
+        "inequality",
+        "religion",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5383,24 +5899,45 @@
         "motiváció",
         "csoportlélektan",
         "kultúra",
-        "konfliktus"
+        "konfliktus",
+        "motivation",
+        "group_behavior",
+        "conflict",
+        "identity",
+        "culture"
       ],
       "decision_lens": [
         "mi a kimondott indok és mi lehet a rejtett ösztönző",
-        "hogyan működik a csoportazonosulás"
+        "hogyan működik a csoportazonosulás",
+        "Az emberi döntéseket nem kizárólag tudatos érvek, hanem rejtett motivációk és csoportdinamikák is alakíthatják.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "racionalitás és ösztön",
-        "egyéni és csoportérdek"
+        "egyéni és csoportérdek",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "politikai propaganda",
         "fogyasztói viselkedés",
-        "szervezeti konfliktus"
+        "szervezeti konfliktus",
+        "psychology",
+        "culture",
+        "motivation",
+        "group_behavior",
+        "conflict",
+        "identity"
       ],
       "modern_applications": [
         "tömegkommunikáció",
-        "vezetői döntések"
+        "vezetői döntések",
+        "motivation",
+        "group_behavior",
+        "conflict",
+        "identity",
+        "culture",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5445,24 +5982,45 @@
         "propaganda",
         "megfigyelés",
         "politikai nyelv",
-        "tények és hatalom"
+        "tények és hatalom",
+        "surveillance",
+        "language",
+        "authoritarianism",
+        "truth"
       ],
       "decision_lens": [
         "ki ellenőrzi a nyelvet és az adatokat",
-        "milyen tények tűnnek el a hivatalos narratívából"
+        "milyen tények tűnnek el a hivatalos narratívából",
+        "A hatalom a nyelv és az információ ellenőrzésével a valóság értelmezését is megpróbálhatja uralni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "biztonság és magánélet",
-        "állami hatalom és igazság"
+        "állami hatalom és igazság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "digitális megfigyelés",
         "média",
-        "dezinformáció"
+        "dezinformáció",
+        "literature",
+        "political_criticism",
+        "propaganda",
+        "surveillance",
+        "language",
+        "authoritarianism",
+        "truth"
       ],
       "modern_applications": [
         "adatvédelem",
-        "politikai kommunikáció"
+        "politikai kommunikáció",
+        "propaganda",
+        "surveillance",
+        "language",
+        "authoritarianism",
+        "truth",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5506,24 +6064,46 @@
         "tudományos cáfolhatóság",
         "nyílt társadalom",
         "intézményi korrekció",
-        "kritikai vita"
+        "kritikai vita",
+        "open_society",
+        "science",
+        "democracy",
+        "institutions",
+        "criticism"
       ],
       "decision_lens": [
         "mi cáfolhatná az állítást",
-        "van-e mód a döntés békés korrekciójára"
+        "van-e mód a döntés békés korrekciójára",
+        "A jó intézmény nem tévedhetetlenséget ígér, hanem lehetővé teszi a hibák felismerését és békés kijavítását.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "stabilitás és kritika",
-        "szakértelem és nyitottság"
+        "szakértelem és nyitottság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "tudománykommunikáció",
         "demokratikus ellenőrzés",
-        "technológiai kockázat"
+        "technológiai kockázat",
+        "philosophy",
+        "political_theory",
+        "open_society",
+        "science",
+        "democracy",
+        "institutions",
+        "criticism"
       ],
       "modern_applications": [
         "auditálhatóság",
-        "szabályozási hibák"
+        "szabályozási hibák",
+        "open_society",
+        "science",
+        "democracy",
+        "institutions",
+        "criticism",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5568,24 +6148,46 @@
         "intézményi hatalom",
         "megfigyelés",
         "szakértői tudás",
-        "normalizálás"
+        "normalizálás",
+        "power",
+        "institutions",
+        "surveillance",
+        "knowledge",
+        "discipline"
       ],
       "decision_lens": [
         "ki alkotja a kategóriákat és normákat",
-        "kinek a tudása válik hivatalossá"
+        "kinek a tudása válik hivatalossá",
+        "A hatalom nemcsak tilt, hanem intézményeken, kategóriákon és tudásrendszereken keresztül alakítja a viselkedést.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "biztonság és szabadság",
-        "szakértelem és ellenőrzés"
+        "szakértelem és ellenőrzés",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "adatgazdaság",
         "egészségügyi intézmények",
-        "digitális platformok"
+        "digitális platformok",
+        "philosophy",
+        "sociology",
+        "power",
+        "institutions",
+        "surveillance",
+        "knowledge",
+        "discipline"
       ],
       "modern_applications": [
         "algoritmikus megfigyelés",
-        "szakértői hatalom"
+        "szakértői hatalom",
+        "power",
+        "institutions",
+        "surveillance",
+        "knowledge",
+        "discipline",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5630,24 +6232,46 @@
         "elosztási igazságosság",
         "esélyegyenlőség",
         "alapjogok",
-        "intézményi szabályok"
+        "intézményi szabályok",
+        "justice",
+        "inequality",
+        "rights",
+        "institutions",
+        "welfare"
       ],
       "decision_lens": [
         "elfogadnánk-e a szabályt, ha nem tudnánk saját helyünket",
-        "ki viseli a kockázatot"
+        "ki viseli a kockázatot",
+        "Az intézmények igazságosságát abból a szempontból kell mérni, hogyan hatnak a legrosszabb helyzetűekre.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "hatékonyság és méltányosság",
-        "szabadság és újraelosztás"
+        "szabadság és újraelosztás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "adópolitika",
         "oktatás",
-        "egészségügyi hozzáférés"
+        "egészségügyi hozzáférés",
+        "political_philosophy",
+        "ethics",
+        "justice",
+        "inequality",
+        "rights",
+        "institutions",
+        "welfare"
       ],
       "modern_applications": [
         "szociális ellátás",
-        "AI-erőforrások elosztása"
+        "AI-erőforrások elosztása",
+        "justice",
+        "inequality",
+        "rights",
+        "institutions",
+        "welfare",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5692,24 +6316,46 @@
         "piaci koordináció",
         "tudásprobléma",
         "jogállami korlátok",
-        "verseny"
+        "verseny",
+        "markets",
+        "knowledge",
+        "planning",
+        "competition",
+        "institutions"
       ],
       "decision_lens": [
         "ki rendelkezik a szükséges információval",
-        "milyen nem szándékolt következmény keletkezik"
+        "milyen nem szándékolt következmény keletkezik",
+        "A gazdasági tudás szétszórt; a központi tervezés gyakran nem képes helyettesíteni a helyi információt és az árjelzéseket.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "piaci szabadság és társadalmi védelem",
-        "központi irányítás és helyi tudás"
+        "központi irányítás és helyi tudás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "platformgazdaság",
         "állami árszabályozás",
-        "innováció"
+        "innováció",
+        "economics",
+        "political_philosophy",
+        "markets",
+        "knowledge",
+        "planning",
+        "competition",
+        "institutions"
       ],
       "modern_applications": [
         "árkorlátozás",
-        "versenypolitika"
+        "versenypolitika",
+        "markets",
+        "knowledge",
+        "planning",
+        "competition",
+        "institutions",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5753,24 +6399,46 @@
         "infláció",
         "pénzkínálat",
         "adózás",
-        "szabályozási ösztönzők"
+        "szabályozási ösztönzők",
+        "monetary_policy",
+        "markets",
+        "inflation",
+        "taxation",
+        "freedom"
       ],
       "decision_lens": [
         "milyen ösztönzőt teremt az intézkedés",
-        "mi a rövid és hosszú távú hatás"
+        "mi a rövid és hosszú távú hatás",
+        "A monetáris intézmények és az ösztönzők hosszú távú következményeit kell vizsgálni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "árstabilitás és foglalkoztatás",
-        "piaci szabadság és közszolgáltatás"
+        "piaci szabadság és közszolgáltatás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "jegybanki politika",
         "adóreform",
-        "állami támogatások"
+        "állami támogatások",
+        "economics",
+        "public_policy",
+        "monetary_policy",
+        "markets",
+        "inflation",
+        "taxation",
+        "freedom"
       ],
       "modern_applications": [
         "inflációs döntések",
-        "támogatási rendszerek"
+        "támogatási rendszerek",
+        "monetary_policy",
+        "markets",
+        "inflation",
+        "taxation",
+        "freedom",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5814,24 +6482,45 @@
         "technológiai innováció",
         "vállalkozói kockázat",
         "piaci szerkezet",
-        "gazdasági ciklusok"
+        "gazdasági ciklusok",
+        "innovation",
+        "entrepreneurship",
+        "capitalism",
+        "competition",
+        "technology"
       ],
       "decision_lens": [
         "ki bontja le a régi üzleti modellt",
-        "ki viseli az átmenet költségét"
+        "ki viseli az átmenet költségét",
+        "A kapitalizmust az innováció és a kreatív rombolás folyamata alakítja, amely nyerteseket és veszteseket teremt.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "innováció és stabilitás",
-        "verseny és koncentráció"
+        "verseny és koncentráció",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "AI és automatizáció",
         "platformmonopóliumok",
-        "munkaerőpiac"
+        "munkaerőpiac",
+        "economics",
+        "innovation",
+        "entrepreneurship",
+        "capitalism",
+        "competition",
+        "technology"
       ],
       "modern_applications": [
         "technológiai átállás",
-        "versenypolitika"
+        "versenypolitika",
+        "innovation",
+        "entrepreneurship",
+        "capitalism",
+        "competition",
+        "technology",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5876,24 +6565,46 @@
         "piac és társadalom",
         "munka és föld",
         "szabályozás",
-        "válság"
+        "válság",
+        "markets",
+        "society",
+        "labor",
+        "commodification",
+        "regulation"
       ],
       "decision_lens": [
         "milyen társadalmi költséget rejt az árjelzés",
-        "milyen védelmi reakció következik"
+        "milyen védelmi reakció következik",
+        "A piacok társadalmi intézményekbe ágyazódnak; a korlátlan piacosítás társadalmi ellenreakciót válthat ki.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "piaci szabadság és társadalmi védelem",
-        "hatékonyság és méltóság"
+        "hatékonyság és méltóság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "lakhatás",
         "egészségügy",
-        "platformmunka"
+        "platformmunka",
+        "economic_history",
+        "sociology",
+        "markets",
+        "society",
+        "labor",
+        "commodification",
+        "regulation"
       ],
       "modern_applications": [
         "közszolgáltatások piacosítása",
-        "munkaerőpiaci védelem"
+        "munkaerőpiaci védelem",
+        "markets",
+        "society",
+        "labor",
+        "commodification",
+        "regulation",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -5938,24 +6649,46 @@
         "átmeneti igazságszolgáltatás",
         "megbékélés",
         "politikai ellenállás",
-        "vezetői felelősség"
+        "vezetői felelősség",
+        "reconciliation",
+        "justice",
+        "equality",
+        "democracy",
+        "resistance"
       ],
       "decision_lens": [
         "hogyan lehet a konfliktust intézményes békévé alakítani",
-        "milyen kompromisszum nem árulás"
+        "milyen kompromisszum nem árulás",
+        "A politikai átmenetben az igazságosságot, a méltóságot és a tartós együttélés feltételeit együtt kell kezelni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "igazság és megbékélés",
-        "ellenállás és békés átmenet"
+        "ellenállás és békés átmenet",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "társadalmi polarizáció",
         "demokratikus átmenet",
-        "emberi jogok"
+        "emberi jogok",
+        "political_leadership",
+        "human_rights",
+        "reconciliation",
+        "justice",
+        "equality",
+        "democracy",
+        "resistance"
       ],
       "modern_applications": [
         "konfliktus utáni intézményépítés",
-        "politikai megbékélés"
+        "politikai megbékélés",
+        "reconciliation",
+        "justice",
+        "equality",
+        "democracy",
+        "resistance",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6000,24 +6733,46 @@
         "alkotmányos válság",
         "polgárháború",
         "rabszolgaság felszámolása",
-        "nemzeti egység"
+        "nemzeti egység",
+        "union",
+        "slavery",
+        "democracy",
+        "civil_war",
+        "constitutionalism"
       ],
       "decision_lens": [
         "milyen erkölcsi kompromisszum tarthatatlan",
-        "mikor szükséges rendkívüli állami fellépés"
+        "mikor szükséges rendkívüli állami fellépés",
+        "A politikai egység és az emberi szabadság közötti konfliktusban a jogi és erkölcsi felelősség nem választható szét.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "egység és szabadság",
-        "jogfolytonosság és erkölcsi változás"
+        "jogfolytonosság és erkölcsi változás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "alkotmányos válság",
         "polgárjogok",
-        "állami egység"
+        "állami egység",
+        "political_leadership",
+        "law",
+        "union",
+        "slavery",
+        "democracy",
+        "civil_war",
+        "constitutionalism"
       ],
       "modern_applications": [
         "jogegyenlőség",
-        "rendkívüli állami hatalom"
+        "rendkívüli állami hatalom",
+        "union",
+        "slavery",
+        "democracy",
+        "civil_war",
+        "constitutionalism",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6061,24 +6816,45 @@
         "emberi jogok",
         "nemzetközi együttműködés",
         "menekültvédelem",
-        "társadalmi egyenlőség"
+        "társadalmi egyenlőség",
+        "human_rights",
+        "equality",
+        "refugees",
+        "international_law",
+        "dignity"
       ],
       "decision_lens": [
         "kire terjed ki ténylegesen a jogvédelem",
-        "ki marad kívül a politikai közösségen"
+        "ki marad kívül a politikai közösségen",
+        "Az emberi méltóság védelme nem állhat meg az államhatároknál vagy a politikai kényelmen.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "nemzeti szuverenitás és egyetemes jog",
-        "biztonság és menekültvédelem"
+        "biztonság és menekültvédelem",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "migráció",
         "kisebbségi jogok",
-        "nemzetközi intézmények"
+        "nemzetközi intézmények",
+        "human_rights",
+        "diplomacy",
+        "equality",
+        "refugees",
+        "international_law",
+        "dignity"
       ],
       "modern_applications": [
         "emberi jogi válságok",
-        "menekültpolitika"
+        "menekültpolitika",
+        "human_rights",
+        "equality",
+        "refugees",
+        "international_law",
+        "dignity",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6122,23 +6898,45 @@
         "államépítés",
         "oktatási reform",
         "szekularizáció",
-        "nemzeti identitás"
+        "nemzeti identitás",
+        "modernization",
+        "secularism",
+        "education",
+        "nationalism",
+        "institutions"
       ],
       "decision_lens": [
         "milyen gyors reform bír társadalmi legitimációval",
-        "ki fizeti a modernizáció árát"
+        "ki fizeti a modernizáció árát",
+        "Az állam modernizációja intézményi, oktatási és kulturális reformokat igényel, de ezek társadalmi ára és kényszerítő jellege is vizsgálandó.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "modernizáció és hagyomány",
-        "állami egység és pluralizmus"
+        "állami egység és pluralizmus",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "államreform",
         "oktatáspolitika",
-        "nemzeti identitás"
+        "nemzeti identitás",
+        "state_building",
+        "political_reform",
+        "modernization",
+        "secularism",
+        "education",
+        "nationalism",
+        "institutions"
       ],
       "modern_applications": [
-        "reform és társadalmi elfogadottság"
+        "reform és társadalmi elfogadottság",
+        "modernization",
+        "secularism",
+        "education",
+        "nationalism",
+        "institutions",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6182,24 +6980,45 @@
         "államépítés",
         "szövetségi politika",
         "szociális reform",
-        "hatalmi egyensúly"
+        "hatalmi egyensúly",
+        "state_building",
+        "diplomacy",
+        "welfare",
+        "power",
+        "war"
       ],
       "decision_lens": [
         "milyen érdekeket köt össze a kompromisszum",
-        "milyen következményt idéz elő a rövid távú taktika"
+        "milyen következményt idéz elő a rövid távú taktika",
+        "Az állami stabilitás stratégiai szövetségeken, intézményi kompromisszumokon és a hatalmi realitások kezelésén múlik.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "stabilitás és szabadság",
-        "reform és politikai kontroll"
+        "reform és politikai kontroll",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "geopolitika",
         "jóléti intézmények",
-        "koalíciópolitika"
+        "koalíciópolitika",
+        "statecraft",
+        "diplomacy",
+        "state_building",
+        "welfare",
+        "power",
+        "war"
       ],
       "modern_applications": [
         "szövetségi rendszerek",
-        "szociálpolitika"
+        "szociálpolitika",
+        "state_building",
+        "diplomacy",
+        "welfare",
+        "power",
+        "war",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6243,23 +7062,45 @@
         "társadalmi reform",
         "parlamenti politika",
         "elit és munkásosztály",
-        "birodalmi politika"
+        "birodalmi politika",
+        "inequality",
+        "social_reform",
+        "empire",
+        "parliament",
+        "leadership"
       ],
       "decision_lens": [
         "milyen társadalmi csoport marad ki a növekedésből",
-        "mikor szolgál reform a stabilitásnak"
+        "mikor szolgál reform a stabilitásnak",
+        "A társadalmi stabilitás a gazdasági modernizáció és a társadalmi kohézió közötti kapcsolat kezelésétől függ.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "társadalmi rend és egyenlőség",
-        "reform és hatalmi érdek"
+        "reform és hatalmi érdek",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "lakhatás",
         "szociálpolitika",
-        "politikai kommunikáció"
+        "politikai kommunikáció",
+        "political_leadership",
+        "social_policy",
+        "inequality",
+        "social_reform",
+        "empire",
+        "parliament",
+        "leadership"
       ],
       "modern_applications": [
-        "egyenlőtlenség és társadalmi kohézió"
+        "egyenlőtlenség és társadalmi kohézió",
+        "inequality",
+        "social_reform",
+        "empire",
+        "parliament",
+        "leadership",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6303,24 +7144,46 @@
         "államadósság",
         "közpénzügyek",
         "bankrendszer",
-        "iparpolitika"
+        "iparpolitika",
+        "public_finance",
+        "banking",
+        "trade",
+        "federalism",
+        "industry"
       ],
       "decision_lens": [
         "milyen állami kapacitás kell a célhoz",
-        "ki viseli a közös pénzügyi kockázatot"
+        "ki viseli a közös pénzügyi kockázatot",
+        "A működő állam pénzügyi hitelességet, intézményi kapacitást és gazdasági infrastruktúrát igényel.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "pénzügyi stabilitás és demokratikus kontroll",
-        "iparfejlesztés és piaci szabadság"
+        "iparfejlesztés és piaci szabadság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "államadósság",
         "jegybank",
-        "iparpolitika"
+        "iparpolitika",
+        "economics",
+        "state_building",
+        "public_finance",
+        "banking",
+        "trade",
+        "federalism",
+        "industry"
       ],
       "modern_applications": [
         "állami beruházások",
-        "pénzügyi szabályozás"
+        "pénzügyi szabályozás",
+        "public_finance",
+        "banking",
+        "trade",
+        "federalism",
+        "industry",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6364,23 +7227,45 @@
         "evolúció",
         "ökológia",
         "tudományos bizonyíték",
-        "alkalmazkodás"
+        "alkalmazkodás",
+        "evolution",
+        "evidence",
+        "adaptation",
+        "environment",
+        "scientific_method"
       ],
       "decision_lens": [
         "milyen bizonyíték támasztja alá az állítást",
-        "mi változik hosszú idő alatt"
+        "mi változik hosszú idő alatt",
+        "A magyarázatokat megfigyelhető bizonyítékokkal és hosszú távú folyamatokkal kell összevetni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "tudomány és ideológia",
-        "alkalmazkodás és környezetvédelem"
+        "alkalmazkodás és környezetvédelem",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "járványtan",
         "ökológia",
-        "technológiai evolúció"
+        "technológiai evolúció",
+        "biology",
+        "science",
+        "evolution",
+        "evidence",
+        "adaptation",
+        "environment",
+        "scientific_method"
       ],
       "modern_applications": [
-        "tudományos bizonyíték a közpolitikában"
+        "tudományos bizonyíték a közpolitikában",
+        "evolution",
+        "evidence",
+        "adaptation",
+        "environment",
+        "scientific_method",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6425,23 +7310,45 @@
         "tudomány és intézményi tekintély",
         "megfigyelés",
         "technológiai bizonyíték",
-        "szakértői vita"
+        "szakértői vita",
+        "evidence",
+        "institutions",
+        "knowledge",
+        "technology",
+        "authority"
       ],
       "decision_lens": [
         "mi ellenőrizhető megfigyeléssel",
-        "ki korlátozza a tudományos vitát"
+        "ki korlátozza a tudományos vitát",
+        "A tekintélyre hivatkozás nem helyettesíti a megfigyelést, a mérhetőséget és a vitatható bizonyítékot.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "szakértői tekintély és bizonyíték",
-        "intézményi rend és kutatási szabadság"
+        "intézményi rend és kutatási szabadság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "tudománykommunikáció",
         "technológiai szabályozás",
-        "oktatás"
+        "oktatás",
+        "science",
+        "scientific_method",
+        "evidence",
+        "institutions",
+        "knowledge",
+        "technology",
+        "authority"
       ],
       "modern_applications": [
-        "tudományos konszenzus és közpolitika"
+        "tudományos konszenzus és közpolitika",
+        "evidence",
+        "institutions",
+        "knowledge",
+        "technology",
+        "authority",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6485,24 +7392,45 @@
         "matematikai modellezés",
         "természeti törvények",
         "mérhetőség",
-        "tudományos intézmények"
+        "tudományos intézmények",
+        "evidence",
+        "mathematics",
+        "systems",
+        "mechanics",
+        "knowledge"
       ],
       "decision_lens": [
         "milyen feltételek mellett működik a modell",
-        "mi a modell határa"
+        "mi a modell határa",
+        "A bonyolult jelenségek mögött általánosítható szabályszerűségeket kell keresni, de a modell érvényességi tartományát is ismerni kell.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "egyszerű modell és komplex valóság",
-        "bizonyosság és mérési hiba"
+        "bizonyosság és mérési hiba",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "adatmodellezés",
         "mérnöki rendszerek",
-        "tudományos előrejelzés"
+        "tudományos előrejelzés",
+        "science",
+        "mathematics",
+        "evidence",
+        "systems",
+        "mechanics",
+        "knowledge"
       ],
       "modern_applications": [
         "modellek korlátai",
-        "kockázatbecslés"
+        "kockázatbecslés",
+        "evidence",
+        "mathematics",
+        "systems",
+        "mechanics",
+        "knowledge",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6546,23 +7474,45 @@
         "kutatási integritás",
         "radioaktivitás",
         "közegészségügy",
-        "nők tudományos részvétele"
+        "nők tudományos részvétele",
+        "research",
+        "evidence",
+        "risk",
+        "public_health",
+        "women_in_science"
       ],
       "decision_lens": [
         "mi bizonyított és mi még hipotézis",
-        "ki viseli a kutatás kockázatát"
+        "ki viseli a kutatás kockázatát",
+        "A tudományos áttöréshez kitartó bizonyítékgyűjtés kell, miközben a kutatás kockázatait és társadalmi felelősségét sem szabad elhallgatni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "tudományos szabadság és biztonság",
-        "innováció és elővigyázatosság"
+        "innováció és elővigyázatosság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "orvosi technológia",
         "nukleáris energia",
-        "kutatásfinanszírozás"
+        "kutatásfinanszírozás",
+        "science",
+        "medicine",
+        "research",
+        "evidence",
+        "risk",
+        "public_health",
+        "women_in_science"
       ],
       "modern_applications": [
-        "tudományos kockázatkommunikáció"
+        "tudományos kockázatkommunikáció",
+        "research",
+        "evidence",
+        "risk",
+        "public_health",
+        "women_in_science",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6606,23 +7556,45 @@
         "járványtan",
         "megelőzés",
         "oltás",
-        "laboratóriumi bizonyíték"
+        "laboratóriumi bizonyíték",
+        "germ_theory",
+        "public_health",
+        "vaccination",
+        "evidence",
+        "research"
       ],
       "decision_lens": [
         "mi a fertőzés mechanizmusa",
-        "milyen beavatkozás előzi meg a kárt"
+        "milyen beavatkozás előzi meg a kárt",
+        "A közegészségügyi döntéseknek megfigyelhető bizonyítékokra és a fertőzés terjedésének mechanizmusára kell épülniük.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "egyéni szabadság és közegészség",
-        "bizonyíték és bizonytalanság"
+        "bizonyíték és bizonytalanság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "járványkezelés",
         "élelmiszerbiztonság",
-        "orvosi innováció"
+        "orvosi innováció",
+        "medicine",
+        "science",
+        "germ_theory",
+        "public_health",
+        "vaccination",
+        "evidence",
+        "research"
       ],
       "modern_applications": [
-        "közegészségügyi intézkedések"
+        "közegészségügyi intézkedések",
+        "germ_theory",
+        "public_health",
+        "vaccination",
+        "evidence",
+        "research",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6666,22 +7638,44 @@
         "antibiotikumok",
         "gyógyszerfejlesztés",
         "rezisztencia",
-        "orvosi felelősség"
+        "orvosi felelősség",
+        "antibiotics",
+        "public_health",
+        "resistance",
+        "research",
+        "evidence"
       ],
       "decision_lens": [
         "milyen mellékhatás vagy rezisztencia alakulhat ki",
-        "ki felel a túlhasználatért"
+        "ki felel a túlhasználatért",
+        "Az orvosi áttörések értékét a felelős alkalmazás és a hosszú távú következmények határozzák meg.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "hozzáférés és felelős használat",
-        "innováció és közegészség"
+        "innováció és közegészség",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "gyógyszerpolitika",
-        "antimikrobiális rezisztencia"
+        "antimikrobiális rezisztencia",
+        "medicine",
+        "science",
+        "antibiotics",
+        "public_health",
+        "resistance",
+        "research",
+        "evidence"
       ],
       "modern_applications": [
-        "antibiotikum-használat"
+        "antibiotikum-használat",
+        "antibiotics",
+        "public_health",
+        "resistance",
+        "research",
+        "evidence",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6725,23 +7719,45 @@
         "algoritmikus gondolkodás",
         "automatizáció",
         "emberi kreativitás",
-        "technológiai képzelet"
+        "technológiai képzelet",
+        "algorithms",
+        "automation",
+        "technology",
+        "creativity",
+        "education"
       ],
       "decision_lens": [
         "mit végez a gép és mit tesz hozzá az ember",
-        "milyen korlátai vannak a rendszernek"
+        "milyen korlátai vannak a rendszernek",
+        "A számítási rendszerek jelentősége túlmutathat a mechanikus műveleteken, de a gép képességeit pontosan kell körülhatárolni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "automatizáció és emberi ítélet",
-        "innováció és felelősség"
+        "innováció és felelősség",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "mesterséges intelligencia",
         "szoftverfejlesztés",
-        "oktatás"
+        "oktatás",
+        "computing",
+        "mathematics",
+        "algorithms",
+        "automation",
+        "technology",
+        "creativity",
+        "education"
       ],
       "modern_applications": [
-        "AI-képességek és korlátok"
+        "AI-képességek és korlátok",
+        "algorithms",
+        "automation",
+        "technology",
+        "creativity",
+        "education",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6786,25 +7802,47 @@
         "játékelmélet",
         "számítógép-architektúra",
         "stratégiai döntések",
-        "rendszermodellezés"
+        "rendszermodellezés",
+        "computing",
+        "game_theory",
+        "nuclear_strategy",
+        "systems",
+        "decision_theory"
       ],
       "decision_lens": [
         "milyen reakciót vált ki a döntés a többi szereplőből",
-        "milyen feltételezés épül a modellbe"
+        "milyen feltételezés épül a modellbe",
+        "A komplex rendszerekben az ösztönzők, a stratégiai kölcsönhatások és a számítási korlátok együtt alakítják az eredményt.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "racionalitás és bizonytalanság",
-        "stratégiai előny és kollektív kockázat"
+        "stratégiai előny és kollektív kockázat",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "AI",
         "kiberbiztonság",
         "geopolitika",
-        "piaci stratégia"
+        "piaci stratégia",
+        "mathematics",
+        "computing",
+        "economics",
+        "game_theory",
+        "nuclear_strategy",
+        "systems",
+        "decision_theory"
       ],
       "modern_applications": [
         "AI-irányítás",
-        "stratégiai verseny"
+        "stratégiai verseny",
+        "computing",
+        "game_theory",
+        "nuclear_strategy",
+        "systems",
+        "decision_theory",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6849,23 +7887,44 @@
         "technológiai innováció",
         "holográfia",
         "kutatási jövőkép",
-        "társadalmi felelősség"
+        "társadalmi felelősség",
+        "innovation",
+        "technology",
+        "research",
+        "systems",
+        "future"
       ],
       "decision_lens": [
         "milyen problémát old meg a technológia",
-        "milyen új függőséget vagy kockázatot teremt"
+        "milyen új függőséget vagy kockázatot teremt",
+        "A technológiai jövő alakítható, de a fejlesztés társadalmi célját és következményeit előre kell gondolni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "fejlődés és társadalmi kontroll",
-        "innováció és felelősség"
+        "innováció és felelősség",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "digitális technológia",
         "AI",
-        "kutatásfinanszírozás"
+        "kutatásfinanszírozás",
+        "physics",
+        "innovation",
+        "technology",
+        "research",
+        "systems",
+        "future"
       ],
       "modern_applications": [
-        "technológiai jövőképek"
+        "technológiai jövőképek",
+        "innovation",
+        "technology",
+        "research",
+        "systems",
+        "future",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6910,22 +7969,43 @@
         "paradigmaváltás",
         "matematikai bizonyítás",
         "tudományos közösség",
-        "innováció"
+        "innováció",
+        "mathematics",
+        "paradigm_shift",
+        "evidence",
+        "education",
+        "innovation"
       ],
       "decision_lens": [
         "milyen axiómát veszünk adottnak",
-        "mi következik, ha más alapfeltevést választunk"
+        "mi következik, ha más alapfeltevést választunk",
+        "Egy bevett gondolati keret megkérdőjelezése új, belsőleg következetes rendszerekhez vezethet.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "hagyomány és újítás",
-        "tekintély és bizonyítás"
+        "tekintély és bizonyítás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "tudományos innováció",
-        "technológiai paradigmaváltás"
+        "technológiai paradigmaváltás",
+        "mathematics",
+        "science",
+        "paradigm_shift",
+        "evidence",
+        "education",
+        "innovation"
       ],
       "modern_applications": [
-        "kutatási áttörések"
+        "kutatási áttörések",
+        "mathematics",
+        "paradigm_shift",
+        "evidence",
+        "education",
+        "innovation",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -6970,23 +8050,45 @@
         "nemi egyenlőség",
         "munka és gondoskodás",
         "szabadság",
-        "társadalmi normák"
+        "társadalmi normák",
+        "gender",
+        "equality",
+        "freedom",
+        "labor",
+        "identity"
       ],
       "decision_lens": [
         "ki határozza meg a szerepelvárásokat",
-        "kinek a szabadságát korlátozza a norma"
+        "kinek a szabadságát korlátozza a norma",
+        "A társadalmi szerepek nem pusztán természetes adottságok; intézmények és kulturális elvárások is alakítják őket.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "egyenlőség és különbség",
-        "egyéni autonómia és társadalmi elvárás"
+        "egyéni autonómia és társadalmi elvárás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "munkaerőpiac",
         "gondoskodási válság",
-        "jogegyenlőség"
+        "jogegyenlőség",
+        "ethics",
+        "social_theory",
+        "gender",
+        "equality",
+        "freedom",
+        "labor",
+        "identity"
       ],
       "modern_applications": [
-        "nemi és társadalmi egyenlőség"
+        "nemi és társadalmi egyenlőség",
+        "gender",
+        "equality",
+        "freedom",
+        "labor",
+        "identity",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7030,23 +8132,45 @@
         "strukturális egyenlőtlenség",
         "oktatás",
         "polgárjogok",
-        "munka"
+        "munka",
+        "race",
+        "inequality",
+        "education",
+        "democracy",
+        "labor"
       ],
       "decision_lens": [
         "milyen intézményi akadály termeli újra a különbséget",
-        "kinek a tapasztalata hiányzik az adatokból"
+        "kinek a tapasztalata hiányzik az adatokból",
+        "A társadalmi egyenlőtlenséget intézményi és történeti folyamatokban kell vizsgálni, nem egyéni hibákra redukálni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "egyenlőség és intézményi különbség",
-        "jogegyenlőség és tényleges hozzáférés"
+        "jogegyenlőség és tényleges hozzáférés",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "oktatás",
         "munkaerőpiac",
-        "adatok és diszkrimináció"
+        "adatok és diszkrimináció",
+        "sociology",
+        "human_rights",
+        "race",
+        "inequality",
+        "education",
+        "democracy",
+        "labor"
       ],
       "modern_applications": [
-        "strukturális egyenlőtlenség"
+        "strukturális egyenlőtlenség",
+        "race",
+        "inequality",
+        "education",
+        "democracy",
+        "labor",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7090,23 +8214,45 @@
         "gazdasági válságkezelés",
         "jóléti reform",
         "háborús vezetés",
-        "intézményi bizalom"
+        "intézményi bizalom",
+        "economic_crisis",
+        "welfare",
+        "war",
+        "public_policy",
+        "institutions"
       ],
       "decision_lens": [
         "milyen azonnali károkat kell megállítani",
-        "milyen tartós intézményt hoz létre a válságkezelés"
+        "milyen tartós intézményt hoz létre a válságkezelés",
+        "Válság idején az állami beavatkozásnak egyszerre kell kezelnie a gazdasági összeomlást és az intézményekbe vetett bizalmat.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "állami beavatkozás és piac",
-        "biztonság és szabadság"
+        "biztonság és szabadság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "recesszió",
         "szociálpolitika",
-        "geopolitika"
+        "geopolitika",
+        "political_leadership",
+        "economics",
+        "economic_crisis",
+        "welfare",
+        "war",
+        "public_policy",
+        "institutions"
       ],
       "modern_applications": [
-        "válságkezelés"
+        "válságkezelés",
+        "economic_crisis",
+        "welfare",
+        "war",
+        "public_policy",
+        "institutions",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7150,22 +8296,44 @@
         "hidegháború",
         "szövetségi politika",
         "nemzetközi intézmények",
-        "biztonság"
+        "biztonság",
+        "geopolitics",
+        "war",
+        "institutions",
+        "security",
+        "foreign_policy"
       ],
       "decision_lens": [
         "mi a visszafordíthatatlan döntés",
-        "milyen hosszú távú rendet hoz létre"
+        "milyen hosszú távú rendet hoz létre",
+        "A külpolitikai döntések következményeit a rövid távú biztonság és a hosszú távú nemzetközi rend összefüggésében kell mérni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "biztonság és eszkaláció",
-        "nemzeti érdek és nemzetközi együttműködés"
+        "nemzeti érdek és nemzetközi együttműködés",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "szövetségi rendszerek",
-        "nukleáris kockázat"
+        "nukleáris kockázat",
+        "diplomacy",
+        "statecraft",
+        "geopolitics",
+        "war",
+        "institutions",
+        "security",
+        "foreign_policy"
       ],
       "modern_applications": [
-        "geopolitikai válságok"
+        "geopolitikai válságok",
+        "geopolitics",
+        "war",
+        "institutions",
+        "security",
+        "foreign_policy",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7209,22 +8377,44 @@
         "szegénység",
         "polgárjogok",
         "igazságügyi reform",
-        "politikai felelősség"
+        "politikai felelősség",
+        "inequality",
+        "justice",
+        "civil_rights",
+        "poverty",
+        "foreign_policy"
       ],
       "decision_lens": [
         "ki marad láthatatlan a döntésben",
-        "milyen konkrét társadalmi kár csökkenthető"
+        "milyen konkrét társadalmi kár csökkenthető",
+        "A politikai siker mércéje az is, hogy a döntések hogyan hatnak a társadalom kiszolgáltatott csoportjaira.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "rend és igazságosság",
-        "állami hatalom és emberi jog"
+        "állami hatalom és emberi jog",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "társadalmi egyenlőtlenség",
-        "büntető igazságszolgáltatás"
+        "büntető igazságszolgáltatás",
+        "political_leadership",
+        "human_rights",
+        "inequality",
+        "justice",
+        "civil_rights",
+        "poverty",
+        "foreign_policy"
       ],
       "modern_applications": [
-        "szociálpolitika"
+        "szociálpolitika",
+        "inequality",
+        "justice",
+        "civil_rights",
+        "poverty",
+        "foreign_policy",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7268,22 +8458,43 @@
         "vallási konfliktus",
         "állami legitimáció",
         "kereskedelem",
-        "diplomácia"
+        "diplomácia",
+        "statecraft",
+        "religion",
+        "trade",
+        "security",
+        "leadership"
       ],
       "decision_lens": [
         "milyen kompromisszum őrzi meg a stabilitást",
-        "mikor válik a pragmatizmus elvtelenséggé"
+        "mikor válik a pragmatizmus elvtelenséggé",
+        "A politikai stabilitás gyakran a belső megosztottság kezelésén és a külső erőviszonyok rugalmas mérlegelésén múlik.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "vallási egység és tolerancia",
-        "biztonság és szabadság"
+        "biztonság és szabadság",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "nemzetközi kapcsolatok",
-        "vallási pluralizmus"
+        "vallási pluralizmus",
+        "statecraft",
+        "diplomacy",
+        "religion",
+        "trade",
+        "security",
+        "leadership"
       ],
       "modern_applications": [
-        "koalícióépítés"
+        "koalícióépítés",
+        "statecraft",
+        "religion",
+        "trade",
+        "security",
+        "leadership",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7327,23 +8538,45 @@
         "ipari forradalom",
         "társadalmi osztályok",
         "birodalom",
-        "monarchia"
+        "monarchia",
+        "industrialization",
+        "empire",
+        "class",
+        "technology",
+        "institutions"
       ],
       "decision_lens": [
         "ki nyer az átalakuláson és ki marad le",
-        "milyen intézményi változás következik"
+        "milyen intézményi változás következik",
+        "A technológiai és gazdasági átalakulás új társadalmi rétegeket, érdekeket és intézményi feszültségeket hoz létre.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "növekedés és egyenlőtlenség",
-        "modernizáció és birodalmi uralom"
+        "modernizáció és birodalmi uralom",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "ipari átalakulás",
         "globalizáció",
-        "technológiai munkaerőpiac"
+        "technológiai munkaerőpiac",
+        "statecraft",
+        "social_history",
+        "industrialization",
+        "empire",
+        "class",
+        "technology",
+        "institutions"
       ],
       "modern_applications": [
-        "automatizáció társadalmi hatása"
+        "automatizáció társadalmi hatása",
+        "industrialization",
+        "empire",
+        "class",
+        "technology",
+        "institutions",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7387,23 +8620,44 @@
         "nők oktatása",
         "jogegyenlőség",
         "állampolgárság",
-        "társadalmi szerepek"
+        "társadalmi szerepek",
+        "education",
+        "equality",
+        "rights",
+        "gender",
+        "citizenship"
       ],
       "decision_lens": [
         "azonos mércét alkalmaznak-e minden csoportra",
-        "milyen intézményes akadály korlátozza az önállóságot"
+        "milyen intézményes akadály korlátozza az önállóságot",
+        "A szabadság és az állampolgári jogok nem lehetnek hitelesek, ha az oktatásból és önállóságból egész csoportokat kizárnak.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "egyenlőség és társadalmi szerepek",
-        "jog és tényleges hozzáférés"
+        "jog és tényleges hozzáférés",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "oktatás",
         "munkaerőpiac",
-        "politikai képviselet"
+        "politikai képviselet",
+        "political_philosophy",
+        "education",
+        "equality",
+        "rights",
+        "gender",
+        "citizenship"
       ],
       "modern_applications": [
-        "nemi egyenlőség"
+        "nemi egyenlőség",
+        "education",
+        "equality",
+        "rights",
+        "gender",
+        "citizenship",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7447,23 +8701,45 @@
         "szervezeti vezetés",
         "konfliktuskezelés",
         "hatalommegosztás",
-        "együttműködés"
+        "együttműködés",
+        "leadership",
+        "conflict",
+        "organizations",
+        "power",
+        "cooperation"
       ],
       "decision_lens": [
         "ki határozza meg a problémát",
-        "van-e integratív megoldás a kompromisszumon túl"
+        "van-e integratív megoldás a kompromisszumon túl",
+        "A konfliktust nem pusztán elnyomni kell; közös problémamegoldással új megoldás születhet.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "hierarchia és részvétel",
-        "egyéni érdek és közös cél"
+        "egyéni érdek és közös cél",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "vállalatirányítás",
         "közigazgatás",
-        "csapatmunka"
+        "csapatmunka",
+        "management",
+        "political_theory",
+        "leadership",
+        "conflict",
+        "organizations",
+        "power",
+        "cooperation"
       ],
       "modern_applications": [
-        "szervezeti konfliktusok"
+        "szervezeti konfliktusok",
+        "leadership",
+        "conflict",
+        "organizations",
+        "power",
+        "cooperation",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7507,22 +8783,44 @@
         "választójog",
         "jogegyenlőség",
         "állampolgári részvétel",
-        "reformmozgalmak"
+        "reformmozgalmak",
+        "voting_rights",
+        "equality",
+        "citizenship",
+        "law",
+        "education"
       ],
       "decision_lens": [
         "ki nem rendelkezik beleszólással",
-        "milyen jogi szabály tartja fenn a kizárást"
+        "milyen jogi szabály tartja fenn a kizárást",
+        "A politikai képviseletből való kizárás az egyenlő állampolgárságot is kiüresíti.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "többségi döntés és kisebbségi jog",
-        "formális és tényleges egyenlőség"
+        "formális és tényleges egyenlőség",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "választási részvétel",
-        "politikai képviselet"
+        "politikai képviselet",
+        "human_rights",
+        "political_reform",
+        "voting_rights",
+        "equality",
+        "citizenship",
+        "law",
+        "education"
       ],
       "modern_applications": [
-        "képviseleti egyenlőség"
+        "képviseleti egyenlőség",
+        "voting_rights",
+        "equality",
+        "citizenship",
+        "law",
+        "education",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7566,23 +8864,45 @@
         "vidéki társadalom",
         "szegénység",
         "hatalmi viszonyok",
-        "oktatási hozzáférés"
+        "oktatási hozzáférés",
+        "poverty",
+        "rural_society",
+        "inequality",
+        "education",
+        "power"
       ],
       "decision_lens": [
         "kinek a hétköznapi tapasztalata hiányzik a hivatalos leírásból",
-        "ki viseli a döntés terhét"
+        "ki viseli a döntés terhét",
+        "A társadalmi döntések hatását az érintettek mindennapi életén és kiszolgáltatottságán keresztül is mérni kell.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "gazdasági fejlődés és társadalmi méltóság",
-        "központ és periféria"
+        "központ és periféria",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "vidékfejlesztés",
         "lakhatás",
-        "szociálpolitika"
+        "szociálpolitika",
+        "literature",
+        "social_history",
+        "poverty",
+        "rural_society",
+        "inequality",
+        "education",
+        "power"
       ],
       "modern_applications": [
-        "területi egyenlőtlenség"
+        "területi egyenlőtlenség",
+        "poverty",
+        "rural_society",
+        "inequality",
+        "education",
+        "power",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7627,22 +8947,43 @@
         "nőnevelés",
         "anyanyelvi oktatás",
         "polgári részvétel",
-        "reformkor"
+        "reformkor",
+        "education",
+        "women",
+        "language",
+        "national_identity",
+        "citizenship"
       ],
       "decision_lens": [
         "ki jut hozzá a tudáshoz",
-        "milyen intézményi korlát zár ki csoportokat"
+        "milyen intézményi korlát zár ki csoportokat",
+        "Az oktatáshoz való hozzáférés a társadalmi önállóság és a közösségi részvétel alapja.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "hagyomány és modernizáció",
-        "nemzeti identitás és egyéni jog"
+        "nemzeti identitás és egyéni jog",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "oktatáspolitika",
-        "női egyenjogúság"
+        "női egyenjogúság",
+        "education",
+        "human_rights",
+        "women",
+        "language",
+        "national_identity",
+        "citizenship"
       ],
       "modern_applications": [
-        "oktatási hozzáférés"
+        "oktatási hozzáférés",
+        "education",
+        "women",
+        "language",
+        "national_identity",
+        "citizenship",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7687,23 +9028,45 @@
         "jobbágyfelszabadítás",
         "reformpolitika",
         "közösségi kockázatkezelés",
-        "polgári átalakulás"
+        "polgári átalakulás",
+        "reform",
+        "rights",
+        "inequality",
+        "flood_control",
+        "public_duty"
       ],
       "decision_lens": [
         "milyen kiváltság tart fenn igazságtalan rendszert",
-        "ki vállal közös felelősséget a veszélyekért"
+        "ki vállal közös felelősséget a veszélyekért",
+        "A társadalmi reform és a közjó érdekében a kiváltságokat és a közösségi felelősséget is felül kell vizsgálni.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "hagyomány és reform",
-        "egyéni kiváltság és közjó"
+        "egyéni kiváltság és közjó",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "társadalmi reform",
         "katasztrófavédelem",
-        "közpolitika"
+        "közpolitika",
+        "political_reform",
+        "social_policy",
+        "reform",
+        "rights",
+        "inequality",
+        "flood_control",
+        "public_duty"
       ],
       "modern_applications": [
-        "reform és közösségi ellenállóképesség"
+        "reform és közösségi ellenállóképesség",
+        "reform",
+        "rights",
+        "inequality",
+        "flood_control",
+        "public_duty",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7748,23 +9111,44 @@
         "kísérleti fizika",
         "kutatási integritás",
         "felsőoktatás",
-        "tudományos intézmények"
+        "tudományos intézmények",
+        "science",
+        "research",
+        "education",
+        "institutions",
+        "evidence"
       ],
       "decision_lens": [
         "mérhető-e az állítás",
-        "milyen intézményi feltétel kell a kutatáshoz"
+        "milyen intézményi feltétel kell a kutatáshoz",
+        "A tudományos fejlődéshez megbízható mérés, autonóm kutatás és erős oktatási intézmények szükségesek.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "kutatási szabadság és elszámoltathatóság",
-        "szakértelem és közérdek"
+        "szakértelem és közérdek",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "kutatásfinanszírozás",
         "felsőoktatás",
-        "tudománypolitika"
+        "tudománypolitika",
+        "physics",
+        "education",
+        "science",
+        "research",
+        "institutions",
+        "evidence"
       ],
       "modern_applications": [
-        "tudományos intézmények"
+        "tudományos intézmények",
+        "science",
+        "research",
+        "education",
+        "institutions",
+        "evidence",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7809,24 +9193,46 @@
         "villamosítás",
         "vasút",
         "energiaellátás",
-        "mérnöki rendszerek"
+        "mérnöki rendszerek",
+        "infrastructure",
+        "energy",
+        "transport",
+        "technology",
+        "industry"
       ],
       "decision_lens": [
         "működik-e a megoldás teljes rendszerként",
-        "milyen hálózati beruházás szükséges"
+        "milyen hálózati beruházás szükséges",
+        "A technológiai innováció értékét az infrastruktúra, a skálázhatóság és a társadalmi hasznosság együtt adja.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "innováció és költség",
-        "közérdek és ipari érdek"
+        "közérdek és ipari érdek",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "energetika",
         "közlekedés",
-        "infrastruktúra"
+        "infrastruktúra",
+        "engineering",
+        "innovation",
+        "infrastructure",
+        "energy",
+        "transport",
+        "technology",
+        "industry"
       ],
       "modern_applications": [
         "energiaátmenet",
-        "közlekedési rendszerek"
+        "közlekedési rendszerek",
+        "infrastructure",
+        "energy",
+        "transport",
+        "technology",
+        "industry",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7871,22 +9277,43 @@
         "kulturális reprezentáció",
         "ellenállás",
         "diszkrimináció",
-        "háborús civil szerepvállalás"
+        "háborús civil szerepvállalás",
+        "racism",
+        "resistance",
+        "culture",
+        "identity",
+        "war"
       ],
       "decision_lens": [
         "ki kap nyilvános hangot",
-        "hogyan válik a kulturális tér politikai cselekvéssé"
+        "hogyan válik a kulturális tér politikai cselekvéssé",
+        "A kulturális láthatóság és a személyes bátorság a politikai kirekesztéssel szembeni fellépés eszköze lehet.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "művészet és politika",
-        "identitás és egyenlőség"
+        "identitás és egyenlőség",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "kulturális sokszínűség",
-        "civil ellenállás"
+        "civil ellenállás",
+        "culture",
+        "human_rights",
+        "racism",
+        "resistance",
+        "identity",
+        "war"
       ],
       "modern_applications": [
-        "kulturális jogok"
+        "kulturális jogok",
+        "racism",
+        "resistance",
+        "culture",
+        "identity",
+        "war",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
@@ -7930,23 +9357,45 @@
         "civil ellenállás",
         "politikai legitimitás",
         "igazság és propaganda",
-        "átmenet"
+        "átmenet",
+        "dissent",
+        "truth",
+        "democracy",
+        "civil_society",
+        "institutions"
       ],
       "decision_lens": [
         "milyen kompromisszum követeli meg a hallgatást",
-        "mit jelent a személyes felelősség"
+        "mit jelent a személyes felelősség",
+        "A politikai rendszer tartóssága a nyilvános igazság kimondhatóságán és az állampolgári felelősségen is múlik.",
+        "A rövid távú előnyöket a hosszú távú intézményi és társadalmi következményekkel együtt mérlegeli."
       ],
       "values_under_conflict": [
         "stabilitás és igazság",
-        "politikai pragmatizmus és erkölcsi integritás"
+        "politikai pragmatizmus és erkölcsi integritás",
+        "egyéni érdek és közjó",
+        "szabadság és biztonság"
       ],
       "cross_domain_relevance": [
         "demokratikus visszarendeződés",
         "civil társadalom",
-        "média"
+        "média",
+        "political_philosophy",
+        "human_rights",
+        "dissent",
+        "truth",
+        "democracy",
+        "civil_society",
+        "institutions"
       ],
       "modern_applications": [
-        "jogállami intézmények"
+        "jogállami intézmények",
+        "dissent",
+        "truth",
+        "democracy",
+        "civil_society",
+        "institutions",
+        "mai közpolitikai és intézményi döntések"
       ],
       "works": [
         {
