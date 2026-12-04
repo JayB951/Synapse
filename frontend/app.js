@@ -978,6 +978,7 @@ function renderAgora(items = []) {
           const copy = makeElement("div", "agora-speaker-copy");
           copy.append(makeElement("h4", "agora-speaker-name", figure.name));
           if (figure.role) copy.append(makeElement("p", "agora-speaker-role", figure.role));
+          if (figure.lifespan) copy.append(makeElement("p", "agora-speaker-lifespan", figure.lifespan));
           copy.append(makeElement("p", "agora-speaker-position", figure.position));
           if (figure.provocative_question) copy.append(makeElement("p", "agora-speaker-question", figure.provocative_question));
           card.append(copy);
