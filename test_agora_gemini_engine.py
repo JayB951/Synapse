@@ -78,171 +78,67 @@ def relevance_response(candidate_ids, selected_ids):
 
 
 class TwoVoiceAgoraTests(unittest.TestCase):
-    def test_selector_requires_exactly_two_distinct_catalogue_people(self):
-        client = FakeClient([candidate_response(["machiavelli", "montesquieu"]), relevance_response(["machiavelli", "montesquieu"], ["machiavelli", "montesquieu"])])
+    def test_person_selection_is_deterministic_and_does_not_call_ai(self):
+        client = FakeClient([])
         result = select_historical_figures(EVENT, {"figures": [PROFILE, PROFILE2]}, client)
         self.assertEqual(result["selected_count"], 2)
         self.assertEqual({x["figure_id"] for x in result["figures"]}, {"machiavelli", "montesquieu"})
-
-    def test_selector_sends_only_top_sixteen_compact_event_matched_profiles(self):
-        fillers = [
-            {**PROFILE, "id": f"filler_{index}", "name": f"Filler {index}",
-             "keywords": ["teljesen más téma"]}
-            for index in range(8)
-        ]
-        machiavelli = {**PROFILE, "keywords": ["hatalom", "állam"]}
-        montesquieu = {**PROFILE2, "keywords": ["hatalmi ágak", "jogállam"]}
-        event = {
-            **EVENT,
-            "representative_title": "Alkotmányos hatalmi ágak és állami döntés",
-            "articles": [{"title": "Jogállam és hatalommegosztás",
-                          "summary": "A hatalmi ágak ellenőrzése és az állami felelősség.",
-                          "url": "https://news.example/item"}],
-        }
-        candidate_ids = ["machiavelli", "montesquieu", "filler_0", "filler_1", "filler_2"]
-        client = FakeClient([
-            candidate_response(candidate_ids),
-            relevance_response(candidate_ids, ["machiavelli", "montesquieu"]),
-        ])
-        result = select_historical_figures(
-            event, {"figures": [*fillers, machiavelli, montesquieu]}, client
-        )
-        submitted = client.calls[0][1]["historical_name_index"]
-        submitted_ids = {item["id"] for item in submitted}
-        self.assertLessEqual(len(submitted), 16)
-        self.assertTrue(all(set(item).issubset({"id", "name", "role", "domains", "topics"}) for item in submitted))
-        self.assertTrue({"machiavelli", "montesquieu"}.issubset(submitted_ids))
-        detailed = client.calls[1][1]["candidate_profiles"]
-        self.assertTrue(all(len(item.get("core_ideas", [])) <= 1 for item in detailed))
-        self.assertTrue(all(len(value) <= 100 for item in detailed for value in item.get("core_ideas", [])))
-        self.assertEqual(result["selected_count"], 2)
-
-    def test_selector_falls_back_to_ranked_profiles_for_malformed_ai_selection(self):
-        client = FakeClient([{"candidate_figure_ids": ["machiavelli", "montesquieu", "machiavelli"], "internal_rationale": ""}, relevance_response(["machiavelli", "montesquieu"], ["machiavelli", "montesquieu"])])
-        result = select_historical_figures(EVENT, {"figures": [PROFILE, PROFILE2]}, client)
-        self.assertEqual(result["selected_count"], 2)
-        self.assertEqual(
-            {item["figure_id"] for item in result["figures"]},
-            {"machiavelli", "montesquieu"},
-        )
-        self.assertEqual(len(client.calls), 2)
+        self.assertEqual(client.calls, [])
+        self.assertEqual(result["selection_policy"]["ai_selection_calls"], 0)
 
     def test_recent_people_are_rotated_when_two_fresh_candidates_exist(self):
         fresh = [{**PROFILE, "id": "cicero"}, {**PROFILE2, "id": "aristotle"}]
-        client = FakeClient([
-            candidate_response(["cicero", "aristotle"]),
-            relevance_response(["cicero", "aristotle"], ["cicero", "aristotle"]),
-        ])
-        result = select_historical_figures(EVENT, {"figures": [PROFILE, PROFILE2, *fresh]}, client,
+        result = select_historical_figures(
+            EVENT, {"figures": [PROFILE, PROFILE2, *fresh]}, None,
             recent_figure_ids=["machiavelli", "montesquieu"])
         self.assertEqual({x["figure_id"] for x in result["figures"]}, {"cicero", "aristotle"})
-        self.assertEqual(len(client.calls), 2)
-        self.assertEqual(
-            {item["id"] for item in client.calls[0][1]["historical_name_index"]},
-            {"cicero", "aristotle"},
-        )
 
-    def test_selector_keeps_two_names_when_relevance_provider_fails(self):
-        class BrokenRelevanceClient(FakeClient):
-            def generate_json(self, system, payload, schema):
-                self.calls.append((system, payload, schema))
-                if len(self.calls) == 1:
-                    return candidate_response(["machiavelli", "montesquieu"])
-                raise GeminiError("all relevance providers unavailable")
-
-        result = select_historical_figures(
-            EVENT, {"figures": [PROFILE, PROFILE2]},
-            BrokenRelevanceClient([])
-        )
-        self.assertEqual(result["selected_count"], 2)
-        self.assertEqual(len(result["figures"]), 2)
-        self.assertTrue(result["selection_policy"]["forced_fill"])
-        self.assertTrue(all(
-            item["relevance_check"]["connection_type"] == "indirect_analytical_lens"
-            for item in result["figures"]
-        ))
-        self.assertTrue(all(
-            item["relevance_check"]["is_relevant"] is False
-            for item in result["figures"]
-        ))
-
-    def test_simulator_returns_one_concrete_position_and_no_three_part_sections(self):
-        client = FakeClient([position_response()])
+    def test_short_opinion_is_accepted_without_format_quality_gate(self):
+        client = FakeClient([{
+            "position": "A konkrét döntés következményeit a tényleges ösztönzők mutatják meg.",
+            "provocative_question": "Ki viseli a döntés valódi költségét?",
+            "direct_quote_used": True,
+        }])
         result = simulate_historical_figure(EVENT, PROFILE, client)
-        self.assertIn("árrését", result["position"])
-        self.assertEqual(result["figure_id"], "machiavelli")
-        self.assertNotIn("sections", result)
-        self.assertTrue(result["historical_source_urls"])
+        self.assertIn("konkrét döntés", result["position"])
+        self.assertFalse(result["deterministic_fallback"])
 
-    def test_invalid_normal_opinion_is_rejected_for_the_emergency_path(self):
-        invalid = position_response()
-        invalid["provocative_question"] = "Miért?"
-        client = FakeClient([invalid])
-        with self.assertRaises(GeminiError):
-            simulate_historical_figure(EVENT, PROFILE, client)
-        self.assertEqual(len(client.calls), 1)
+    def test_missing_opinion_uses_local_fallback_instead_of_blocking(self):
+        result = simulate_historical_figure(EVENT, PROFILE, FakeClient([{}]))
+        self.assertTrue(result["position"])
+        self.assertTrue(result["deterministic_fallback"])
 
-    def test_normal_opinion_does_not_silently_turn_into_generic_fallback(self):
-        invalid = position_response()
-        invalid["direct_quote_used"] = True
-        with self.assertRaises(GeminiError):
-            simulate_historical_figure(EVENT, PROFILE, FakeClient([invalid]))
-
-    def test_package_contains_two_positions_and_one_short_verdict(self):
-        selection = {"figures": [
-            {**PROFILE, "figure_id": "machiavelli"},
-            {**PROFILE2, "figure_id": "montesquieu"},
-        ]}
-        client = FakeClient([position_response(), position_response("A másik álláspont a piaci verseny tényleges működését hangsúlyozza. "
-            "Az árréskorlátozás átmenetileg védhette a vásárlókat, de tartósan torzíthatja a kínálati döntéseket és a beszállítói kapcsolatokat. "
-            "A kivezetés önmagában még nem bizonyítja, hogy a verseny visszaállítja a fogyasztói előnyöket.") , VERDICT])
+    def test_package_contains_two_positions_and_a_debate(self):
+        selection = {"figures": [PROFILE, PROFILE2]}
+        client = FakeClient([
+            {"position": "Első, rövid vélemény.", "provocative_question": "Ki felel ezért?"},
+            {"position": "Második, eltérő rövid vélemény.", "provocative_question": "Mi ennek az ára?"},
+            {"verdict": "A két álláspont valódi ellentétet mutat."},
+        ])
         package = build_gemini_commentary_package(EVENT, selection, client)
         self.assertEqual(package["figure_count"], 2)
         self.assertEqual(package["commentary_count"], 2)
         self.assertEqual(package["debate_count"], 1)
         self.assertEqual(len(package["briefs"]), 2)
-        self.assertEqual(len(client.calls), 3)
-        self.assertIn("Montesquieu", package["verdict"])
+        self.assertEqual(package["verdict"], "A két álláspont valódi ellentétet mutat.")
 
-
-    def test_debate_accepts_natural_one_or_two_paragraph_length_without_word_limit(self):
-        long_verdict = (
-            "Machiavelli érvelése ott erős, hogy a döntés mögötti ösztönzőket és a tényleges hatalmi érdekeket "
-            "kéri számon, de a piaci szereplők szándékairól nem következtethet többre annál, amit a hír bizonyít. "
-            "Montesquieu álláspontja meggyőzőbb az ellenőrzés és az intézményi korlátok kérdésében, ugyanakkor "
-            "önmagában az ellenőrzés sem garantálja, hogy a szabályozás a fogyasztók javára működik." + chr(10) + chr(10) +
-            "A vita valódi tétje ezért nem az, hogy állam vagy piac, hanem hogy a döntés következményei "
-            "átláthatók és számonkérhetők maradnak-e. A közölt információk alapján egyik fél sem zárhatja le "
-            "a kérdést: a kivezetés utáni árak, a beszállítói feltételek és a verseny tényleges alakulása "
-            "mutatja majd meg, kinek az érvelése állta ki a valóság próbáját."
-        )
+    def test_debate_does_not_reject_more_than_two_paragraphs(self):
         from agora_gemini_engine import build_inter_persona_debate
-        client = FakeClient([{"verdict": long_verdict}])
-        briefs = [
-            {"figure_id": "machiavelli", "figure_name": "Machiavelli",
-             "historical_basis": {"core_ideas": PROFILE["core_ideas"]}, "position": position_response()["position"]},
-            {"figure_id": "montesquieu", "figure_name": "Montesquieu",
-             "historical_basis": {"core_ideas": PROFILE2["core_ideas"]}, "position": position_response()["position"]},
-        ]
-        result = build_inter_persona_debate(EVENT, briefs, [PROFILE, PROFILE2], client)
-        self.assertEqual(result, long_verdict)
-        self.assertIn("egy vagy két", client.calls[0][0])
+        text = "Első bekezdés." + chr(10) + chr(10) + "Második." + chr(10) + chr(10) + "Harmadik."
+        result = build_inter_persona_debate(EVENT, [], [PROFILE, PROFILE2], FakeClient([{"verdict": text}]))
+        self.assertEqual(result, text)
 
-    def test_debate_rejects_more_than_two_paragraphs(self):
+    def test_debate_provider_failure_returns_fallback(self):
         from agora_gemini_engine import build_inter_persona_debate
-        client = FakeClient([{"verdict": "Első bekezdés." + chr(10) + chr(10) + "Második bekezdés." + chr(10) + chr(10) + "Harmadik bekezdés."}])
-        briefs = [
-            {"figure_id": "machiavelli", "figure_name": "Machiavelli", "position": "Vélemény",
-             "historical_basis": {"core_ideas": []}},
-            {"figure_id": "montesquieu", "figure_name": "Montesquieu", "position": "Másik vélemény",
-             "historical_basis": {"core_ideas": []}},
-        ]
-        with self.assertRaises(GeminiError):
-            build_inter_persona_debate(EVENT, briefs, [PROFILE, PROFILE2], client)
+        class BrokenClient:
+            def generate_json(self, *args, **kwargs):
+                raise RuntimeError("provider unavailable")
+        result = build_inter_persona_debate(EVENT, [], [PROFILE, PROFILE2], BrokenClient())
+        self.assertTrue(result)
+        self.assertIn("Machiavelli", result)
 
     def test_package_rejects_three_people(self):
-        selection = {"figures": [{**PROFILE, "figure_id": "machiavelli"},
-            {**PROFILE2, "figure_id": "montesquieu"}, {**PROFILE, "figure_id": "third"}]}
+        selection = {"figures": [PROFILE, PROFILE2, {**PROFILE, "id": "third"}]}
         with self.assertRaises(GeminiError):
             build_gemini_commentary_package(EVENT, selection, FakeClient([]))
 
@@ -258,8 +154,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
 
     def test_translation_uses_first_translated_article_when_event_headline_is_omitted(self):
         event = {"representative_title": "World event", "articles": [
-            {"title": "First", "summary": "Summary one"},
-            {"title": "Second", "summary": "Summary two"}]}
+            {"title": "First", "summary": "Summary one"}, {"title": "Second", "summary": "Summary two"}]}
         response = {"articles": [
             {"title_hu": "Első magyar cím", "summary_hu": "Első magyar összefoglaló"},
             {"title_hu": "Második magyar cím", "summary_hu": "Második magyar összefoglaló"}]}
@@ -267,6 +162,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(result["event_title"], "Első magyar cím")
         self.assertEqual(result["language"], "hu")
         self.assertEqual(len(result["articles"]), 2)
+
 
 
 class CloudflareQuotaFallbackTests(unittest.TestCase):
