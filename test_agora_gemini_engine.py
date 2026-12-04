@@ -142,26 +142,34 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         with self.assertRaises(GeminiError):
             build_gemini_commentary_package(EVENT, selection, FakeClient([]))
 
-    def test_translation_keeps_event_and_all_article_titles(self):
+    def test_translation_uses_free_service_without_consuming_ai_tokens(self):
         event = {"representative_title": "World event", "articles": [
             {"title": "First", "summary": "Summary one"}, {"title": "Second", "summary": "Summary two"}]}
-        response = {"event_title_hu": "Világesemény", "articles": [
-            {"title_hu": "Első", "summary_hu": "Első összefoglaló"},
-            {"title_hu": "Második", "summary_hu": "Második összefoglaló"}]}
-        result = translate_event_to_hungarian(event, FakeClient([response]))
+        client = FakeClient([])
+        with patch("agora_gemini_engine._translate_text_free",
+                   side_effect=["Világesemény", "Első", "Első összefoglaló"]):
+            result = translate_event_to_hungarian(event, client)
         self.assertEqual(result["language"], "hu")
         self.assertEqual(len(result["articles"]), 1)
+        self.assertEqual(result["articles"][0]["title"], "Első")
+        self.assertEqual(client.calls, [])
 
-    def test_translation_uses_first_translated_article_when_event_headline_is_omitted(self):
+
+
+    def test_translation_uses_ai_fallback_when_free_service_is_unavailable(self):
         event = {"representative_title": "World event", "articles": [
-            {"title": "First", "summary": "Summary one"}, {"title": "Second", "summary": "Summary two"}]}
+            {"title": "First", "summary": "Summary one"},
+            {"title": "Second", "summary": "Summary two"}]}
         response = {"articles": [
             {"title_hu": "Első magyar cím", "summary_hu": "Első magyar összefoglaló"},
             {"title_hu": "Második magyar cím", "summary_hu": "Második magyar összefoglaló"}]}
-        result = translate_event_to_hungarian(event, FakeClient([response]))
+        with patch("agora_gemini_engine._translate_text_free",
+                   side_effect=RuntimeError("free translator unavailable")):
+            result = translate_event_to_hungarian(event, FakeClient([response]))
         self.assertEqual(result["event_title"], "Első magyar cím")
         self.assertEqual(result["language"], "hu")
         self.assertEqual(len(result["articles"]), 1)
+
 
 
 
