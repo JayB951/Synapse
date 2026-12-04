@@ -113,15 +113,11 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             role = str(brief.get("figure_role") or "").strip()
             position = str(brief.get("position") or "").strip()
             question = str(brief.get("provocative_question") or "").strip()
-            if not name or not position or not question.endswith("?"):
-                raise ValueError(f"{label}: incomplete historical opinion.")
+            if not name or not position:
+                raise ValueError(f"{label}: a historical opinion record must have a name and non-empty text.")
+            # Persona selection is deterministic and intentionally has no AI relevance/quality gate.
+            # Keep any available explanation as metadata, but never block publication on it.
             relevance = brief.get("relevance_check") or {}
-            connection = str(relevance.get("news_connection") or "").strip()
-            opinion_angle = str(relevance.get("opinion_angle") or "").strip()
-            supported_fields = relevance.get("supporting_profile_fields")
-            if (len(connection.split()) < 12 or len(opinion_angle.split()) < 10
-                    or not isinstance(supported_fields, list) or not supported_fields):
-                raise ValueError(f"{label}: a person cannot be published without a completed event-specific relevance check.")
             _portrait = _portrait_url(name, brief.get("figure_nationality"))
             historical_figures.append({
                 "scope": scope, "figure_id": brief.get("figure_id"),
@@ -138,9 +134,8 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
                 "",
             ])
         verdict = str(package.get("verdict") or "").strip()
-        verdict_sentences = [x for x in verdict.replace("!", ".").replace("?", ".").split(".") if x.strip()]
-        if not verdict or len(verdict_sentences) < 2:
-            raise ValueError(f"{label}: missing concise VITA verdict.")
+        if not verdict:
+            raise ValueError(f"{label}: missing VITA verdict.")
         body.extend(["### VITA", verdict])
         if len(sources) > 1:
             body.extend(["", "### További megerősítő források"])
