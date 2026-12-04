@@ -46,7 +46,7 @@ jobs:
         run: |
           python -m unittest test_agora_automation.py test_agora_daily_editorial.py test_agora_gemini_engine.py test_agora_m5_m6.py test_agora_historical_content.py -v
 
-      # Keep the independent relevance gate strict; malformed Cloudflare JSON gets one Groq retry.
+      # Deterministic RSS/person selection; AI is used only for opinions and the debate.
       # This workflow intentionally refreshes no other section and never sends the daily email.
       - name: Regenerate both AGORA tracks and refresh only their edition rows
         env:
@@ -73,16 +73,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-# Manual rerun trigger refresh: VITA paragraph-based validation.
+# Architecture refresh: deterministic selection and no prose quality gates.
 
-# Retrigger after compacting historical-selection payloads for Groq TPM.
+# Retry trigger after replacing the AI relevance gate with local catalogue scoring.
 
-# Retry after preserving broad shortlist with compact profiles.
+# Retry trigger after preserving opinions and debate through local fallbacks.
 
-# Payload compaction trigger: 2026-12-04.
+# Deterministic AGORA architecture trigger: 2026-12-04.
 
-# Trigger regression run for names-only figure selection and source-backed event recovery.
+# Trigger regression run for deterministic RSS selection, historical pair selection, and commentary.
 
-# Re-run after correcting regression expectations and fallback metadata.
+# Re-run after updating the adapter and structural publication checks.
 
-# Regression rerun after final event-ranking adjustment.
+# Final architecture validation and publication run.
