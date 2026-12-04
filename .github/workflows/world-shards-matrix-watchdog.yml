@@ -103,24 +103,33 @@ jobs:
           # Nem csak a legutolsó futást nézzük: egy későbbi idempotens
           # újrapróbálkozás kihagyhatja a publikációt/e-mailt, miközben
           # egy korábbi mai futás már sikeresen kézbesítette a kiadást.
+          def delivery_steps_succeeded(daily):
+              if not daily:
+                  return False
+              steps = daily.get("steps", [])
+              publication_ok = any(
+                  "Teljessegi ellenorzes es automatikus publikacio" in (step.get("name") or "")
+                  and step.get("conclusion") == "success"
+                  for step in steps
+              )
+              email_ok = any(
+                  "Napi kiadás e-mailben" in (step.get("name") or "")
+                  and step.get("conclusion") == "success"
+                  for step in steps
+              )
+              return publication_ok and email_ok
+
           for run in todays:
-              if run.get("status") != "completed" or run.get("conclusion") != "success":
+              if run.get("status") != "completed":
                   continue
               jobs = get_json(run["url"] + "/jobs").get("jobs", [])
               daily = next(
                   (job for job in jobs if job.get("name") == "daily-edition"),
                   None,
               )
-              if not daily:
-                  continue
-              steps = {
-                  step.get("name"): step.get("conclusion")
-                  for step in daily.get("steps", [])
-              }
-              if (
-                  steps.get("Teljessegi ellenorzes es automatikus publikacio") == "success"
-                  and steps.get("Teljes napi kiadás e-mailben") == "success"
-              ):
+              # The email may already have been delivered even if a later archive-upload
+              # step fails; delivery is determined by the two actual critical steps.
+              if delivery_steps_succeeded(daily):
                   delivered_run = run
                   break
 
@@ -146,14 +155,23 @@ jobs:
                       None,
                   )
                   if daily:
-                      steps = {
-                          step.get("name"): step.get("conclusion")
-                          for step in daily.get("steps", [])
-                      }
-                      if steps.get("Teljessegi ellenorzes es automatikus publikacio") != "success":
+                      steps = daily.get("steps", [])
+                      publication_ok = any(
+                          "Teljessegi ellenorzes es automatikus publikacio" in (step.get("name") or "")
+                          and step.get("conclusion") == "success"
+                          for step in steps
+                      )
+                      email_ok = any(
+                          "Napi kiadás e-mailben" in (step.get("name") or "")
+                          and step.get("conclusion") == "success"
+                          for step in steps
+                      )
+                      if not publication_ok:
                           failure_name = "A kiadvány publikációja nem fejeződött be sikeresen"
-                      else:
+                      elif not email_ok:
                           failure_name = "A teljes napi kiadás e-mail-küldése nem fejeződött be"
+                      else:
+                          failure_name = "A kézbesítés utáni kiegészítő lépés hibázott"
                   else:
                       failure_name = "A napi kiadási feladat nem futott le"
               else:
