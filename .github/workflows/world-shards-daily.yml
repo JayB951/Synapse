@@ -207,7 +207,7 @@ jobs:
       - name: Napi szörnyvadászat – történet, dobáskiosztás és AI-kép
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_monster_hunt != 'true'
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 4
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
