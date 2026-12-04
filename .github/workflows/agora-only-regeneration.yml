@@ -76,3 +76,5 @@ jobs:
 # Manual rerun trigger refresh: VITA paragraph-based validation.
 
 # Retrigger after compacting historical-selection payloads for Groq TPM.
+
+# Retry after preserving broad shortlist with compact profiles.
