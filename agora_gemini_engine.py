@@ -931,12 +931,11 @@ def _question_similarity(first, second):
 
 
 def _distinct_question_fallback(event, briefs):
-    title = str(event.get("representative_title") or event.get("title") or "az ügy")
-    first_name = str(briefs[0].get("figure_name") or "Az első gondolkodó")
-    second_name = str(briefs[1].get("figure_name") or "A második gondolkodó")
+    """Return publication-ready questions; never expose persona-selection instructions."""
+    title = str(event.get("representative_title") or event.get("title") or "az ügy").strip()
     return [
-        f"{first_name} nézőpontjából milyen konkrét bizonyíték cáfolná meg, hogy a „{title}” döntése valóban eléri a kitűzött célját?",
-        f"{second_name} nézőpontjából ki viseli a döntés árát, és milyen intézményi vagy nyilvános kontroll kényszerítheti ki a felelősök elszámoltathatóságát?",
+        f"Milyen ellenőrizhető adat bizonyítaná, hogy a „{title}” ügyében hozott döntés valóban elérte a kitűzött célját?",
+        f"Ha a „{title}” döntésének következményeit az érintettek viselik, milyen konkrét jogorvoslat vagy nyilvános elszámoltatás áll rendelkezésükre?",
     ]
 
 
@@ -987,10 +986,24 @@ def _assign_distinct_provocative_questions(event, briefs, profiles, client):
                     ]
                 except Exception as groq_error:
                     LOGGER.warning("AGORA: kérdéspár Groq failover sikertelen: %s", groq_error)
+    persona_names = [
+        str(brief.get("figure_name") or "").strip().casefold()
+        for brief in briefs
+    ]
+    instruction_leaks = any(
+        marker in question.casefold()
+        for question in questions
+        for marker in ("nézőpontjából", "szemszögéből", "szemszogebol", "utasítás szerint", "szerepében")
+    ) or any(
+        name and name in question.casefold()
+        for question in questions
+        for name in persona_names
+    )
     valid = (
         len(questions) == 2
-        and all(len(re.findall(r"\w+", question)) >= 6 and question.endswith("?") for question in questions)
+        and all(len(re.findall(r"\\w+", question)) >= 6 and question.endswith("?") for question in questions)
         and _question_similarity(*questions) < 0.48
+        and not instruction_leaks
     )
     if not valid:
         questions = _distinct_question_fallback(event, briefs)
