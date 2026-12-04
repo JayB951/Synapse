@@ -35,3 +35,16 @@ The output is uploaded to:
 WORLD_SHARDS/TEASERS/YYYY/MM-DD/
 
 This workflow does not publish an edition, send email, or modify main. It does not run automatically yet; automatic triggering will be a separate, explicitly reviewed change.
+
+## Trigger without touching main
+
+GitHub only exposes workflow_dispatch reliably when the workflow file is also present on the default branch. To preserve the strict no-main-changes rule, this project uses a TEASER-branch-only push trigger instead.
+
+When ready, create or update teaser/request.json on the TEASER branch with the successful daily run ID and matching edition date:
+
+    {
+      "source_run_id": "47358996020",
+      "edition_date": "2026-12-04"
+    }
+
+Commit that file to TEASER. Only that path triggers the teaser workflow. The run is rejected unless the source run succeeded on main and is the daily edition workflow. The decrypted archive is independently checked for a complete 20/20 edition before rendering.
