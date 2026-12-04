@@ -205,5 +205,64 @@ class PublishEditionSafetyTests(unittest.TestCase):
         supabase.table.return_value.update.assert_not_called()
 
 
+
+class EditionBuilderCandidateFallbackTests(unittest.TestCase):
+    def test_agora_candidate_query_fetches_a_reserve_before_deduplication(self):
+        supabase = MagicMock()
+        query = MagicMock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value = query
+        query.contains.return_value = query
+        query.order.return_value = query
+        query.limit.return_value = query
+        query.execute.return_value.data = []
+
+        edition_builder.get_candidates(
+            supabase,
+            "research_frontier",
+            limit=1,
+            edition_date="2026-12-05",
+            content_type="agora_hungary",
+        )
+
+        query.limit.assert_called_once_with(100)
+
+    def test_monster_hunt_candidate_query_fetches_a_reserve(self):
+        supabase = MagicMock()
+        query = MagicMock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value = query
+        query.contains.return_value = query
+        query.order.return_value = query
+        query.limit.return_value = query
+        query.execute.return_value.data = []
+
+        edition_builder.get_candidates(
+            supabase,
+            "monster_hunt",
+            limit=1,
+            edition_date="2026-12-05",
+            content_type="monster_hunt",
+        )
+
+        query.limit.assert_called_once_with(100)
+
+    def test_music_candidate_query_remains_limited_to_its_daily_shortlist(self):
+        supabase = MagicMock()
+        query = MagicMock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value = query
+        query.contains.return_value = query
+        query.order.return_value = query
+        query.limit.return_value = query
+        query.execute.return_value.data = []
+
+        edition_builder.get_candidates(
+            supabase,
+            "music_of_the_day",
+            limit=1,
+            edition_date="2026-12-05",
+        )
+
+        query.limit.assert_called_once_with(1)
+
+
 if __name__ == "__main__":
     unittest.main()
