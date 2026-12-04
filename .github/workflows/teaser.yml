@@ -1,0 +1,91 @@
+name: WORLD SHARDS - Teaser (TEASER branch only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful daily WORLD SHARDS workflow run ID"
+        required: true
+        type: string
+      edition_date:
+        description: "Edition date (YYYY-MM-DD)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: world-shards-teaser
+  cancel-in-progress: false
+
+jobs:
+  build-and-upload:
+    if: github.ref == 'refs/heads/TEASER'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout TEASER branch
+        uses: actions/checkout@v4
+        with:
+          ref: TEASER
+
+      - name: Install FFmpeg and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install -r teaser/requirements.txt
+
+      - name: Download encrypted daily edition artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          gh run download "$SOURCE_RUN_ID" --repo "$GH_REPO" --name "world-shards-edition-$SOURCE_RUN_ID" --dir incoming
+
+      - name: Decrypt daily edition archive
+        env:
+          WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY: ${{ secrets.WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          EDITION_DATE: ${{ inputs.edition_date }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from artifact_crypto import decrypt_bytes
+          key = os.getenv("WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY") or os.getenv("SUPABASE_SECRET_KEY")
+          if not key:
+              raise SystemExit("Missing archive decryption secret.")
+          matches = list(Path("incoming").rglob(f"edition-{os.environ['EDITION_DATE']}.json.gpg"))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected exactly one encrypted archive, found {len(matches)}")
+          archive = json.loads(decrypt_bytes(matches[0].read_bytes(), key))
+          Path("work").mkdir(exist_ok=True)
+          Path("work/archive.json").write_text(json.dumps(archive, ensure_ascii=False), encoding="utf-8")
+          PY
+
+      - name: Render teaser video
+        run: |
+          python teaser/build_teaser.py --archive work/archive.json --date "${{ inputs.edition_date }}" --output "output/world-shards-${{ inputs.edition_date }}.mp4" --thumbnail output/thumbnail.jpg
+
+      - name: Configure personal Google Drive OAuth
+        env:
+          RCLONE_CONFIG_BASE64: ${{ secrets.RCLONE_CONFIG_BASE64 }}
+        run: |
+          test -n "$RCLONE_CONFIG_BASE64" || { echo "Missing RCLONE_CONFIG_BASE64 secret"; exit 1; }
+          mkdir -p "$HOME/.config/rclone"
+          printf '%s' "$RCLONE_CONFIG_BASE64" | base64 --decode > "$HOME/.config/rclone/rclone.conf"
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+          rclone listremotes | grep -qx 'gdrive:'
+
+      - name: Upload to personal Google Drive
+        env:
+          EDITION_DATE: ${{ inputs.edition_date }}
+        run: |
+          DEST="gdrive:WORLD_SHARDS/TEASERS/${EDITION_DATE:0:4}/${EDITION_DATE:5:2}-${EDITION_DATE:8:2}"
+          rclone mkdir "$DEST"
+          rclone copy output "$DEST" --transfers 2 --checkers 4
+          rclone ls "$DEST"
