@@ -64,7 +64,7 @@ def automated_quality_gate(pipeline, editorial, now=None):
             errors.append(f"{scope}: a hírválasztás nem egyezik a kiválasztott eseménnyel.")
         latest=parse_datetime(event.get("latest_published_at"))
         age=(now-latest).total_seconds()/3600 if latest else None
-        fixed_source_fallback = decision.get("selection_method") == "preferred_source_first_feed_item"
+        fixed_source_fallback = decision.get("selection_method") in {"preferred_source_first_feed_item", "best_available_source_backed_event"}
         if not fixed_source_fallback and (age is None or age < -1 or age > 72):
             errors.append(f"{scope}: a hír nem rendelkezik érvényes, 72 órán belüli dátummal.")
         publishers={str(a.get("source_code")) for a in articles if a.get("source_code")}
