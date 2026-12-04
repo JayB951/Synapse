@@ -96,7 +96,7 @@ def save_local_archive(edition, items, supabase):
         encoding="utf-8",
     )
     temporary_path.replace(archive_path)
-    logger.info("A teljes, ellenőrzött kiadás helyi archívumba mentve: %s", archive_path)
+    logger.info("Az ellenőrzött kiadás helyi archívumba mentve: %s", archive_path)
     return str(archive_path)
 
 
@@ -137,8 +137,8 @@ def mark_linked_content_published(supabase, items):
     content_ids = [
         item.get("content_item_id") for item in items if item.get("content_item_id")
     ]
-    if len(content_ids) != EXPECTED_TOTAL or len(set(content_ids)) != EXPECTED_TOTAL:
-        raise RuntimeError(f"Nem mind a {EXPECTED_TOTAL} publikált kiadástételhez tartozik egyedi forrásrekord.")
+    if not content_ids or len(set(content_ids)) != len(content_ids):
+        raise RuntimeError("A publikált kiadástételekhez nem tartoznak egyedi forrásrekordok.")
 
     supabase.table("shard_content_items").update(
         {"status": "published"}
@@ -151,11 +151,11 @@ def mark_linked_content_published(supabase, items):
         .execute().data or []
     )
     actual = {str(row["id"]): row.get("status") for row in verified}
-    if len(actual) != EXPECTED_TOTAL or any(
+    if len(actual) != len(content_ids) or any(
         actual.get(str(content_id)) != "published" for content_id in content_ids
     ):
         raise RuntimeError("A kiadás forrásrekordjainak publikált státusza nem igazolható.")
-    logger.info("Mind a %s kiadástétel forrásrekordja published státuszt kapott.", EXPECTED_TOTAL)
+    logger.info("Mind a %s meglévő kiadástétel forrásrekordja published státuszt kapott.", len(content_ids))
 
 
 def main():
@@ -192,29 +192,25 @@ def main():
     )
     items = items_response.data or []
 
-    if len(items) != EXPECTED_TOTAL:
-        raise RuntimeError(
-            f"Biztonsági leállás: {len(items)}/{EXPECTED_TOTAL} elem található. "
-            "A kiadás draft marad."
-        )
+    if not items:
+        raise RuntimeError("A kiadás teljesen üres; publikálás megtagadva.")
 
     actual_counts = Counter(item.get("section_code") for item in items)
-    if dict(actual_counts) != EXPECTED_COUNTS:
-        raise RuntimeError(
-            f"Rovateloszlás hibás. Elvárt: {EXPECTED_COUNTS}; tényleges: {dict(actual_counts)}. "
-            "A kiadás draft marad."
-        )
+    unexpected = {
+        section: count for section, count in actual_counts.items()
+        if section not in EXPECTED_COUNTS or count > EXPECTED_COUNTS[section]
+    }
+    if unexpected:
+        raise RuntimeError(f"Ismeretlen vagy túl sok rovat-elem: {unexpected}. A kiadás draft marad.")
 
     editor_notes = Counter(item.get("editor_note") for item in items)
-    for required_note in ("MAGYAR AGORA", "WORLD AGORA"):
-        if editor_notes.get(required_note, 0) != 1:
-            raise RuntimeError(
-                f"Hiányzó vagy duplikált AGORA-rovat: {required_note}. A kiadás draft marad."
-            )
+    for note in ("MAGYAR AGORA", "WORLD AGORA"):
+        if editor_notes.get(note, 0) > 1:
+            raise RuntimeError(f"Duplikált AGORA-rovat: {note}. A kiadás draft marad.")
 
     positions = sorted(item.get("position") for item in items)
-    if positions != list(range(1, EXPECTED_TOTAL + 1)):
-        raise RuntimeError(f"A pozíciók nem folytonosak 1–{EXPECTED_TOTAL} között. A kiadás draft marad.")
+    if positions != list(range(1, len(items) + 1)):
+        raise RuntimeError(f"A pozíciók nem folytonosak 1–{len(items)} között. A kiadás draft marad.")
 
     incomplete = []
     for item in items:
@@ -238,7 +234,18 @@ def main():
 
     validate_global_deduplication(supabase, items)
 
-    # A teljes, ellenőrzött kiadás előbb helyi archívumba kerül.
+    missing_sections = {
+        section: expected - actual_counts.get(section, 0)
+        for section, expected in EXPECTED_COUNTS.items()
+        if actual_counts.get(section, 0) < expected
+    }
+    edition["is_partial"] = bool(missing_sections)
+    edition["missing_sections"] = missing_sections
+    logger.info("Kiadás: %s; tételek: %s/%s; hiányzó rovatok: %s",
+                "RÉSZLEGES" if missing_sections else "TELJES",
+                len(items), EXPECTED_TOTAL, missing_sections or "nincs")
+
+    # A validált teljes vagy részleges kiadás előbb helyi archívumba kerül.
     # Így a DB-státuszváltás hibája nem semmisíti meg a kész magazint.
     archive_path = save_local_archive(edition, items, supabase)
     write_github_output(archive_ready=True, archive_path=archive_path)
@@ -276,7 +283,7 @@ def main():
 
     if getattr(supabase, "local_fallback_used", False):
         logger.warning(
-            "A kiadás teljes egészében elkészült és helyben megőrződött, "
+            "A kiadás helyben megőrződött, "
             "de a Supabase szinkron még függőben van; a frontend publikáció később áll helyre."
         )
         write_github_output(
