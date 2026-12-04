@@ -145,7 +145,17 @@ def regenerate(edition_date=None):
     ):
         raise RuntimeError("Az AGORA két megjelenítési sora nem ment át az utóellenőrzésen.")
 
-    edition_metadata = dict(edition.get("metadata") or {})
+    # The backfill helper may have updated planned_item_count and other
+    # edition metadata while inserting a missing WORLD AGORA link. Reload it
+    # before adding the regeneration audit fields so no metadata is overwritten.
+    refreshed_edition = _one(
+        db.table("shard_editions")
+        .select("id,metadata")
+        .eq("id", edition["id"])
+        .limit(2),
+        "Frissített napi kiadás metaadatai",
+    )
+    edition_metadata = dict(refreshed_edition.get("metadata") or {})
     edition_metadata.update({
         "agora_regenerated_at": datetime.now(TIMEZONE).isoformat(),
         "agora_regeneration_mode": "agora_only",
