@@ -157,9 +157,9 @@ def select_international_news_event(candidates, client, recent_events=None):
                     "url": article.get("url"),
                     "title": article.get("title"),
                     "published_at": article.get("published_at"),
-                    "summary": article.get("summary"),
+                    "summary": str(article.get("summary") or "")[:360],
                 }
-                for article in (event.get("articles") or [])[:5]
+                for article in (event.get("articles") or [])[:3]
             ],
         })
 
@@ -243,9 +243,9 @@ def select_hungarian_news_event(candidates, client, recent_events=None):
                     "url": article.get("url"),
                     "title": article.get("title"),
                     "published_at": article.get("published_at"),
-                    "summary": article.get("summary"),
+                    "summary": str(article.get("summary") or "")[:360],
                 }
-                for article in (event.get("articles") or [])[:5]
+                for article in (event.get("articles") or [])[:3]
             ],
         })
 
