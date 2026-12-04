@@ -56,18 +56,19 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         if len({item.get("figure_id") for item in briefs}) != 2:
             raise ValueError(f"{label}: duplicate historical figure.")
         articles = event.get("articles") or []
+        display_articles = articles[:1]
         translation = event.get("hungarian_translation") if scope == "international" else None
         if scope == "international":
             translated_articles = (translation or {}).get("articles") or []
             if (not translation or translation.get("language") != "hu"
-                    or len(translated_articles) != len(event.get("articles") or [])
+                    or len(translated_articles) != len(display_articles)
                     or any(not item.get("title") or (event["articles"][index].get("summary") and not item.get("summary"))
                            for index, item in enumerate(translated_articles))):
                 raise ValueError("WORLD AGORA: complete Hungarian translation is mandatory; English fallback is forbidden.")
         else:
             translated_articles = []
         sources = []
-        for index, article in enumerate(articles):
+        for index, article in enumerate(display_articles):
             url = article.get("url")
             if not isinstance(url, str) or not url.startswith(("https://", "http://")):
                 continue
@@ -92,7 +93,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         title = ((translation or {}).get("event_title") or event.get("representative_title")
                  or data.get("news_selection", {}).get("selected_title") or "Cím nélküli esemény")
         article_summaries = []
-        for index, article in enumerate(articles):
+        for index, article in enumerate(display_articles):
             translated = translated_articles[index] if index < len(translated_articles) else {}
             article_summaries.append({
                 "publisher": article.get("source_name") or article.get("source_code") or "Hírforrás",
