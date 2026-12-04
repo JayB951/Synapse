@@ -10,6 +10,7 @@ from agora_automation import (
     get_recent_agora_figures,
     retry_stage,
     source_preserving_translation_fallback,
+    _load_frozen_agora_events,
 )
 
 
@@ -24,6 +25,10 @@ class FakeQuery:
         return self
 
     def eq(self, field, value):
+        self.filters[field] = value
+        return self
+
+    def contains(self, field, value):
         self.filters[field] = value
         return self
 
@@ -46,6 +51,50 @@ class FakeSupabase:
         self.last_query = FakeQuery(self.rows)
         return self.last_query
 
+
+
+
+class FrozenAcceptedNewsTests(unittest.TestCase):
+    def test_existing_two_agora_stories_are_reused_without_rss_reselection(self):
+        rows = [
+            {"metadata": {
+                "content_type": "agora_hungary",
+                "news_items": [{
+                    "scope": "hungary", "event_id": "hu-fixed",
+                    "title": "Korábban elfogadott magyar hír",
+                    "sources": [{"publisher": "Konfront", "source_code": "konfront",
+                                 "url": "https://konfront.hu/story", "published_at": "2026-12-04"}],
+                    "article_summaries": [{"title": "Eredeti magyar cím", "summary": "Tényalapú magyar összefoglaló"}],
+                }],
+            }},
+            {"metadata": {
+                "content_type": "agora_world",
+                "news_items": [{
+                    "scope": "international", "event_id": "world-fixed",
+                    "title": "Korábban elfogadott nemzetközi hír",
+                    "sources": [{"publisher": "Al Jazeera", "source_code": "aljazeera",
+                                 "url": "https://aljazeera.com/story", "published_at": "2026-12-04"}],
+                    "article_summaries": [{"title": "Magyar cím", "summary": "Magyar összefoglaló"}],
+                }],
+            }},
+        ]
+        frozen = _load_frozen_agora_events(FakeSupabase(rows), "2026-12-04")
+        self.assertEqual({event["event_id"] for event in frozen}, {"hu-fixed", "world-fixed"})
+        self.assertTrue(all(event["frozen_from_accepted_edition"] for event in frozen))
+        world = next(event for event in frozen if event["scope"] == "international")
+        self.assertEqual(world["hungarian_translation"]["language"], "hu")
+        self.assertEqual(world["articles"][0]["summary"], "Magyar összefoglaló")
+
+    def test_missing_one_accepted_story_falls_back_to_first_rss_selection(self):
+        rows = [{"metadata": {
+            "content_type": "agora_hungary",
+            "news_items": [{
+                "scope": "hungary", "event_id": "hu-fixed", "title": "Elfogadott hír",
+                "sources": [{"url": "https://example.org/a", "publisher": "Example"}],
+                "article_summaries": [{"title": "Elfogadott hír", "summary": "Összefoglaló"}],
+            }],
+        }}]
+        self.assertIsNone(_load_frozen_agora_events(FakeSupabase(rows), "2026-12-04"))
 
 class TranslationFailureFallbackTests(unittest.TestCase):
     def test_translation_outage_preserves_original_articles_and_discloses_fallback(self):
