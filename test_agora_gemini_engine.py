@@ -148,6 +148,70 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertIn(briefs[1]["position"], result)
         self.assertNotIn("érvelése a saját alapelveiből következően", result)
 
+    def test_existing_person_opinions_and_debate_are_reused_without_provider_calls(self):
+        event = {
+            **EVENT,
+            "frozen_positions": {
+                "machiavelli": {
+                    "position": "A korábban elfogadott Machiavelli-vélemény.",
+                    "provocative_question": "Ki viseli a döntés következményét?",
+                    "figure_name": "Niccolò Machiavelli",
+                },
+                "montesquieu": {
+                    "position": "A korábban elfogadott Montesquieu-vélemény.",
+                    "provocative_question": "Ki ellenőrzi a döntéshozót?",
+                    "figure_name": "Montesquieu",
+                },
+            },
+            "frozen_verdict": "A korábban elfogadott VITA-szöveg.",
+        }
+        selection = {"figures": [PROFILE, PROFILE2]}
+        client = FakeClient([])
+        with patch.dict("os.environ", {
+            "AGORA_REGENERATE_OPINIONS": "",
+            "AGORA_REGENERATE_DEBATE": "false",
+        }):
+            package = build_gemini_commentary_package(event, selection, client)
+        self.assertEqual(package["briefs"][0]["position"], "A korábban elfogadott Machiavelli-vélemény.")
+        self.assertEqual(package["briefs"][1]["position"], "A korábban elfogadott Montesquieu-vélemény.")
+        self.assertEqual(package["verdict"], "A korábban elfogadott VITA-szöveg.")
+        self.assertEqual(client.calls, [])
+
+    def test_only_named_failed_opinion_is_regenerated_and_debate_follows_it(self):
+        event = {
+            **EVENT,
+            "frozen_positions": {
+                "machiavelli": {
+                    "position": "A megtartandó Machiavelli-vélemény.",
+                    "provocative_question": "Ki viseli a következményt?",
+                },
+                "montesquieu": {
+                    "position": "A hibás Montesquieu-vélemény.",
+                    "provocative_question": "Ki ellenőrzi a döntést?",
+                },
+            },
+            "frozen_verdict": "A régi vita.",
+        }
+        client = FakeClient([
+            {"position": "Az új Montesquieu-vélemény konkrétan a döntés intézményi korlátait vizsgálja. "
+                         "A hatalmi ágak elválasztása megakadályozza, hogy a döntéshozó ellenőrzés nélkül járjon el. "
+                         "Ezért a döntés következményeit független intézménynek kell vizsgálnia.",
+             "provocative_question": "Ki ellenőrzi a döntés végrehajtását?",
+             "direct_quote_used": False},
+            {"verdict": "A két álláspont most már valóban az ellenőrzés és a politikai cselekvés határán ütközik."},
+        ])
+        with patch.dict("os.environ", {
+            "AGORA_REGENERATE_OPINIONS": "montesquieu",
+            "AGORA_REGENERATE_DEBATE": "false",
+        }):
+            package = build_gemini_commentary_package(
+                event, {"figures": [PROFILE, PROFILE2]}, client
+            )
+        self.assertEqual(package["briefs"][0]["position"], "A megtartandó Machiavelli-vélemény.")
+        self.assertIn("új Montesquieu-vélemény", package["briefs"][1]["position"])
+        self.assertIn("valóban", package["verdict"])
+        self.assertEqual(len(client.calls), 2)
+
     def test_package_rejects_three_people(self):
         selection = {"figures": [PROFILE, PROFILE2, {**PROFILE, "id": "third"}]}
         with self.assertRaises(GeminiError):
