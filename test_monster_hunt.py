@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import MagicMock, patch
 
 from monster_hunt_collector import CLASSES, MONSTER_ARCHETYPES, _offline_monster_story, build_daily_game, existing_daily_item
 
@@ -82,6 +83,35 @@ class MonsterHuntTests(unittest.TestCase):
             _offline_monster_story("2026-12-01")["monster_type"],
             _offline_monster_story("2026-12-02")["monster_type"],
         )
+
+    def test_image_failure_does_not_prevent_saving_daily_game(self):
+        import monster_hunt_collector as collector
+
+        client = MagicMock()
+        inserted = {"data": [{"id": "monster-1"}]}
+        client.table.return_value.insert.return_value.execute.return_value = type(
+            "Response", (), inserted
+        )()
+        fake_datetime = MagicMock()
+        fake_datetime.now.return_value.date.return_value.isoformat.return_value = "2026-12-04"
+
+        with patch.object(collector, "datetime", fake_datetime), \
+             patch.object(collector, "create_resilient_client", return_value=client), \
+             patch.object(collector, "existing_daily_item", return_value=None), \
+             patch.object(collector, "generate_monster_story", return_value={
+                 "title": "Vörös Hold pikkelyőre",
+                 "summary": "Egy űrbéli ragadozó figyeli az állomást.",
+                 "story": "A lény a kráter peremén mozog.",
+                 "image_prompt": "An alien reptile on a red moon.",
+                 "monster_type": "űrbéli hüllő",
+             }), \
+             patch.object(collector, "generate_monster_image", side_effect=RuntimeError("image timeout")):
+            collector.main()
+
+        record = client.table.return_value.insert.call_args.args[0]
+        self.assertIsNone(record["image_url"])
+        self.assertEqual(record["metadata"]["image_provider"], "Kép nélkül – a történet és a játék elérhető")
+        self.assertEqual(record["metadata"]["monster_hunt"]["monster_name"], "Vörös Hold pikkelyőre")
 
     def test_daily_mapping_changes_with_date_and_is_repeatable(self):
         first = build_daily_game("2026-12-02")
