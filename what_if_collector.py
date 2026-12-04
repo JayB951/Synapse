@@ -228,7 +228,7 @@ def build_record(edition_date, film, image_url):
             "what_if_turning_point": turning_point,
             "edition_date": edition_date,
             "image_source": "Wikipedia page thumbnail",
-            "word_limit": 200,
+            "word_limit": 420,
         },
     }
 
@@ -261,8 +261,13 @@ def main():
         if candidate_image:
             film, image_url = candidate, candidate_image
             break
-    if not film or not image_url:
-        raise RuntimeError("A WHAT IF filmjelöltek egyikéhez sem található megjeleníthető Wikipedia-kép.")
+    if not film:
+        # A kép opcionális: a külső képforrás hibája nem akadályozhatja a napi szöveges rovatot.
+        film = candidates[start]
+        image_url = None
+        LOGGER.warning(
+            "WHAT IF: egyik jelölthöz sem érhető el Wikipedia-kép; a rovat kép nélkül készül el."
+        )
     record = build_record(edition_date, film, image_url)
     client.table("shard_content_items").insert(record).execute()
     LOGGER.info("WHAT IF feature saved: %s (%s).", film[0], film[1])
