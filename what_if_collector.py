@@ -185,7 +185,7 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             story = str(result.get("story") or "").strip()
             words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúű\'-]+\b", story, flags=re.UNICODE)
             total_words = len(re.findall(r"\S+", point + " " + story))
-            if point and len(words) >= 35 and total_words <= 200:
+            if point and len(words) >= 120 and total_words <= 420:
                 LOGGER.warning("WHAT IF Groq fallback sikeres.")
                 return point, story
             raise RuntimeError(f"Groq WHAT IF szöveg érvénytelen: {total_words} szó.")
