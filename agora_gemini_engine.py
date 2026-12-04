@@ -463,15 +463,14 @@ def _event_payload(event):
         "title": event.get("representative_title") or event.get("title"),
         "scope": event.get("scope"),
         "latest_published_at": event.get("latest_published_at"),
+        # Editorial generation receives factual article context only.
+        # Publisher labels, source URLs and feed metadata remain separate metadata.
         "articles": [
             {
-                "publisher": item.get("source_name") or item.get("source_code"),
                 "title": item.get("title"),
-                "published_at": item.get("published_at"),
-                "url": item.get("url"),
                 "summary": item.get("summary"),
             }
-            for item in event.get("articles", [])
+            for item in event.get("articles", [])[:1]
         ],
     }
 
