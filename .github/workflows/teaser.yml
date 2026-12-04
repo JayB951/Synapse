@@ -1,16 +1,11 @@
 name: WORLD SHARDS - Teaser (TEASER branch only)
 
 on:
-  workflow_dispatch:
-    inputs:
-      source_run_id:
-        description: "Successful daily WORLD SHARDS workflow run ID"
-        required: true
-        type: string
-      edition_date:
-        description: "Edition date (YYYY-MM-DD)"
-        required: true
-        type: string
+  push:
+    branches:
+      - TEASER
+    paths:
+      - "teaser/request.json"
 
 permissions:
   contents: read
@@ -31,6 +26,23 @@ jobs:
         with:
           ref: TEASER
 
+      - name: Read explicit teaser request
+        id: request
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          request = json.loads(Path("teaser/request.json").read_text(encoding="utf-8"))
+          run_id = str(request.get("source_run_id", "")).strip()
+          edition_date = str(request.get("edition_date", "")).strip()
+          if not run_id.isdigit():
+              raise SystemExit("teaser/request.json must contain a numeric source_run_id.")
+          import datetime
+          datetime.date.fromisoformat(edition_date)
+          print("source_run_id=" + run_id)
+          print("edition_date=" + edition_date)
+          PY
+
       - name: Install system tools
         run: |
           sudo apt-get update
@@ -49,7 +61,7 @@ jobs:
       - name: Verify source run is a successful main-branch daily edition
         env:
           GH_REPO: ${{ github.repository }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ID: ${{ steps.request.outputs.source_run_id }}
         run: |
           gh run view "$SOURCE_RUN_ID" --repo "$GH_REPO" --json status,conclusion,headBranch,workflowName > source-run.json
           python - <<'PY'
@@ -75,7 +87,7 @@ jobs:
         env:
           WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY: ${{ secrets.WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          EDITION_DATE: ${{ inputs.edition_date }}
+          EDITION_DATE: ${{ steps.request.outputs.edition_date }}
         run: |
           python - <<'PY'
           import json, os
@@ -94,7 +106,7 @@ jobs:
 
       - name: Render teaser video
         run: |
-          python teaser/build_teaser.py --archive work/archive.json --date "${{ inputs.edition_date }}" --output "output/world-shards-${{ inputs.edition_date }}.mp4" --thumbnail output/thumbnail.jpg
+          python teaser/build_teaser.py --archive work/archive.json --date "${{ inputs.edition_date }}" --output "output/world-shards-${{ steps.request.outputs.edition_date }}.mp4" --thumbnail output/thumbnail.jpg
 
       - name: Configure personal Google Drive OAuth
         env:
