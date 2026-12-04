@@ -93,6 +93,30 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             recent_figure_ids=["machiavelli", "montesquieu"])
         self.assertEqual({x["figure_id"] for x in result["figures"]}, {"cicero", "aristotle"})
 
+    def test_news_boilerplate_is_removed_before_ai_context(self):
+        from agora_gemini_engine import _clean_news_context
+        source = (
+            "A kormány új intézkedést jelentett be. "
+            "Az Origo folyamatosan frissülő cikkben számol be az elhangzottakról."
+        )
+        cleaned = _clean_news_context(source)
+        self.assertIn("A kormány új intézkedést jelentett be.", cleaned)
+        self.assertNotIn("Origo", cleaned)
+        self.assertNotIn("folyamatosan frissülő", cleaned)
+
+    def test_prompt_like_historical_preface_is_rejected(self):
+        from agora_gemini_engine import _simulation_result_is_valid
+        result = {
+            "position": (
+                "Montesquieu gondolkodásának egyik dokumentált kiindulópontja, hogy "
+                "a szabadság intézményi biztosítékait a hatalom megosztásában látta. "
+                "Ezért a döntést ellenőrizhető következményei alapján kell megítélni."
+            ),
+            "provocative_question": "Ki ellenőrzi a döntéshozót?",
+            "direct_quote_used": False,
+        }
+        self.assertFalse(_simulation_result_is_valid(result, "Montesquieu"))
+
     def test_short_opinion_is_accepted_without_format_quality_gate(self):
         client = FakeClient([{
             "position": "A konkrét döntés következményeit a tényleges ösztönzők mutatják meg.",
