@@ -10,7 +10,7 @@ Az AGORA a WORLD SHARDS napi közéleti-történelmi rovata. Naponta két aktuá
 - egy magyarországi / magyar vonatkozású hírt;
 - egy nemzetközi hírt.
 
-Mindkét hírhez három, az esemény szempontjából releváns történelmi személyiség kapcsolódik. Ez naponta összesen hat történelmi kommentárt jelent.
+Mindkét hírhez két, az esemény szempontjából releváns történelmi személyiség kapcsolódik. Ez naponta összesen négy történelmi véleményt jelent.
 
 ## 2. Kötelező szerkesztési alapelv
 
@@ -34,15 +34,10 @@ A források sokfélesége kizárólag a tényellenőrzést és a torzítások fe
 Minden napi kiadásban:
 - pontosan 1 magyar hír;
 - pontosan 1 nemzetközi hír;
-- hírenként 3 releváns történelmi személyiség;
-- személyenként 3 összefüggő kommentárrész.
+- hírenként 2 releváns történelmi személyiség;
+- személyenként 1 konkrét, hírspecifikus vélemény és 1 visszakérdezés.
 
-A kommentár három tartalmi dimenziója:
-1. Értelmezés: hogyan értelmezné az adott személyiség a mai eseményt a dokumentált gondolkodása alapján?
-2. Következmények: milyen következményekre, veszélyekre, történelmi mintázatokra figyelmeztetne?
-3. Megoldás: milyen elveket, intézkedéseket vagy megoldási irányokat javasolhatna?
-
-A három dimenzió folyó szövegként jelenjen meg, ne kérdés-felelet listaként.
+A személy ne általános világnézeti esszét vagy történelmi szerepjátékot írjon, hanem karakteres, konkrét véleményt mondjon a hírről. A vélemény térjen ki a döntésre, az érdekekre és a várható következményekre. Személyenként egy, a konkrét hírhez kötött provokatív visszakérdezés is szükséges.
 
 ## 4. Történelmi hitelesség
 
@@ -131,14 +126,16 @@ A kézi minőségellenőrzés, a pontozási küszöbök valós feedeken történ
 
 ### M3 – Történelmi személyiségek adatbázisa
 
-Állapot: első strukturált katalógus és determinisztikus illesztő elkészült.
+Állapot: 111 fős, bővített gondolkodási profilokkal ellátott katalógus és kétlépcsős AI-relevanciakapus kiválasztás elkészült.
 
-- [x] 18 induló történelmi személyiség strukturált profilja.
+- [x] 111 történelmi személyiség strukturált profilja.
 - [x] Korszak, szakterület, relevanciatémák, keresőkifejezések és dokumentált alapelvek.
 - [x] Művek, archívumok és forráslinkek profilhoz kötése.
 - [x] Történeti korlátok és anakronizmus-veszélyek rögzítése.
 - [x] Cím + elérhető cikkösszefoglaló alapján magyarázható kulcsszavas illesztés.
-- [x] Legfeljebb 3 személy kiválasztása; nincs kötelező feltöltés gyenge egyezés esetén.
+- [x] Bővített, több területre kiterjedő személyiségprofilok.
+- [x] 5–8 jelöltből kétlépcsős kiválasztás és egyenkénti relevanciakapuzás.
+- [x] Pontosan két végső személy; gyenge vagy nem igazolható kapcsolódás esetén nincs kényszerített párosítás.
 - [ ] Katalógus bővítése és forráslinkek egyenkénti szerkesztői ellenőrzése.
 - [ ] Ismétlődés-rotáció tartós naplózása.
 
@@ -146,9 +143,9 @@ A kiválasztás témakapcsolatot jelez, nem politikai egyetértést vagy támoga
 
 ### M4 – Kommentármotor
 
-Állapot: strukturált kommentár-előkészítő elkészült; kész szöveg automatikus generálása még nincs bekapcsolva.
+Állapot: két szereplős, hírspecifikus véleménygenerálás és külön relevanciavizsgálat bekötve.
 
-- [x] Személyenként három rész: értelmezés, következmények, megoldási irány.
+- [x] Személyenként egy hírspecifikus vélemény és egy konkrét visszakérdezés.
 - [x] Minden részhez kutatási kérdések és profilhoz kötött történelmi forráslinkek.
 - [x] Dokumentált alapelvek és személyhez kötött történeti korlátok átadása.
 - [x] Hipotetikus rekonstrukció kötelező jelölése.
@@ -171,14 +168,14 @@ A `.github/workflows/agora-daily-preview.yml` workflow kézzel indítható a Git
 
 ### M5 – Szerkesztési minőségbiztosítás
 
-Állapot: determinisztikus QA-kapuk és emberi ellenőrzési sablon elkészült.
+Állapot: determinisztikus QA-kapuk és relevanciakapus ellenőrzés elkészült.
 
 - [x] Pontosan két külön esemény ellenőrzése: egy magyar és egy nemzetközi.
 - [x] 72 órás frissességi kapu.
 - [x] Legalább két független kiadó és két eredeti cikk-URL megkövetelése.
 - [x] Publikálási dátumok és kivonatok ellenőrzése.
-- [x] Pontosan három külön történelmi személyiség megkövetelése hírenként.
-- [x] Mindhárom kommentárdimenzió szövegének, bizonyítékainak és forrásainak ellenőrzése.
+- [x] Pontosan két külön történelmi személyiség megkövetelése hírenként.
+- [x] Mindkét vélemény, relevanciakapcsolat, visszakérdezés és történeti forrás ellenőrzése.
 - [x] Emberi tényellenőrzés, történeti forrásellenőrzés, anakronizmus- és idézetellenőrzés.
 - [x] Szerkesztő, ellenőrzési időpont és jóváhagyás rögzítése.
 - [x] Jóváhagyás nélkül az M6 export blokkolása.
@@ -196,7 +193,7 @@ A létrejövő `agora_review_template.json` kitöltése után a QA újrafuttatha
 Állapot: adatátadó adapter és opcionális kiadványrovat bekötve; Supabase-adatbázisba írás nincs.
 
 - [x] AGORA napi tartalom egyetlen `shard_content_items`-kompatibilis rekordba rendezése.
-- [x] Két hír, hat történelmi személyiség és a hozzájuk tartozó 18 kommentár-rész átadása.
+- [x] Két hír, négy történelmi személyiség és a hozzájuk tartozó négy vélemény átadása.
 - [x] Eredeti cikkhivatkozások és szerkesztői QA-metaadatok megőrzése.
 - [x] Az `agora` rovat opcionális szekcióként bekerült a WORLD SHARDS kiadványépítőbe.
 - [x] Ha nincs AGORA-jelölt, a meglévő napi kiadvány összeállítása változatlanul működik.
@@ -212,7 +209,7 @@ Az adapter nem kapcsolódik a Supabase-hez. A rekordot csak a jóváhagyás utá
 
 ### M7 – Próbaüzem
 - Legalább 14 napos belső próba.
-- Napi két hír és hat kommentár teljességének ellenőrzése.
+- Napi két hír és négy vélemény, valamint a relevanciakapuk teljességének ellenőrzése.
 - Forrásminőség, relevancia, változatosság és stabilitás mérése.
 - Csak sikeres próba után automatikus napi publikálás.
 
@@ -229,22 +226,36 @@ Az M1 első lépése a magyar és nemzetközi RSS-források jegyzékének össze
 Ezután készül az önálló, tesztelhető RSS-gyűjtő modul. A meglévő kiadási és publikálási workflow csak a későbbi integrációs mérföldkőben módosul.
 
 
-### M4.2 – Gemini történelmi perspektívamotor
+### M4.2 – Gemini történelmi vélemény- és relevanciamotor
 
 Állapot: első implementáció elkészült, offline tesztelés alatt; élő API-próba és szerkesztői benchmark szükséges.
 
 - [x] Egyetlen, konfigurálható Gemini-modell két elkülönített szerepkörrel.
-- [x] Hírspecifikus, katalógusalapú történelmi szereplőválasztás.
-- [x] Személyenként külön modellhívás, mindhárom kommentárrész közös gondolatmenetben.
+- [x] Hírspecifikus, katalógusalapú előszűrés 5–8 jelöltre.
+- [x] Minden jelölt külön, indoklással ellátott relevanciavizsgálata.
+- [x] Két végső személy csak akkor választható, ha mindkettő átmegy a relevanciakapunk.
+- [x] Személyenként külön modellhívás: konkrét vélemény, nem történelmi szerepjáték vagy általános nézőpontleírás.
 - [x] Strukturált JSON-kimenet és szigorú sémaellenőrzés.
 - [x] Ismeretlen személyazonosító, duplikáció, nem engedélyezett történeti forrás és szó szerinti idézet elutasítása.
 - [x] Átmeneti API-hibák korlátozott újrapróbálkozása.
 - [x] Modellazonosító környezeti változóból cserélhető; alapértelmezés: `gemini-3.8-flash`.
 - [x] A kiválasztási indoklás belső adat, a WORLD SHARDS publikációs rekord nem tartalmazza.
-- [ ] Élő Gemini API-hívás és 2 híren / 6 személyen végzett teljes próba.
+- [ ] Élő AI API-hívás és 2 híren / 4 személyen végzett teljes próba.
 - [ ] A történeti források teljes szövegének vagy releváns kivonatainak betöltése; jelenleg a katalógus dokumentált alapelvei és bibliográfiai hivatkozásai kerülnek a modell elé.
 - [ ] Szerkesztői benchmark a személyiségkövetkezetesség, a történeti állítások és a magyar nyelvi minőség ellenőrzésére.
 
 A Gemini-kulcsot a GitHub repository Actions secrets között `GEMINI_API_KEY` néven kell tárolni. A kulcsot soha nem szabad a kódba, workflow-fájlba vagy artifactba írni.
 
 A napi előnézeti workflow 23:00 UTC-kor (téli időszámításkor 00:00 Budapest) indul. Ez kizárólag előnézetet és emberi ellenőrzési sablont készít; nem hagy jóvá és nem publikál automatikusan. A publikációs kapu továbbra is az M5 emberi ellenőrzéséhez kötött.
+
+
+### M4.3 – Kétlépcsős személyválasztás és vészhelyzeti működés
+
+- Első AI-feladat: 5–8 lehetséges személy kiválasztása a 111 fős, bővített katalógusból.
+- Második, független AI-feladat: minden jelölt külön relevanciavizsgálata. Kötelező megnevezni a hír konkrét elemét, a dokumentált profilkapcsolatot és az egyedi véleményirányt.
+- A relevanciakapu minden jelöltre köteles választ adni. A végső két személy csak a pozitív, konkrét indoklással alátámasztott jelöltek közül választható.
+- Ha nincs két megfelelő személy, az adott AGORA-rész kimarad; a rendszer nem helyettesíti tetszőleges vagy ismétlődő szereplőkkel.
+- Normál működésben a két személy saját, hírhez kötött véleményt mond. Nem írnak történelmi szerepjátékot, és nem kapnak háromrészes, általános nézőpont-esszét.
+- Vészhelyzeti vélemény csak a már relevancián átment két személyre készülhet. Ez a mód kizárólag akkor aktiválódik, ha a normál véleménygenerálás hibázik. A tartalék a relevanciakapuban rögzített konkrét hírkapcsolatot és véleményirányt használja fel, és egyértelműen hipotetikus rekonstrukcióként jelöli.
+- A relevanciavizsgálat hibája nem indít vészhelyzeti személyválasztást. Ilyenkor a rovat kimarad.
+- A nemzetközi AGORA magyar fordítása kötelező; hiányos fordítás esetén az angol eredeti nem kerülhet a magyar kiadásba.
