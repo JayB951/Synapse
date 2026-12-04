@@ -288,16 +288,17 @@ jobs:
         run: python record_ai_quota_status.py
 
       - name: Feldolgozott kiadás visszaszinkronizálása publikálás előtt
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true'
+        if: always() && steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true'
+        continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           WORLD_SHARDS_SYNC_REQUIRED: "true"
         run: python sync_fallback_store.py
 
-      - name: Teljessegi ellenorzes es automatikus publikacio
+      - name: Teljessegi ellenorzes es automatikus publikacio (teljes vagy reszleges)
         id: publish
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true'
+        if: always() && steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -314,8 +315,8 @@ jobs:
             git push
           fi
 
-      - name: Teljes napi kiadás e-mailben
-        if: success() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
+      - name: Napi kiadás e-mailben (teljes vagy reszleges)
+        if: always() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
