@@ -53,16 +53,25 @@ def _emergency_persona_selection(event, catalog, scope, excluded_figure_ids=None
         )
     selected = matched[:2]
     if len(selected) < 2:
-        for figure_id in EMERGENCY_PERSONA_IDS[scope]:
-            if figure_id not in excluded and figure_id in by_id and all(
-                item.get("figure_id") != figure_id for item in selected
-            ):
-                selected.append({
-                    **by_id[figure_id],
-                    "figure_id": figure_id,
-                    "score": 0,
-                    "matched_keywords": [],
-                })
+        remaining = [
+            item for item in catalog.get("figures", [])
+            if item.get("id") not in excluded
+            and all(chosen.get("figure_id") != item.get("id") for chosen in selected)
+        ]
+        if scope == "hungary":
+            remaining.sort(key=lambda item: (
+                not bool(item.get("hungarian_tradition") or item.get("nationality") == "magyar"),
+                str(item.get("name") or ""),
+            ))
+        else:
+            remaining.sort(key=lambda item: str(item.get("name") or ""))
+        for item in remaining:
+            selected.append({
+                **item,
+                "figure_id": item.get("id"),
+                "score": 0,
+                "matched_keywords": [],
+            })
             if len(selected) == 2:
                 break
     if len(selected) != 2:
