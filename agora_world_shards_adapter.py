@@ -10,7 +10,7 @@ ADAPTER_VERSION = "AGORA_WORLD_SHARDS_ADAPTER_M7.1"
 REQUIRED_SCOPES = ("hungary", "international")
 
 EDITORIAL_BOILERPLATE_PATTERNS = (
-    r"^a hír szerint\\b",
+    r"^a hír szerint\b",
     r"folyamatosan frissülő cikkben",
     r"számol be az elhangzottakról",
     r"gondolkodásának egyik dokumentált kiindulópontja",
@@ -22,9 +22,9 @@ EDITORIAL_BOILERPLATE_PATTERNS = (
 def _clean_agora_prose(value):
     """Strip source-feed boilerplate and model-instruction leakage from published prose."""
     import re
-    text = re.sub(r"\\s+", " ", str(value or "")).strip()
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
     kept = []
-    for sentence in re.split(r"(?<=[.!?])\\s+", text):
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
         sentence = sentence.strip()
         if not sentence:
             continue
