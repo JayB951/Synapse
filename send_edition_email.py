@@ -228,10 +228,11 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             for figure in source_metadata.get("historical_figures") or []:
                 name = str(figure.get("name") or "Történelmi megszólaló")
                 role = str(figure.get("role") or "")
+                lifespan = str(figure.get("lifespan") or "")
                 position = str(figure.get("position") or "")
                 question = str(figure.get("provocative_question") or "")
                 portrait_url = safe_source_url(figure.get("image_url"))
-                agora_figures_plain.extend([name, role, position])
+                agora_figures_plain.extend([name, role, lifespan, position])
                 if question:
                     agora_figures_plain.append("Kérdés: " + question)
                 if portrait_url:
@@ -250,7 +251,8 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
                     + portrait_html +
                     '</td><td valign="top" style="font-size:14px;line-height:1.6;">'
                     f'<div style="font-weight:bold;color:#243044;">{html.escape(name)}</div>'
-                    f'<div style="font-size:12px;color:#777;margin-bottom:6px;">{html.escape(role)}</div>'
+                    f'<div style="font-size:12px;color:#777;margin-bottom:2px;">{html.escape(role)}</div>'
+                    + (f'<div style="font-size:12px;color:#777;margin-bottom:6px;">{html.escape(lifespan)}</div>' if lifespan else "")
                     f'<div style="white-space:pre-line;">{html.escape(position)}</div>'
                     + (f'<div style="margin-top:7px;font-style:italic;color:#6e572b;">Kérdés: {html.escape(question)}</div>' if question else "")
                     + '</td></tr></table>'
