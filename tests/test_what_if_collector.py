@@ -9,8 +9,8 @@ class WhatIfCollectorTests(unittest.TestCase):
         self.assertTrue(what_if_collector.FILMS)
         self.assertTrue(all(1990 <= year <= 2026 for _, year in what_if_collector.FILMS))
 
-    def test_generated_story_is_limited_to_200_words(self):
-        story = " ".join(["szó"] * 201)
+    def test_generated_story_is_limited_to_420_words(self):
+        story = " ".join(["szó"] * 421)
         with patch.dict("os.environ", {"GEMINI_API_KEY": "test"}), patch.object(
             what_if_collector.requests, "post"
         ) as post:
@@ -23,7 +23,7 @@ class WhatIfCollectorTests(unittest.TestCase):
                 })
             }]}}]}
             with patch.object(what_if_collector.time, "sleep"):
-                with self.assertRaisesRegex(RuntimeError, "teljes szószám=205"):
+                with self.assertRaisesRegex(RuntimeError, "teljes szószám=425"):
                     what_if_collector.generate_story("The Matrix", 1999)
 
     def test_record_contains_film_year_image_and_story_metadata(self):
