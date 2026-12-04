@@ -142,6 +142,18 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         }
         self.assertFalse(_simulation_result_is_valid(result, "Montesquieu"))
 
+    def test_opinion_extraction_accepts_structured_section_alias(self):
+        from agora_gemini_engine import _extract_opinion_fields
+        position, question = _extract_opinion_fields({
+            "sections": [{
+                "id": "opinion",
+                "draft_text": "A konkrét döntés ellenőrzés nélkül nem igazolható.",
+                "provocative_question": "Ki ellenőrzi a végrehajtást?",
+            }]
+        })
+        self.assertIn("konkrét döntés", position)
+        self.assertEqual(question, "Ki ellenőrzi a végrehajtást?")
+
     def test_short_opinion_is_accepted_without_format_quality_gate(self):
         client = FakeClient([{
             "position": "A konkrét döntés következményeit a tényleges ösztönzők mutatják meg.",
