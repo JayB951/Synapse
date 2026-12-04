@@ -44,17 +44,17 @@ FILMS = [
 FILMS = list(dict.fromkeys((title, year) for title, year in FILMS if 1990 <= year <= 2026))
 
 
-def request_json(url, params, timeout=30):
+def request_json(url, params, timeout=10):
     error = None
-    for attempt in range(3):
+    for attempt in range(2):
         try:
             response = requests.get(url, params=params, headers=HEADERS, timeout=timeout)
             response.raise_for_status()
             return response.json()
         except (requests.RequestException, ValueError) as exc:
             error = exc
-            if attempt < 2:
-                time.sleep(2 ** attempt)
+            if attempt < 1:
+                time.sleep(1)
     raise RuntimeError(f"Wikipedia API request failed: {error}")
 
 
@@ -251,7 +251,7 @@ def main():
     start = datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % len(candidates)
     film = None
     image_url = None
-    for offset in range(min(8, len(candidates))):
+    for offset in range(min(2, len(candidates))):
         candidate = candidates[(start + offset) % len(candidates)]
         try:
             candidate_image = get_image(candidate[0])
