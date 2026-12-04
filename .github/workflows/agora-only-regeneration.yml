@@ -74,6 +74,7 @@ jobs:
           retention-days: 30
 
 # Architecture refresh: deterministic selection and no prose quality gates.
+# 2026-12-04: run AGORA-only regeneration after isolating source metadata from editorial text.
 
 # Retry trigger after replacing the AI relevance gate with local catalogue scoring.
 
