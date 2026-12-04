@@ -70,6 +70,41 @@ class PublishEditionSafetyTests(unittest.TestCase):
             "Example source",
         )
 
+    def test_incomplete_items_are_removed_and_sources_return_to_candidate_pool(self):
+        supabase = MagicMock()
+        (
+            supabase.table.return_value
+            .delete.return_value
+            .in_.return_value
+            .execute.return_value.data
+        ) = []
+        (
+            supabase.table.return_value
+            .select.return_value
+            .in_.return_value
+            .execute.return_value.data
+        ) = []
+        items = [
+            {"id": "item-1", "content_item_id": "content-1", "section_code": "art_of_the_day",
+             "position": 1, "processing_status": "completed", "display_title": "A",
+             "display_summary": "A", "display_body": "A"},
+            {"id": "item-2", "content_item_id": "content-2", "section_code": "unsolved",
+             "position": 2, "processing_status": "failed", "display_title": None,
+             "display_summary": None, "display_body": None},
+            {"id": "item-3", "content_item_id": "content-3", "section_code": "music_of_the_day",
+             "position": 3, "processing_status": "completed", "display_title": "C",
+             "display_summary": "C", "display_body": "C"},
+        ]
+
+        remaining = publish_edition.discard_incomplete_edition_items(
+            supabase, "edition-1", items
+        )
+
+        self.assertEqual([item["id"] for item in remaining], ["item-1", "item-3"])
+        self.assertEqual([item["position"] for item in remaining], [1, 2])
+        supabase.table.assert_any_call("shard_content_items")
+        supabase.table.assert_any_call("shard_edition_items")
+
     def test_linked_source_records_are_marked_published_and_verified(self):
         supabase = MagicMock()
         content_ids = [f"content-{index}" for index in range(publish_edition.EXPECTED_TOTAL)]
