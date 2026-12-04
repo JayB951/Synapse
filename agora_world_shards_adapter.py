@@ -175,6 +175,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         for brief in briefs:
             name = str(brief.get("figure_name") or "").strip()
             role = str(brief.get("figure_role") or "").strip()
+            lifespan = _publication_lifespan(brief.get("figure_lifespan") or brief.get("lifespan"))
             position = _clean_agora_prose(brief.get("position"))
             question = _clean_agora_prose(brief.get("provocative_question"))
             if not name or not position:
