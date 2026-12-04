@@ -303,16 +303,90 @@ def save_content_item(supabase, record):
     return response.data[0]["id"]
 
 
+
+def _load_frozen_agora_events(supabase, edition_date):
+    """Reuse the two already-selected news stories; never rerun RSS selection on regeneration."""
+    response = (
+        supabase.table("shard_content_items")
+        .select("metadata,status")
+        .eq("section_code", "research_frontier")
+        .contains("metadata", {"edition_date": edition_date})
+        .execute()
+    )
+    by_scope = {}
+    for row in response.data or []:
+        metadata = row.get("metadata") or {}
+        content_type = metadata.get("content_type")
+        scope = "hungary" if content_type == "agora_hungary" else (
+            "international" if content_type == "agora_world" else None
+        )
+        if not scope:
+            continue
+        news_items = metadata.get("news_items") or []
+        if len(news_items) != 1:
+            continue
+        news = news_items[0]
+        sources = news.get("sources") or []
+        summaries = news.get("article_summaries") or []
+        if not news.get("event_id") or not news.get("title") or not sources:
+            continue
+        articles = []
+        for index, source in enumerate(sources):
+            summary = summaries[index] if index < len(summaries) else {}
+            url = str(source.get("url") or "").strip()
+            if not url.startswith(("https://", "http://")):
+                continue
+            articles.append({
+                "source_name": source.get("publisher") or "Hírforrás",
+                "source_code": source.get("source_code") or source.get("publisher"),
+                "title": summary.get("title") or source.get("title") or news.get("title"),
+                "summary": summary.get("summary") or "",
+                "url": url,
+                "published_at": source.get("published_at"),
+            })
+        if not articles:
+            continue
+        event = {
+            "event_id": news["event_id"],
+            "scope": scope,
+            "representative_title": news["title"],
+            "title": news["title"],
+            "articles": articles,
+            "summary": articles[0].get("summary") or "",
+            "frozen_from_accepted_edition": True,
+        }
+        if scope == "international":
+            event["hungarian_translation"] = {
+                "event_title": news["title"],
+                "articles": [{"title": item["title"], "summary": item["summary"]} for item in articles],
+                "language": "hu",
+                "translation_mode": "reused_accepted_translation",
+            }
+        by_scope[scope] = event
+    if set(by_scope) != set(REQUIRED_SCOPES):
+        return None
+    return list(by_scope.values())
+
 def run(edition_date=None):
     edition_date = edition_date or datetime.now(TIMEZONE).date().isoformat()
-    LOGGER.info("AGORA teljes automatizálás indul: %s", edition_date)
+    LOGGER.info("AGORA automatizálás indul: %s", edition_date)
 
-    collection = retry_stage('AGORA RSS-gyűjtés', collect_all)
-    if not collection.get("candidates"):
-        raise RuntimeError("Az AGORA RSS-gyűjtés egyetlen jelöltet sem adott.")
-    pipeline = retry_stage('AGORA eseményfeldolgozás', lambda: build_pipeline_result(collection, shortlist_limit=30))
-    client = GeminiClient()
     supabase = get_supabase_client()
+    frozen_events = _load_frozen_agora_events(supabase, edition_date)
+    if frozen_events:
+        pipeline = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "pipeline": "FROZEN_ACCEPTED_NEWS",
+            "groups": frozen_events,
+        }
+        LOGGER.info("A két elfogadott AGORA-hír rögzítve; RSS-újraválasztás kihagyva.")
+    else:
+        collection = retry_stage('AGORA RSS-gyűjtés', collect_all)
+        if not collection.get("candidates"):
+            raise RuntimeError("Az AGORA RSS-gyűjtés egyetlen jelöltet sem adott.")
+        pipeline = retry_stage('AGORA eseményfeldolgozás', lambda: build_pipeline_result(collection, shortlist_limit=30))
+        LOGGER.info("Első AGORA-hírválasztás: RSS-ből determinisztikusan.")
+    client = GeminiClient()
     reissue_mode = os.getenv("AGORA_REISSUE_MODE", "").lower() == "true"
     history_exclusion = None if reissue_mode else edition_date
     recent_events = get_recent_agora_events(
@@ -355,22 +429,23 @@ def run(edition_date=None):
     )
     if international_event is None:
         raise RuntimeError("A nemzetközi hír magyar fordítása nem készíthető el: nincs kiválasztott esemény.")
-    try:
-        international_event["hungarian_translation"] = translate_event_to_hungarian(
-            international_event, client
-        )
-        LOGGER.info("A nemzetközi AGORA-hír magyar fordítása elkészült.")
-    except Exception as error:
-        # Translation is an enhancement, not a publication dependency. Preserve
-        # every source title and summary and clearly disclose the unavailable
-        # translation instead of losing both otherwise-complete AGORA records.
-        international_event["hungarian_translation"] = (
-            source_preserving_translation_fallback(international_event, error)
-        )
-        LOGGER.exception(
-            "A nemzetközi AGORA fordítása nem érhető el; átlátható, "
-            "eredeti szöveget megőrző tartalék-megjelenítés készül."
-        )
+    if international_event.get("hungarian_translation", {}).get("translation_mode") == "reused_accepted_translation":
+        LOGGER.info("A korábban elfogadott magyar hírfordítás változatlanul megőrizve.")
+    else:
+        try:
+            international_event["hungarian_translation"] = translate_event_to_hungarian(
+                international_event, client
+            )
+            LOGGER.info("A nemzetközi AGORA-hír magyar fordítása elkészült.")
+        except Exception as error:
+            # Translation is an enhancement, not a publication dependency.
+            international_event["hungarian_translation"] = (
+                source_preserving_translation_fallback(international_event, error)
+            )
+            LOGGER.exception(
+                "A nemzetközi AGORA fordítása nem érhető el; átlátható, "
+                "eredeti szöveget megőrző tartalék-megjelenítés készül."
+            )
 
     qa_report = automated_quality_gate(pipeline, editorial)
     records = build_content_items(pipeline, editorial, qa_report, edition_date)
