@@ -815,6 +815,9 @@ def build_gemini_commentary_package(event, selection, client):
     if len(profiles)!=2 or any(not x.get("id") for x in profiles) or len({x["id"] for x in profiles})!=2:
         raise GeminiError("Az AGORA csomag pontosan két különböző személyt igényel.")
     briefs=[simulate_historical_figure(event,x,client) for x in profiles]
+    for brief, profile in zip(briefs, profiles):
+        brief["relevance_check"] = profile.get("relevance_check") or {}
+        brief["selection_rationale_internal"] = profile.get("selection_rationale_internal") or ""
     verdict=build_inter_persona_debate(event,briefs,profiles,client)
     return {"engine":"AGORA_GEMINI_TWO_POSITION_DEBATE_M2.0","event_id":event.get("event_id"),
       "event_title":event.get("representative_title") or event.get("title"),"figure_count":2,
