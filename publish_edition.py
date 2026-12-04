@@ -1,6 +1,6 @@
 """
 WORLD SHARDS – Automatic publication gate
-Only publishes today's Budapest-local draft when all 20 expected items are complete.
+Publishes validated full or partial Budapest-local editions.
 """
 import json
 import logging
@@ -166,7 +166,7 @@ def main():
 
     edition_response = (
         supabase.table("shard_editions")
-        .select("id,edition_date,title,status")
+        .select("id,edition_date,title,status,metadata")
         .eq("edition_date", target_date)
         .eq("status", "draft")
         .order("edition_date", desc=True)
@@ -239,8 +239,10 @@ def main():
         for section, expected in EXPECTED_COUNTS.items()
         if actual_counts.get(section, 0) < expected
     }
-    edition["is_partial"] = bool(missing_sections)
-    edition["missing_sections"] = missing_sections
+    metadata = edition.get("metadata") if isinstance(edition.get("metadata"), dict) else {}
+    metadata["publication_mode"] = "partial" if missing_sections else "full"
+    metadata["missing_sections"] = missing_sections
+    edition["metadata"] = metadata
     logger.info("Kiadás: %s; tételek: %s/%s; hiányzó rovatok: %s",
                 "RÉSZLEGES" if missing_sections else "TELJES",
                 len(items), EXPECTED_TOTAL, missing_sections or "nincs")
@@ -253,7 +255,7 @@ def main():
     try:
         update_response = (
             supabase.table("shard_editions")
-            .update({"status": "published"})
+            .update({"status": "published", "metadata": metadata})
             .eq("id", edition_id)
             .eq("status", "draft")
             .execute()
