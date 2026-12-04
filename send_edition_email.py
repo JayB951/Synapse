@@ -248,10 +248,10 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
                     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
                     'style="margin:14px 0;border-collapse:collapse;"><tr>'
                     '<td width="88" valign="top" style="padding:0 12px 0 0;">'
-                    + portrait_html +
-                    '</td><td valign="top" style="font-size:14px;line-height:1.6;">'
-                    f'<div style="font-weight:bold;color:#243044;">{html.escape(name)}</div>'
-                    f'<div style="font-size:12px;color:#777;margin-bottom:2px;">{html.escape(role)}</div>'
+                    + portrait_html
+                    + '</td><td valign="top" style="font-size:14px;line-height:1.6;">'
+                    + f'<div style="font-weight:bold;color:#243044;">{html.escape(name)}</div>'
+                    + f'<div style="font-size:12px;color:#777;margin-bottom:2px;">{html.escape(role)}</div>'
                     + (f'<div style="font-size:12px;color:#777;margin-bottom:6px;">{html.escape(lifespan)}</div>' if lifespan else "")
                     + f'<div style="white-space:pre-line;">{html.escape(position)}</div>'
                     + (f'<div style="margin-top:7px;font-style:italic;color:#6e572b;">Kérdés: {html.escape(question)}</div>' if question else "")
