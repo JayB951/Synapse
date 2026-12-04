@@ -145,6 +145,35 @@ def _has_source_url(event):
     return len(publishers) >= 1 and len(urls) >= 1
 
 
+def _best_available_event(events, scope):
+    """Choose the strongest source-backed event when every AI news selector fails."""
+    eligible = []
+    for event in events or []:
+        if event.get("scope") != scope or not _has_source_url(event):
+            continue
+        articles = [
+            article for article in (event.get("articles") or [])
+            if str(article.get("url") or "").startswith(("http://", "https://"))
+        ]
+        publishers = {
+            str(article.get("source_code") or article.get("source_name") or "").strip().casefold()
+            for article in articles
+            if article.get("source_code") or article.get("source_name")
+        }
+        summary_size = sum(len(str(article.get("summary") or "")) for article in articles)
+        latest = str(event.get("latest_published_at") or "")
+        eligible.append((
+            len(publishers), len(articles), summary_size, latest,
+            str(event.get("event_id") or ""), event,
+        ))
+    if not eligible:
+        return None
+    eligible.sort(key=lambda row: (
+        -row[0], -row[1], -row[2], row[3] == "", row[3], row[4]
+    ))
+    return eligible[0][-1]
+
+
 def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None,
                            recent_events=None, recent_figure_ids=None,
                            preferred_source_codes=None):
@@ -207,6 +236,39 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
                 "status": news_selection.get("status"),
                 "editorial_review_required": False,
             }
+
+        selected_id = selection.get("event_id")
+        if not selected_id or selected_id not in groups:
+            # If the AI selector fails or returns an unusable ID, choose the
+            # strongest source-backed event from the eligible shortlist. This
+            # avoids dropping WORLD AGORA merely because one model response failed.
+            fallback_pool = candidates if gemini_client is not None else []
+            if not fallback_pool:
+                fallback_pool = [
+                    item for item in all_groups
+                    if item.get("scope") == scope and _has_source_url(item)
+                ]
+            fallback_event = preferred_event or _best_available_event(fallback_pool, scope)
+            if fallback_event is not None:
+                method = (
+                    "preferred_source_first_feed_item"
+                    if preferred_event is not None
+                    else "best_available_source_backed_event"
+                )
+                selection = {**selection, "event_id": fallback_event.get("event_id")}
+                news_selection = {
+                    **(news_selection or {}),
+                    "selected_event_id": fallback_event.get("event_id"),
+                    "internal_rationale": (
+                        "Az AI-hírválasztás nem adott használható eredményt; "
+                        "a rendszer a rendelkezésre álló, forrás-URL-lel rendelkező "
+                        "jelöltek közül választotta a legerősebb forrásfedezetű eseményt."
+                    ),
+                    "candidate_count": len(fallback_pool),
+                    "status": "selected",
+                    "selection_method": method,
+                    "ai_selection_fallback": True,
+                }
 
         selected_id = selection.get("event_id")
         if (not selected_id or selected_id not in groups) and preferred_event is not None:
