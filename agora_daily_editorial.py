@@ -245,9 +245,27 @@ def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None
             "selection_method": ("frozen_accepted_news" if event.get("frozen_from_accepted_edition")\n                                else "deterministic_rss_source_freshness_and_relevance"),
             "candidate_count": eligible_count, "ai_selection_calls": 0,
         }
-        historical = gemini_select_historical_figures(
-            event, catalog, None, excluded_figure_ids=used_figure_ids,
-            prefer_hungarian=(scope == "hungary"), recent_figure_ids=recent_figure_ids)
+        frozen_ids = event.get("frozen_figure_ids") or []
+        if len(frozen_ids) == 2:
+            frozen_profiles = [
+                profile for profile in (catalog.get("figures") or [])
+                if str(profile.get("id") or profile.get("figure_id") or "") in set(frozen_ids)
+            ]
+            if len(frozen_profiles) == 2:
+                historical = gemini_select_historical_figures(
+                    event, {"figures": frozen_profiles}, None,
+                    excluded_figure_ids=None, prefer_hungarian=False,
+                    recent_figure_ids=[],
+                )
+                LOGGER.info("%s: a korábban rögzített két történelmi személy megőrizve.", scope)
+            else:
+                historical = gemini_select_historical_figures(
+                    event, catalog, None, excluded_figure_ids=used_figure_ids,
+                    prefer_hungarian=(scope == "hungary"), recent_figure_ids=recent_figure_ids)
+        else:
+            historical = gemini_select_historical_figures(
+                event, catalog, None, excluded_figure_ids=used_figure_ids,
+                prefer_hungarian=(scope == "hungary"), recent_figure_ids=recent_figure_ids)
         selected_ids = {item.get("figure_id") for item in historical.get("figures", [])}
         if len(selected_ids) != 2 or selected_ids & used_figure_ids:
             raise ValueError(f"{scope}: a determinisztikus személyválasztás nem adott két egyedi szereplőt.")
