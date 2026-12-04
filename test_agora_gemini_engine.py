@@ -176,6 +176,42 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(len(client.calls), 3)
         self.assertIn("Montesquieu", package["verdict"])
 
+
+    def test_debate_accepts_natural_one_or_two_paragraph_length_without_word_limit(self):
+        long_verdict = (
+            "Machiavelli érvelése ott erős, hogy a döntés mögötti ösztönzőket és a tényleges hatalmi érdekeket "
+            "kéri számon, de a piaci szereplők szándékairól nem következtethet többre annál, amit a hír bizonyít. "
+            "Montesquieu álláspontja meggyőzőbb az ellenőrzés és az intézményi korlátok kérdésében, ugyanakkor "
+            "önmagában az ellenőrzés sem garantálja, hogy a szabályozás a fogyasztók javára működik.\\n\\n"
+            "A vita valódi tétje ezért nem az, hogy állam vagy piac, hanem hogy a döntés következményei "
+            "átláthatók és számonkérhetők maradnak-e. A közölt információk alapján egyik fél sem zárhatja le "
+            "a kérdést: a kivezetés utáni árak, a beszállítói feltételek és a verseny tényleges alakulása "
+            "mutatja majd meg, kinek az érvelése állta ki a valóság próbáját."
+        )
+        from agora_gemini_engine import build_inter_persona_debate
+        client = FakeClient([{"verdict": long_verdict}])
+        briefs = [
+            {"figure_id": "machiavelli", "figure_name": "Machiavelli",
+             "historical_basis": {"core_ideas": PROFILE["core_ideas"]}, "position": position_response()["position"]},
+            {"figure_id": "montesquieu", "figure_name": "Montesquieu",
+             "historical_basis": {"core_ideas": PROFILE2["core_ideas"]}, "position": position_response()["position"]},
+        ]
+        result = build_inter_persona_debate(EVENT, briefs, [PROFILE, PROFILE2], client)
+        self.assertEqual(result, long_verdict)
+        self.assertIn("egy vagy két", client.calls[0][0])
+
+    def test_debate_rejects_more_than_two_paragraphs(self):
+        from agora_gemini_engine import build_inter_persona_debate
+        client = FakeClient([{"verdict": "Első bekezdés.\\n\\nMásodik bekezdés.\\n\\nHarmadik bekezdés."}])
+        briefs = [
+            {"figure_id": "machiavelli", "figure_name": "Machiavelli", "position": "Vélemény",
+             "historical_basis": {"core_ideas": []}},
+            {"figure_id": "montesquieu", "figure_name": "Montesquieu", "position": "Másik vélemény",
+             "historical_basis": {"core_ideas": []}},
+        ]
+        with self.assertRaises(GeminiError):
+            build_inter_persona_debate(EVENT, briefs, [PROFILE, PROFILE2], client)
+
     def test_package_rejects_three_people(self):
         selection = {"figures": [{**PROFILE, "figure_id": "machiavelli"},
             {**PROFILE2, "figure_id": "montesquieu"}, {**PROFILE, "figure_id": "third"}]}
