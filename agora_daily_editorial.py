@@ -172,226 +172,124 @@ def _best_available_event(events, scope):
     return eligible[0][-1]
 
 
+def _deterministic_news_rank(event):
+    articles = [a for a in (event.get("articles") or [])
+                if str(a.get("url") or "").startswith(("http://", "https://"))]
+    publishers = {str(a.get("source_code") or a.get("source_name") or "").casefold()
+                  for a in articles if a.get("source_code") or a.get("source_name")}
+    summary_chars = sum(len(str(a.get("summary") or "")) for a in articles)
+    preferred = sum(1 for a in articles if str(a.get("source_code") or "").casefold()
+                    in {"konfront", "hirtv", "ot", "origo"})
+    return (preferred, len(publishers), len(articles), summary_chars,
+            str(event.get("latest_published_at") or ""), str(event.get("event_id") or ""))
+
+
+def _deterministic_event_allowed(event, scope, recent_events=None):
+    if event.get("scope") != scope or not _has_source_url(event):
+        return False
+    title = str(event.get("representative_title") or event.get("title") or "").casefold()
+    summaries = " ".join(str(a.get("summary") or "") for a in event.get("articles") or []).casefold()
+    text = title + " " + summaries
+    if scope == "international":
+        excluded = ("sport", "football", "soccer", "basketball", "tennis", "match result",
+                    "celebrity", "singer", "album", "concert", "tour dates", "died", "death",
+                    "nekrológ", "gyász", "sporteredmény", "koncert", "album", "celeb", "bulvár")
+        if any(term in text for term in excluded):
+            return False
+        if any(term in text for term in ("hungarian government", "budapest district",
+                                          "magyar kormány", "magyarországi")):
+            return False
+    if recent_events:
+        recent_ids = {str(item.get("event_id") or "") for item in recent_events
+                      if isinstance(item, dict) and item.get("event_id")}
+        if str(event.get("event_id") or "") in recent_ids:
+            return False
+    return True
+
+
+def _deterministic_news_event(events, scope, recent_events=None):
+    candidates = [item for item in (events or [])
+                  if _deterministic_event_allowed(item, scope, recent_events=recent_events)]
+    return sorted(candidates, key=_deterministic_news_rank, reverse=True)[0] if candidates else None
+
+
 def build_editorial_output(pipeline, catalog, figure_limit=2, gemini_client=None,
                            recent_events=None, recent_figure_ids=None,
                            preferred_source_codes=None):
+    """Deterministic RSS/person selection followed by AI opinions and a debate."""
     validate_catalog(catalog)
-    groups = {item.get("event_id"): item for item in pipeline.get("groups", [])}
-    result = {}
-    used_figure_ids = set()
-    preferred_source_codes = preferred_source_codes or {
-        "hungary": "ot",
-        "international": "bbc_world",
-    }
-    all_groups = pipeline.get("groups", [])
+    result, used_figure_ids = {}, set()
+    groups = pipeline.get("groups", [])
     for scope in ("hungary", "international"):
-        selection = pipeline.get("daily_selection", {}).get(scope, {})
-        news_selection = None
-        preferred_event = _preferred_source_event(
-            all_groups, scope, preferred_source_codes.get(scope, "")
-        )
-
-        # Preserve the complete editorial process as the primary path. Fixed-source
-        # RSS items are emergency fallbacks only when normal selection cannot proceed.
-        if gemini_client is not None:
-            shortlist = pipeline.get("shortlists", {}).get(scope, {}).get("events")
-            if shortlist is not None:
-                candidates = [
-                    item for item in shortlist
-                    if item.get("eligible_for_daily_proposal") is True
-                    and _has_source_url(item)
-                ][:25]
-            else:
-                fallback_id = selection.get("event_id")
-                candidates = (
-                    [groups[fallback_id]]
-                    if fallback_id in groups and _has_source_url(groups[fallback_id])
-                    else []
-                )
-            selector = (
-                select_hungarian_news_event
-                if scope == "hungary"
-                else select_international_news_event
-            )
-            try:
-                news_selection = selector(candidates, gemini_client, recent_events=recent_events)
-            except Exception as error:
-                LOGGER.warning(
-                    "AGORA %s AI-hírválasztás sikertelen; végső forrásalapú tartalék következik: %s",
-                    scope, error,
-                )
-                news_selection = {
-                    "selected_event_id": "",
-                    "internal_rationale": "Az AI-hírválasztás nem fejeződött be.",
-                    "excluded_candidates": [],
-                    "candidate_count": len(candidates),
-                    "status": "selection_error",
-                }
-            event_id = news_selection.get("selected_event_id") or None
-            selection = {
-                **selection,
-                "event_id": event_id,
-                "status": news_selection.get("status"),
-                "editorial_review_required": False,
-            }
-
-        selected_id = selection.get("event_id")
-        if not selected_id or selected_id not in groups:
-            # If the AI selector fails or returns an unusable ID, choose the
-            # strongest source-backed event from the eligible shortlist. This
-            # avoids dropping WORLD AGORA merely because one model response failed.
-            fallback_pool = candidates if gemini_client is not None else []
-            if not fallback_pool:
-                fallback_pool = [
-                    item for item in all_groups
-                    if item.get("scope") == scope and _has_source_url(item)
-                ]
-            fallback_event = preferred_event or _best_available_event(fallback_pool, scope)
-            if fallback_event is not None:
-                method = (
-                    "preferred_source_first_feed_item"
-                    if preferred_event is not None
-                    else "best_available_source_backed_event"
-                )
-                selection = {**selection, "event_id": fallback_event.get("event_id")}
-                news_selection = {
-                    **(news_selection or {}),
-                    "selected_event_id": fallback_event.get("event_id"),
-                    "internal_rationale": (
-                        "Az AI-hírválasztás nem adott használható eredményt; "
-                        "a rendszer a rendelkezésre álló, forrás-URL-lel rendelkező "
-                        "jelöltek közül választotta a legerősebb forrásfedezetű eseményt."
-                    ),
-                    "candidate_count": len(fallback_pool),
-                    "status": "selected",
-                    "selection_method": method,
-                    "preferred_source": preferred_source_codes.get(scope, "") if preferred_event is not None else "",
-                    "ai_selection_fallback": True,
-                }
-
-        selected_id = selection.get("event_id")
-        if (not selected_id or selected_id not in groups) and preferred_event is not None:
-            source_label = "ÖT" if scope == "hungary" else "BBC World"
-            source_code = preferred_source_codes.get(scope, "")
-            selection = {**selection, "event_id": preferred_event.get("event_id")}
-            news_selection = {
-                "selected_event_id": preferred_event.get("event_id"),
-                "internal_rationale": (
-                    f"Végső safety-tartalék: a normál AGORA-hírválasztás nem adott "
-                    f"használható eredményt; a {source_label} RSS-feed első érvényes cikke."
-                ),
-                "excluded_candidates": [],
-                "candidate_count": 1,
-                "status": "selected",
-                "selection_method": "preferred_source_first_feed_item",
-                "preferred_source": source_code,
-                "ai_selection_fallback": True,
-            }
-
-        event_id = selection.get("event_id")
-        if not event_id:
+        event = _deterministic_news_event(groups, scope, recent_events=recent_events)
+        if event is None:
             result[scope] = {
-                "status": (
-                    "no_qualifying_international_news"
-                    if scope == "international" and news_selection is not None
-                    else "no_event_selected"
-                ),
-                "news_selection": news_selection,
-                "historical_selection": None,
-                "commentary_package": None,
+                "status": "no_eligible_rss_event",
+                "news_selection": {"status": "no_candidates", "selection_method": "deterministic_rss"},
+                "historical_selection": None, "commentary_package": None,
             }
             continue
-
-        event = groups.get(event_id)
-        if event is None:
-            raise ValueError(f"A kiválasztott esemény nem található a pipeline-ban: {event_id}")
-
-        emergency_persona_fallback = False
+        eligible_count = sum(1 for item in groups
+                             if _deterministic_event_allowed(item, scope, recent_events=recent_events))
+        news_selection = {
+            "status": "selected", "selected_event_id": event.get("event_id"),
+            "selection_method": "deterministic_rss_source_freshness_and_relevance",
+            "candidate_count": eligible_count, "ai_selection_calls": 0,
+        }
+        historical = gemini_select_historical_figures(
+            event, catalog, None, excluded_figure_ids=used_figure_ids,
+            prefer_hungarian=(scope == "hungary"), recent_figure_ids=recent_figure_ids)
+        selected_ids = {item.get("figure_id") for item in historical.get("figures", [])}
+        if len(selected_ids) != 2 or selected_ids & used_figure_ids:
+            raise ValueError(f"{scope}: a determinisztikus személyválasztás nem adott két egyedi szereplőt.")
+        used_figure_ids.update(selected_ids)
         if gemini_client is not None:
-            try:
-                historical = gemini_select_historical_figures(
-                    event, catalog, gemini_client,
-                    excluded_figure_ids=used_figure_ids,
-                    prefer_hungarian=(scope == "hungary"),
-                    recent_figure_ids=recent_figure_ids,
-                )
-            except NoRelevantHistoricalPair as error:
-                LOGGER.warning("AGORA %s: nincs két releváns, ellenőrzött történelmi szereplő; a rovat kimarad: %s", scope, error)
-                result[scope] = {
-                    "status": "no_relevant_historical_pair",
-                    "news_selection": news_selection,
-                    "historical_selection": None,
-                    "commentary_package": None,
-                    "emergency_personality_fallback": False,
-                }
-                continue
-
-            selected_ids = {item.get("figure_id") for item in historical.get("figures", [])}
-            if len(selected_ids) != 2 or selected_ids & used_figure_ids:
-                LOGGER.warning("AGORA %s: a kiválasztott pár nem egyedi vagy ismétlődik; a rovat kimarad.", scope)
-                result[scope] = {
-                    "status": "invalid_or_repeated_historical_pair",
-                    "news_selection": news_selection,
-                    "historical_selection": historical,
-                    "commentary_package": None,
-                    "emergency_personality_fallback": False,
-                }
-                continue
-
             try:
                 package = build_gemini_commentary_package(event, historical, gemini_client)
             except Exception as error:
-                LOGGER.exception(
-                    "AGORA %s normál véleménygenerálása nem sikerült; a már relevancián átment "
-                    "két személyre épülő vészhelyzeti vélemény következik: %s",
-                    scope, error,
-                )
-                emergency_persona_fallback = True
-                package = _build_emergency_commentary_package(event, historical)
-                package["emergency_personality_fallback"] = True
-                package["emergency_persona_ids"] = sorted(selected_ids)
-                package["emergency_persona_rotation_and_duplicate_filters_bypassed"] = False
-            used_figure_ids.update(selected_ids)
-            status = package["status"]
+                LOGGER.exception("AGORA %s kommentárcsomag-hiba; helyi tartalék készül: %s", scope, error)
+                profiles = [{**item, "id": item.get("id") or item.get("figure_id")}
+                            for item in historical.get("figures", [])]
+                briefs = [simulate_historical_figure(event, profile, None) for profile in profiles]
+                from agora_gemini_engine import build_inter_persona_debate
+                package = {
+                    "engine": "AGORA_PARTIAL_PRESERVING_FALLBACK", "event_id": event.get("event_id"),
+                    "event_title": event.get("representative_title") or event.get("title"),
+                    "figure_count": 2, "commentary_count": 2, "debate_count": 1,
+                    "debate_enabled": True, "briefs": briefs,
+                    "verdict": build_inter_persona_debate(event, briefs, profiles, None),
+                    "status": "generated_with_fallback", "publishing": False,
+                }
+            status = package.get("status") or "generated"
         else:
-            historical = select_historical_figures(event, catalog, limit=figure_limit)
+            historical = select_historical_figures(event, catalog, limit=2)
             package = build_commentary_package(event, historical)
-            status = "editorial_research_required"
+            status = "editorial_preview"
+        for brief, profile in zip(package.get("briefs") or [], historical.get("figures") or []):
+            brief["relevance_check"] = profile.get("relevance_check") or {}
+            brief["selection_rationale_internal"] = ""
         result[scope] = {
-            "status": status,
-            "news_selection": news_selection,
-            "historical_selection": historical,
-            "commentary_package": package,
-            "emergency_personality_fallback": emergency_persona_fallback,
+            "status": status, "news_selection": news_selection,
+            "historical_selection": historical, "commentary_package": package,
+            "emergency_personality_fallback": bool(package.get("status") == "generated_with_fallback"),
         }
-
     return {
-        "engine": ENGINE_VERSION,
-        "model_provider": "google_gemini" if gemini_client is not None else "offline_keyword_preview",
-        "model": getattr(gemini_client, "model", None) or (DEFAULT_MODEL if gemini_client is not None else None),
-        "matcher": MATCHER_VERSION if gemini_client is None else "GEMINI_DOCUMENTED_PROFILE_RELEVANCE_M1.0",
-        "generated_at": pipeline.get("generated_at"),
-        "event_pipeline": pipeline.get("pipeline"),
-        "figure_catalog_version": catalog.get("schema_version"),
-        "daily_editorial": result,
+        "engine": "AGORA_DAILY_EDITORIAL_M5_DETERMINISTIC",
+        "model_provider": "gemini_opinions_and_debate" if gemini_client is not None else "offline_keyword_preview",
+        "model": getattr(gemini_client, "model", None),
+        "matcher": "DETERMINISTIC_CATALOG_MATCHER",
+        "generated_at": pipeline.get("generated_at"), "event_pipeline": pipeline.get("pipeline"),
+        "figure_catalog_version": catalog.get("schema_version"), "daily_editorial": result,
         "quality_gates": {
-            "international_newsworthiness_review_required": True,
-            "international_edition_may_have_no_story": True,
-            "two_distinct_figures_per_item_required": 2,
-            "no_forced_historical_matches": True,
-            "one_event_specific_position_per_figure": 1,
-            "concise_commentary_required": True,
-            "two_persona_verdict_required": True,
-                        "recent_figure_rotation_enabled": True,
-            "emergency_persona_fallback_enabled": True,
-            "emergency_persona_rotation_and_duplicate_filters_bypassed": True,
-            "hypothetical_reconstruction_disclosure_required": True,
-            "direct_quotes_must_be_verified": True,
-            "human_editorial_review_required": False,
+            "rss_news_selection_deterministic": True, "historical_selection_deterministic": True,
+            "ai_relevance_gate": False, "opinion_format_gate": False, "debate_format_gate": False,
+            "two_distinct_figures_required": True, "world_translation_required": True,
             "publishing_performed": False,
         },
-        "status": "generated" if gemini_client is not None else "editorial_research_required",
+        "status": "generated" if gemini_client is not None else "editorial_preview",
     }
+
+
 
 
 def main():
