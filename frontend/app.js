@@ -494,14 +494,27 @@ function renderMonsterHunt(container, item, source) {
     const classData = game.classes[selectedClass] || {};
     attackPanel.append(makeElement("h4", "monster-hunt-subheading",
       classLabels[selectedClass] + " – a kaszt hat állandó támadása"));
-    const list = makeElement("ol", "monster-hunt-attack-list");
+    const tableWrap = makeElement("div", "monster-hunt-attack-table-wrap");
+    const table = makeElement("table", "monster-hunt-attack-table");
+    const head = makeElement("thead");
+    const headRow = makeElement("tr");
+    headRow.append(
+      makeElement("th", "", "Támadás"),
+      makeElement("th", "", "Leírás")
+    );
+    head.append(headRow);
+    const body = makeElement("tbody");
     (classData.attacks || []).forEach(attack => {
-      const row = makeElement("li", "monster-hunt-attack");
-      row.append(makeElement("strong", "", attack.name || "Ismeretlen támadás"));
-      if (attack.description) row.append(makeElement("span", "", attack.description));
-      list.append(row);
+      const row = makeElement("tr", "monster-hunt-attack-row");
+      row.append(
+        makeElement("th", "", attack.name || "Ismeretlen támadás"),
+        makeElement("td", "", attack.description || "Nincs külön leírás.")
+      );
+      body.append(row);
     });
-    attackPanel.append(list);
+    table.append(head, body);
+    tableWrap.append(table);
+    attackPanel.append(tableWrap);
   }
   function renderPicker() {
     picker.replaceChildren();
