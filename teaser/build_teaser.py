@@ -109,7 +109,7 @@ def main():
             subprocess.run(["ffmpeg","-y","-loop","1","-framerate",str(FPS),"-i",str(scene),"-t",str(DURATION),"-vf",f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,format=yuv420p","-r",str(FPS),"-c:v","libx264","-preset","ultrafast","-crf","22",str(clip)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             clips.append(clip)
         concat=Path(tmp)/"concat.txt"
-        concat.write_text("".join(f"file '{p}'\\n" for p in clips),encoding="utf-8")
+        concat.write_text("".join(f"file '{p}'\n" for p in clips),encoding="utf-8")
         subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy","-movflags","+faststart",str(out)],check=True)
     print(f"Teaser ready: {out} ({len(picks)*DURATION}s)")
 
