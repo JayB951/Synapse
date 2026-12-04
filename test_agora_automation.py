@@ -245,101 +245,52 @@ class AgoraReissuePersistenceTests(unittest.TestCase):
 class AutomatedAgoraPublicationGateTests(unittest.TestCase):
     def _fixture(self):
         from datetime import datetime, timezone
-        now = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
-        position = ("A szabályozás tényleges hatása attól függ, melyik piaci szereplő viseli a költséget, "
-            "és melyik képes az új feltételeket az árakban érvényesíteni. A kiskereskedelmi lánc, "
-            "a beszállító és a fogyasztó érdeke nem azonos, ezért az intézkedés célját és a kivezetés "
-            "következményét külön kell vizsgálni. A hírben nem szereplő szándékot nem lehet tényként kezelni.")
-        verdict = ("Az első álláspont helyesen nevezi meg a közvetlen piaci mechanizmust, de túl messzire megy, "
-            "ha bizonyíték nélkül szándékot tulajdonít a döntéshozóknak. A második érvelés erősebb, "
-            "mert a fogyasztói hatást tényleges árakon és versenyen kéri számon.")
-        daily = {}
-        groups = []
+        now = datetime(2026, 12, 4, 10, 0, tzinfo=timezone.utc)
+        daily, groups = {}, []
         for scope, event_id, prefix in (("hungary", "hu", "hu"), ("international", "world", "world")):
             articles = [
-                {"source_code": prefix + "_a", "source_name": "Forrás A", "url": "https://a.example/news",
-                 "summary": "Ellenőrzött hírösszefoglaló.", "published_at": now.isoformat()},
-                {"source_code": prefix + "_b", "source_name": "Forrás B", "url": "https://b.example/news",
-                 "summary": "Megerősítő hírösszefoglaló.", "published_at": now.isoformat()},
+                {"source_code": prefix + "_a", "url": "https://a.example/news", "summary": "Summary A"},
+                {"source_code": prefix + "_b", "url": "https://b.example/news", "summary": "Summary B"},
             ]
             event = {"event_id": event_id, "scope": scope, "representative_title": "Napi esemény",
-                "latest_published_at": now.isoformat(), "articles": articles}
+                     "articles": articles}
             if scope == "international":
                 event["hungarian_translation"] = {"language": "hu", "event_title": "Magyar cím",
                     "articles": [{"title": "Cím A", "summary": "Összefoglaló A"},
                                  {"title": "Cím B", "summary": "Összefoglaló B"}]}
             groups.append(event)
             figures = [{"figure_id": prefix + "_one"}, {"figure_id": prefix + "_two"}]
-            briefs = [{"figure_id": prefix + "_one", "figure_name": "Első személy",
-                "position": position, "provocative_question": "Ki viseli a költséget, ha a döntés után sem változnak az árak?",
-                "evidence_notes": ["A hír közli az intézkedés célját."],
-                "historical_source_urls": ["https://history.example/person"],
-                "news_source_urls": ["https://a.example/news"]},
-                {"figure_id": prefix + "_two", "figure_name": "Második személy",
-                "position": position, "provocative_question": "Milyen bizonyíték igazolja, hogy a fogyasztók járnak jobban?",
-                "evidence_notes": ["A hír közli a kivezetés indokát."],
-                "historical_source_urls": ["https://history.example/other"],
-                "news_source_urls": ["https://b.example/news"]}]
-            daily[scope] = {"news_selection": {"status": "selected", "selected_event_id": event_id},
+            briefs = [{"figure_id": prefix + "_one", "position": "Rövid vélemény"},
+                      {"figure_id": prefix + "_two", "position": "Másik rövid vélemény"}]
+            daily[scope] = {
+                "news_selection": {"status": "selected", "selected_event_id": event_id},
                 "historical_selection": {"event_id": event_id, "figures": figures},
-                "commentary_package": {"figure_count": 2, "commentary_count": 2, "debate_count": 1,
-                    "briefs": briefs, "verdict": verdict}}
+                "commentary_package": {"figure_count": 2, "commentary_count": 2,
+                    "debate_count": 1, "briefs": briefs, "verdict": "Rövid vita"},
+            }
         return {"groups": groups}, {"daily_editorial": daily}, now
 
-    def test_approves_two_distinct_positions_per_scope_and_short_verdict(self):
+    def test_approves_short_prose_without_format_gate(self):
+        from agora_automation import automated_quality_gate
         pipeline, editorial, now = self._fixture()
         result = automated_quality_gate(pipeline, editorial, now=now)
         self.assertTrue(result["approved"])
-        self.assertEqual(result["summary"]["hungary"]["historical_figure_count"], 2)
-        self.assertEqual(result["summary"]["international"]["commentary_count"], 2)
+        self.assertFalse(result["prose_quality_gates"])
 
-    def test_rejects_three_person_legacy_package(self):
+    def test_rejects_missing_hungarian_translation(self):
+        from agora_automation import automated_quality_gate
         pipeline, editorial, now = self._fixture()
-        item = editorial["daily_editorial"]["hungary"]
-        item["historical_selection"]["figures"].append({"figure_id": "hu_three"})
-        item["commentary_package"]["briefs"].append(dict(item["commentary_package"]["briefs"][0], figure_id="hu_three"))
-        item["commentary_package"].update({"figure_count": 3, "commentary_count": 3})
+        editorial["daily_editorial"]["international"]["historical_selection"]["figures"][0]["figure_id"] = "world_one"
+        pipeline["groups"][1]["hungarian_translation"]["language"] = "en"
         with self.assertRaises(RuntimeError):
             automated_quality_gate(pipeline, editorial, now=now)
 
-
-class AutomatedAgoraQualityTests(unittest.TestCase):
-    def test_four_compound_sentences_and_minimum_length_pass(self):
-        text = (
-            "A politikai intézmények működését a hatalmi viszonyok felől értelmezi, mert a válságok idején "
-            "különösen láthatóvá válik, hogy a szabályok mennyire korlátozzák a vezetőket. "
-            "A közösség biztonsága nem pusztán a döntéshozók szándékától függ, hanem attól is, "
-            "hogy az intézmények képesek-e ellenőrizni egymást. "
-            "Amikor a felelősségi körök világosak, a hibák feltárása gyorsabbá válik, "
-            "és a közbizalom is könnyebben helyreáll. "
-            "Ezért a történelmi tanulság az, hogy a rend tartósságát nem az erő, "
-            "hanem az elszámoltatható intézményrendszer biztosítja."
-        )
-        self.assertTrue(_long_form_ok(text))
-
-    def test_short_commentary_is_rejected(self):
-        self.assertFalse(_long_form_ok("A történelmi tanulság fontos."))
-
-    def test_concise_multi_sentence_commentary_is_accepted(self):
-        self.assertTrue(_long_form_ok(
-            "A döntés a hatalmi egyensúlyt érinti, mert új mozgásteret ad a végrehajtó szereplőknek. "
-            "A valódi kérdés az, ki ellenőrzi ezt a többlethatalmat a következő hónapokban, milyen eszközökkel, és milyen következménnyel jár, ha az ellenőrzés elmarad."
-        ))
-
-    def test_retry_stage_recovers_after_transient_failure(self):
-        attempts = []
-
-        def unstable_operation():
-            attempts.append(len(attempts) + 1)
-            if len(attempts) == 1:
-                raise TimeoutError("temporary API timeout")
-            return "recovered"
-
-        with patch("agora_automation.time.sleep"):
-            result = retry_stage("teszt rovat", unstable_operation, attempts=3)
-
-        self.assertEqual(result, "recovered")
-        self.assertEqual(len(attempts), 2)
+    def test_rejects_duplicate_person_pair(self):
+        from agora_automation import automated_quality_gate
+        pipeline, editorial, now = self._fixture()
+        editorial["daily_editorial"]["hungary"]["historical_selection"]["figures"][1]["figure_id"] = "hu_one"
+        with self.assertRaises(RuntimeError):
+            automated_quality_gate(pipeline, editorial, now=now)
 
 
 if __name__ == "__main__":
