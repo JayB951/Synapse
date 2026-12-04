@@ -405,8 +405,9 @@ def translate_event_to_hungarian(event, client):
     }
     result = client.generate_json(system, payload, TRANSLATION_SCHEMA)
     translated = result.get("articles")
-    if not isinstance(translated, list) or len(translated) != len(articles):
-        raise GeminiError("A nemzetközi hír fordítása hiányos: a cikkek száma nem egyezik.")
+    if not isinstance(translated, list) or not translated:
+        raise GeminiError("A nemzetközi hír elsődleges cikkének fordítása hiányzik.")
+    translated = translated[:len(articles)]
     title = str(result.get("event_title_hu") or "").strip()
     clean_articles = []
     for original, translated_article in zip(articles, translated):
