@@ -1,19 +1,37 @@
 # WORLD SHARDS teaser — TEASER branch
 
-The teaser is isolated from the daily publication workflow and is initially manual-dispatch only.
+The teaser is isolated from the daily publication workflow. Its first version is manually dispatched only.
 
 ## Output
 - Vertical MP4, 720x1280, about 35 seconds
 - JPEG thumbnail
 - Strict 20/20 edition validation, including both AGORA blocks
+- The source must be a successful daily edition run from main
 
-## Personal Google Drive
-Use rclone with a personal Google Drive OAuth configuration. The complete rclone.conf is stored as the GitHub Actions secret RCLONE_CONFIG_BASE64 (base64-encoded). The remote must be named gdrive. Destination folder: WORLD_SHARDS/TEASERS.
+## Personal Google Drive setup (one-time)
 
-Never commit the OAuth token or rclone.conf to this repository.
+1. Install rclone on your Windows computer: https://rclone.org/downloads/
+2. Open PowerShell and run: rclone config
+3. Choose n (new remote), name it gdrive, then select Google Drive (drive).
+4. Leave client ID and client secret empty for the first setup, choose full Drive access (drive), leave root folder and service-account file empty, and complete the browser sign-in with your personal Google account.
+5. Confirm the remote works with: rclone lsd gdrive:
+6. Find the config file with: rclone config file
+7. In PowerShell, copy the config file as one Base64 string to the clipboard (replace the path with the one reported above):
+
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:APPDATA\rclone\rclone.conf")) | Set-Clipboard
+
+8. In GitHub, open JayB951/Synapse → Settings → Secrets and variables → Actions → New repository secret. Name it RCLONE_CONFIG_BASE64 and paste the clipboard content.
+
+The OAuth token is private. Never commit rclone.conf, paste it into chat, or put it in workflow logs. If rclone reports that its config is stored elsewhere, use the exact path reported by rclone config file in step 7.
 
 ## Required GitHub Secrets
-- WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY (or existing SUPABASE_SECRET_KEY) for decrypting the daily artifact
-- RCLONE_CONFIG_BASE64 for Google Drive OAuth
+- WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY (or existing SUPABASE_SECRET_KEY): decrypts the encrypted daily edition artifact
+- RCLONE_CONFIG_BASE64: the Base64-encoded rclone config containing the personal Google Drive OAuth token
 
-The workflow requires the run ID of a successful daily publication workflow and the matching edition date. It does not publish an edition, send email, or modify main.
+## Manual run
+Open Actions → WORLD SHARDS - Teaser (TEASER branch only) → Run workflow. Select the TEASER branch, enter the successful daily workflow run ID from main and the matching edition date (YYYY-MM-DD).
+
+The output is uploaded to:
+WORLD_SHARDS/TEASERS/YYYY/MM-DD/
+
+This workflow does not publish an edition, send email, or modify main. It does not run automatically yet; automatic triggering will be a separate, explicitly reviewed change.
