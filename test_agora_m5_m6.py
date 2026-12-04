@@ -70,7 +70,7 @@ class AgoraAdapterTwoColumnTests(unittest.TestCase):
             self.assertIn("Első történelmi szereplő", record["body"])
             self.assertEqual(record["metadata"]["historical_figures"][0]["image_url"], "https://upload.wikimedia.org/example.jpg")
         self.assertIn("Lefordított nemzetközi hír", records[1]["title"])
-        self.assertIn("További megerősítő források", records[0]["body"])
+        self.assertNotIn("További megerősítő források", records[0]["body"])
 
     def test_legacy_single_record_builder_preserves_two_scopes(self):
         pipeline, editorial = fixture()
