@@ -253,7 +253,7 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
                     f'<div style="font-weight:bold;color:#243044;">{html.escape(name)}</div>'
                     f'<div style="font-size:12px;color:#777;margin-bottom:2px;">{html.escape(role)}</div>'
                     + (f'<div style="font-size:12px;color:#777;margin-bottom:6px;">{html.escape(lifespan)}</div>' if lifespan else "")
-                    f'<div style="white-space:pre-line;">{html.escape(position)}</div>'
+                    + f'<div style="white-space:pre-line;">{html.escape(position)}</div>'
                     + (f'<div style="margin-top:7px;font-style:italic;color:#6e572b;">Kérdés: {html.escape(question)}</div>' if question else "")
                     + '</td></tr></table>'
                 )
