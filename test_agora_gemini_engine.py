@@ -109,7 +109,8 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         )
         submitted = client.calls[0][1]["historical_catalogue"]
         submitted_ids = {item["id"] for item in submitted}
-        self.assertLessEqual(len(submitted), 36)
+        self.assertLessEqual(len(submitted), 16)
+        self.assertTrue(all(len(item.get('core_ideas', [])) <= 2 for item in submitted))
         self.assertTrue({"machiavelli", "montesquieu"}.issubset(submitted_ids))
         self.assertEqual(result["selected_count"], 2)
 
