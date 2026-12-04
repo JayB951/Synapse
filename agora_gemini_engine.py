@@ -679,26 +679,19 @@ SIMULATION_SCHEMA = {
 
 
 def _simulation_result_is_valid(result, figure_name):
+    """Reject leaked prompts and source boilerplate without imposing a prose template."""
     if not isinstance(result, dict):
         return False
     position = str(result.get("position") or "").strip()
     question = str(result.get("provocative_question") or "").strip()
     if not position or not question.endswith("?") or len(question.split()) < 6:
         return False
-    if result.get("direct_quote_used") is True:
-        return False
     forbidden = (
-        r"^a hír szerint\b", r"folyamatosan frissülő cikkben",
+        r"^a hír szerint\\b", r"folyamatosan frissülő cikkben",
         r"számol be az elhangzottakról", r"gondolkodásának egyik dokumentált kiindulópontja",
         r"az alábbi utasítás", r"írj magyarul", r"vélemény helyett",
     )
-    if any(re.search(pattern, position, flags=re.IGNORECASE) for pattern in forbidden):
-        return False
-    try:
-        _validate_agora_position(position, figure_name)
-    except GeminiError:
-        return False
-    return True
+    return not any(re.search(pattern, position, flags=re.IGNORECASE) for pattern in forbidden)
 
 
 def _fallback_historical_simulation(event, profile, source_titles):
