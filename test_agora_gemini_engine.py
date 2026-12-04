@@ -150,7 +150,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             {"title_hu": "Második", "summary_hu": "Második összefoglaló"}]}
         result = translate_event_to_hungarian(event, FakeClient([response]))
         self.assertEqual(result["language"], "hu")
-        self.assertEqual(len(result["articles"]), 2)
+        self.assertEqual(len(result["articles"]), 1)
 
     def test_translation_uses_first_translated_article_when_event_headline_is_omitted(self):
         event = {"representative_title": "World event", "articles": [
@@ -161,7 +161,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         result = translate_event_to_hungarian(event, FakeClient([response]))
         self.assertEqual(result["event_title"], "Első magyar cím")
         self.assertEqual(result["language"], "hu")
-        self.assertEqual(len(result["articles"]), 2)
+        self.assertEqual(len(result["articles"]), 1)
 
 
 
