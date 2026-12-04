@@ -72,3 +72,5 @@ jobs:
             agora-regeneration-report.json
           if-no-files-found: ignore
           retention-days: 30
+
+# Manual rerun trigger refresh: VITA paragraph-based validation.
