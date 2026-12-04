@@ -527,20 +527,40 @@ def _broad_profile_score(event, profile):
 
 
 def _selection_profile(profile):
-    keys = (
-        "id", "name", "role", "nationality", "hungarian_tradition", "lifespan",
+    """Compact catalogue entry for provider calls; full profiles remain local."""
+    scalar_keys = ("id", "name", "role", "nationality", "hungarian_tradition", "lifespan")
+    result = {key: profile.get(key) for key in scalar_keys}
+    list_keys = (
         "domains", "topics", "keywords", "core_ideas", "perspective_breadth",
         "decision_lens", "values_under_conflict", "cross_domain_relevance",
-        "modern_applications", "works", "limits",
+        "modern_applications",
     )
-    result = {key: profile.get(key) for key in keys}
-    # Selection needs bibliography titles, not full source URLs; keep the full
-    # profile locally for the final opinion-generation call.
+    for key in list_keys:
+        values = profile.get(key) or []
+        if not isinstance(values, list):
+            values = [values]
+        result[key] = [str(value)[:180] for value in values[:2] if value]
     result["works"] = [
-        {"title": work.get("title"), "type": work.get("type")}
-        for work in (profile.get("works") or [])[:3]
+        {"title": str(work.get("title") or "")[:120], "type": work.get("type")}
+        for work in (profile.get("works") or [])[:2]
     ]
+    result["limits"] = str(profile.get("limits") or "")[:240]
     return result
+
+
+def _selection_event_payload(event):
+    """Keep enough article evidence for selection without sending full RSS bodies."""
+    payload = _event_payload(event)
+    payload["articles"] = [
+        {
+            "publisher": item.get("publisher"),
+            "title": str(item.get("title") or "")[:180],
+            "published_at": item.get("published_at"),
+            "summary": str(item.get("summary") or "")[:650],
+        }
+        for item in payload.get("articles", [])[:3]
+    ]
+    return payload
 
 
 def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
@@ -565,10 +585,10 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
     ))
     # A wider shortlist gives meaningful alternatives while keeping AI input
     # bounded; bibliography URLs stay local and are sent only for the selected pair.
-    shortlist = ranked[:28]
+    shortlist = ranked[:12]
     if prefer_hungarian:
         present = {row[0].get("id") for row in shortlist}
-        extra_hu = [row for row in ranked if row[4] and row[0].get("id") not in present][:8]
+        extra_hu = [row for row in ranked if row[4] and row[0].get("id") not in present][:4]
         shortlist.extend(extra_hu)
     full_profiles_by_id = {row[0]["id"]: row[0] for row in shortlist}
     profiles = [_selection_profile(row[0]) for row in shortlist]
@@ -584,7 +604,7 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
         "Ne válassz pusztán ismertség, nemzetiség vagy politikai szimpátia alapján. Csak katalógusazonosítókat adj vissza."
     )
     candidate_payload = {
-        "news": _event_payload(event),
+        "news": _selection_event_payload(event),
         "historical_catalogue": profiles,
         "prefer_hungarian_thinkers": bool(prefer_hungarian),
         "recent_figure_ids": sorted(recent),
@@ -617,7 +637,7 @@ def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
         "A supporting_profile_fields csak a bemutatott profilmezők neveit tartalmazhatja. Csak JSON."
     )
     relevance_payload = {
-        "news": _event_payload(event),
+        "news": _selection_event_payload(event),
         "candidate_profiles": [_selection_profile(item) for item in candidates],
         "required_checks_per_candidate": [
             "is_relevant", "news_connection", "opinion_angle", "supporting_profile_fields"
