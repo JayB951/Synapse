@@ -88,10 +88,15 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertTrue({"machiavelli", "montesquieu"}.issubset(submitted_ids))
         self.assertEqual(result["selected_count"], 2)
 
-    def test_selector_rejects_three_or_duplicate_people(self):
+    def test_selector_falls_back_to_ranked_profiles_for_malformed_ai_selection(self):
         client = FakeClient([{"selected_figure_ids": ["machiavelli", "montesquieu", "machiavelli"], "internal_rationale": ""}])
-        with self.assertRaises(GeminiError):
-            select_historical_figures(EVENT, {"figures": [PROFILE, PROFILE2]}, client)
+        result = select_historical_figures(EVENT, {"figures": [PROFILE, PROFILE2]}, client)
+        self.assertEqual(result["selected_count"], 2)
+        self.assertEqual(
+            {item["figure_id"] for item in result["figures"]},
+            {"machiavelli", "montesquieu"},
+        )
+        self.assertEqual(len(client.calls), 1)
 
     def test_recent_people_are_rotated_when_two_fresh_candidates_exist(self):
         fresh = [{**PROFILE, "id": "cicero"}, {**PROFILE2, "id": "aristotle"}]
