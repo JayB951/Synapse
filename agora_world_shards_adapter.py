@@ -20,13 +20,9 @@ EDITORIAL_BOILERPLATE_PATTERNS = (
 
 
 def _clean_agora_prose(value):
-    """Strip source-feed boilerplate, prompt leakage, and live-blog suffixes."""
+    """Strip source-feed boilerplate and model-instruction leakage from prose."""
     import re
     text = re.sub(r"\s+", " ", str(value or "")).strip()
-    text = re.sub(
-        r"\s*[-–|]\s*(?:élőben(?:\s+az?\s+\w+)?|percről percre|folyamatosan frissülő).*?$",
-        "", text, flags=re.IGNORECASE,
-    ).strip()
     kept = []
     for sentence in re.split(r"(?<=[.!?])\s+", text):
         sentence = sentence.strip()
@@ -37,6 +33,16 @@ def _clean_agora_prose(value):
             continue
         kept.append(sentence)
     return " ".join(kept).strip()
+
+
+def _clean_agora_title(value):
+    """Remove live-blog/editorial suffixes from headlines only, never from prose."""
+    import re
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    return re.sub(
+        r"\s*[-–|]\s*(?:élőben(?:\s+az?\s+\w+)?|percről percre|folyamatosan frissülő).*?$",
+        "", text, flags=re.IGNORECASE,
+    ).strip()
 
 
 
@@ -120,7 +126,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         sources = unique_sources
         if not sources:
             raise ValueError(f"{label}: no verified news source URL.")
-        title = _clean_agora_prose(
+        title = _clean_agora_title(
             (translation or {}).get("event_title") or event.get("representative_title")
             or data.get("news_selection", {}).get("selected_title") or "Cím nélküli esemény"
         )
