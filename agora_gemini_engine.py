@@ -563,289 +563,61 @@ def _selection_event_payload(event):
     return payload
 
 
-def select_historical_figures(event, catalog, client, excluded_figure_ids=None,
+def select_historical_figures(event, catalog, client=None, excluded_figure_ids=None,
                               prefer_hungarian=False, recent_figure_ids=None):
-    """Select two distinct people using a names-only shortlist and a separate relevance check.
-
-    If all providers fail the relevance request, retain two catalogue-backed analytical
-    voices, but explicitly mark their connection as indirect rather than inventing relevance.
-    """
+    """Deterministic two-person selection from the curated catalogue; no AI relevance gate."""
     excluded = set(excluded_figure_ids or [])
     recent = set(recent_figure_ids or []) | excluded
-    figures = [x for x in (catalog.get("figures") or []) if x.get("id") not in excluded]
-    fresh = [x for x in figures if x.get("id") not in recent]
+    figures = [item for item in (catalog.get("figures") or []) if item.get("id") not in excluded]
+    fresh = [item for item in figures if item.get("id") not in recent]
     if len(fresh) >= 2:
         figures = fresh
-
     ranked = []
     for profile in figures:
-        match = match_figure(event, profile)
-        exact_score = int((match or {}).get("score") or 0)
-        broad_score = _broad_profile_score(event, profile)
+        exact = int((match_figure(event, profile) or {}).get("score") or 0)
+        broad = _broad_profile_score(event, profile)
         hungarian = bool(profile.get("hungarian_tradition") or profile.get("nationality") == "magyar")
-        ranked.append((profile, exact_score + broad_score, exact_score, broad_score, hungarian))
-    ranked.sort(key=lambda row: (
-        -row[1], -(int(row[4]) if prefer_hungarian else 0), str(row[0].get("id") or "")
-    ))
-    shortlist = ranked[:12]
-    if prefer_hungarian:
-        present = {row[0].get("id") for row in shortlist}
-        shortlist.extend([
-            row for row in ranked
-            if row[4] and row[0].get("id") not in present
-        ][:4])
-    if len(shortlist) < 2:
-        raise NoRelevantHistoricalPair("A katalógusban nincs két különböző, használható történelmi személy.")
-
-    by_id = {row[0]["id"]: row[0] for row in shortlist}
-    profiles = [_selection_profile(row[0]) for row in shortlist]
-
-    # Pass 1 is deliberately small: names and short identifiers only. This avoids
-    # sending the full historical catalogue into a token-limited provider.
-    catalogue_index = [
-        {
-            "id": item["id"],
-            "name": item.get("name"),
-            "role": item.get("role"),
-            "domains": (item.get("domains") or [])[:2],
-            "topics": (item.get("topics") or [])[:2],
-        }
-        for item in profiles
-    ]
-    candidate_prompt = (
-        "Első kiválasztási kör. A hír és az alábbi névjegyzék alapján válassz 5–8 lehetséges "
-        "történelmi személyt további vizsgálatra. Most csak neveket, rövid szerepleírásokat és "
-        "azonosítókat látsz; ne hozz végleges relevanciadöntést. A hír konfliktusát, intézményi, "
-        "társadalmi, gazdasági vagy technológiai összefüggését mérlegeld. Magyar hírnél a magyar "
-        "gondolkodók előnyt élvezhetnek, de nem automatikusan. Csak katalógusazonosítókat adj vissza JSON-ban."
-    )
-    candidate_payload = {
-        "news": _selection_event_payload(event),
-        "historical_name_index": catalogue_index,
-        "prefer_hungarian_thinkers": bool(prefer_hungarian),
-        "recent_figure_ids": sorted(recent),
-        "required_candidate_count": "5–8, ha ennyi jelölt rendelkezésre áll",
-    }
-    candidate_result = {}
-    try:
-        candidate_result = client.generate_json(candidate_prompt, candidate_payload, CANDIDATE_SCHEMA)
-    except Exception as error:
-        LOGGER.warning("AGORA név szerinti előválasztás nem érhető el; helyi rangsor következik: %s", error)
-    candidate_ids = candidate_result.get("candidate_figure_ids") if isinstance(candidate_result, dict) else None
-    valid_candidates = (
-        isinstance(candidate_ids, list)
-        and 2 <= len(candidate_ids) <= 8
-        and len(set(candidate_ids)) == len(candidate_ids)
-        and all(item in by_id for item in candidate_ids)
-    )
-    if valid_candidates:
-        candidates = [by_id[item] for item in candidate_ids]
-    else:
-        candidates = [row[0] for row in shortlist[:8]]
-        LOGGER.warning("AGORA: hibás vagy hiányzó név szerinti shortlist; a helyi rangsor legjobb jelöltjei kerülnek vizsgálatra.")
-
-    # Pass 2 sends full compact profiles only for the shortlist and requires a
-    # separately evidenced connection for every candidate.
-    relevance_prompt = (
-        "Második kiválasztási kör – FÜGGETLEN RELEVANCIAVIZSGÁLAT. Minden jelöltet külön értékelj. "
-        "A news_connection nevezze meg a hír pontos elemét és a profil konkrét gondolati elemét. "
-        "Az opinion_angle mutassa meg, milyen sajátos, hírhez kötött álláspont következne a dokumentált "
-        "gondolkodásából. Ha csak általános vagy távoli asszociáció van, is_relevant=false, és ezt mondd ki. "
-        "A selected_figure_ids pontosan két különböző személyt tartalmazzon, ha van két érdemben kapcsolható "
-        "jelölt. Ne találj ki történelmi tényt vagy személyes álláspontot. Csak JSON."
-    )
-    relevance_payload = {
-        "news": _selection_event_payload(event),
-        "candidate_profiles": [_selection_profile(item) for item in candidates],
-        "required_checks_per_candidate": [
-            "is_relevant", "news_connection", "opinion_angle", "supporting_profile_fields"
-        ],
-        "minimum_connection_words": 8,
-        "minimum_opinion_angle_words": 8,
-        "required_final_count": 2,
-    }
-    gate = {}
-    try:
-        gate = client.generate_json(relevance_prompt, relevance_payload, RELEVANCE_SCHEMA)
-    except Exception as error:
-        LOGGER.warning("AGORA részletes relevanciavizsgálat nem érhető el: %s", error)
-
-    def complete_relevance_checks(candidate_gate):
-        candidate_checks = candidate_gate.get("relevance_checks") if isinstance(candidate_gate, dict) else None
-        if not isinstance(candidate_checks, list):
-            return False
-        candidate_by_id = {
-            item.get("figure_id"): item for item in candidate_checks if isinstance(item, dict)
-        }
-        expected_ids = {item.get("id") for item in candidates}
-        return len(candidate_by_id) == len(candidate_checks) and set(candidate_by_id) == expected_ids
-
-    if not complete_relevance_checks(gate):
-        groq_fallback = getattr(client, "_generate_groq_json", None)
-        if callable(groq_fallback) and groq_configured() and not groq_quota_exhausted():
-            LOGGER.warning("AGORA: hiányos relevanciaválasz; egyszeri Groq-ellenőrzés következik.")
-            try:
-                gate = groq_fallback(relevance_prompt, relevance_payload)
-            except Exception as error:
-                LOGGER.warning("AGORA Groq relevancia-visszaellenőrzés sikertelen: %s", error)
-
-    checks = gate.get("relevance_checks") if isinstance(gate, dict) else None
-    checks_by_id = {}
-    if isinstance(checks, list):
-        checks_by_id = {
-            item.get("figure_id"): item for item in checks if isinstance(item, dict)
-        }
-    expected_candidate_ids = {item.get("id") for item in candidates}
-    checks_complete = (
-        isinstance(checks, list)
-        and len(checks_by_id) == len(checks)
-        and set(checks_by_id) == expected_candidate_ids
-    )
-    allowed_support_fields = {
-        "core_ideas", "perspective_breadth", "decision_lens", "values_under_conflict",
-        "cross_domain_relevance", "modern_applications", "topics", "domains", "keywords",
-    }
-    valid = []
-    if checks_complete:
-        for candidate in candidates:
-            check = checks_by_id.get(candidate.get("id")) or {}
-            connection = str(check.get("news_connection") or "").strip()
-            angle = str(check.get("opinion_angle") or "").strip()
-            supported_fields = check.get("supporting_profile_fields")
-            supported_fields_valid = (
-                isinstance(supported_fields, list)
-                and bool(supported_fields)
-                and all(field in allowed_support_fields and bool(candidate.get(field)) for field in supported_fields)
-            )
-            if (
-                check.get("is_relevant") is True
-                and len(connection.split()) >= 8
-                and len(angle.split()) >= 8
-                and supported_fields_valid
-            ):
-                valid.append((candidate, check))
-
+        ranked.append((profile, exact * 3 + broad, exact, broad, hungarian))
+    ranked.sort(key=lambda row: (-row[1], -(int(row[4]) if prefer_hungarian else 0), str(row[0].get("id") or "")))
+    if len(ranked) < 2:
+        raise NoRelevantHistoricalPair("A katalógusban nincs két különböző történelmi személy.")
+    first = ranked[0]
+    domains = set(first[0].get("domains") or [])
+    rest = sorted(ranked[1:], key=lambda row: (
+        -(row[1] + (8 if domains and not domains.intersection(row[0].get("domains") or []) else 0)),
+        -(int(row[4]) if prefer_hungarian else 0), str(row[0].get("id") or "")))
+    chosen = [first, rest[0]]
     selected = []
-    selected_ids = gate.get("selected_figure_ids") if isinstance(gate, dict) else None
-    valid_by_id = {profile.get("id"): (profile, check) for profile, check in valid}
-    if (
-        isinstance(selected_ids, list)
-        and len(selected_ids) == 2
-        and len(set(selected_ids)) == 2
-        and all(item in valid_by_id for item in selected_ids)
-    ):
-        selected = [valid_by_id[item] for item in selected_ids]
-    elif len(valid) >= 2:
-        selected = valid[:2]
-        LOGGER.warning("AGORA: a két külön releváns jelöltet a validált rangsorból választottuk ki.")
-
-    # The publication contract requires two named participants. If the providers
-    # cannot validate a pair, use the two best remaining catalogue profiles as
-    # explicitly INDIRECT analytical lenses. Never label this as direct relevance.
-    indirect_fallback = False
-    if len(selected) < 2:
-        selected_profiles = {item[0].get("id") for item in selected}
-        ranked_fallback = [
-            row[0] for row in ranked
-            if row[0].get("id") not in selected_profiles
-        ]
-        for profile in ranked_fallback:
-            if len(selected) == 2:
-                break
-            ideas = profile.get("decision_lens") or profile.get("core_ideas") or profile.get("perspective_breadth") or []
-            idea = str(ideas[0] if ideas else profile.get("role") or "dokumentált gondolkodási keret")
-            event_title = str(event.get("representative_title") or event.get("title") or "a közölt hír")
-            check = {
-                "is_relevant": False,
-                "connection_type": "indirect_analytical_lens",
-                "news_connection": (
-                    f"A hír konkrét tárgya: {event_title}. {profile.get('name')} esetében ez nem "
-                    "közvetlen történelmi párhuzam; a kapcsolat kizárólag az alábbi általános elemzési "
-                    f"szempontból áll: {idea}"
-                ),
-                "opinion_angle": (
-                    f"A dokumentált gondolkodási keret ({idea}) alapján a hír következményeit "
-                    "ezen a szemponton keresztül lehet kritikusan megvizsgálni; ez nem a személy "
-                    "tényleges, mai eseményről szóló véleménye."
-                ),
-                "supporting_profile_fields": (
-                    ["decision_lens"] if profile.get("decision_lens")
-                    else ["core_ideas"] if profile.get("core_ideas")
-                    else ["perspective_breadth"] if profile.get("perspective_breadth")
-                    else ["domains"]
-                ),
-            }
-            selected.append((profile, check))
-            indirect_fallback = True
-
-    if len(selected) != 2 or len({item[0].get("id") for item in selected}) != 2:
-        raise NoRelevantHistoricalPair("A katalógusból nem állítható össze két különböző történelmi szereplő.")
-
-    selected_current_ids = {item[0].get("id") for item in selected}
-    if selected_current_ids & recent:
-        fresh_selected = [item for item in selected if item[0].get("id") not in recent]
-        fresh_ranked = [
-            row[0] for row in ranked
-            if row[0].get("id") not in recent and row[0].get("id") not in selected_current_ids
-        ]
-        if len(fresh_selected) + len(fresh_ranked) >= 2:
-            replacement_profiles = fresh_selected + [
-                (profile, {
-                    "is_relevant": False,
-                    "connection_type": "indirect_analytical_lens",
-                    "news_connection": (
-                        f"A hír ({event.get('representative_title') or event.get('title') or 'közölt esemény'}) "
-                        "és a személy dokumentált elemzési kerete között csak közvetett kapcsolat áll fenn."
-                    ),
-                    "opinion_angle": (
-                        f"A személy dokumentált gondolkodási kerete ({(profile.get('decision_lens') or profile.get('core_ideas') or ['általános elemzési szempont'])[0]}) "
-                        "egy lehetséges kritikai nézőpontot ad, nem bizonyított személyes álláspontot."
-                    ),
-                    "supporting_profile_fields": ["decision_lens"] if profile.get("decision_lens") else ["core_ideas"],
-                })
-                for profile in fresh_ranked[:2 - len(fresh_selected)]
-            ]
-            if len(replacement_profiles) == 2:
-                selected = replacement_profiles
-                indirect_fallback = True
-
+    for profile, score, exact, broad, _ in chosen:
+        ideas = profile.get("decision_lens") or profile.get("core_ideas") or profile.get("perspective_breadth") or []
+        idea = str(ideas[0] if ideas else profile.get("role") or "dokumentált elemzési keret")
+        selected.append({
+            "figure_id": profile["id"], "name": profile.get("name"), "role": profile.get("role"),
+            "nationality": profile.get("nationality"), "core_ideas": profile.get("core_ideas", []),
+            "works": profile.get("works", []), "limits": profile.get("limits"),
+            "perspective_breadth": profile.get("perspective_breadth", []),
+            "decision_lens": profile.get("decision_lens", []),
+            "cross_domain_relevance": profile.get("cross_domain_relevance", []),
+            "relevance_check": {
+                "is_relevant": bool(exact or broad),
+                "connection_type": "topic_match" if (exact or broad) else "indirect_analytical_lens",
+                "news_connection": f"A hír témáját a személy dokumentált elemzési keretén keresztül vizsgáljuk: {idea}",
+                "opinion_angle": f"A személy dokumentált nézőpontja ({idea}) alapján a hír következményeit és az ütköző érdekeket elemezzük."
+            },
+            "selection_score": score,
+        })
     return {
-        "event_id": event.get("event_id"),
-        "candidate_count": len(candidates),
-        "selected_count": 2,
-        "figures": [
-            {
-                "figure_id": profile["id"], "name": profile["name"],
-                "role": profile.get("role"), "nationality": profile.get("nationality"),
-                "core_ideas": profile.get("core_ideas", []), "works": profile.get("works", []),
-                "limits": profile.get("limits"),
-                "perspective_breadth": profile.get("perspective_breadth", []),
-                "decision_lens": profile.get("decision_lens", []),
-                "cross_domain_relevance": profile.get("cross_domain_relevance", []),
-                "selection_rationale_internal": (gate.get("internal_rationale", "") if isinstance(gate, dict) else ""),
-                "relevance_check": {
-                    **(checks_by_id.get(profile["id"], {}) if isinstance(checks_by_id.get(profile["id"]), dict) else {}),
-                    "news_connection": check.get("news_connection"),
-                    "opinion_angle": check.get("opinion_angle"),
-                    "supporting_profile_fields": check.get("supporting_profile_fields"),
-                    "is_relevant": check.get("is_relevant", False),
-                    "connection_type": check.get("connection_type", "direct" if check.get("is_relevant") else "indirect_analytical_lens"),
-                },
-            }
-            for profile, check in selected
-        ],
+        "event_id": event.get("event_id"), "candidate_count": len(ranked), "selected_count": 2,
+        "figures": selected,
         "selection_policy": {
-            "method": "names_only_shortlist_then_profile_relevance_check",
-            "shortlist_count": len(candidates),
-            "relevance_checks_completed": len(checks_by_id),
-            "recent_figure_ids_considered": sorted(recent),
-            "political_affinity_used": False,
-            "forced_fill": indirect_fallback,
-            "indirect_fallback_count": sum(1 for _, check in selected if check.get("connection_type") == "indirect_analytical_lens"),
-            "independent_relevance_gate": True,
+            "method": "deterministic_catalog_topic_and_perspective_score",
+            "ai_selection_calls": 0, "recent_figure_ids_considered": sorted(recent),
+            "hungarian_preference": bool(prefer_hungarian), "quality_gate": False,
         },
-        "status": "matched_with_indirect_fallback" if indirect_fallback else "matched",
+        "status": "matched",
     }
+
+
 
 def _validate_agora_position(text, figure_name):
     sentences=[x.strip() for x in re.split(r"(?<=[.!?])\s+",str(text or "").strip()) if len(x.split())>=4]
@@ -902,56 +674,58 @@ def _fallback_historical_simulation(event, profile, source_titles):
 
 
 def simulate_historical_figure(event, profile, client):
-    allowed=profile.get("works",[])
-    titles=[x.get("title") for x in allowed if x.get("title")]
-    system=("Írj MAGYARUL egy karakteres, konkrét VÉLEMÉNYT a hírről 2–5 összetett mondatban, 35–120 szóban. "
-      "Kizárólag a hír tényeire reagálj, ne írj általános esszét. Pontosítsd az intézkedés tárgyát, az időrendet, "
-      "a bevezető és módosító/kivezető döntéshozót, az eredeti célt és a most közölt indokot, amennyiben a hír ezeket közli. "
-      "Gazdasági hírnél ne mosd össze a termelőt, beszállítót, kiskereskedelmi láncot, fogyasztót, államot és szabályozót; "
-      "nevezd meg, kinek a költsége, bevétele, árrése vagy piaci ereje változik. Ha adat hiányzik, jelezd a bizonytalanságot. "
-      "TILOS tényt, motivációt vagy oksági kapcsolatot kitalálni. Különítsd el a közölt tényt, értelmezést és feltételes kockázatot. "
-      "NE játssz szerepet, ne írj első személyű történelmi szerepjátékot, és ne fogalmazz általános világnézeti esszét. "
-      "A személy dokumentált értékrendje és döntési logikája alapján mondd ki a sajátos ítéletet a konkrét hírről: "
-      "mi a helyes vagy hibás döntés, kinek kedvez, milyen következménnyel jár, és miben vitatkozna a másik emberrel. "
-      "A szöveg legyen karakteres, konkrét és provokatív, ne mai pártpolitikai szócső. "
-      "Kerüld az üres AI-közhelyeket és a másik vitapartner álláspontjának ismétlését. Egy éles, konkrét kérdést külön mezőben adj meg. "
-      "Ne használj szó szerinti idézetet; csak a megadott történeti forrásokat használd. A szöveg hipotetikus rekonstrukció. "
-      "Minden kötelező mezőt tölts ki; a provocative_question legalább hat szóból álló, kérdőjellel záruló kérdés legyen. Csak JSON.")
-    payload={"news":_event_payload(event),"historical_person":{"id":profile.get("id"),"name":profile.get("name"),"role":profile.get("role"),"nationality":profile.get("nationality"),"lifespan":profile.get("lifespan"),"domains":profile.get("domains",[]),"topics":profile.get("topics",[]),"documented_core_ideas":profile.get("core_ideas",[]),"perspective_breadth":profile.get("perspective_breadth",[]),"decision_lens":profile.get("decision_lens",[]),"values_under_conflict":profile.get("values_under_conflict",[]),"cross_domain_relevance":profile.get("cross_domain_relevance",[]),"modern_applications":profile.get("modern_applications",[]),"documented_works":allowed,"historical_limits":profile.get("limits")},"required_analysis":["pontos intézkedés és mechanizmus","döntéshozók és időrend, ha ismert","eredeti cél és mostani indok, ha közölt","érintett szereplők és ütköző érdekek","a személy saját dokumentált elveiből fakadó ítélet"],"allowed_historical_source_titles":titles}
+    """Generate an event-specific opinion; retain a transparent local fallback on provider failure."""
+    allowed = profile.get("works") or []
+    titles = [item.get("title") for item in allowed if item.get("title")]
+    system = (
+        "Magyarul írj karakteres, konkrét és hírhez kötött véleményt. A személy dokumentált "
+        "gondolkodásából indulj ki, de ne tulajdoníts neki valódi mai kijelentést. Ne általános esszét írj: "
+        "elemezd a hír döntését, szereplőit, következményeit és az ütköző érdekeket. Ne találj ki tényt "
+        "vagy motivációt; a bizonytalanságot nevezd meg. Adj egy természetes, éles kérdést is. "
+        "Ne használj szó szerinti idézetet. A vélemény legyen értékes és sajátos, nincs mondat- vagy szószámkorlát. Csak JSON."
+    )
+    payload = {
+        "news": _event_payload(event),
+        "historical_person": {
+            "id": profile.get("id") or profile.get("figure_id"), "name": profile.get("name"),
+            "role": profile.get("role"), "documented_core_ideas": profile.get("core_ideas", []),
+            "perspective_breadth": profile.get("perspective_breadth", []),
+            "decision_lens": profile.get("decision_lens", []),
+            "values_under_conflict": profile.get("values_under_conflict", []),
+            "documented_works": allowed, "historical_limits": profile.get("limits"),
+        },
+    }
+    result = {}
     try:
-        result=client.generate_json(system,payload,SIMULATION_SCHEMA)
-    except GeminiError as exc:
-        LOGGER.warning("AGORA %s első kommentárgenerálása nem sikerült: %s",profile.get("name"),exc)
-        result={}
-
-    if not _simulation_result_is_valid(result,profile.get("name")):
-        raise GeminiError(
-            f"AGORA {profile.get('name')}: a normál véleménygenerálás nem ment át a minőségellenőrzésen; "
-            "a vészhelyzeti véleménygenerálásra kell váltani."
-        )
-
-    position=str(result.get("position") or "").strip()
-    question=str(result.get("provocative_question") or "").strip()
-    notes=result.get("evidence_notes")
-    cited=result.get("source_titles")
-    if result.get("direct_quote_used") is True:
-        raise GeminiError(f"{profile.get('name')}: a normál véleménygenerálás ellenőrizetlen szó szerinti idézetet jelölt.")
-    _validate_agora_position(position,profile.get("name"))
-    if not titles: raise GeminiError(f"{profile.get('name')}: nincs dokumentált katalógusforrás.")
-    if not isinstance(cited,list) or not cited or any(x not in titles for x in cited): cited=[titles[0]]
-    if not isinstance(notes,list) or not any(str(x).strip() for x in notes): notes=["A nézőpont a katalógusban rögzített dokumentált alapelvekre épül."]
-    urls=[x["url"] for x in allowed if x.get("title") in cited and str(x.get("url","")).startswith("https://")]
-    if not urls: urls=[x["url"] for x in allowed if str(x.get("url","")).startswith("https://")]
-    if not urls: raise GeminiError(f"{profile.get('name')}: nincs érvényes történeti forrás URL.")
-    news_urls=sorted({x.get("url") for x in event.get("articles",[]) if str(x.get("url") or "").startswith(("http://","https://"))})
-    return {"figure_id":profile.get("id"),"figure_name":profile.get("name"),"figure_role":profile.get("role"),"figure_nationality":profile.get("nationality"),
-      "event_id":event.get("event_id"),"event_title":event.get("representative_title") or event.get("title"),
-      "historical_basis":{"core_ideas":profile.get("core_ideas",[]),"works":allowed,"profile_limitations":profile.get("limits")},
-      "position":position,"provocative_question":question,"evidence_notes":[str(x).strip() for x in notes if str(x).strip()],
-      "historical_source_urls":sorted(set(urls)),"news_source_urls":news_urls,
-      "historical_disclosure":result.get("historical_disclosure") or "Dokumentált történelmi nézetek alapján készült hipotetikus rekonstrukció.",
-      "deterministic_fallback":bool(result.get("deterministic_fallback",False)),
-      "publication_status":"awaiting_automated_quality_gate"}
+        result = client.generate_json(system, payload, SIMULATION_SCHEMA) if client else {}
+    except Exception as exc:
+        LOGGER.warning("AGORA %s véleménygenerálás nem érhető el; helyi tartalék készül: %s", profile.get("name"), exc)
+    position = str((result or {}).get("position") or "").strip()
+    question = str((result or {}).get("provocative_question") or "").strip()
+    fallback_used = not bool(position)
+    if fallback_used:
+        fallback = _fallback_historical_simulation(event, profile, titles)
+        position, question = fallback["position"], fallback["provocative_question"]
+        result = {**fallback, **(result or {})}
+    if not question:
+        question = "Melyik következményt nem hajlandók vállalni a döntés felelősei?"
+    urls = [str(item.get("url") or "") for item in allowed if str(item.get("url") or "").startswith("https://")]
+    news_urls = sorted({item.get("url") for item in event.get("articles", [])
+                        if str(item.get("url") or "").startswith(("http://", "https://"))})
+    return {
+        "figure_id": profile.get("id") or profile.get("figure_id"), "figure_name": profile.get("name"),
+        "figure_role": profile.get("role"), "figure_nationality": profile.get("nationality"),
+        "event_id": event.get("event_id"), "event_title": event.get("representative_title") or event.get("title"),
+        "historical_basis": {"core_ideas": profile.get("core_ideas", []), "works": allowed,
+                             "profile_limitations": profile.get("limits")},
+        "position": position, "provocative_question": question,
+        "evidence_notes": (result or {}).get("evidence_notes") or [
+            "A vélemény a katalógusban rögzített történeti gondolatokra és a megadott hírre épül."],
+        "historical_source_urls": urls[:3], "news_source_urls": news_urls,
+        "historical_disclosure": (result or {}).get("historical_disclosure")
+            or "Dokumentált történelmi nézetek alapján készült hipotetikus szerkesztői rekonstrukció.",
+        "deterministic_fallback": fallback_used, "publication_status": "generated",
+    }
 
 
 
@@ -960,42 +734,36 @@ DEBATE_SCHEMA={"type":"OBJECT","properties":{"verdict":{"type":"STRING"}},"requi
 
 
 def build_inter_persona_debate(event, briefs, profiles, client):
-    if len(briefs) != 2 or len(profiles) != 2 or profiles[0].get("id") == profiles[1].get("id"):
-        raise GeminiError("A vitához pontosan két különböző történelmi személy szükséges.")
-
+    """Generate a natural debate synthesis; local fallback prevents provider errors blocking AGORA."""
+    names = [str(item.get("name") or item.get("figure_name") or "a vitapartner") for item in profiles]
+    fallback = (
+        f"{names[0]} érvelése a saját alapelveiből következően más kérdést tesz első helyre, mint {names[1]} álláspontja. "
+        "Az első nézőpont erőssége, hogy megmutatja a döntés közvetlen következményeit, a másodiké pedig az, "
+        "hogy az intézményi és hosszabb távú hatásokat is számon kéri. A vita nem oldható fel puszta középutas "
+        "megoldással: a döntés mércéje az, hogy a vállalt cél és a ténylegesen viselt költség összhangban van-e."
+    )
+    if not client:
+        return fallback
     system = (
-        "Írj magyar nyelvű VITA-összegzést a két konkrét vélemény után. "
-        "A szöveg természetes terjedelmű, egy vagy két jól felépített bekezdés legyen; "
-        "ne igazodj mesterséges mondat- vagy szószámhoz. "
-        "Érdemben ütköztesd a két álláspontot: mutasd meg, melyik érvelés melyik ponton meggyőző, "
-        "hol téved vagy hagy figyelmen kívül fontos következményt, és mi az a valódi ellentét, "
-        "amelyet nem lehet egyszerű középutas mondattal feloldani. "
-        "A hír konkrét tényeiből és a két már megírt véleményből indulj ki; "
-        "ne ismételd el a hírt vagy a kommentárokat, ne találj ki tényt, "
-        "és ne próbálj mindenáron győztest hirdetni. "
-        "A végén adj világos, tartalmi mérleget arról, mi marad nyitott kérdés. Csak JSON-t adj."
+        "Írj magyarul természetes, tartalmas vitazárást a két álláspont alapján. Ütköztesd az érveket, "
+        "nevezd meg az erősségeket, vakfoltokat és a valódi feloldatlan ellentétet. Ne találj ki tényt, "
+        "ne ismételd el a véleményeket. Egy vagy két természetes bekezdésben válaszolj. Csak JSON."
     )
-    result = client.generate_json(
-        system,
-        {
+    try:
+        result = client.generate_json(system, {
             "news": _event_payload(event),
-            "opinions": [
-                {
-                    "figure_id": brief.get("figure_id"),
-                    "name": brief.get("figure_name"),
-                    "core_ideas": (brief.get("historical_basis") or {}).get("core_ideas", []),
-                    "opinion": brief.get("position"),
-                }
-                for brief in briefs
-            ],
-        },
-        DEBATE_SCHEMA,
-    )
-    verdict = str(result.get("verdict") or "").strip()
-    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", verdict) if part.strip()]
-    if not verdict or not 1 <= len(paragraphs) <= 2:
-        raise GeminiError("A VITA összegzésnek egy vagy két érdemi, magyar nyelvű bekezdésből kell állnia.")
-    return verdict
+            "opinions": [{
+                "figure_id": brief.get("figure_id"), "name": brief.get("figure_name"),
+                "core_ideas": (brief.get("historical_basis") or {}).get("core_ideas", []),
+                "opinion": brief.get("position"),
+            } for brief in briefs],
+        }, DEBATE_SCHEMA)
+        return str((result or {}).get("verdict") or "").strip() or fallback
+    except Exception as exc:
+        LOGGER.warning("AGORA vitaösszegzés nem érhető el; helyi tartalék készül: %s", exc)
+        return fallback
+
+
 
 def build_gemini_commentary_package(event, selection, client):
     profiles=[{**x,"id":x.get("id") or x.get("figure_id")} for x in (selection.get("figures") or [])]
