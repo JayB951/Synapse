@@ -786,14 +786,39 @@ def simulate_historical_figure(event, profile, client):
     try:
         result = client.generate_json(system, payload, SIMULATION_SCHEMA) if client else {}
     except Exception as exc:
-        LOGGER.warning("AGORA %s véleménygenerálás nem érhető el; helyi tartalék készül: %s", profile.get("name"), exc)
+        LOGGER.warning("AGORA %s elsődleges véleménygenerálás nem érhető el: %s", profile.get("name"), exc)
     raw_position, raw_question = _extract_opinion_fields(result)
     position = _clean_news_context(raw_position)
     question = _clean_news_context(raw_question)
-    fallback_used = not _simulation_result_is_valid(
+    valid = _simulation_result_is_valid(
         {"position": position, "provocative_question": question},
         profile.get("name") or "történelmi személy",
     )
+    if not valid and client and hasattr(client, "_generate_groq_json"):
+        LOGGER.warning(
+            "AGORA %s: az elsődleges szolgáltató üres/hibás véleményt adott; "
+            "közvetlen Groq failover indul.",
+            profile.get("name"),
+        )
+        try:
+            groq_system = (
+                system + " A JSON objektumban a position mező kötelező és nem lehet üres. "
+                "A provocative_question mező legalább négy szavas kérdés legyen."
+            )
+            groq_result = client._generate_groq_json(groq_system, payload)
+            groq_position, groq_question = _extract_opinion_fields(groq_result)
+            groq_position = _clean_news_context(groq_position)
+            groq_question = _clean_news_context(groq_question)
+            if _simulation_result_is_valid(
+                {"position": groq_position, "provocative_question": groq_question},
+                profile.get("name") or "történelmi személy",
+            ):
+                result = groq_result
+                position, question = groq_position, groq_question
+                valid = True
+        except Exception as groq_error:
+            LOGGER.warning("AGORA %s Groq vélemény-failover sikertelen: %s", profile.get("name"), groq_error)
+    fallback_used = not valid
     if fallback_used and result:
         LOGGER.warning(
             "AGORA %s: a modellválasz nem használható véleményként (mezők=%s); "
