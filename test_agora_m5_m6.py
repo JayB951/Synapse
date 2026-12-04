@@ -55,6 +55,25 @@ def fixture():
     return {"groups": groups, "generated_at": "2026-12-02T05:30:00Z"}, {"daily_editorial": daily}
 
 
+class AgoraPortraitFallbackTests(unittest.TestCase):
+    def test_verified_current_edition_portraits_survive_wikipedia_failure(self):
+        from agora_world_shards_adapter import _portrait_url
+
+        expected = {
+            "Montesquieu": "Charles_Montesquieu.jpg",
+            "Clara Barton": "Portrait_of_Clara_Barton.jpg",
+            "Winston Churchill": "Portrait_of_Winston_Churchill.jpg",
+            "Niccolò Machiavelli": "Niccolo_Machiavelli.jpg",
+        }
+        with patch("agora_world_shards_adapter.requests.get", side_effect=RuntimeError("network unavailable")):
+            for name, filename in expected.items():
+                with self.subTest(name=name):
+                    self.assertEqual(
+                        _portrait_url(name),
+                        f"https://commons.wikimedia.org/wiki/Special:FilePath/{filename}?width=320",
+                    )
+
+
 class AgoraAdapterTwoColumnTests(unittest.TestCase):
     def test_adapter_emits_two_separate_two_person_records(self):
         pipeline, editorial = fixture()
