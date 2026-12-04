@@ -453,7 +453,7 @@ def load_published_edition(supabase):
     return edition, items, source_by_id
 
 
-def send_email(plain_body, html_body, date_label):
+def send_email(plain_body, html_body, date_label, edition=None):
     sender = os.getenv("MAIL_USERNAME")
     password = os.getenv("MAIL_PASSWORD")
     recipient = os.getenv("NOTIFY_EMAIL")
@@ -463,7 +463,7 @@ def send_email(plain_body, html_body, date_label):
         )
 
     message = EmailMessage()
-    message["Subject"] = f"WORLD SHARDS – {'részleges' if (edition.get('metadata') or {}).get('publication_mode') == 'partial' else 'teljes'} napi kiadás ({date_label})"
+    message["Subject"] = f"WORLD SHARDS – {'részleges' if ((edition or {}).get('metadata') or {}).get('publication_mode') == 'partial' else 'teljes'} napi kiadás ({date_label})"
     message["From"] = sender
     message["To"] = recipient
     message.set_content(plain_body)
@@ -543,7 +543,7 @@ def main():
         edition, items, source_by_id, rating_links
     )
     logger.info("E-mail tartalma ellenőrizve: %s elem, benne mindkét AGORA-rovat.", len(items))
-    if not send_email(plain_body, html_body, date_label):
+    if not send_email(plain_body, html_body, date_label, edition=edition):
         raise RuntimeError("Az SMTP-küldés nem igazolható; a napi workflow hibával álljon le.")
     save_delivery_receipt(edition)
     output_path = os.getenv("GITHUB_OUTPUT")
