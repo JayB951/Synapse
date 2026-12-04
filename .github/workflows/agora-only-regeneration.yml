@@ -93,3 +93,5 @@ jobs:
 # AGORA-only rerun: strip publisher boilerplate and reject leaked opinion prompts.
 
 # Re-run with corrected concise-question validation after regression suite passed.
+
+# Re-run after fixing headline-only sanitization and structured opinion extraction.
