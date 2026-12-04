@@ -762,13 +762,32 @@ def add_agora_to_existing_edition(supabase, edition, edition_date):
     if edition.get("status") not in {"draft", "published"}:
         raise RuntimeError("AGORA csak draft vagy published kiadványhoz illeszthető.")
 
-    closing_positions = [
-        item["position"] for item in existing_items
-        if item.get("section_code") == "closing"
-    ]
-    insert_position = min(closing_positions) if closing_positions else (
-        max((item["position"] for item in existing_items), default=0) + 1
+    # Keep the two AGORA blocks together at the very beginning. If one
+    # already exists, insert the missing block directly before/after it in the
+    # canonical Hungarian -> international order.
+    desired_notes = [AGORA_EDITOR_NOTES[key] for key in AGORA_SECTION_LIMITS]
+    existing_agora = sorted(
+        [
+            item for item in existing_items
+            if item.get("editor_note") in desired_notes
+        ],
+        key=lambda item: item["position"],
     )
+    missing_note = AGORA_EDITOR_NOTES[missing[0][0]]
+    desired_index = desired_notes.index(missing_note)
+    later_existing = [
+        item for item in existing_agora
+        if desired_notes.index(item["editor_note"]) > desired_index
+    ]
+    if later_existing:
+        insert_position = min(item["position"] for item in later_existing)
+    elif existing_agora:
+        insert_position = max(item["position"] for item in existing_agora) + 1
+    else:
+        insert_position = min(
+            (item["position"] for item in existing_items),
+            default=1,
+        )
     shifted = []
     try:
         for item in sorted(
