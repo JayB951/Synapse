@@ -237,7 +237,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         ]
         _assign_distinct_provocative_questions(EVENT, briefs, [PROFILE, PROFILE2], None)
         self.assertNotEqual(briefs[0]["provocative_question"], briefs[1]["provocative_question"])
-        self.assertIn("bizonyíték", briefs[0]["provocative_question"])
+        self.assertIn("ellenőrizhető adat", briefs[0]["provocative_question"])
         self.assertIn("elszámoltatás", briefs[1]["provocative_question"])
 
     def test_persona_instruction_leak_is_rejected_and_replaced(self):
