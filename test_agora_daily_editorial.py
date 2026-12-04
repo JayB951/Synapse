@@ -235,8 +235,8 @@ class EmergencyPersonaFallbackTests(unittest.TestCase):
         self.assertFalse(hu_ids & world_ids)
         self.assertTrue(hu["selection_policy"]["recent_figure_rotation_enabled"])
         self.assertTrue(world["selection_policy"]["duplicate_filter_enabled"])
-        self.assertEqual(daily["hungary"]["status"], "generated")
-        self.assertEqual(daily["international"]["status"], "generated")
+        self.assertEqual(daily["hungary"]["status"], "awaiting_automated_quality_gate")
+        self.assertEqual(daily["international"]["status"], "awaiting_automated_quality_gate")
 
     def test_fixed_pair_has_deterministic_commentary_when_ai_package_fails(self):
         from unittest.mock import patch
