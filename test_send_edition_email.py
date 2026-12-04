@@ -193,6 +193,33 @@ class EditionEmailTests(unittest.TestCase):
         self.assertIn("https://news.example/primary", rendered)
         self.assertIn("https://other.example/confirm", rendered)
 
+    def test_agora_historical_portraits_are_rendered_in_email(self):
+        sources = {
+            "content-1": {
+                "source_name": "ÖT",
+                "source_url": "https://ot.hu/story",
+                "metadata": {
+                    "historical_figures": [
+                        {
+                            "name": "Deák Ferenc",
+                            "role": "magyar államférfi",
+                            "position": "A jogbiztonság és a felelős intézményi működés alapján kell megítélni a döntést.",
+                            "provocative_question": "Ki vállalja a felelősséget a döntés következményeiért?",
+                            "image_url": "https://images.example.org/deak.jpg",
+                        }
+                    ],
+                    "news_items": [{"title": "Mai közéleti esemény",
+                        "article_summaries": [{"summary": "A hír rövid magyar összefoglalója."}]}],
+                    "source_references": [{"publisher": "ÖT", "url": "https://ot.hu/story"}],
+                    "agora_verdict": "Az első érvelés az intézményi felelősséget hangsúlyozza. A második a következmények ellenőrzését kéri számon.",
+                },
+            }
+        }
+        plain, rendered, _ = build_email_bodies(self.edition, self.items, sources)
+        self.assertIn("Portré: https://images.example.org/deak.jpg", plain)
+        self.assertIn('src="https://images.example.org/deak.jpg"', rendered)
+        self.assertIn("Deák Ferenc", rendered)
+
     def test_agora_email_uses_neutral_50_50_graphic_and_edition_specific_links(self):
         sources = {
             "content-1": {"metadata": {"content_type": "agora_hungary"}},
