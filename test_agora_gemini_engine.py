@@ -71,7 +71,7 @@ def relevance_response(candidate_ids, selected_ids):
                 "A döntést a piaci ösztönzők és az intézményi felelősség konkrét következményei alapján ítélné meg."
                 if relevant else "A kapcsolat csak általános és nem adna sajátos véleményt a konkrét hírről."
             ),
-            "supporting_profile_fields": ["core_ideas", "decision_lens"] if relevant else [],
+            "supporting_profile_fields": ["core_ideas"] if relevant else [],
         })
     return {"relevance_checks": checks, "selected_figure_ids": selected_ids,
             "internal_rationale": "A kiválasztott két jelölt közvetlenül kapcsolódik a hírhez."}
