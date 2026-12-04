@@ -359,6 +359,18 @@ def _load_frozen_agora_events(supabase, edition_date):
                 for figure in (metadata.get("historical_figures") or [])
                 if figure.get("figure_id")
             ][:2],
+            "frozen_positions": {
+                str(figure.get("figure_id") or ""): {
+                    "position": figure.get("position") or "",
+                    "provocative_question": figure.get("provocative_question") or "",
+                    "figure_name": figure.get("name") or "",
+                    "figure_role": figure.get("role") or "",
+                    "figure_nationality": figure.get("nationality"),
+                }
+                for figure in (metadata.get("historical_figures") or [])
+                if figure.get("figure_id") and figure.get("position")
+            },
+            "frozen_verdict": str(metadata.get("agora_verdict") or ""),
         }
         if scope == "international":
             event["hungarian_translation"] = {
