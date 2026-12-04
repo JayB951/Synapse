@@ -168,9 +168,8 @@ def _best_available_event(events, scope):
         ))
     if not eligible:
         return None
-    eligible.sort(key=lambda row: (
-        -row[0], -row[1], -row[2], row[3] == "", row[3], row[4]
-    ))
+    eligible.sort(key=lambda row: (-row[0], -row[1], -row[2]))
+    eligible.sort(key=lambda row: row[3], reverse=True)
     return eligible[0][-1]
 
 
