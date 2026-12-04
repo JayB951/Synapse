@@ -154,7 +154,7 @@ def mark_linked_content_published(supabase, items):
     if len(actual) != len(content_ids) or any(
         actual.get(str(content_id)) != "published" for content_id in content_ids
     ):
-        raise RuntimeError("A kiadás forrásrekordjainak publikált státusza nem igazolható.")
+        raise RuntimeError(f"A kiadás forrásrekordjainak publikált státusza nem igazolható ({len(actual)}/{len(content_ids)} rekord).")
     logger.info("Mind a %s meglévő kiadástétel forrásrekordja published státuszt kapott.", len(content_ids))
 
 
