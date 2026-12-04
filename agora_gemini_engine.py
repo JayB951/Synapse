@@ -560,24 +560,12 @@ def simulate_historical_figure(event, profile, client):
         result={}
 
     if not _simulation_result_is_valid(result,profile.get("name")):
-        LOGGER.warning("AGORA %s hiányos kommentárt adott; egyetlen célzott javítóhívás indul.",profile.get("name"))
-        repair_system=(
-            "Javítsd ki az előző AGORA-választ. A position mező kötelező: 2–5 magyar mondat, 35–120 szó. "
-            "A provocative_question mező kötelező: legalább hat magyar szó és kérdőjel a végén. "
-            "Az evidence_notes és source_titles is legyen kitöltve, historical_disclosure legyen rövid, "
-            "direct_quote_used=false. Ne találj ki tényt, és ne használj szó szerinti idézetet. Kizárólag teljes JSON objektumot adj."
+        LOGGER.warning(
+            "AGORA %s kommentárja hiányos; javító AI-hívás helyett "
+            "azonnali, forrásalapú determinisztikus tartalék következik.",
+            profile.get("name"),
         )
-        repair_payload={**payload,"incomplete_previous_response":result,"repair_task":"Minden kötelező mező hiánytalan kitöltése."}
-        try:
-            repaired=client.generate_json(repair_system,repair_payload,SIMULATION_SCHEMA)
-            if _simulation_result_is_valid(repaired,profile.get("name")):
-                result=repaired
-            else:
-                LOGGER.warning("AGORA %s javítóhívása is hiányos; determinisztikus tartalék következik.",profile.get("name"))
-                result=_fallback_historical_simulation(event,profile,titles)
-        except GeminiError as exc:
-            LOGGER.warning("AGORA %s javítóhívása hibázott: %s; determinisztikus tartalék következik.",profile.get("name"),exc)
-            result=_fallback_historical_simulation(event,profile,titles)
+        result=_fallback_historical_simulation(event,profile,titles)
 
     position=str(result.get("position") or "").strip()
     question=str(result.get("provocative_question") or "").strip()
