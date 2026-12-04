@@ -45,6 +45,7 @@ jobs:
     timeout-minutes: 90
     outputs:
       publication_confirmed: ${{ steps.publish.outputs.published == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true' }}
+      delivery_confirmed: ${{ steps.email.outputs.delivery_sent == 'true' || steps.restore.outputs.delivery_sent == 'true' }}
 
     steps:
       - name: Repository letoltese
@@ -316,6 +317,7 @@ jobs:
           fi
 
       - name: Napi kiadás e-mailben (teljes vagy reszleges)
+        id: email
         if: always() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -356,7 +358,7 @@ jobs:
     needs:
       - schedule-gate
       - daily-edition
-    if: ${{ always() && (needs.daily-edition.result != 'skipped' || needs.schedule-gate.result != 'success') && needs.daily-edition.outputs.publication_confirmed != 'true' }}
+    if: ${{ always() && (needs.daily-edition.result != 'skipped' || needs.schedule-gate.result != 'success') && needs.daily-edition.outputs.delivery_confirmed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -412,7 +414,7 @@ jobs:
           PY
 
       - name: HIBA A MÁTRIXBAN – megbízható e-mail-riasztás
-        if: ${{ always() && steps.publication-check.outputs.published != 'true' }}
+        if: ${{ always() && needs.daily-edition.outputs.delivery_confirmed != 'true' }}
         env:
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
@@ -455,7 +457,7 @@ jobs:
           )
           message.set_content(
               "HIBA A MÁTRIXBAN!\n\n"
-              "A WORLD SHARDS napi kiadása nem jutott el igazolt publikációig.\n\n"
+              "A WORLD SHARDS napi kiadása nem jutott el igazolt e-mail-kézbesítésig.\n\n"
               f"Napi folyamat állapota: {os.environ.get('DAILY_RESULT', 'unknown')}\n"
               f"Futás azonosító: {os.environ.get('RUN_ID', '')}\n"
               f"Futás sorszáma: {os.environ.get('RUN_NUMBER', '')}\n"
