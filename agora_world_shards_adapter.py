@@ -46,6 +46,29 @@ def _clean_agora_title(value):
 
 
 
+def _publication_lifespan(value):
+    """Show only reliable birth/death year ranges; omit vague century-only dates."""
+    import re
+
+    text = str(value or "").strip()
+    match = re.fullmatch(
+        r"(?:(Kr\\.\\s*e\\.)\\s*)?(\\d{1,4})\\s*[–-]\\s*(?:(Kr\\.\\s*u\\.)\\s*)?(\\d{1,4})",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        born = re.fullmatch(r"(\\d{4})\\s*[–-]\\s*(?:élő|él|present)?", text, flags=re.IGNORECASE)
+        return f"{born.group(1)}–" if born else ""
+    era_start, born, era_end, died = match.groups()
+    if era_start and era_end:
+        return f"{era_start} {born}–{era_end} {died}"
+    if era_start:
+        return f"{era_start} {born}–{died}"
+    if era_end:
+        return f"{born}–{era_end} {died}"
+    return f"{born}–{died}"
+
+
 def _portrait_url(name, nationality=None):
     """Best-effort real Wikipedia thumbnail; never block publication on image lookup."""
     languages = ["hu", "en"] if nationality == "magyar" else ["en", "hu"]
@@ -163,12 +186,13 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             historical_figures.append({
                 "scope": scope, "figure_id": brief.get("figure_id"),
                 "relevance_check": brief.get("relevance_check") or {},
-                "name": name, "role": role, "nationality": brief.get("figure_nationality"),
+                "name": name, "role": role, "lifespan": lifespan, "nationality": brief.get("figure_nationality"),
                 "image_url": _portrait, "position": position, "provocative_question": question,
             })
             body.extend([
                 f"### {name} – vélemény",
                 f"**{role}**" if role else "",
+                f"**{lifespan}**" if lifespan else "",
                 position,
                 f"**Kérdés:** {question}",
                 "A megszólalás dokumentált történelmi nézetek alapján készült hipotetikus rekonstrukció.",
