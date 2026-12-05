@@ -1,0 +1,39 @@
+import unittest
+
+from shards_collector_m14 import UNSOLVED_QUERIES, is_unsolved_candidate
+
+
+class UnsolvedCollectorTests(unittest.TestCase):
+    def test_primary_queries_prioritize_named_documented_cases(self):
+        queries = " ".join(UNSOLVED_QUERIES).casefold()
+        for case in ("d. b. cooper", "mary celeste", "roanoke colony", "isdal woman"):
+            with self.subTest(case=case):
+                self.assertIn(case, queries)
+
+    def test_named_case_with_explicit_unresolved_evidence_is_accepted(self):
+        self.assertTrue(is_unsolved_candidate({
+            "title": "D. B. Cooper",
+            "extract": (
+                "D. B. Cooper was the alias used by an unidentified man who hijacked "
+                "a passenger aircraft in 1971 and disappeared after parachuting from it. "
+                "His identity remains unknown, and the case has never been solved."
+            ),
+        }))
+        self.assertTrue(is_unsolved_candidate({
+            "title": "Mary Celeste",
+            "extract": (
+                "The Mary Celeste was found abandoned at sea with its crew missing. "
+                "The cause of the crew's disappearance remains a mystery, and no "
+                "definitive explanation has been accepted."
+            ),
+        }))
+
+    def test_generic_unsolved_media_titles_are_rejected(self):
+        self.assertFalse(is_unsolved_candidate({
+            "title": "The Unexplained Files",
+            "extract": "A television series investigating paranormal and unexplained phenomena. " * 8,
+        }))
+
+
+if __name__ == "__main__":
+    unittest.main()
