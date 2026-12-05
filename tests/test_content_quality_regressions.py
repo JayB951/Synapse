@@ -278,6 +278,7 @@ def test_unsolved_collector_raises_only_when_every_query_fails(monkeypatch):
     monkeypatch.setattr(m14, "get_daily_unsolved_queries", lambda: ["one", "two"])
     monkeypatch.setattr(m14, "fetch_unsolved_seed_list_pages", lambda: [])
     monkeypatch.setattr(m14, "fetch_direct_unsolved_case_pages", lambda: [])
+    monkeypatch.setattr(m14, "CURATED_UNSOLVED_CASES", [])
     monkeypatch.setattr(
         m14, "fetch_wikipedia_pages",
         lambda query: (_ for _ in ()).throw(RuntimeError("network unavailable")),
