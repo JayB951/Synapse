@@ -8,6 +8,32 @@ import groq_text
 
 
 class EditionProcessorSectionFallbackTests(unittest.TestCase):
+    def test_groq_fundamentals_fallback_requires_the_full_teaching_structure(self):
+        paragraphs = [
+            "A mindennapi döntésekben gyakran új információ alapján változtatjuk meg a korábbi véleményünket. A Bayes-tétel azt jelenti, hogy egy állítás valószínűségét az új bizonyíték fényében frissítjük. Ez az egyetlen fogalom áll a cikk középpontjában, nem a teljes valószínűségszámítás.",
+            "A definíció szerint a feltételes valószínűség azt fejezi ki, mennyire valószínű egy esemény akkor, ha egy másik eseményről már tudunk valamit. A Bayes-tétel lényege, hogy a korábbi esélyt és az új bizonyíték megbízhatóságát együtt veszi figyelembe, így pontosabb következtetésre juthatunk.",
+            "A működés több lépésből áll: először megadjuk a korábbi valószínűséget, majd megvizsgáljuk, mennyire várható az új bizonyíték az adott állítás mellett. Ezután a feltételes valószínűségeket összevetjük, és ezért az új információ módosítja a korábbi becslést.",
+            "Például tegyük fel, hogy egy orvosi teszt pozitív eredményt ad. Számoljunk azzal, hogy a betegség ritka, ezért a pozitív jelzés önmagában nem jelenti azt, hogy biztosan beteg az illető. A kiinduló gyakoriságot és a teszt hibaarányát együtt kell értelmezni.",
+            "Gyakori tévhit, hogy a pozitív teszt pontossága azonos a betegség valószínűségével. Ez nem azt jelenti, hogy a teszt használhatatlan, hanem azt, hogy a tévhit figyelmen kívül hagyja a kiinduló gyakoriságot és a hamis pozitív eredményeket.",
+            "A gyakorlatban a Bayes-tétel alkalmazható diagnosztikában, spam-szűrésben és gépi tanulásban is. A korlát az, hogy a bemeneti valószínűségek és a feltételezések minősége meghatározza az eredményt; bizonytalan adatokból nem lesz automatikusan biztos következtetés.",
+        ];
+        generated = {
+            "title": "Bayes-tétel: hogyan változtatja meg a bizonyíték a véleményünket?",
+            "summary": "A cikk megmutatja, hogyan frissítjük a korábbi valószínűséget új információ alapján.",
+            "body": "\\n\\n".join(paragraphs),
+        }
+        verdict = edition_processor.fundamentals_groq_fallback_verdict(generated)
+        self.assertTrue(edition_processor.fundamentals_content_passes(verdict, generated))
+
+    def test_unsolved_length_repair_prompt_targets_three_paragraphs_and_140_words(self):
+        prompt = edition_processor.build_unsolved_length_repair_prompt(
+            {"title": "D. B. Cooper", "summary": "Egy megoldatlan eltűnés.", "body": "Forrásanyag"},
+            {"body": "Túl rövid szöveg."},
+        )
+        self.assertIn("135–145 magyar szó", prompt)
+        self.assertIn("pontosan 3 bekezdést", prompt)
+        self.assertIn("nem érte el a minimumot", prompt)
+
     def test_review_failure_details_counts_real_paragraphs(self):
         details = edition_processor.review_failure_details(
             {"specific_historical_event": False, "reason": "Not accepted"},
