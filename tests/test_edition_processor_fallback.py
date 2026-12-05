@@ -25,6 +25,47 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         verdict = edition_processor.fundamentals_groq_fallback_verdict(generated)
         self.assertTrue(edition_processor.fundamentals_content_passes(verdict, generated))
 
+    def test_groq_fundamentals_fallback_accepts_four_substantive_paragraphs(self):
+        paragraphs = [
+            "A mindennapi döntésekben új információ alapján változtatjuk meg a korábbi véleményünket. A Bayes-tétel azt jelenti, hogy egy állítás valószínűségét az új bizonyíték fényében frissítjük. Ez az egyetlen fogalom áll a cikk középpontjában, nem a teljes valószínűségszámítás.",
+            "A definíció szerint a feltételes valószínűség azt fejezi ki, mennyire valószínű egy esemény akkor, ha egy másik eseményről már tudunk valamit. A Bayes-tétel lényege, hogy a korábbi esélyt és az új bizonyíték megbízhatóságát együtt veszi figyelembe, így pontosabb következtetésre juthatunk.",
+            "A működés több lépésből áll: először megadjuk a korábbi valószínűséget, majd megvizsgáljuk, mennyire várható az új bizonyíték az adott állítás mellett. Ezután a feltételes valószínűségeket összevetjük, és ezért az új információ módosítja a korábbi becslést. Például tegyük fel, hogy egy orvosi teszt pozitív eredményt ad. Számoljunk azzal, hogy a betegség ritka, ezért a pozitív jelzés önmagában nem jelenti azt, hogy biztosan beteg az illető. A kiinduló gyakoriságot és a teszt hibaarányát együtt kell értelmezni.",
+            "Gyakori tévhit, hogy a pozitív teszt pontossága azonos a betegség valószínűségével. Ez nem azt jelenti, hogy a teszt használhatatlan, hanem azt, hogy a tévhit figyelmen kívül hagyja a kiinduló gyakoriságot és a hamis pozitív eredményeket. A gyakorlatban a Bayes-tétel alkalmazható diagnosztikában, spam-szűrésben és gépi tanulásban is. A korlát az, hogy a bemeneti valószínűségek és a feltételezések minősége meghatározza az eredményt; bizonytalan adatokból nem lesz automatikusan biztos következtetés.",
+        ]
+        generated = {
+            "title": "Bayes-tétel: hogyan változtatja meg a bizonyíték a véleményünket?",
+            "summary": "A cikk megmutatja, hogyan frissítjük a korábbi valószínűséget új információ alapján.",
+            "body": "\\n\\n".join(paragraphs),
+        }
+        self.assertTrue(edition_processor.fundamentals_groq_fallback_passes(generated))
+
+    def test_unsolved_review_ignores_internal_candidate_bookkeeping(self):
+        source = {
+            "title": "Mary Celeste",
+            "summary": "A hajót elhagyottan találták meg.",
+            "body": "A legénység eltűnésének oka máig vitatott. " * 12,
+            "source_name": "Wikipedia",
+            "source_url": "https://en.wikipedia.org/wiki/Mary_Celeste",
+            "metadata": {
+                "note": "Search result candidate only. Unsolved status has not been independently verified.",
+                "candidate_review_required": True,
+                "source_provider": "Wikipedia",
+            },
+        }
+        generated = {"title": "Mary Celeste", "summary": "A legénység eltűnése.", "body": "Tények. " * 40}
+        response = (
+            '{"specific_case":true,"one_clear_open_question":true,'
+            '"still_unresolved":true,"thought_provoking":true,'
+            '"question":"Mi történt a legénységgel?","reason":"Konkrét, nyitott eset."}'
+        )
+        with patch.object(edition_processor, "call_gemini", return_value=response) as mocked:
+            verdict = edition_processor.review_unsolved_content(source, generated)
+        prompt = mocked.call_args.args[0]
+        self.assertTrue(verdict["still_unresolved"])
+        self.assertNotIn("candidate_review_required", prompt)
+        self.assertNotIn("Unsolved status has not been independently verified", prompt)
+        self.assertIn("Ne követelj külön második forráslinket", prompt)
+
     def test_unsolved_length_repair_prompt_targets_three_paragraphs_and_140_words(self):
         prompt = edition_processor.build_unsolved_length_repair_prompt(
             {"title": "D. B. Cooper", "summary": "Egy megoldatlan eltűnés.", "body": "Forrásanyag"},
