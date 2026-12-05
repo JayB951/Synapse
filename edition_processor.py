@@ -944,9 +944,13 @@ Ne használj Markdown kódblokkot.
 """
 
     if section_code == "unsolved":
+        editorial_open_question = metadata.get("editorial_open_question") or ""
         return f"""
 A WORLD SHARDS magyar magazin Unsolved rovatának szerkesztője vagy.
-Egyetlen konkrét, dokumentált, MÁIG MEGOLDATLAN történelmi, régészeti vagy tudományos rejtélyről írj.
+Egyetlen konkrét, dokumentált esetet mutass be, amelyben legalább egy központi kérdés MÁIG NYITOTT.
+Nem szükséges, hogy minden részlet ismeretlen legyen: egyes körülményeknek lehet valószínű vagy hivatalos magyarázata, miközben az eset központi kérdése továbbra is megoldatlan.
+KÖZPONTI NYITOTT KÉRDÉS: {editorial_open_question or "A forrás alapján azonosíts egyetlen konkrét, ma is megválaszolatlan kérdést."}
+A cikk ezt az egy kérdést tegye a középpontba; ne keverje össze a részben tisztázott körülményeket a fő rejtéllyel.
 A forrás alapján különítsd el a bizonyított tényeket és a hipotéziseket.
 Ne állítsd megoldatlannak, ha az ügyet azóta megoldották; ha a forrás nem támasztja alá a nyitott kérdést, ezt ne pótold találgatással.
 Mutasd be a konkrét esetet, a legfontosabb bizonyítékokat, a versengő magyarázatokat és azt, hogy pontosan mi maradt nyitva.
@@ -2020,6 +2024,7 @@ CASE: {source.get("title", "")}
 SOURCE: {source.get("source_name", "")} — {source.get("source_url", "")}
 SOURCE FACTS (use only these facts and established background knowledge):
 {source_body}
+CENTRAL OPEN QUESTION: {(source.get("metadata") or {}).get("editorial_open_question") or "Identify one central question still open in the source."}
 
 EDITOR REVIEW REASON:
 {reason}
@@ -2065,7 +2070,7 @@ def review_unsolved_content(source, generated):
     source_metadata = source.get("metadata") or {}
     review_metadata = {
         key: source_metadata.get(key)
-        for key in ("source_provider", "wikipedia_page_id")
+        for key in ("source_provider", "wikipedia_page_id", "editorial_open_question")
         if source_metadata.get(key) is not None
     }
     prompt = f"""
@@ -2073,7 +2078,8 @@ Szigorú WORLD SHARDS-szerkesztő vagy. Minősítsd az elkészült Unsolved cikk
 A rovat célja: NAPONTA EGYETLEN KONKRÉT, MÁIG MEGOLDATLAN REJTÉLY bemutatása.
 Nem a rejtélyek általános jelenségéről, nem rejtélylistáról és nem egy korszak áttekintéséről kell írni.
 Csak akkor fogadd el, ha egy konkrét esetet vizsgál, egyetlen központi és lényegi megválaszolatlan kérdés köré szerveződik, az eset ma is megoldatlan, a tényeket elkülöníti a hipotézisektől, és a központi kérdés elgondolkodtató. Az eset részleteit, bizonyítékait és hipotéziseit feltáró további kérdések vagy kérdő mondatok megengedettek: ezek nem jelentenek több különálló rejtélyt. A one_clear_open_question mező a cikk központi témájáról szóló értékelés, nem önálló elutasítási feltétel; ne utasítsd el a cikket pusztán a rész-kérdések vagy kérdőjelek száma miatt. A cikknek legyen egy világosan megfogalmazott központi, ma is megválaszolatlan kérdése. A bizonyítékok, eltérő magyarázatok és részproblémák bemutatásakor további kérdő mondatok is megengedettek; ezek önmagukban nem jelentenek több különálló rejtélyt. A minősítés a tartalmi fókuszt és a ténybeli megalapozottságot vizsgálja, nem a kérdőjelek számát.
-A megadott szerkesztett forrás vagy enciklopédikus kivonat szövegét és a közismert, megalapozott háttértudást együtt értékeld. Ne követelj külön második forráslinket: a rovatban egyetlen, ellenőrizhető forráslink jelenik meg. A metadata note és a candidate_review_required kizárólag belső munkafolyamat-jelölés; ezeket ne tekintsd bizonyítéknak az ügy megoldatlansága vagy megoldottsága mellett. Ne találj ki új bizonyítékot vagy szakértői konszenzust.
+KÖZPONTI NYITOTT KÉRDÉS: {review_metadata.get("editorial_open_question") or "Azonosíts egyetlen konkrét, a forrásban alátámasztott nyitott kérdést."}
+A megadott szerkesztett forrás vagy enciklopédikus kivonat szövegét és a közismert, megalapozott háttértudást együtt értékeld. Egy eset akkor is megfelel, ha egyes részletekre van valószínű magyarázat, amennyiben a fenti központi kérdés továbbra is megválaszolatlan. Ne követelj külön második forráslinket: a rovatban egyetlen, ellenőrizhető forráslink jelenik meg. A metadata note és a candidate_review_required kizárólag belső munkafolyamat-jelölés; ezeket ne tekintsd bizonyítéknak az ügy megoldatlansága vagy megoldottsága mellett. Ne találj ki új bizonyítékot vagy szakértői konszenzust.
 KÖTELEZŐ TARTALMI HATÁR:
 - Ne fogadj el önmagában matematikai sejtést, tételt, bizonyítási feladatot, Millenniumi Problémát vagy általános elméleti fizikai kérdést. Ezek kutatási problémák, nem a rovat konkrét rejtélyei.
 - A témának egy azonosítható valós esetnek kell lennie: például eltűnt járat/személy/hajó, azonosítatlan elkövető vagy tárgy, konkrét régészeti lelet/kézirat eredete, illetve konkrét mérési vagy megfigyelési anomália.
@@ -3013,7 +3019,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
             repair_prompt = build_unsolved_editorial_repair_prompt(
                 source, generated_content, reason
             )
-            repaired_text = call_gemini(repair_prompt, max_output_tokens=900)
+            repaired_text = call_gemini(repair_prompt, max_output_tokens=1800)
             generated_content = parse_generated_content(repaired_text, section_code="unsolved")
             repaired_body = str(generated_content.get("body") or "").strip()
             repaired_paragraphs = [p.strip() for p in re.split(r"\n\s*\n", repaired_body) if p.strip()]
