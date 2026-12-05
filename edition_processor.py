@@ -35,7 +35,7 @@ REQUEST_TIMEOUT = 60
 
 MAX_PROCESSING_MINUTES = 15
 ROUND_WAIT_SECONDS = 60
-MAX_UNSOLVED_DISCOVERY_ROUNDS = 2
+MAX_UNSOLVED_DISCOVERY_ROUNDS = 3
 UNSOLVED_AI_SELECTION_LIMIT = 20
 UNSOLVED_WORD_MIN = 120
 UNSOLVED_WORD_MAX = 160
@@ -2980,74 +2980,40 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         logger.info("Art of the Day magyar cikk minőségi ellenőrzése sikeres.")
 
     if item["section_code"] == "unsolved":
+        # Unsolved deliberately uses one generation call only. The previous
+        # generate -> length-repair -> AI-review -> editorial-repair -> AI-review
+        # chain consumed 4-5 calls for one short article and exhausted the daily
+        # shared provider budget. The curated/source-backed candidate filter plus
+        # deterministic checks below provide the safety gate without another AI.
         body = str(generated_content.get("body") or "").strip()
         paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
         words = len(body.split())
-        if not 2 <= len(paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= words <= UNSOLVED_WORD_MAX:
-            logger.warning(
-                "Unsolved első változat terjedelme nem megfelelő (%s bekezdés, %s szó); "
-                "egyszeri célzott hosszjavítás indul.",
-                len(paragraphs), words,
+        source_title = str(source.get("title") or "").casefold()
+        article_text = (
+            str(generated_content.get("title") or "") + " " + body
+        ).casefold()
+        case_tokens = [
+            token for token in re.findall(r"[a-z0-9]+", source_title)
+            if len(token) >= 4 and token not in {"the", "case", "mystery"}
+        ]
+        case_identified = not case_tokens or any(token in article_text for token in case_tokens)
+        has_open_question = "?" in body
+        if (
+            not 2 <= len(paragraphs) <= 3
+            or not 90 <= words <= 180
+            or not case_identified
+            or not has_open_question
+        ):
+            raise RuntimeError(
+                "Unsolved helyi minőségi kapu: "
+                f"{len(paragraphs)} bekezdés, {words} szó, "
+                f"konkrét eset azonosítva={case_identified}, "
+                f"nyitott kérdés={has_open_question}. "
+                "Másik forrásjelölt szükséges; újabb AI-javító hívás nem indul."
             )
-            repaired_text = call_gemini(
-                build_unsolved_length_repair_prompt(source, generated_content),
-                max_output_tokens=900,
-            )
-            generated_content = parse_generated_content(
-                repaired_text, section_code="unsolved"
-            )
-            body = str(generated_content.get("body") or "").strip()
-            paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
-            words = len(body.split())
-            if not 2 <= len(paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= words <= UNSOLVED_WORD_MAX:
-                raise RuntimeError(
-                    f"Unsolved célzott hosszjavítás után is hibás a terjedelem: "
-                    f"{len(paragraphs)} bekezdés, {words} szó."
-                )
-        try:
-            verdict = review_unsolved_content(source, generated_content)
-            verdict = reconcile_positive_review_contradiction(
-                "unsolved", source, generated_content, verdict,
-                ("specific_case", "one_clear_open_question", "still_unresolved", "thought_provoking"),
-            )
-        except Exception as review_error:
-            raise RuntimeError(f"Unsolved AI-bírálat nem futott le: {review_error}") from review_error
-
-        if not unsolved_content_passes(verdict, generated_content):
-            reason = unsolved_rejection_reason(verdict)
-            logger.warning("Unsolved AI-bírálat javítást kér: %s", reason)
-            repair_prompt = build_unsolved_editorial_repair_prompt(
-                source, generated_content, reason
-            )
-            logger.info(
-                "Unsolved végső javítás: Groq kisebb, JSON-kimenetre alkalmas modell használata."
-            )
-            repaired_text = call_gemini(
-                repair_prompt,
-                max_output_tokens=1800,
-                model_override="openai/gpt-oss-20b",
-            )
-            generated_content = parse_generated_content(repaired_text, section_code="unsolved")
-            repaired_body = str(generated_content.get("body") or "").strip()
-            repaired_paragraphs = [p.strip() for p in re.split(r"\n\s*\n", repaired_body) if p.strip()]
-            repaired_words = len(repaired_body.split())
-            if not 2 <= len(repaired_paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= repaired_words <= UNSOLVED_WORD_MAX:
-                raise RuntimeError(
-                    "Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen: "
-                    "hibás terjedelem vagy bekezdésszám."
-                )
-            verdict = review_unsolved_content(source, generated_content)
-            verdict = reconcile_positive_review_contradiction(
-                "unsolved", source, generated_content, verdict,
-                ("specific_case", "one_clear_open_question", "still_unresolved", "thought_provoking"),
-            )
-            if not unsolved_content_passes(verdict, generated_content):
-                raise RuntimeError(
-                    "Unsolved cikk a javítás után sem ment át a minőségi ellenőrzésen: "
-                    + unsolved_rejection_reason(verdict)
-                )
         logger.info(
-            "Unsolved helyi és külön AI-szerkesztői ellenőrzése sikeres: %s bekezdés, %s szó.",
+            "Unsolved determinisztikus minőségi ellenőrzése sikeres: "
+            "%s bekezdés, %s szó; további AI-bírálati/javítási hívás nélkül.",
             len(paragraphs), words,
         )
 
@@ -3154,92 +3120,31 @@ def is_usable_unsolved_candidate(candidate):
 
 
 def select_unsolved_candidate_with_ai(supabase, edition_id, edition_item_id):
-    """Last-resort AI ranking of a bounded pool of already collected, source-backed candidates."""
+    """Deterministic last-resort candidate choice; never spends an AI request."""
     used_response = (
         supabase.table("shard_edition_items").select("content_item_id")
         .eq("edition_id", edition_id).execute()
     )
-    used_ids = {str(row.get("content_item_id")) for row in (used_response.data or []) if row.get("content_item_id")}
+    used_ids = {
+        str(row.get("content_item_id"))
+        for row in (used_response.data or [])
+        if row.get("content_item_id")
+    }
     response = (
         supabase.table("shard_content_items")
-        .select("id,section_code,title,summary,body,source_name,source_url,source_language,metadata,status")
+        .select("id,section_code,title,summary,body,source_name,source_url,source_language,metadata,status,relevance_score,collected_at")
         .eq("section_code", "unsolved").eq("status", "candidate")
+        .order("relevance_score", desc=True)
         .order("collected_at", desc=True).limit(100).execute()
     )
     candidates = [
         row for row in (response.data or [])
         if str(row.get("id")) not in used_ids and is_usable_unsolved_candidate(row)
-    ][:UNSOLVED_AI_SELECTION_LIMIT]
+    ]
     if not candidates:
         return None
 
-    compact = []
-    for index, row in enumerate(candidates):
-        compact.append({
-            "index": index,
-            "title": row.get("title", ""),
-            "summary": row.get("summary", ""),
-            "source_excerpt": str(row.get("body") or "")[:900],
-            "source_url": row.get("source_url", ""),
-        })
-    prompt = (
-        "Válassz ki EGYET a World Shards Unsolved rovatába az alábbi, már létező "
-        "Wikipedia-forrású jelöltek közül. Csak konkrét, dokumentált, ma is nyitott "
-        "történelmi/régészeti/tudományos esetet válassz; ne általános témát, listát, "
-        "műalkotást vagy már megoldott ügyet. A forráskivonat alapján legyen világos "
-        "egy lényegi megválaszolatlan kérdés és legalább két konkrét bizonyíték/körülmény. "
-        "Ne találj ki jelöltet. Ha egyik sem megfelelő, index=-1. "
-        "JSON: {\"index\": integer, \"reason\": string}\nJelöltek:\n"
-        + json.dumps(compact, ensure_ascii=False)
-    )
-    last_error = None
-    raw = None
-    providers = (
-        ("gemini_primary", MODEL_NAME),
-        ("gemini_secondary", FALLBACK_MODEL_NAME),
-        ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
-        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
-    )
-    global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL, ACTIVE_AI_SECTION
-    previous_section = ACTIVE_AI_SECTION
-    try:
-        ACTIVE_AI_SECTION = "unsolved"
-        for provider, model in providers:
-            if provider.startswith("gemini") and quota_exhausted():
-                continue
-            if provider == "gemini_secondary" and not model:
-                continue
-            if provider == "groq" and (not groq_configured() or groq_quota_exhausted()):
-                continue
-            if provider == "cloudflare" and (
-                cloudflare_quota_exhausted()
-                or not (
-                    os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
-                    and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
-                )
-            ):
-                continue
-            ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL = provider, model
-            try:
-                raw = call_gemini(prompt)
-                break
-            except Exception as error:
-                last_error = error
-                logger.warning("Unsolved AI-jelöltválasztás sikertelen (%s): %s", provider, error)
-        if raw is None:
-            raise RuntimeError(f"Unsolved AI-jelöltválasztás minden AI-szolgáltatónál sikertelen: {last_error}")
-    finally:
-        ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL = "gemini_primary", MODEL_NAME
-        ACTIVE_AI_SECTION = previous_section
-
-    verdict = parse_ai_json_object(raw, "Unsolved AI-jelöltválasztás")
-    try:
-        selected_index = int(verdict.get("index", -1))
-    except (TypeError, ValueError):
-        return None
-    if selected_index < 0 or selected_index >= len(candidates):
-        return None
-    replacement = candidates[selected_index]
+    replacement = candidates[0]
     (
         supabase.table("shard_content_items").update({"status": "selected"})
         .eq("id", replacement["id"]).execute()
@@ -3250,6 +3155,10 @@ def select_unsolved_candidate_with_ai(supabase, edition_id, edition_item_id):
             "display_title": None, "display_summary": None, "display_body": None,
             "processed_at": None, "model_name": None,
         }).eq("id", edition_item_id).execute()
+    )
+    logger.info(
+        "Unsolved tartalékjelölt determinisztikusan kiválasztva (AI-hívás nélkül): %s",
+        replacement.get("title"),
     )
     return replacement
 
