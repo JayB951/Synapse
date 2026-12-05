@@ -314,7 +314,7 @@ def fetch_direct_unsolved_case_pages():
         "action": "query",
         "titles": "|".join(UNSOLVED_DIRECT_CASE_TITLES),
         "prop": "extracts|info",
-        "exintro": 1,
+        "exchars": 4000,
         "explaintext": 1,
         "inprop": "url",
         "format": "json",
