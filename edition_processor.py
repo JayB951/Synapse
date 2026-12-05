@@ -583,7 +583,7 @@ SECTION_STYLES = {
             "ne adj hamis pontosságot. Ne találj ki dátumot, csapatlétszámot, veszteséget, "
             "idézetet, parancsot vagy taktikai részletet. Különítsd el a dokumentált tényt, "
             "a vitatott történészi értelmezést és a saját elemző következtetést. "
-            "A cikk 5–7 tartalmas magyar bekezdés legyen, valódi hadtörténeti elemzéssel, "
+            "A cikk rugalmas tagolású, tartalmas magyar hadtörténeti elemzés legyen, "
             "ne puszta eseményfelsorolással. Ha a forrás nem támaszt alá egy részletet, "
             "hagyd ki vagy jelezd a bizonytalanságot."
         )
@@ -1035,7 +1035,7 @@ TÉNYBELI FEGYELEM:
   át a teljes tudományterület bemutatásába.
 
 TERJEDELEM ÉS STÍLUS:
-- A body 5–7 tartalmas magyar bekezdés és legalább 1400 karakter legyen.
+- A body legyen tartalmas, de a bekezdésszám és a pontos karakterszám nem kötelező.
 - Minden bekezdés között külön bekezdéshatárt adj meg (JSON-stringben \\n\\n); ne egyetlen blokkban vagy 2–4 bekezdésben írd meg.
 - Legyen tanító jellegű, világos és mély, de ne tankönyvszerű vagy leereszkedő.
 - A summary 1–2 mondatban nevezze meg, mit fog megérteni az olvasó.
@@ -1078,7 +1078,7 @@ TÉNYBELI KORLÁTOK:
 KIMENETI SZERZŐDÉS:
 - title: pontos, természetes magyar cím.
 - summary: 1–2 mondatos magyar felvezetés.
-- body: PONTOSAN 5–7 tartalmas magyar bekezdés, összefüggő hadtörténeti elemzés.
+- body: összefüggő hadtörténeti elemzés, rugalmas bekezdéstagolással.
 - A body mezőben minden bekezdés között valódi bekezdéshatár legyen, JSON-ban kódolt két sortöréssel (\\n\\n); ne egyetlen hosszú blokkot adj vissza.
 - Kizárólag érvényes JSON objektumot adj vissza, Markdown és kiegészítő magyarázat nélkül:
 {{
@@ -1134,7 +1134,7 @@ KIMENETI KÖVETELMÉNYEK:
 - title: rövid, természetes magyar cím, amely a konkrét problémát nevezi meg.
 - summary: 1–2 mondatos felvezetés, amely felveti a tétet, de nem lövi le
   a cikk teljes érvelését.
-- body: 5–7 tartalmas, egymásra épülő magyar bekezdés. A cikknek legyen
+- body: tartalmas, egymásra épülő magyar szöveg rugalmas bekezdéstagolással. A cikknek legyen
   világos gondolatmenete, ne ismételje ugyanazt többféleképpen.
 - Minden bekezdés között külön bekezdéshatárt adj meg (JSON-stringben \\n\\n);
   ne egyetlen hosszú blokkot vagy 2–4 bekezdést adj vissza.
@@ -1330,7 +1330,7 @@ KIMENETI KÖVETELMÉNYEK:
 - A title legyen rövid, természetes magyar cím.
 - A summary 1-2 mondatos, érdeklődést keltő felvezetés legyen; ne ismételje
   a címet, és ne foglalja össze a teljes cikket.
-- A body legalább 4, ideális esetben 5-6 tartalmas bekezdésből álljon.
+- A body legyen részletes és koherens; a bekezdésszám rugalmas.
 - A cikk legyen részletes, de ne legyen terjengős; a forrás mélységéhez igazodjon.
 - Kizárólag érvényes JSON objektumot adj vissza, Markdown és magyarázat nélkül:
 {{
@@ -1546,14 +1546,12 @@ def parse_generated_content(generated_text, section_code=None, source=None):
         if len(data["synthesis"]) < 25 or len(data["synthesis"]) > 300:
             raise RuntimeError("A szintézis 25–300 karakter közötti legyen.")
 
-        if editorial_sentence_count(summary) != 1:
-            raise RuntimeError("A kutatás jelentősége pontosan egy mondat legyen.")
-        if not 4 <= editorial_sentence_count(data["novelty"]) <= 5:
-            raise RuntimeError("Az újdonság bemutatása 4–5 mondat legyen.")
-        if not 1 <= editorial_sentence_count(data["challenge"]) <= 3:
-            raise RuntimeError("A kritikai kihívás 1–3 mondat legyen.")
-        if editorial_sentence_count(data["synthesis"]) != 1:
-            raise RuntimeError("A szintézis pontosan egy mondat legyen.")
+        # Sentence counts are editorial guidance, not hard rejection criteria.
+        # Small variations do not justify another generation or provider attempt.
+        if editorial_sentence_count(summary) > 2:
+            data["summary"] = first_editorial_sentence(summary)
+        if editorial_sentence_count(data["synthesis"]) > 2:
+            data["synthesis"] = first_editorial_sentence(data["synthesis"])
         return data
 
     # Valid JSON alone is not sufficient editorial validation.
@@ -1576,18 +1574,8 @@ def parse_generated_content(generated_text, section_code=None, source=None):
         )
 
     if section_code == "unsolved":
-        # Normalize Gemini output: paragraph breaks may be missing even when
-        # the generated article contains several complete sentences.
-        body = re.sub(r"\r\n?", "\n", body).strip()
-        paragraphs = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
-        if len(paragraphs) < 2:
-            sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ0-9])", body)
-            if len(sentences) >= 4:
-                midpoint = len(sentences) // 2
-                body = " ".join(sentences[:midpoint]).strip() + "\n\n" + " ".join(sentences[midpoint:]).strip()
-            elif len(sentences) >= 2:
-                body = sentences[0].strip() + "\n\n" + " ".join(sentences[1:]).strip()
-        data["body"] = body
+        # Paragraph count is flexible; preserve the generated text as written.
+        data["body"] = re.sub(r"\r\n?", "\n", body).strip()
 
     if section_code not in {"closing", "unsolved"}:
         data["body"] = normalize_article_paragraphs(data["body"], section_code=section_code)
@@ -2711,7 +2699,7 @@ Az előző szöveg nem teljesítette a kötelező tanítási szerkezetet.
 Írj 6 külön bekezdést: (1) egy konkrét fogalom megnevezése, (2) pontos definíció,
 (3) lépésenkénti működés, (4) végigvezetett példa, (5) gyakori tévhit és cáfolata,
 (6) valós alkalmazás és legalább egy korlát.
-A body legalább 1400 karakter legyen. A példát magyarázd végig; ne csak említsd.
+A példát magyarázd végig; ne csak említsd. A bekezdésszám és a pontos karakterszám rugalmas.
 A fogalom címét és a definíciót az első két bekezdésben egyértelműen rögzítsd.
 Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti állítást.
 """
@@ -2723,7 +2711,7 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
             if not fundamentals_groq_fallback_passes(generated_content):
                 raise RuntimeError(
                     "Fundamentals Groq tartalékág: a cikk nem teljesítette a "
-                    "4–7 bekezdéses, 1200 karakteres és tanítási ellenőrzést: "
+                    "tartalmi és tanítási ellenőrzést: "
                     + fundamentals_rejection_reason(verdict)
                 )
             logger.info(
@@ -2770,7 +2758,7 @@ lépést és egy levont következtetést; puszta hasonlat nem elég.
 A félreértést konkrét állításként nevezd meg, majd cáfold meg a működés alapján.
 A végén nevezz meg egy valós alkalmazást és egy korlátot.
 Ne találj ki adatot, kísérletet, kutatót vagy történeti részletet.
-Tartsd be az 5–7 tartalmas bekezdést és az 1400 karakteres minimumot.
+A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ismétléssel.
 """
                 repaired_text = call_gemini(repair_prompt)
                 generated_content = parse_generated_content(
@@ -2828,7 +2816,7 @@ Az előző cikket a második szerkesztő elutasította: {reason}
 Tedd világossá az időpontot, helyszínt, a feleket, a célokat, a hadműveleti
 helyzetet, a fő szakaszokat, a fordulópontot és a következményeket.
 Ne találj ki számadatot, idézetet, parancsot vagy taktikai részletet.
-Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
+Használj természetes tagolást; a bekezdések száma nem minőségi feltétel.
 """
             repaired_text = call_gemini(repair_prompt)
             generated_content = parse_generated_content(
@@ -2872,7 +2860,7 @@ Az előző cikket a második szerkesztő elutasította:
 Írd újra a cikket. Egyetlen konkrét filozófiai kérdésre összpontosíts; fejtsd ki
 az érvelés logikáját, különítsd el a vitázó álláspontokat, adj érdemi ellenérvet,
 és csak megalapozható történeti vagy filozófiatörténeti tényeket állíts.
-A mai párhuzam legyen konkrét és indokolt. Tartsd be az 5–7 bekezdéses szerkezetet.
+A mai párhuzam legyen konkrét és indokolt. Használj természetes tagolást.
 """
             repaired_text = call_gemini(repair_prompt)
             generated_content = parse_generated_content(
@@ -2954,8 +2942,8 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         case_identified = not case_tokens or any(token in article_text for token in case_tokens)
         has_open_question = "?" in body
         if (
-            not 2 <= len(paragraphs) <= 3
-            or not 90 <= words <= 180
+            not 1 <= len(paragraphs) <= 4
+            or not 80 <= words <= 200
             or not case_identified
             or not has_open_question
         ):
