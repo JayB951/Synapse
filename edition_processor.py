@@ -1539,23 +1539,19 @@ def parse_generated_content(generated_text, section_code=None, source=None):
             if not data[field]:
                 raise RuntimeError(f"Üres Research Frontier mező: {field}")
 
-        if len(title) < 5 or len(title) > 180:
-            raise RuntimeError("A Research Frontier címe 5–180 karakter közötti legyen.")
-        if len(summary) < 25 or len(summary) > 400:
-            raise RuntimeError("A kutatás jelentőségének összefoglalója 25–400 karakter legyen.")
-        if len(data["novelty"]) < 80 or len(data["novelty"]) > 900:
-            raise RuntimeError("Az újdonság bemutatása 80–900 karakter közötti legyen.")
-        if len(data["challenge"]) < 35 or len(data["challenge"]) > 500:
-            raise RuntimeError("A kritikai kihívás 35–500 karakter közötti legyen.")
-        if len(data["synthesis"]) < 25 or len(data["synthesis"]) > 300:
-            raise RuntimeError("A szintézis 25–300 karakter közötti legyen.")
+        if len(title) < 5:
+            raise RuntimeError("A Research Frontier címe túl rövid.")
+        if len(summary) < 25:
+            raise RuntimeError("A kutatás jelentőségének összefoglalója túl rövid.")
+        if len(data["novelty"]) < 80:
+            raise RuntimeError("Az újdonság bemutatása túl rövid.")
+        if len(data["challenge"]) < 35:
+            raise RuntimeError("A kritikai kihívás túl rövid.")
+        if len(data["synthesis"]) < 25:
+            raise RuntimeError("A szintézis túl rövid.")
 
-        # Sentence counts are editorial guidance, not hard rejection criteria.
-        # Small variations do not justify another generation or provider attempt.
-        if editorial_sentence_count(summary) > 2:
-            data["summary"] = first_editorial_sentence(summary)
-        if editorial_sentence_count(data["synthesis"]) > 2:
-            data["synthesis"] = first_editorial_sentence(data["synthesis"])
+        # Sentence counts and upper length bounds are editorial guidance, not
+        # hard rejection criteria. Preserve the full generated content.
         return data
 
     # Valid JSON alone is not sufficient editorial validation.
