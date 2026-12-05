@@ -69,6 +69,40 @@ def _write_all(run=True):
         _output(name, not run)
 
 
+def readiness_from_draft_links(link_rows, metadata_by_id=None):
+    """Decide which collectors may be skipped from the actual current draft, never from stale pool counts."""
+    metadata_by_id = metadata_by_id or {}
+    counts = Counter(row.get("section_code") for row in link_rows)
+    notes = Counter(row.get("editor_note") for row in link_rows)
+    regular_research = (
+        counts.get("research_frontier", 0)
+        - notes.get("MAGYAR AGORA", 0)
+        - notes.get("WORLD AGORA", 0)
+    )
+    world_types = {
+        metadata_by_id.get(str(row.get("content_item_id")), {}).get("world_explorer_type")
+        for row in link_rows
+        if row.get("section_code") == "world_explorer"
+    }
+    missing_m13 = any(
+        counts.get(section, 0) < 1
+        for section in ("the_thinker", "battlefield", "fundamentals", "world_explorer")
+    )
+    missing_m14 = counts.get("unsolved", 0) < 1 or counts.get("closing", 0) < 2
+    return {
+        "core": regular_research >= 3 and counts.get("art_of_the_day", 0) >= 1,
+        "m13": not missing_m13,
+        "m14": not missing_m14,
+        "music": counts.get("music_of_the_day", 0) >= 1,
+        "agora": notes.get("MAGYAR AGORA", 0) == 1 and notes.get("WORLD AGORA", 0) == 1,
+        "world_explorer_space": {"life", "exoplanet"}.issubset(world_types),
+        "what_if": counts.get("what_if", 0) >= 1,
+        "monster_hunt": counts.get("monster_hunt", 0) >= 1,
+        "vs": counts.get("vs", 0) >= 1,
+        "captain_bridge": counts.get("captain_bridge", 0) >= 1,
+    }
+
+
 def draft_is_complete(link_rows):
     """Only skip collectors when the draft already has the exact 20-item composition."""
     expected = {
@@ -194,13 +228,6 @@ def main():
                 # candidate-pool méretéből következtessünk arra, hogy a mai
                 # rovatok elkészültek-e: ez korábban kihagyta a hiányzó
                 # Battlefield/Fundamentals/Unsolved gyűjtéseket.
-                counts = Counter(row.get("section_code") for row in link_rows)
-                notes = Counter(row.get("editor_note") for row in link_rows)
-                research_regular = (
-                    counts.get("research_frontier", 0)
-                    - notes.get("MAGYAR AGORA", 0)
-                    - notes.get("WORLD AGORA", 0)
-                )
                 content_ids = [
                     row.get("content_item_id") for row in link_rows
                     if row.get("content_item_id")
@@ -218,35 +245,7 @@ def main():
                     str(row.get("id")): row.get("metadata") or {}
                     for row in content_rows
                 }
-                world_types = {
-                    metadata_by_id.get(str(row.get("content_item_id")), {}).get("world_explorer_type")
-                    for row in link_rows
-                    if row.get("section_code") == "world_explorer"
-                }
-
-                missing_m13 = any(
-                    counts.get(section, 0) < 1
-                    for section in ("the_thinker", "battlefield", "fundamentals", "world_explorer")
-                )
-                missing_m14 = (
-                    counts.get("unsolved", 0) < 1
-                    or counts.get("closing", 0) < 2
-                )
-                readiness = {
-                    "core": research_regular >= 3 and counts.get("art_of_the_day", 0) >= 1,
-                    "m13": not missing_m13,
-                    "m14": not missing_m14,
-                    "music": counts.get("music_of_the_day", 0) >= 1,
-                    "agora": (
-                        notes.get("MAGYAR AGORA", 0) == 1
-                        and notes.get("WORLD AGORA", 0) == 1
-                    ),
-                    "world_explorer_space": {"life", "exoplanet"}.issubset(world_types),
-                    "what_if": counts.get("what_if", 0) >= 1,
-                    "monster_hunt": counts.get("monster_hunt", 0) >= 1,
-                    "vs": counts.get("vs", 0) >= 1,
-                    "captain_bridge": counts.get("captain_bridge", 0) >= 1,
-                }
+                readiness = readiness_from_draft_links(link_rows, metadata_by_id)
                 LOGGER.warning(
                     "Hiányos mai draft: %s/20. A gyűjtőket kizárólag a draftban hiányzó rovatok alapján engedélyezem. "
                     "M1.3 szükséges=%s; M1.4 szükséges=%s; állapot=%s",
