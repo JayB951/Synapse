@@ -95,10 +95,14 @@ def get_supabase_client():
 
 
 def is_usable_unsolved_candidate(item):
-    """Keep the daily Unsolved shortlist focused on concrete cases, not abstract problems."""
-    title = " ".join(str(item.get("title") or "").casefold().split())
+    """Keep Unsolved focused on one concrete case with an explicit open question."""
+    raw_title = str(item.get("title") or "").strip()
+    title = " ".join(raw_title.casefold().split())
     metadata = item.get("metadata") or {}
     search_query = str(metadata.get("search_query") or "").casefold()
+    if not title:
+        return False
+
     abstract_math_terms = (
         "navier", "millennium prize", "riemann hypothesis", "p vs np",
         "yang-mills", "hodge conjecture", "birch and swinnerton-dyer",
@@ -109,12 +113,52 @@ def is_usable_unsolved_candidate(item):
         return False
     if search_query == "unsolved problems in physics":
         return False
+
     rejected_titles = {
         "unexplained phenomena", "unidentified flying object",
         "the unexplained files", "unsolved history", "mystery film",
         "mystery fiction", "millennium prize problems",
     }
-    return title not in rejected_titles and not title.startswith("list of ")
+    broad_overview_prefixes = (
+        "history of ", "overview of ", "culture of ", "geography of ",
+        "politics of ", "economy of ", "timeline of ", "chronology of ",
+        "list of ", "index of ", "catalogue of ", "catalog of ",
+    )
+    if title in rejected_titles or title.startswith(broad_overview_prefixes):
+        return False
+
+    source_text = " ".join(
+        str(item.get(field) or "") for field in ("summary", "body")
+    ).casefold()
+    open_question_patterns = (
+        r"\bremains? (?:a )?mystery\b",
+        r"\bis still a mystery\b",
+        r"\bremains? unexplained\b",
+        r"\bremains? unsolved\b",
+        r"\bthe case remains? unresolved\b",
+        r"\b(?:fate|identity|origin|cause|whereabouts) .{0,120} (?:unknown|unclear|unexplained|unresolved)\b",
+        r"\bno definitive (?:account|explanation|answer)\b",
+        r"\bno accepted explanation\b",
+        r"\bdisappeared without a trace\b",
+        r"\bhas never been identified\b",
+        r"\bwhat happened to .{3,120}\b",
+    )
+    if not any(re.search(pattern, source_text, re.IGNORECASE) for pattern in open_question_patterns):
+        return False
+
+    title_matches = any(
+        term in title for term in (
+            "mystery", "disappearance", "missing", "unidentified",
+            "unsolved", "vanished", "lost colony",
+        )
+    )
+    title_words = [word.strip(".,:;()[]{}!?") for word in raw_title.split()]
+    named_words = [
+        word for word in title_words
+        if word and word[0].isupper()
+        and word.casefold() not in {"the", "a", "an", "of", "and", "in", "on"}
+    ]
+    return title_matches or len(named_words) >= 2
 
 def get_candidates(supabase, section_code, limit=100, edition_date=None, content_type=None):
     query = (
