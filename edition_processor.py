@@ -2806,43 +2806,10 @@ Tartsd be az 5–7 tartalmas bekezdést és az 1400 karakteres minimumot.
                      "limits_and_applications_explained", "no_unsupported_specifics"),
                 )
                 if not fundamentals_content_passes(verdict, generated_content):
-                    second_reason = fundamentals_rejection_reason(verdict)
-                    logger.warning(
-                        "Fundamentals második, korlátozott javítási kör indul: %s", second_reason
+                    raise QualityGateError(
+                        "A Fundamentals cikk az egyetlen célzott javítás után sem felelt meg: "
+                        + fundamentals_rejection_reason(verdict)
                     )
-                    second_repair_prompt = build_prompt("fundamentals", source) + f"""
-
-FUNDAMENTALS MÁSODIK ÉS UTOLSÓ SZERKESZTŐI JAVÍTÁS:
-Az első javítás után is fennmaradt probléma: {second_reason}
-Most ne általánosíts és ne ismételd meg a definíciót többféleképpen.
-Egyetlen konkrét fogalmat taníts meg:
-- pontos definíció és lépésenkénti működési magyarázat;
-- egy valóban végigvezetett, konkrét példa;
-- egy gyakori tévhit és annak cáfolata;
-- alkalmazási terület és a fogalom határai.
-A példát és a magyarázatot a forrás és biztos háttértudás támassza alá.
-A body legalább 1400 karakterből, 5–7 érdemi bekezdésből álljon.
-Ne adj hozzá új, alá nem támasztott kutatást, adatot vagy történeti részletet.
-"""
-                    second_text = call_gemini(second_repair_prompt)
-                    generated_content = parse_generated_content(
-                        second_text, section_code="fundamentals"
-                    )
-                    try:
-                        verdict = review_fundamentals_content(source, generated_content)
-                    except RuntimeError as error:
-                        verdict = {"reason": str(error)}
-                    verdict = reconcile_positive_review_contradiction(
-                        "fundamentals", source, generated_content, verdict,
-                        ("one_specific_concept", "definition_accurate", "mechanism_explained",
-                         "worked_example_present", "misconception_addressed",
-                         "limits_and_applications_explained", "no_unsupported_specifics"),
-                    )
-                    if not fundamentals_content_passes(verdict, generated_content):
-                        raise RuntimeError(
-                            "A Fundamentals cikk a két javítás után sem ment át a minőségi ellenőrzésen: "
-                            + fundamentals_rejection_reason(verdict)
-                        )
         logger.info("Fundamentals fogalmi és szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "battlefield":
@@ -2891,7 +2858,7 @@ Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
             )
             if not battlefield_content_passes(verdict, generated_content):
                 reason = verdict.get("reason", "Nem megfelelő hadtörténeti cikk.") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat."
-                raise RuntimeError("A Battlefield cikk a javítás után sem ment át a hadtörténeti ellenőrzésen: " + str(reason))
+                raise QualityGateError("A Battlefield cikk a javítás után sem ment át a hadtörténeti ellenőrzésen: " + str(reason))
         logger.info("Battlefield hadtörténeti szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "the_thinker":
@@ -2933,7 +2900,7 @@ A mai párhuzam legyen konkrét és indokolt. Tartsd be az 5–7 bekezdéses sze
                  "factual_and_historical_grounding", "substantive_hungarian_article"),
             )
             if not thinker_content_passes(verdict, generated_content):
-                raise RuntimeError(
+                raise QualityGateError(
                     "A The Thinker cikk a javítás után sem ment át a minőségi ellenőrzésen: "
                     + str(verdict.get("reason", "Nem megfelelő filozófiai cikk."))
                 )
@@ -2973,7 +2940,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
                  "visual_analysis_responsible", "significance_explained", "specific_and_substantive"),
             )
             if not art_content_passes(verdict):
-                raise RuntimeError(
+                raise QualityGateError(
                     "Az Art of the Day cikk a javítás után sem ment át a minőségi ellenőrzésen: "
                     + str(verdict.get("reason", "Nem megfelelő művészeti cikk."))
                 )
@@ -3004,7 +2971,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
             or not case_identified
             or not has_open_question
         ):
-            raise RuntimeError(
+            raise QualityGateError(
                 "Unsolved helyi minőségi kapu: "
                 f"{len(paragraphs)} bekezdés, {words} szó, "
                 f"konkrét eset azonosítva={case_identified}, "
@@ -3029,13 +2996,12 @@ def process_item(supabase, item):
     """Run a complete section attempt with Gemini primary, Gemini secondary, then Cloudflare."""
     global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL, ACTIVE_AI_SECTION
     ACTIVE_AI_SECTION = item.get("section_code")
-    # Groq is tried before Cloudflare: Cloudflare's free 10,000-neuron
-    # allowance is easily exhausted by several long editorial sections.
+    # Preserve the configured priority: Gemini -> Cloudflare -> Groq.
     providers = (
         ("gemini_primary", MODEL_NAME),
         ("gemini_secondary", FALLBACK_MODEL_NAME),
-        ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
         ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
+        ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
     )
     last_error = None
     try:
@@ -3083,10 +3049,18 @@ def process_item(supabase, item):
                     model,
                 )
                 return
+            except QualityGateError:
+                logger.exception(
+                    "A rovat minőségi kapun bukott el (%s / %s); tartalmi elutasítás miatt "
+                    "nem indítunk teljes újragenerálást másik szolgáltatóval.",
+                    provider,
+                    model,
+                )
+                raise
             except Exception as error:
                 last_error = error
                 logger.exception(
-                    "A teljes rovatpróbálkozás elbukott (%s / %s): %s",
+                    "A teljes rovatpróbálkozás technikai vagy generálási hibával elbukott (%s / %s): %s",
                     provider,
                     model,
                     error,
