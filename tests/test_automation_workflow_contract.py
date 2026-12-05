@@ -59,7 +59,15 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
         self.assertIn("now.hour == 23", workflow)
         self.assertNotIn("now.hour < 6", workflow)
-        self.assertIn("github.event_name != 'schedule'", workflow)
+        self.assertIn("github.event_name == 'schedule'", workflow)
+        self.assertIn("Várakozás a 06:05-ös budapesti watchdog-határidőig", workflow)
+        self.assertIn("timeout-minutes: 240", workflow)
+        self.assertNotIn("github.event_name != 'schedule'", workflow)
+
+    def test_standalone_watchdog_is_manual_only_to_prevent_duplicate_alerts(self):
+        workflow = (ROOT / ".github/workflows/world-shards-matrix-watchdog.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("schedule:", workflow)
 
     def test_online_publication_failure_remains_visible_after_archive_fallback(self):
         publisher = (ROOT / "publish_edition.py").read_text(encoding="utf-8")
