@@ -3060,6 +3060,14 @@ def process_item(supabase, item):
                     logger.warning("Cloudflare napi ingyenes kerete már kimerült; ez a szint kimarad.")
                     continue
             ACTIVE_AI_PROVIDER = provider
+            if provider == "groq" and item.get("section_code") == "unsolved":
+                model = os.getenv(
+                    "UNSOLVED_GROQ_MODEL", "openai/gpt-oss-20b"
+                ).strip()
+                logger.info(
+                    "Unsolved takarékos Groq-modell kiválasztva: %s",
+                    model,
+                )
             ACTIVE_AI_MODEL = model
             logger.warning(
                 "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: %s | %s | %s",
@@ -3379,14 +3387,10 @@ def process_edition(
                 # An editorially rejected Unsolved candidate is replaced by the
                 # next source candidate. The section remains mandatory; one bad
                 # candidate must never terminate processing of the whole edition.
-                if section_code == "unsolved" and any(
-                    marker in error_text for marker in (
-                        "Unsolved cikk", "Unsolved helyi szerkezeti ellenőrzés",
-                        "Unsolved AI-bírálat", "Unsolved AI-szerkesztői bírálat",
-                        "Unsolved helyi minőségi kapu",
-                        "generált tartalom JSON-válasza", "JSON-válasz",
-                    )
-                ):
+                # Every failed Unsolved attempt enters bounded source recovery.
+                # process_item aggregates provider failures, so the final provider's
+                # quota error must not hide an earlier editorial/length rejection.
+                if section_code == "unsolved":
                     replacement = select_next_unsolved_candidate(
                         supabase,
                         edition_id,
