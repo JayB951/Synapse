@@ -1,11 +1,8 @@
 name: WORLD SHARDS - Matrix Error Watchdog
 
 on:
-  schedule:
-    # 06:05 Budapest: UTC 04:05 nyáron, UTC 05:05 télen.
-    # Külön cronok, hogy késleltetett induláskor is felismerjük a megfelelő ágat.
-    - cron: "5 4 * * *"
-    - cron: "5 5 * * *"
+  # A napi workflow saját, 06:05-ig várakozó failure-alert jobja végzi
+  # az automatikus riasztást. Ez a külön workflow kézi diagnosztikára marad.
   workflow_dispatch:
 
 permissions:
