@@ -1531,8 +1531,8 @@ def parse_generated_content(generated_text, section_code=None, source=None):
     # Validate its compact sections before composing the legacy display_body field.
     if section_code == "research_frontier":
         title = data["title"]
-        data["summary"] = first_editorial_sentence(data["summary"])
-        data["synthesis"] = first_editorial_sentence(data["synthesis"])
+        data["summary"] = " ".join(clean_display_text(data["summary"]).split())
+        data["synthesis"] = " ".join(clean_display_text(data["synthesis"]).split())
         summary = data["summary"]
         for field in ("novelty", "challenge", "synthesis"):
             data[field] = " ".join(clean_display_text(data[field]).split())
@@ -1664,66 +1664,31 @@ A reason mezőben nevezd meg konkrétan a hibát, vagy röviden indokold az elfo
 
 
 def reconcile_positive_review_contradiction(section_code, source, generated, verdict, boolean_fields):
-    """Re-check only contradictory reviews: positive prose paired with one or more false flags."""
+    """Resolve contradictory review fields locally instead of spending another AI call."""
     if not isinstance(verdict, dict):
-        return verdict
-    if str(verdict.get("severity") or "").strip().upper() in {"NONE", "MINOR"}:
         return verdict
     failed = [key for key in boolean_fields if verdict.get(key) is not True]
     if not failed:
         return verdict
     reason = str(verdict.get("reason") or "").casefold()
-    negative_markers = (
-        "nem felel", "nem teljes", "nem megfelelő", "hiányzik", "elutasít",
-        "not meet", "does not meet", "fails", "missing", "inaccurate",
-    )
-    if any(marker in reason for marker in negative_markers):
-        return verdict
     positive_markers = (
         "megfelel minden", "minden kritérium", "minden feltétel", "teljesíti az összes",
         "a cikk megfelel", "a cikk minden", "satisfies all", "meets all",
         "all criteria", "all requirements", "fully meets", "no issues",
     )
-    if not any(marker in reason for marker in positive_markers):
-        return verdict
-    properties = {}
-    required = []
-    for key, value in verdict.items():
-        required.append(key)
-        properties[key] = {"type": "BOOLEAN"} if isinstance(value, bool) else {"type": "STRING"}
-    schema = {"type": "OBJECT", "properties": properties, "required": required, "propertyOrdering": required}
-    prompt = f"""
-A korábbi AI-szerkesztői bírálat ellentmondásos: a reason mező elfogadást állít,
-miközben ezek a kötelező boolean mezők false értékűek: {", ".join(failed)}.
-Vizsgáld felül a cikket a tényleges tartalma alapján, önállóan.
-A JSON mezőknek és a reason szövegnek kötelezően összhangban kell lenniük:
-ha minden követelmény teljesül, minden boolean true és a reason elfogadást mond;
-ha bármelyik nem teljesül, az érintett boolean false és a reason nevezze meg a hibát.
-Ne változtasd meg a követelményeket, és ne fogadj el forrás nélküli tényt.
-ROVAT: {section_code}
-FORRÁSCÍM: {source.get("title", "")}
-FORRÁS: {build_source_text(source)}
-CIKK CÍME: {generated.get("title", "")}
-ÖSSZEFOGLALÓ: {generated.get("summary", "")}
-CIKK:
-{generated.get("body", "")}
-ELŐZŐ BÍRÁLAT:
-{json.dumps(verdict, ensure_ascii=False)}
-Kizárólag a megadott mezőket tartalmazó JSON objektumot adj vissza.
-"""
-    try:
-        revised = parse_ai_json_object(
-            call_gemini(prompt, response_schema=schema),
-            f"{section_code} ellentmondásos AI-bírálatának felülvizsgálata",
+    if any(marker in reason for marker in positive_markers):
+        result = dict(verdict)
+        result["severity"] = "MAJOR"
+        result["reason"] = (
+            "Ellentmondásos bírálat: a szöveges indoklás elfogadást állít, "
+            f"de ezek a kötelező feltételek false értékűek: {', '.join(failed)}. "
+            "A rendszer ezt javítandó minőségi hibának tekinti."
         )
-        if all(key in revised and isinstance(revised[key], type(verdict[key])) for key in required):
-            logger.warning(
-                "%s ellentmondásos bírálat felülvizsgálva; korábbi hibás mezők: %s; új hibás mezők: %s",
-                section_code, failed, [key for key in boolean_fields if revised.get(key) is not True],
-            )
-            return revised
-    except Exception as error:
-        logger.warning("%s bírálati konzisztencia-ellenőrzése nem sikerült: %s", section_code, error)
+        logger.warning(
+            "%s ellentmondásos bírálat; második AI-ellenőrzés helyett helyi MAJOR besorolás. Hibás mezők: %s",
+            section_code, failed,
+        )
+        return result
     return verdict
 
 
