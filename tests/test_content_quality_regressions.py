@@ -495,7 +495,7 @@ def test_the_thinker_prompt_requires_argument_counterargument_and_grounding():
     })
     assert "legerősebb releváns ellenérvet" in prompt
     assert "Ne találj ki idézetet" in prompt
-    assert "a bekezdésszám" in prompt
+    assert "rugalmas bekezdéstagolással" in prompt
 
 
 def test_the_thinker_editorial_gate_requires_every_quality_dimension():
