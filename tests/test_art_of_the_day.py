@@ -206,7 +206,7 @@ def test_art_prompt_is_specific_long_form_and_rejects_invented_facts():
             "style_title": "Impressionism",
         },
     })
-    assert "legalább 4" in prompt
+    assert "a bekezdésszám rugalmas" in prompt
     assert "Ne találj ki dátumot" in prompt
     assert "vizuális" in prompt
     assert "üres általánosságokat" not in prompt
