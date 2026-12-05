@@ -40,6 +40,16 @@ class UnsolvedCollectorTests(unittest.TestCase):
             ),
         }))
 
+    def test_broad_history_overviews_are_not_unsolved_cases(self):
+        self.assertFalse(is_unsolved_candidate({
+            "title": "History of Israel",
+            "extract": (
+                "The origin of ancient Israel remains unknown to some scholars, "
+                "but this article is a broad historical overview rather than one "
+                "specific unresolved case. " * 4
+            ),
+        }))
+
     def test_generic_unsolved_media_titles_are_rejected(self):
         self.assertFalse(is_unsolved_candidate({
             "title": "The Unexplained Files",
