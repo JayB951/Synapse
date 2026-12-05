@@ -169,7 +169,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         paragraphs = [part for part in parsed["body"].split("\n\n") if part.strip()]
         self.assertEqual(len(paragraphs), 1)
 
-    def test_research_frontier_single_sentence_fields_are_normalized_without_retry(self):
+    def test_research_frontier_keeps_additional_sentences_without_retry(self):
         generated = {
             "title": "Egy új kutatási eredmény",
             "summary": (
@@ -191,9 +191,9 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         parsed = edition_processor.parse_generated_content(
             __import__("json").dumps(generated), section_code="research_frontier"
         )
-        self.assertEqual(edition_processor.editorial_sentence_count(parsed["summary"]), 1)
-        self.assertEqual(edition_processor.editorial_sentence_count(parsed["synthesis"]), 1)
-        self.assertTrue(parsed["summary"].endswith("vizsgálatához."))
+        self.assertEqual(edition_processor.editorial_sentence_count(parsed["summary"]), 2)
+        self.assertEqual(edition_processor.editorial_sentence_count(parsed["synthesis"]), 2)
+        self.assertTrue(parsed["summary"].endswith("megmutatja."))
 
     def test_research_sentence_counter_ignores_common_abbreviations(self):
         self.assertEqual(
