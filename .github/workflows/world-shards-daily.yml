@@ -374,7 +374,7 @@ jobs:
       - daily-edition
     # A scheduled run saját failure-alert jobja vár 06:05-ig, így a watchdog
     # akkor is biztosan lefut, ha egy külön schedule workflow nem indul el.
-    if: ${{ always() && (needs.daily-edition.result != 'skipped' || needs.schedule-gate.result != 'success') && needs.daily-edition.outputs.delivery_confirmed != 'true' }}
+    if: ${{ always() && (needs.daily-edition.result != 'skipped' || needs.schedule-gate.result != 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -397,17 +397,16 @@ jobs:
               time.sleep(seconds)
           PY
 
-      - name: Publikáció tényleges státuszának visszaellenőrzése
+      - name: Mai teljes kiadás és e-mailes kézbesítés visszaellenőrzése
         id: publication-check
         continue-on-error: true
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           python - <<'PY'
           import json
           import os
-          import urllib.parse
           import urllib.request
           from datetime import datetime
           from zoneinfo import ZoneInfo
@@ -417,39 +416,127 @@ jobs:
               with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
                   output.write(f"{name}={value}\n")
 
-          base = os.environ.get("SUPABASE_URL", "").rstrip("/")
-          key = os.environ.get("SUPABASE_SECRET_KEY", "")
-          if not base or not key:
-              set_output("published", "false")
-              print("A publikáció Supabase-visszaellenőrzése nem konfigurált.")
+          token = os.environ["GH_TOKEN"]
+          repo = os.environ["REPOSITORY"]
+          api = "https://api.github.com/repos/" + repo
+          tz = ZoneInfo("Europe/Budapest")
+          today = datetime.now(tz).date()
+
+          def get_json(url):
+              request = urllib.request.Request(
+                  url,
+                  headers={
+                      "Authorization": "Bearer " + token,
+                      "Accept": "application/vnd.github+json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  },
+              )
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  return json.loads(response.read().decode("utf-8"))
+
+          runs = get_json(
+              api + "/actions/workflows/world-shards-daily.yml/runs"
+              "?branch=main&per_page=100"
+          ).get("workflow_runs", [])
+
+          todays = []
+          for run in runs:
+              stamp = run.get("run_started_at") or run.get("created_at")
+              if not stamp:
+                  continue
+              started = datetime.fromisoformat(
+                  stamp.replace("Z", "+00:00")
+              ).astimezone(tz)
+              if started.date() == today:
+                  todays.append(run)
+
+          todays.sort(
+              key=lambda item: (
+                  item.get("run_number", 0),
+                  item.get("run_attempt", 1),
+              ),
+              reverse=True,
+          )
+
+          delivered = None
+          for run in todays:
+              if run.get("status") != "completed":
+                  continue
+              jobs = get_json(run["url"] + "/jobs?per_page=100").get("jobs", [])
+              daily = next(
+                  (job for job in jobs if job.get("name") == "daily-edition"),
+                  None,
+              )
+              if not daily:
+                  continue
+              steps = daily.get("steps", [])
+              publication_ok = any(
+                  "Teljessegi ellenorzes es automatikus publikacio" in (step.get("name") or "")
+                  and step.get("conclusion") == "success"
+                  for step in steps
+              )
+              email_ok = any(
+                  "Napi kiadás e-mailben" in (step.get("name") or "")
+                  and step.get("conclusion") == "success"
+                  for step in steps
+              )
+              if publication_ok and email_ok:
+                  delivered = run
+                  break
+
+          if delivered:
+              set_output("delivered_today", "true")
+              set_output("failure_name", "")
+              set_output("run_url", delivered.get("html_url", ""))
+              print(
+                  "A mai teljes kiadás publikációja és e-mailes kézbesítése "
+                  "egy mai workflow-futásban igazolt: " + delivered.get("html_url", "")
+              )
               raise SystemExit(0)
 
-          today = datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
-          query = urllib.parse.urlencode({
-              "edition_date": "eq." + today,
-              "select": "id,status",
-              "limit": "1",
-          })
-          request = urllib.request.Request(
-              base + "/rest/v1/shard_editions?" + query,
-              headers={
-                  "apikey": key,
-                  "Authorization": "Bearer " + key,
-                  "Accept": "application/json",
-              },
-          )
-          with urllib.request.urlopen(request, timeout=20) as response:
-              rows = json.loads(response.read().decode("utf-8"))
-          published = any(
-              str(row.get("status", "")).lower() == "published"
-              for row in rows
-          )
-          set_output("published", str(published).lower())
-          print("A mai publikáció ellenőrzése: " + ("megerősítve" if published else "nem igazolt"))
+          latest = todays[0] if todays else None
+          failure_name = "A napi automatikus kiadás ma nem indult el"
+          run_url = latest.get("html_url", "") if latest else ""
+          if latest:
+              jobs = get_json(latest["url"] + "/jobs?per_page=100").get("jobs", [])
+              daily = next(
+                  (job for job in jobs if job.get("name") == "daily-edition"),
+                  None,
+              )
+              if not daily:
+                  failure_name = "A napi kiadási feladat nem futott le"
+              elif daily.get("status") in ("queued", "in_progress"):
+                  failure_name = (
+                      "A napi kiadási feladat a 06:05-ös ellenőrzéskor még fut; "
+                      "a reggeli kézbesítés nem igazolt"
+                  )
+              else:
+                  steps = daily.get("steps", [])
+                  failed_step = next(
+                      (
+                          step for step in steps
+                          if step.get("conclusion") in ("failure", "cancelled")
+                      ),
+                      None,
+                  )
+                  if failed_step:
+                      failure_name = failed_step.get("name") or (
+                          "A napi automatikus futás hibával zárult"
+                      )
+                  else:
+                      failure_name = (
+                          "A teljes 20/20-as publikáció és az e-mailes kézbesítés "
+                          "nem igazolható"
+                      )
+
+          set_output("delivered_today", "false")
+          set_output("failure_name", failure_name)
+          set_output("run_url", run_url)
+          print("MATRIX ALERT: " + failure_name)
           PY
 
       - name: HIBA A MÁTRIXBAN – megbízható e-mail-riasztás
-        if: ${{ always() && needs.daily-edition.outputs.delivery_confirmed != 'true' }}
+        if: ${{ always() && steps.publication-check.outputs.delivered_today != 'true' }}
         env:
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
