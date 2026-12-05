@@ -70,6 +70,36 @@ def validate_full_edition(items):
         if editor_notes.get(note, 0) != 1
     ]
     if len(items) != EXPECTED_TOTAL or missing_sections or missing_agora:
+        section_labels = {
+            "research_frontier": "Research Frontier",
+            "art_of_the_day": "Art of the Day",
+            "the_thinker": "The Thinker",
+            "battlefield": "Battlefield",
+            "fundamentals": "Fundamentals",
+            "what_if": "WHAT IF",
+            "world_explorer": "World Explorer",
+            "unsolved": "Unsolved",
+            "music_of_the_day": "Music of the Day",
+            "monster_hunt": "Napi szörnyvadászat",
+            "vs": "VS.",
+            "captain_bridge": "Kapitány a hídon",
+            "closing": "Closing",
+        }
+        missing_names = [
+            f"{section_labels.get(section, section)} ({count} db)"
+            for section, count in missing_sections.items()
+        ]
+        if missing_agora:
+            missing_names.extend(
+                "AGORA – " + ("magyar" if note == "MAGYAR AGORA" else "nemzetközi")
+                for note in missing_agora
+            )
+        # Expose human-readable section diagnostics to the downstream watchdog job.
+        write_github_output(
+            missing_sections=";".join(missing_sections.keys()),
+            missing_section_names="; ".join(missing_names) or "Nincs részletes rovatadat",
+            edition_completion=f"{len(items)}/{EXPECTED_TOTAL}",
+        )
         raise RuntimeError(
             "A teljes automatikus kiadás kapuja blokkolta a publikálást: "
             f"{len(items)}/{EXPECTED_TOTAL} tétel; "
