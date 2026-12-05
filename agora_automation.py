@@ -366,6 +366,7 @@ def _load_frozen_agora_events(supabase, edition_date):
                     "figure_name": figure.get("name") or "",
                     "figure_role": figure.get("role") or "",
                     "figure_nationality": figure.get("nationality"),
+                    "figure_lifespan": figure.get("lifespan") or figure.get("figure_lifespan") or "",
                 }
                 for figure in (metadata.get("historical_figures") or [])
                 if figure.get("figure_id") and figure.get("position")

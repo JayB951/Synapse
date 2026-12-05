@@ -1032,6 +1032,7 @@ def build_gemini_commentary_package(event, selection, client):
                 "figure_id": figure_id,
                 "figure_name": saved.get("figure_name") or profile.get("name"),
                 "figure_role": saved.get("figure_role") or profile.get("role"),
+                "figure_lifespan": saved.get("figure_lifespan") or profile.get("lifespan"),
                 "figure_nationality": saved.get("figure_nationality") or profile.get("nationality"),
                 "event_id": event.get("event_id"),
                 "event_title": event.get("representative_title") or event.get("title"),

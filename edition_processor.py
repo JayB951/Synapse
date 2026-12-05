@@ -130,6 +130,31 @@ logging.basicConfig(
 logger = logging.getLogger("world_shards_processor")
 
 
+class QualityGateError(RuntimeError):
+    """A content-quality rejection, not a provider outage; never trigger provider failover."""
+
+
+def editorial_quality_severity(verdict):
+    """Normalize review severity with a conservative fallback for legacy verdicts."""
+    if not isinstance(verdict, dict):
+        return "MAJOR"
+    severity = str(verdict.get("severity") or "").strip().upper()
+    if severity in {"NONE", "MINOR", "MAJOR", "CRITICAL"}:
+        failed = [key for key, value in verdict.items()
+                  if isinstance(value, bool) and value is False]
+        if severity == "NONE" and failed:
+            return "MAJOR"
+        return severity
+    failed = [key for key, value in verdict.items()
+              if isinstance(value, bool) and value is False]
+    return "MAJOR" if failed else "NONE"
+
+
+def editorial_quality_passes(verdict):
+    """Accept harmless presentation/minor issues; repair only major or critical defects."""
+    return editorial_quality_severity(verdict) in {"NONE", "MINOR"}
+
+
 # ============================================================
 # SUPABASE
 # ============================================================
@@ -562,7 +587,7 @@ SECTION_STYLES = {
             "ne adj hamis pontosságot. Ne találj ki dátumot, csapatlétszámot, veszteséget, "
             "idézetet, parancsot vagy taktikai részletet. Különítsd el a dokumentált tényt, "
             "a vitatott történészi értelmezést és a saját elemző következtetést. "
-            "A cikk 5–7 tartalmas magyar bekezdés legyen, valódi hadtörténeti elemzéssel, "
+            "A cikk rugalmas tagolású, tartalmas magyar hadtörténeti elemzés legyen, "
             "ne puszta eseményfelsorolással. Ha a forrás nem támaszt alá egy részletet, "
             "hagyd ki vagy jelezd a bizonytalanságot."
         )
@@ -1014,7 +1039,7 @@ TÉNYBELI FEGYELEM:
   át a teljes tudományterület bemutatásába.
 
 TERJEDELEM ÉS STÍLUS:
-- A body 5–7 tartalmas magyar bekezdés és legalább 1400 karakter legyen.
+- A body legyen tartalmas, de a bekezdésszám és a pontos karakterszám nem kötelező.
 - Minden bekezdés között külön bekezdéshatárt adj meg (JSON-stringben \\n\\n); ne egyetlen blokkban vagy 2–4 bekezdésben írd meg.
 - Legyen tanító jellegű, világos és mély, de ne tankönyvszerű vagy leereszkedő.
 - A summary 1–2 mondatban nevezze meg, mit fog megérteni az olvasó.
@@ -1024,7 +1049,7 @@ Kizárólag érvényes JSON objektumot adj vissza:
 {{
   "title": "Magyar cím",
   "summary": "Rövid tanulási ígéret",
-  "body": "Az 5–7 bekezdéses magyarázat"
+  "body": "A részletes, rugalmasan tagolt magyarázat"
 }}
 Ne használj Markdown kódblokkot.
 """
@@ -1057,13 +1082,13 @@ TÉNYBELI KORLÁTOK:
 KIMENETI SZERZŐDÉS:
 - title: pontos, természetes magyar cím.
 - summary: 1–2 mondatos magyar felvezetés.
-- body: PONTOSAN 5–7 tartalmas magyar bekezdés, összefüggő hadtörténeti elemzés.
+- body: összefüggő hadtörténeti elemzés, rugalmas bekezdéstagolással.
 - A body mezőben minden bekezdés között valódi bekezdéshatár legyen, JSON-ban kódolt két sortöréssel (\\n\\n); ne egyetlen hosszú blokkot adj vissza.
 - Kizárólag érvényes JSON objektumot adj vissza, Markdown és kiegészítő magyarázat nélkül:
 {{
   "title": "A konkrét esemény magyar címe",
   "summary": "Rövid magyar felvezetés",
-  "body": "Az 5–7 bekezdéses hadtörténeti elemzés"
+  "body": "A részletes, rugalmasan tagolt hadtörténeti elemzés"
 }}
 """
 
@@ -1113,7 +1138,7 @@ KIMENETI KÖVETELMÉNYEK:
 - title: rövid, természetes magyar cím, amely a konkrét problémát nevezi meg.
 - summary: 1–2 mondatos felvezetés, amely felveti a tétet, de nem lövi le
   a cikk teljes érvelését.
-- body: 5–7 tartalmas, egymásra épülő magyar bekezdés. A cikknek legyen
+- body: tartalmas, egymásra épülő magyar szöveg rugalmas bekezdéstagolással. A cikknek legyen
   világos gondolatmenete, ne ismételje ugyanazt többféleképpen.
 - Minden bekezdés között külön bekezdéshatárt adj meg (JSON-stringben \\n\\n);
   ne egyetlen hosszú blokkot vagy 2–4 bekezdést adj vissza.
@@ -1124,7 +1149,7 @@ KIMENETI KÖVETELMÉNYEK:
 {{
   "title": "A konkrét filozófiai kérdés magyar címe",
   "summary": "Rövid, gondolatébresztő felvezetés",
-  "body": "Az 5–7 bekezdéses teljes magyar magazincikk"
+  "body": "A teljes magyar magazincikk természetes, rugalmas tagolással"
 }}
 Ne használj Markdown kódblokkot vagy a JSON-on kívüli magyarázatot.
 """
@@ -1309,7 +1334,7 @@ KIMENETI KÖVETELMÉNYEK:
 - A title legyen rövid, természetes magyar cím.
 - A summary 1-2 mondatos, érdeklődést keltő felvezetés legyen; ne ismételje
   a címet, és ne foglalja össze a teljes cikket.
-- A body legalább 4, ideális esetben 5-6 tartalmas bekezdésből álljon.
+- A body legyen részletes és koherens; a bekezdésszám rugalmas.
 - A cikk legyen részletes, de ne legyen terjengős; a forrás mélységéhez igazodjon.
 - Kizárólag érvényes JSON objektumot adj vissza, Markdown és magyarázat nélkül:
 {{
@@ -1448,39 +1473,10 @@ def split_editorial_sentences(value):
 
 
 def normalize_article_paragraphs(body, section_code=None):
-    """Restore paragraph breaks and match the paragraph count required by each editorial section."""
+    """Normalize line endings while preserving the model's chosen paragraph count."""
     normalized = re.sub(r"\r\n?", "\n", str(body or "")).strip()
-    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", normalized) if part.strip()]
-    strict_sections = {"fundamentals", "battlefield", "the_thinker"}
-
-    # These three sections are reviewed against 5–7 paragraphs. Keep compliant
-    # model formatting, but repair both one-block output and 2–4 paragraph output.
-    if section_code in strict_sections and 5 <= len(paragraphs) <= 7:
-        return normalized
-    if section_code not in strict_sections and len(paragraphs) >= 2:
-        return normalized
-
-    # Formatting-only recovery: preserve every sentence and its original order.
-    sentence_source = " ".join(paragraphs) if paragraphs else normalized
-    sentences = split_editorial_sentences(sentence_source)
-    if len(sentences) < 4:
-        return normalized
-
-    if section_code in strict_sections:
-        if len(sentences) < 5:
-            return normalized
-        target_paragraphs = 5
-    else:
-        target_paragraphs = 5 if len(sentences) >= 10 else 3 if len(sentences) >= 6 else 2
-    target_paragraphs = min(target_paragraphs, len(sentences))
-    base_size, remainder = divmod(len(sentences), target_paragraphs)
-    result = []
-    offset = 0
-    for index in range(target_paragraphs):
-        size = base_size + (1 if index < remainder else 0)
-        result.append(" ".join(sentences[offset:offset + size]))
-        offset += size
-    return "\n\n".join(result)
+    normalized = re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", normalized)
+    return normalized
 
 
 def parse_generated_content(generated_text, section_code=None, source=None):
@@ -1535,33 +1531,27 @@ def parse_generated_content(generated_text, section_code=None, source=None):
     # Validate its compact sections before composing the legacy display_body field.
     if section_code == "research_frontier":
         title = data["title"]
-        data["summary"] = first_editorial_sentence(data["summary"])
-        data["synthesis"] = first_editorial_sentence(data["synthesis"])
+        data["summary"] = " ".join(clean_display_text(data["summary"]).split())
+        data["synthesis"] = " ".join(clean_display_text(data["synthesis"]).split())
         summary = data["summary"]
         for field in ("novelty", "challenge", "synthesis"):
             data[field] = " ".join(clean_display_text(data[field]).split())
             if not data[field]:
                 raise RuntimeError(f"Üres Research Frontier mező: {field}")
 
-        if len(title) < 5 or len(title) > 180:
-            raise RuntimeError("A Research Frontier címe 5–180 karakter közötti legyen.")
-        if len(summary) < 25 or len(summary) > 400:
-            raise RuntimeError("A kutatás jelentőségének összefoglalója 25–400 karakter legyen.")
-        if len(data["novelty"]) < 80 or len(data["novelty"]) > 900:
-            raise RuntimeError("Az újdonság bemutatása 80–900 karakter közötti legyen.")
-        if len(data["challenge"]) < 35 or len(data["challenge"]) > 500:
-            raise RuntimeError("A kritikai kihívás 35–500 karakter közötti legyen.")
-        if len(data["synthesis"]) < 25 or len(data["synthesis"]) > 300:
-            raise RuntimeError("A szintézis 25–300 karakter közötti legyen.")
+        if len(title) < 5:
+            raise RuntimeError("A Research Frontier címe túl rövid.")
+        if len(summary) < 25:
+            raise RuntimeError("A kutatás jelentőségének összefoglalója túl rövid.")
+        if len(data["novelty"]) < 80:
+            raise RuntimeError("Az újdonság bemutatása túl rövid.")
+        if len(data["challenge"]) < 35:
+            raise RuntimeError("A kritikai kihívás túl rövid.")
+        if len(data["synthesis"]) < 25:
+            raise RuntimeError("A szintézis túl rövid.")
 
-        if editorial_sentence_count(summary) != 1:
-            raise RuntimeError("A kutatás jelentősége pontosan egy mondat legyen.")
-        if not 4 <= editorial_sentence_count(data["novelty"]) <= 5:
-            raise RuntimeError("Az újdonság bemutatása 4–5 mondat legyen.")
-        if not 1 <= editorial_sentence_count(data["challenge"]) <= 3:
-            raise RuntimeError("A kritikai kihívás 1–3 mondat legyen.")
-        if editorial_sentence_count(data["synthesis"]) != 1:
-            raise RuntimeError("A szintézis pontosan egy mondat legyen.")
+        # Sentence counts and upper length bounds are editorial guidance, not
+        # hard rejection criteria. Preserve the full generated content.
         return data
 
     # Valid JSON alone is not sufficient editorial validation.
@@ -1584,23 +1574,11 @@ def parse_generated_content(generated_text, section_code=None, source=None):
         )
 
     if section_code == "unsolved":
-        # Normalize Gemini output: paragraph breaks may be missing even when
-        # the generated article contains several complete sentences.
-        body = re.sub(r"\r\n?", "\n", body).strip()
-        paragraphs = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
-        if len(paragraphs) < 2:
-            sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ0-9])", body)
-            if len(sentences) >= 4:
-                midpoint = len(sentences) // 2
-                body = " ".join(sentences[:midpoint]).strip() + "\n\n" + " ".join(sentences[midpoint:]).strip()
-            elif len(sentences) >= 2:
-                body = sentences[0].strip() + "\n\n" + " ".join(sentences[1:]).strip()
-        data["body"] = body
+        # Paragraph count is flexible; preserve the generated text as written.
+        data["body"] = re.sub(r"\r\n?", "\n", body).strip()
 
     if section_code not in {"closing", "unsolved"}:
         data["body"] = normalize_article_paragraphs(data["body"], section_code=section_code)
-        if len([p for p in re.split(r"\n\s*\n", data["body"]) if p.strip()]) < 2:
-            raise RuntimeError("A magazincikk legalább két külön bekezdésből kell álljon.")
 
     return data
 
@@ -1619,6 +1597,7 @@ def review_battlefield_content(source, generated):
             "uncertainty_and_source_limits_respected": {"type": "BOOLEAN"},
             "no_invented_facts": {"type": "BOOLEAN"},
             "substantive_hungarian_article": {"type": "BOOLEAN"},
+            "severity": {"type": "STRING", "enum": ["NONE", "MINOR", "MAJOR", "CRITICAL"]},
             "reason": {"type": "STRING"}
         },
         "required": [
@@ -1626,14 +1605,14 @@ def review_battlefield_content(source, generated):
             "belligerents_and_objectives_clear", "military_analysis_substantive",
             "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
             "uncertainty_and_source_limits_respected", "no_invented_facts",
-            "substantive_hungarian_article", "reason"
+            "substantive_hungarian_article", "severity", "reason"
         ],
         "propertyOrdering": [
             "specific_historical_event", "date_and_location_grounded",
             "belligerents_and_objectives_clear", "military_analysis_substantive",
             "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
             "uncertainty_and_source_limits_respected", "no_invented_facts",
-            "substantive_hungarian_article", "reason"
+            "substantive_hungarian_article", "severity", "reason"
         ]
     }
     prompt = f"""
@@ -1654,13 +1633,19 @@ Ellenőrizd:
 - uncertainty_and_source_limits_respected: a vitatott veszteség- és létszámadatokat
   bizonytalanként kezeli, nem állít hamis konszenzust;
 - no_invented_facts: nem talál ki dátumot, parancsot, idézetet, adatot vagy részletet;
-- substantive_hungarian_article: természetes magyar nyelvű, 5–7 tartalmas bekezdés,
-  elemző és ismétlésektől mentes.
+- substantive_hungarian_article: a cikk érthető, koherens és érdemben elemző magyar szöveg.
+
+A bekezdések száma, a szószám és a kisebb tagolási eltérések nem minőségi hibák.
+A severity értéke NONE, ha nincs kifogás; MINOR, ha csak kisebb stilisztikai,
+tagolási vagy csekély pontatlanság van; MAJOR, ha a cikk lényegi elemzése hiányos
+vagy fontos tényállítása hibás; CRITICAL, ha a központi esemény, a felek, az
+eredmény vagy a cikk fő állítása súlyosan téves. Csak MAJOR vagy CRITICAL esetén
+kérj javítást. A reason mező nevezze meg a konkrét bizonyítékot.
 
 A forrás rövid kivonata nem jogosít fel nem közölt részletek tényként kezelésére.
 A történelmi háttértudás használható az esemény értelmezésére, de konkrét
 számadatot, idézetet és vitatott állítást csak biztos alapon fogadj el.
-Bármely lényegi hiba esetén utasítsd el; kétség esetén is utasítsd el.
+Csak megalapozott MAJOR vagy CRITICAL hiba esetén kérj javítást; bizonytalan, nem bizonyítható kifogás miatt ne utasítsd el a cikket.
 
 FORRÁSCÍM: {source.get("title", "")}
 FORRÁSANYAG:
@@ -1679,64 +1664,31 @@ A reason mezőben nevezd meg konkrétan a hibát, vagy röviden indokold az elfo
 
 
 def reconcile_positive_review_contradiction(section_code, source, generated, verdict, boolean_fields):
-    """Re-check only contradictory reviews: positive prose paired with one or more false flags."""
+    """Resolve contradictory review fields locally instead of spending another AI call."""
     if not isinstance(verdict, dict):
         return verdict
     failed = [key for key in boolean_fields if verdict.get(key) is not True]
     if not failed:
         return verdict
     reason = str(verdict.get("reason") or "").casefold()
-    negative_markers = (
-        "nem felel", "nem teljes", "nem megfelelő", "hiányzik", "elutasít",
-        "not meet", "does not meet", "fails", "missing", "inaccurate",
-    )
-    if any(marker in reason for marker in negative_markers):
-        return verdict
     positive_markers = (
         "megfelel minden", "minden kritérium", "minden feltétel", "teljesíti az összes",
         "a cikk megfelel", "a cikk minden", "satisfies all", "meets all",
         "all criteria", "all requirements", "fully meets", "no issues",
     )
-    if not any(marker in reason for marker in positive_markers):
-        return verdict
-    properties = {}
-    required = []
-    for key, value in verdict.items():
-        required.append(key)
-        properties[key] = {"type": "BOOLEAN"} if isinstance(value, bool) else {"type": "STRING"}
-    schema = {"type": "OBJECT", "properties": properties, "required": required, "propertyOrdering": required}
-    prompt = f"""
-A korábbi AI-szerkesztői bírálat ellentmondásos: a reason mező elfogadást állít,
-miközben ezek a kötelező boolean mezők false értékűek: {", ".join(failed)}.
-Vizsgáld felül a cikket a tényleges tartalma alapján, önállóan.
-A JSON mezőknek és a reason szövegnek kötelezően összhangban kell lenniük:
-ha minden követelmény teljesül, minden boolean true és a reason elfogadást mond;
-ha bármelyik nem teljesül, az érintett boolean false és a reason nevezze meg a hibát.
-Ne változtasd meg a követelményeket, és ne fogadj el forrás nélküli tényt.
-ROVAT: {section_code}
-FORRÁSCÍM: {source.get("title", "")}
-FORRÁS: {build_source_text(source)}
-CIKK CÍME: {generated.get("title", "")}
-ÖSSZEFOGLALÓ: {generated.get("summary", "")}
-CIKK:
-{generated.get("body", "")}
-ELŐZŐ BÍRÁLAT:
-{json.dumps(verdict, ensure_ascii=False)}
-Kizárólag a megadott mezőket tartalmazó JSON objektumot adj vissza.
-"""
-    try:
-        revised = parse_ai_json_object(
-            call_gemini(prompt, response_schema=schema),
-            f"{section_code} ellentmondásos AI-bírálatának felülvizsgálata",
+    if any(marker in reason for marker in positive_markers):
+        result = dict(verdict)
+        result["severity"] = "MAJOR"
+        result["reason"] = (
+            "Ellentmondásos bírálat: a szöveges indoklás elfogadást állít, "
+            f"de ezek a kötelező feltételek false értékűek: {', '.join(failed)}. "
+            "A rendszer ezt javítandó minőségi hibának tekinti."
         )
-        if all(key in revised and isinstance(revised[key], type(verdict[key])) for key in required):
-            logger.warning(
-                "%s ellentmondásos bírálat felülvizsgálva; korábbi hibás mezők: %s; új hibás mezők: %s",
-                section_code, failed, [key for key in boolean_fields if revised.get(key) is not True],
-            )
-            return revised
-    except Exception as error:
-        logger.warning("%s bírálati konzisztencia-ellenőrzése nem sikerült: %s", section_code, error)
+        logger.warning(
+            "%s ellentmondásos bírálat; második AI-ellenőrzés helyett helyi MAJOR besorolás. Hibás mezők: %s",
+            section_code, failed,
+        )
+        return result
     return verdict
 
 
@@ -1755,22 +1707,18 @@ def review_failure_details(verdict, boolean_fields, generated=None):
 def battlefield_content_passes(verdict, generated=None):
     if not isinstance(verdict, dict):
         return False
-    checks = (
+    required = (
         "specific_historical_event", "date_and_location_grounded",
         "belligerents_and_objectives_clear", "military_analysis_substantive",
         "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
         "uncertainty_and_source_limits_respected", "no_invented_facts",
         "substantive_hungarian_article",
     )
-    if not all(verdict.get(key) is True for key in checks):
+    if any(not isinstance(verdict.get(key), bool) for key in required):
         return False
-    if generated is not None:
-        body = generated.get("body", "") if isinstance(generated, dict) else ""
-        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
-        if not 5 <= len(paragraphs) <= 7:
-            return False
-    return True
-
+    if generated is not None and len(str(generated.get("body") or "").strip()) < 120:
+        return False
+    return editorial_quality_passes(verdict)
 
 def review_thinker_content(source, generated):
     """Second-pass AI editorial gate for specific, balanced philosophical writing."""
@@ -1785,6 +1733,7 @@ def review_thinker_content(source, generated):
             "contemporary_relevance_reasoned": {"type": "BOOLEAN"},
             "factual_and_historical_grounding": {"type": "BOOLEAN"},
             "substantive_hungarian_article": {"type": "BOOLEAN"},
+            "severity": {"type": "STRING", "enum": ["NONE", "MINOR", "MAJOR", "CRITICAL"]},
             "reason": {"type": "STRING"}
         },
         "required": [
@@ -1792,14 +1741,14 @@ def review_thinker_content(source, generated):
             "reasoning_reconstructed", "positions_fairly_distinguished",
             "counterargument_present", "contemporary_relevance_reasoned",
             "factual_and_historical_grounding", "substantive_hungarian_article",
-            "reason"
+            "severity", "reason"
         ],
         "propertyOrdering": [
             "specific_philosophical_subject", "central_question_explained",
             "reasoning_reconstructed", "positions_fairly_distinguished",
             "counterargument_present", "contemporary_relevance_reasoned",
             "factual_and_historical_grounding", "substantive_hungarian_article",
-            "reason"
+            "severity", "reason"
         ]
     }
     prompt = f"""
@@ -1819,13 +1768,19 @@ Ellenőrizd külön:
 - contemporary_relevance_reasoned: a mai párhuzam konkrét és indokolt, nem puszta aktualizálás;
 - factual_and_historical_grounding: nem talál ki idézetet, dátumot, művet, szerzői nézetet
   vagy történeti tényt; a forrás és az általános háttértudás határait betartja;
-- substantive_hungarian_article: természetes magyar nyelvű, 5–7 tartalmas bekezdés,
-  koherens érveléssel, ismétlés és általánosságok nélkül.
+- substantive_hungarian_article: érthető, koherens magyar szöveg, amely kibontja a filozófiai kérdést.
+
+A bekezdésszám, a szószám és a kisebb stilisztikai egyenetlenség nem hiba.
+A severity értéke NONE, ha nincs kifogás; MINOR, ha a hiányosság nem változtatja
+meg az érvelés lényegét; MAJOR, ha fontos filozófiai összefüggés vagy ellenérv
+hiányzik, illetve jelentős történeti tévedés van; CRITICAL, ha a központi
+filozófiai állítás vagy a személyhez kötött tanítás súlyosan torzult.
+Csak MAJOR vagy CRITICAL esetén kérj javítást. A reason mező legyen konkrét.
 
 A ténybeli pontosság elsőbbséget élvez az érdekességgel szemben. Ha egy fontos
 állítás nem támasztható alá a forrásból vagy biztos általános tudásból, jelöld
 a grounding mezőt false-ra. Ha a cikk bármely lényegi szerkesztési feltételt
-nem teljesít, utasítsd el. Kétség esetén is utasítsd el.
+nem teljesít, csak MAJOR vagy CRITICAL súlyosság esetén kérj javítást.
 
 FORRÁSCÍM: {source.get("title", "")}
 FORRÁSANYAG:
@@ -1846,24 +1801,17 @@ A reason mezőben konkrétan nevezd meg a hibát, vagy röviden indokold az elfo
 def thinker_content_passes(verdict, generated=None):
     if not isinstance(verdict, dict):
         return False
-    checks = (
-        "specific_philosophical_subject",
-        "central_question_explained",
-        "reasoning_reconstructed",
-        "positions_fairly_distinguished",
-        "counterargument_present",
-        "contemporary_relevance_reasoned",
-        "factual_and_historical_grounding",
-        "substantive_hungarian_article",
+    required = (
+        "specific_philosophical_subject", "central_question_explained",
+        "reasoning_reconstructed", "positions_fairly_distinguished",
+        "counterargument_present", "contemporary_relevance_reasoned",
+        "factual_and_historical_grounding", "substantive_hungarian_article",
     )
-    if not all(verdict.get(key) is True for key in checks):
+    if any(not isinstance(verdict.get(key), bool) for key in required):
         return False
-    if generated is not None:
-        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", generated.get("body", "")) if part.strip()]
-        if not 5 <= len(paragraphs) <= 7:
-            return False
-    return True
-
+    if generated is not None and len(str(generated.get("body") or "").strip()) < 120:
+        return False
+    return editorial_quality_passes(verdict)
 
 def review_fundamentals_content(source, generated):
     """Second-pass reviewer for conceptual accuracy and actual teaching value."""
@@ -1877,17 +1825,18 @@ def review_fundamentals_content(source, generated):
             "misconception_addressed": {"type": "BOOLEAN"},
             "limits_and_applications_explained": {"type": "BOOLEAN"},
             "no_unsupported_specifics": {"type": "BOOLEAN"},
+            "severity": {"type": "STRING", "enum": ["NONE", "MINOR", "MAJOR", "CRITICAL"]},
             "reason": {"type": "STRING"},
         },
         "required": [
             "one_specific_concept", "definition_accurate", "mechanism_explained",
             "worked_example_present", "misconception_addressed",
-            "limits_and_applications_explained", "no_unsupported_specifics", "reason",
+            "limits_and_applications_explained", "no_unsupported_specifics", "severity", "reason",
         ],
         "propertyOrdering": [
             "one_specific_concept", "definition_accurate", "mechanism_explained",
             "worked_example_present", "misconception_addressed",
-            "limits_and_applications_explained", "no_unsupported_specifics", "reason",
+            "limits_and_applications_explained", "no_unsupported_specifics", "severity", "reason",
         ],
     }
     prompt = f"""
@@ -1898,9 +1847,12 @@ azonosít, pontos definíciót és oksági/működési magyarázatot ad, legalá
 valóban végigvezetett példát mutat be (nem elég egy hasonlat), egy gyakori
 félreértést helyretesz, az alkalmazási területet és legalább egy korlátot
 bemutatja, és nem tartalmaz forrás nélküli konkrét adatot.
-Az analógia nem helyettesíti a működés magyarázatát. A cikk 5–7 tartalmas
-bekezdésből álljon. Kétség esetén a konkrét tartalmi hiányt nevezd meg a reason
-mezőben; ne általános „nem elég mély” indoklást adj. Ne követelj felesleges
+Az analógia nem helyettesíti a működés magyarázatát. A bekezdésszám, a szószám és a kisebb stilisztikai eltérés nem minőségi hiba.
+A severity értéke NONE, ha nincs kifogás; MINOR, ha a hiányosság kis jelentőségű
+és nem akadályozza a fogalom megértését; MAJOR, ha a definíció vagy a működés
+lényeges része hibás/hiányzik; CRITICAL, ha a központi fogalom vagy annak
+magyarázata alapvetően téves. Csak MAJOR vagy CRITICAL esetén kérj javítást.
+A reason mezőben konkrét tartalmi hibát nevezz meg. Ne követelj felesleges
 matematikai példát olyan fogalomtól, amelyhez az nem illik.
 Forráscím: {source.get("title", "")}
 Forrásanyag: {build_source_text(source)}
@@ -1920,22 +1872,16 @@ A reason mezőben röviden indokold az esetleges elutasítást.
 def fundamentals_content_passes(verdict, generated=None):
     if not isinstance(verdict, dict):
         return False
-    checks = (
+    required = (
         "one_specific_concept", "definition_accurate", "mechanism_explained",
         "worked_example_present", "misconception_addressed",
         "limits_and_applications_explained", "no_unsupported_specifics",
     )
-    if not all(verdict.get(key) is True for key in checks):
+    if any(not isinstance(verdict.get(key), bool) for key in required):
         return False
-    if generated is not None:
-        if not isinstance(generated, dict):
-            return False
-        body = generated.get("body", "")
-        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
-        if not 5 <= len(paragraphs) <= 7 or len(body.strip()) < 1400:
-            return False
-    return True
-
+    if generated is not None and len(str(generated.get("body") or "").strip()) < 120:
+        return False
+    return editorial_quality_passes(verdict)
 
 def fundamentals_groq_fallback_verdict(generated):
     """Deterministic quality floor when Gemini/Cloudflare are quota-blocked and Groq is the only live provider."""
@@ -2008,9 +1954,7 @@ def fundamentals_groq_fallback_passes(generated):
     )
     if not all(verdict.get(key) is True for key in checks):
         return False
-    body = str((generated or {}).get("body") or "").strip()
-    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
-    return 4 <= len(paragraphs) <= 7 and len(body) >= 1200
+    return bool(str((generated or {}).get("body") or "").strip())
 
 
 def build_unsolved_editorial_repair_prompt(source, generated, reason):
@@ -2120,7 +2064,7 @@ def unsolved_content_passes(verdict, generated=None):
         body = generated.get("body", "") if isinstance(generated, dict) else ""
         paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
         words = len(body.split())
-        if not 2 <= len(paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= words <= UNSOLVED_WORD_MAX:
+        if not 1 <= len(paragraphs) <= 4 or not 80 <= words <= 200:
             return False
     return True
 
@@ -2144,17 +2088,18 @@ def review_art_content(source, generated):
             "visual_analysis_responsible": {"type": "BOOLEAN"},
             "significance_explained": {"type": "BOOLEAN"},
             "specific_and_substantive": {"type": "BOOLEAN"},
+            "severity": {"type": "STRING", "enum": ["NONE", "MINOR", "MAJOR", "CRITICAL"]},
             "reason": {"type": "STRING"}
         },
         "required": [
             "source_fidelity", "artist_context_grounded",
             "creation_and_technique_grounded", "visual_analysis_responsible",
-            "significance_explained", "specific_and_substantive", "reason"
+            "significance_explained", "specific_and_substantive", "severity", "reason"
         ],
         "propertyOrdering": [
             "source_fidelity", "artist_context_grounded",
             "creation_and_technique_grounded", "visual_analysis_responsible",
-            "significance_explained", "specific_and_substantive", "reason"
+            "significance_explained", "specific_and_substantive", "severity", "reason"
         ]
     }
     prompt = f"""
@@ -2167,7 +2112,13 @@ Ellenőrizd külön:
 - creation_and_technique_grounded: a keletkezési idő, hely, technika és anyag nem kitalált;
 - visual_analysis_responsible: a képi értelmezés konkrét, és nem ad elő bizonytalan szimbolikát vagy részletet bizonyított tényként;
 - significance_explained: megmagyarázza, miért érdekes vagy jelentős a mű, üres közhelyek nélkül;
-- specific_and_substantive: részletes, koherens, legalább négy érdemi bekezdésből álló magyar cikk, nem általános sablonszöveg.
+- specific_and_substantive: a konkrét műről szóló, koherens és tartalmilag értékes magyar cikk.
+A bekezdésszám, a szószám és a kisebb stilisztikai egyenetlenség nem kifogás.
+A severity értéke NONE, ha nincs kifogás; MINOR, ha csak kisebb stílusbeli vagy
+alacsony jelentőségű pontatlanság van; MAJOR, ha fontos művészettörténeti adat
+hibás vagy a mű bemutatásának lényeges része hiányzik; CRITICAL, ha a művet,
+alkotót vagy a mű fő jellemzőit súlyosan tévesen azonosítja. Csak MAJOR vagy
+CRITICAL esetén kérj javítást. A reason mező konkrét bizonyítékot tartalmazzon.
 A forrásban hiányzó információ nem pótolható kitalált dátummal, történettel, megrendelővel,
 ikonográfiai jelentéssel vagy művészettörténeti besorolással. Az értelmezés lehet önálló,
 de világosan értelmezésként jelenjen meg. Kétség esetén a megfelelő ellenőrzést jelöld false-ra.
@@ -2190,16 +2141,14 @@ A reason mezőben röviden és konkrétan nevezd meg a hibát, vagy az elfogadá
 def art_content_passes(verdict):
     if not isinstance(verdict, dict):
         return False
-    checks = (
-        "source_fidelity",
-        "artist_context_grounded",
-        "creation_and_technique_grounded",
-        "visual_analysis_responsible",
-        "significance_explained",
-        "specific_and_substantive",
+    required = (
+        "source_fidelity", "artist_context_grounded",
+        "creation_and_technique_grounded", "visual_analysis_responsible",
+        "significance_explained", "specific_and_substantive",
     )
-    return all(verdict.get(key) is True for key in checks)
-
+    if any(not isinstance(verdict.get(key), bool) for key in required):
+        return False
+    return editorial_quality_passes(verdict)
 
 def is_xkcd_source(source):
     metadata = source.get("metadata") or {}
@@ -2723,7 +2672,7 @@ Az előző szöveg nem teljesítette a kötelező tanítási szerkezetet.
 Írj 6 külön bekezdést: (1) egy konkrét fogalom megnevezése, (2) pontos definíció,
 (3) lépésenkénti működés, (4) végigvezetett példa, (5) gyakori tévhit és cáfolata,
 (6) valós alkalmazás és legalább egy korlát.
-A body legalább 1400 karakter legyen. A példát magyarázd végig; ne csak említsd.
+A példát magyarázd végig; ne csak említsd. A bekezdésszám és a pontos karakterszám rugalmas.
 A fogalom címét és a definíciót az első két bekezdésben egyértelműen rögzítsd.
 Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti állítást.
 """
@@ -2735,7 +2684,7 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
             if not fundamentals_groq_fallback_passes(generated_content):
                 raise RuntimeError(
                     "Fundamentals Groq tartalékág: a cikk nem teljesítette a "
-                    "4–7 bekezdéses, 1200 karakteres és tanítási ellenőrzést: "
+                    "tartalmi és tanítási ellenőrzést: "
                     + fundamentals_rejection_reason(verdict)
                 )
             logger.info(
@@ -2782,7 +2731,7 @@ lépést és egy levont következtetést; puszta hasonlat nem elég.
 A félreértést konkrét állításként nevezd meg, majd cáfold meg a működés alapján.
 A végén nevezz meg egy valós alkalmazást és egy korlátot.
 Ne találj ki adatot, kísérletet, kutatót vagy történeti részletet.
-Tartsd be az 5–7 tartalmas bekezdést és az 1400 karakteres minimumot.
+A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ismétléssel.
 """
                 repaired_text = call_gemini(repair_prompt)
                 generated_content = parse_generated_content(
@@ -2806,43 +2755,10 @@ Tartsd be az 5–7 tartalmas bekezdést és az 1400 karakteres minimumot.
                      "limits_and_applications_explained", "no_unsupported_specifics"),
                 )
                 if not fundamentals_content_passes(verdict, generated_content):
-                    second_reason = fundamentals_rejection_reason(verdict)
-                    logger.warning(
-                        "Fundamentals második, korlátozott javítási kör indul: %s", second_reason
+                    raise QualityGateError(
+                        "A Fundamentals cikk az egyetlen célzott javítás után sem felelt meg: "
+                        + fundamentals_rejection_reason(verdict)
                     )
-                    second_repair_prompt = build_prompt("fundamentals", source) + f"""
-
-FUNDAMENTALS MÁSODIK ÉS UTOLSÓ SZERKESZTŐI JAVÍTÁS:
-Az első javítás után is fennmaradt probléma: {second_reason}
-Most ne általánosíts és ne ismételd meg a definíciót többféleképpen.
-Egyetlen konkrét fogalmat taníts meg:
-- pontos definíció és lépésenkénti működési magyarázat;
-- egy valóban végigvezetett, konkrét példa;
-- egy gyakori tévhit és annak cáfolata;
-- alkalmazási terület és a fogalom határai.
-A példát és a magyarázatot a forrás és biztos háttértudás támassza alá.
-A body legalább 1400 karakterből, 5–7 érdemi bekezdésből álljon.
-Ne adj hozzá új, alá nem támasztott kutatást, adatot vagy történeti részletet.
-"""
-                    second_text = call_gemini(second_repair_prompt)
-                    generated_content = parse_generated_content(
-                        second_text, section_code="fundamentals"
-                    )
-                    try:
-                        verdict = review_fundamentals_content(source, generated_content)
-                    except RuntimeError as error:
-                        verdict = {"reason": str(error)}
-                    verdict = reconcile_positive_review_contradiction(
-                        "fundamentals", source, generated_content, verdict,
-                        ("one_specific_concept", "definition_accurate", "mechanism_explained",
-                         "worked_example_present", "misconception_addressed",
-                         "limits_and_applications_explained", "no_unsupported_specifics"),
-                    )
-                    if not fundamentals_content_passes(verdict, generated_content):
-                        raise RuntimeError(
-                            "A Fundamentals cikk a két javítás után sem ment át a minőségi ellenőrzésen: "
-                            + fundamentals_rejection_reason(verdict)
-                        )
         logger.info("Fundamentals fogalmi és szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "battlefield":
@@ -2873,7 +2789,7 @@ Az előző cikket a második szerkesztő elutasította: {reason}
 Tedd világossá az időpontot, helyszínt, a feleket, a célokat, a hadműveleti
 helyzetet, a fő szakaszokat, a fordulópontot és a következményeket.
 Ne találj ki számadatot, idézetet, parancsot vagy taktikai részletet.
-Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
+Használj természetes tagolást; a bekezdések száma nem minőségi feltétel.
 """
             repaired_text = call_gemini(repair_prompt)
             generated_content = parse_generated_content(
@@ -2891,7 +2807,7 @@ Tartsd be az 5–7 tartalmas bekezdéses szerkezetet.
             )
             if not battlefield_content_passes(verdict, generated_content):
                 reason = verdict.get("reason", "Nem megfelelő hadtörténeti cikk.") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat."
-                raise RuntimeError("A Battlefield cikk a javítás után sem ment át a hadtörténeti ellenőrzésen: " + str(reason))
+                raise QualityGateError("A Battlefield cikk a javítás után sem ment át a hadtörténeti ellenőrzésen: " + str(reason))
         logger.info("Battlefield hadtörténeti szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "the_thinker":
@@ -2917,7 +2833,7 @@ Az előző cikket a második szerkesztő elutasította:
 Írd újra a cikket. Egyetlen konkrét filozófiai kérdésre összpontosíts; fejtsd ki
 az érvelés logikáját, különítsd el a vitázó álláspontokat, adj érdemi ellenérvet,
 és csak megalapozható történeti vagy filozófiatörténeti tényeket állíts.
-A mai párhuzam legyen konkrét és indokolt. Tartsd be az 5–7 bekezdéses szerkezetet.
+A mai párhuzam legyen konkrét és indokolt. Használj természetes tagolást.
 """
             repaired_text = call_gemini(repair_prompt)
             generated_content = parse_generated_content(
@@ -2933,7 +2849,7 @@ A mai párhuzam legyen konkrét és indokolt. Tartsd be az 5–7 bekezdéses sze
                  "factual_and_historical_grounding", "substantive_hungarian_article"),
             )
             if not thinker_content_passes(verdict, generated_content):
-                raise RuntimeError(
+                raise QualityGateError(
                     "A The Thinker cikk a javítás után sem ment át a minőségi ellenőrzésen: "
                     + str(verdict.get("reason", "Nem megfelelő filozófiai cikk."))
                 )
@@ -2973,7 +2889,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
                  "visual_analysis_responsible", "significance_explained", "specific_and_substantive"),
             )
             if not art_content_passes(verdict):
-                raise RuntimeError(
+                raise QualityGateError(
                     "Az Art of the Day cikk a javítás után sem ment át a minőségi ellenőrzésen: "
                     + str(verdict.get("reason", "Nem megfelelő művészeti cikk."))
                 )
@@ -2999,12 +2915,12 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         case_identified = not case_tokens or any(token in article_text for token in case_tokens)
         has_open_question = "?" in body
         if (
-            not 2 <= len(paragraphs) <= 3
-            or not 90 <= words <= 180
+            not 1 <= len(paragraphs) <= 4
+            or not 80 <= words <= 200
             or not case_identified
             or not has_open_question
         ):
-            raise RuntimeError(
+            raise QualityGateError(
                 "Unsolved helyi minőségi kapu: "
                 f"{len(paragraphs)} bekezdés, {words} szó, "
                 f"konkrét eset azonosítva={case_identified}, "
@@ -3029,19 +2945,18 @@ def process_item(supabase, item):
     """Run a complete section attempt with Gemini primary, Gemini secondary, then Cloudflare."""
     global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL, ACTIVE_AI_SECTION
     ACTIVE_AI_SECTION = item.get("section_code")
-    # Groq is tried before Cloudflare: Cloudflare's free 10,000-neuron
-    # allowance is easily exhausted by several long editorial sections.
+    # Preserve the configured priority: Gemini -> Cloudflare -> Groq.
     providers = (
         ("gemini_primary", MODEL_NAME),
         ("gemini_secondary", FALLBACK_MODEL_NAME),
-        ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
         ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
+        ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
     )
     last_error = None
     try:
         for provider, model in providers:
             if provider in ("gemini_primary", "gemini_secondary") and quota_exhausted():
-                logger.warning("Gemini napi kvótakorlát aktív; a következő rovat Groq-ra vagy az elérhető tartalékra vált.")
+                logger.warning("Gemini napi kvótakorlát aktív; a következő szolgáltató a Cloudflare, majd szükség esetén a Groq.")
                 continue
             if provider == "gemini_secondary" and not model:
                 logger.warning("A második Gemini-modell nincs konfigurálva; ez a szint kimarad.")
@@ -3083,10 +2998,18 @@ def process_item(supabase, item):
                     model,
                 )
                 return
+            except QualityGateError:
+                logger.exception(
+                    "A rovat minőségi kapun bukott el (%s / %s); tartalmi elutasítás miatt "
+                    "nem indítunk teljes újragenerálást másik szolgáltatóval.",
+                    provider,
+                    model,
+                )
+                raise
             except Exception as error:
                 last_error = error
                 logger.exception(
-                    "A teljes rovatpróbálkozás elbukott (%s / %s): %s",
+                    "A teljes rovatpróbálkozás technikai vagy generálási hibával elbukott (%s / %s): %s",
                     provider,
                     model,
                     error,

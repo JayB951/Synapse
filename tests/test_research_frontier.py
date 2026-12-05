@@ -105,7 +105,7 @@ class ResearchFrontierTests(unittest.TestCase):
         self.assertNotIn("\n", parsed["novelty"])
         self.assertNotIn("body", parsed)
 
-    def test_research_frontier_rejects_overlong_critical_challenge(self):
+    def test_research_frontier_accepts_slightly_overlong_critical_challenge(self):
         generated = {
             "title": "Az óceáni hőfelvétel új vizsgálata",
             "summary": "A kutatás új megfigyelési adatokkal pontosítja az óceáni hőfelvétel regionális mintázatait.",
@@ -118,11 +118,11 @@ class ResearchFrontierTests(unittest.TestCase):
             "challenge": " ".join(["Ez a kritika túl hosszú."] * 4),
             "synthesis": "Az eredmények fontos regionális mintázatokat jeleznek, de az absztrakt alapján a stabilitásuk nem ellenőrizhető."
         }
-        with self.assertRaisesRegex(RuntimeError, "1–3 mondat"):
-            processor.parse_generated_content(
-                json.dumps(generated, ensure_ascii=False),
-                section_code="research_frontier"
-            )
+        parsed = processor.parse_generated_content(
+            json.dumps(generated, ensure_ascii=False),
+            section_code="research_frontier"
+        )
+        self.assertEqual(processor.editorial_sentence_count(parsed["challenge"]), 4)
 
 
     def test_research_frontier_prompt_uses_ai_context_without_fabricated_citations(self):

@@ -297,6 +297,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
                     "position": "A korábban elfogadott Machiavelli-vélemény.",
                     "provocative_question": "Ki viseli a döntés következményét?",
                     "figure_name": "Niccolò Machiavelli",
+                    "figure_lifespan": "1469–1527",
                 },
                 "montesquieu": {
                     "position": "A korábban elfogadott Montesquieu-vélemény.",
@@ -314,6 +315,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         }):
             package = build_gemini_commentary_package(event, selection, client)
         self.assertEqual(package["briefs"][0]["position"], "A korábban elfogadott Machiavelli-vélemény.")
+        self.assertEqual(package["briefs"][0]["figure_lifespan"], "1469–1527")
         self.assertEqual(package["briefs"][1]["position"], "A korábban elfogadott Montesquieu-vélemény.")
         self.assertEqual(package["verdict"], "A korábban elfogadott VITA-szöveg.")
         self.assertNotEqual(

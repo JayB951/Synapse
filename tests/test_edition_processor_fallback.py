@@ -8,6 +8,34 @@ import groq_text
 
 
 class EditionProcessorSectionFallbackTests(unittest.TestCase):
+    def test_minor_quality_issues_are_accepted_but_major_issues_are_not(self):
+        self.assertEqual(
+            edition_processor.editorial_quality_severity({"severity": "MINOR", "reason": "Slightly awkward wording"}),
+            "MINOR",
+        )
+        self.assertTrue(edition_processor.editorial_quality_passes({"severity": "MINOR"}))
+        self.assertFalse(edition_processor.editorial_quality_passes({"severity": "MAJOR"}))
+        self.assertFalse(edition_processor.editorial_quality_passes({"severity": "CRITICAL"}))
+
+    def test_quality_rejection_does_not_trigger_provider_failover(self):
+        seen = []
+
+        def reject(_supabase, _item):
+            seen.append(edition_processor.ACTIVE_AI_PROVIDER)
+            raise edition_processor.QualityGateError("Major content error after one repair")
+
+        with (
+            patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
+            patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
+            patch.object(edition_processor, "_process_item_once", side_effect=reject),
+            patch.object(edition_processor, "quota_exhausted", return_value=False),
+        ):
+            with self.assertRaises(edition_processor.QualityGateError):
+                edition_processor.process_item(None, {"section_code": "battlefield"})
+
+        self.assertEqual(seen, ["gemini_primary"])
+        self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
+
     def test_groq_fundamentals_fallback_requires_the_full_teaching_structure(self):
         paragraphs = [
             "A mindennapi döntésekben gyakran új információ alapján változtatjuk meg a korábbi véleményünket. A Bayes-tétel azt jelenti, hogy egy állítás valószínűségét az új bizonyíték fényében frissítjük. Ez az egyetlen fogalom áll a cikk középpontjában, nem a teljes valószínűségszámítás.",
@@ -102,16 +130,16 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertIn("specific_historical_event", details)
         self.assertIn("bekezdések: 2", details)
 
-    def test_single_block_article_is_split_without_losing_sentences(self):
+    def test_single_block_article_is_preserved_without_format_repair(self):
         body = " ".join(
             f"Ez a {index}. mondat a témáról szól." for index in range(1, 11)
         )
         normalized = edition_processor.normalize_article_paragraphs(body)
         paragraphs = [part for part in normalized.split("\n\n") if part.strip()]
-        self.assertEqual(len(paragraphs), 5)
-        self.assertEqual(normalized.replace("\n\n", " ").split(), body.split())
+        self.assertEqual(len(paragraphs), 1)
+        self.assertEqual(normalized.split(), body.split())
 
-    def test_strict_editorial_sections_get_five_paragraphs_from_seven_sentences(self):
+    def test_strict_editorial_sections_accept_single_paragraph_layout(self):
         body = " ".join(
             f"A {index}. elemzés bemutatja az összefüggést és annak következményeit."
             for index in range(1, 8)
@@ -122,10 +150,10 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
                     body, section_code=section
                 )
                 paragraphs = [part for part in normalized.split("\n\n") if part.strip()]
-                self.assertEqual(len(paragraphs), 5)
-                self.assertEqual(normalized.replace("\n\n", " ").split(), body.split())
+                self.assertEqual(len(paragraphs), 1)
+                self.assertEqual(normalized.split(), body.split())
 
-    def test_parse_generated_content_applies_section_specific_paragraph_contract(self):
+    def test_parse_generated_content_accepts_one_paragraph(self):
         body = " ".join(
             f"A {index}. bekezdés részletesen bemutatja a fogalom működését és jelentőségét."
             for index in range(1, 8)
@@ -139,9 +167,9 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             __import__("json").dumps(generated), section_code="fundamentals"
         )
         paragraphs = [part for part in parsed["body"].split("\n\n") if part.strip()]
-        self.assertEqual(len(paragraphs), 5)
+        self.assertEqual(len(paragraphs), 1)
 
-    def test_research_frontier_single_sentence_fields_are_normalized_without_retry(self):
+    def test_research_frontier_keeps_additional_sentences_without_retry(self):
         generated = {
             "title": "Egy új kutatási eredmény",
             "summary": (
@@ -163,9 +191,9 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         parsed = edition_processor.parse_generated_content(
             __import__("json").dumps(generated), section_code="research_frontier"
         )
-        self.assertEqual(edition_processor.editorial_sentence_count(parsed["summary"]), 1)
-        self.assertEqual(edition_processor.editorial_sentence_count(parsed["synthesis"]), 1)
-        self.assertTrue(parsed["summary"].endswith("vizsgálatához."))
+        self.assertEqual(edition_processor.editorial_sentence_count(parsed["summary"]), 2)
+        self.assertEqual(edition_processor.editorial_sentence_count(parsed["synthesis"]), 2)
+        self.assertTrue(parsed["summary"].endswith("megmutatja."))
 
     def test_research_sentence_counter_ignores_common_abbreviations(self):
         self.assertEqual(
@@ -182,27 +210,21 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             2,
         )
 
-    def test_positive_review_reason_with_false_flags_gets_one_consistency_review(self):
+    def test_positive_review_reason_with_false_flags_is_resolved_without_second_ai_call(self):
         previous = {
             "specific_historical_event": False,
             "date_and_location_grounded": True,
             "reason": "A cikk minden kritériumnak megfelel, a tények pontosak.",
         }
-        corrected = {
-            "specific_historical_event": True,
-            "date_and_location_grounded": True,
-            "reason": "A cikk megfelel minden követelménynek.",
-        }
-        with (
-            patch.object(edition_processor, "build_source_text", return_value="Grounded source text"),
-            patch.object(edition_processor, "call_gemini", return_value=__import__("json").dumps(corrected)),
-        ):
+        with patch.object(edition_processor, "call_gemini") as mocked:
             result = edition_processor.reconcile_positive_review_contradiction(
                 "battlefield", {"title": "A csata", "body": "Forrás"},
                 {"title": "Cikk", "summary": "Összefoglaló", "body": "Szöveg"},
                 previous, ("specific_historical_event", "date_and_location_grounded"),
             )
-        self.assertEqual(result, corrected)
+        mocked.assert_not_called()
+        self.assertEqual(result["severity"], "MAJOR")
+        self.assertFalse(result["specific_historical_event"])
 
     def test_groq_retries_json_validation_error_without_constrained_json_mode(self):
         first = Mock(status_code=400, text='{"error":{"code":"json_validate_failed"}}')
@@ -229,7 +251,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertNotIn("response_format", snapshots[1])
 
 
-    def test_section_retries_groq_before_cloudflare_after_gemini(self):
+    def test_section_uses_cloudflare_before_groq_after_gemini(self):
         providers_seen = []
 
         def attempt(_supabase, _item):
@@ -254,7 +276,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
 
         self.assertEqual(
             providers_seen,
-            ["gemini_primary", "gemini_secondary", "groq", "cloudflare"],
+            ["gemini_primary", "gemini_secondary", "cloudflare"],
         )
         self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
 

@@ -121,7 +121,10 @@ def test_battlefield_editorial_prompt_and_gate_require_grounded_analysis():
         "no_invented_facts": True,
         "substantive_hungarian_article": True,
     }
-    valid_article = {"body": "\n\n".join(f"Bekezdés {i}." for i in range(5))}
+    valid_article = {"body": "\n\n".join(
+        f"Bekezdés {i}. " + ("A csata eseményei és a hadműveleti döntések részletes elemzése. " * 2)
+        for i in range(5)
+    )}
     assert processor.battlefield_content_passes(accepted, valid_article)
     assert not processor.battlefield_content_passes(accepted, {"body": "Túl rövid."})
     accepted["no_invented_facts"] = False
@@ -492,7 +495,7 @@ def test_the_thinker_prompt_requires_argument_counterargument_and_grounding():
     })
     assert "legerősebb releváns ellenérvet" in prompt
     assert "Ne találj ki idézetet" in prompt
-    assert "5–7 tartalmas" in prompt
+    assert "rugalmas bekezdéstagolással" in prompt
 
 
 def test_the_thinker_editorial_gate_requires_every_quality_dimension():
@@ -507,10 +510,17 @@ def test_the_thinker_editorial_gate_requires_every_quality_dimension():
         "substantive_hungarian_article": True,
     }
     assert processor.thinker_content_passes(accepted)
-    valid_article = {"body": "\n\n".join(f"Bekezdés {index}." for index in range(5))}
+    valid_article = {"body": "\n\n".join(
+        f"Bekezdés {index}. " + ("A filozófiai érvelés és az ellenérv részletes kibontása. " * 2)
+        for index in range(5)
+    )}
     assert processor.thinker_content_passes(accepted, valid_article)
-    invalid_article = {"body": "\n\n".join(f"Bekezdés {index}." for index in range(4))}
-    assert not processor.thinker_content_passes(accepted, invalid_article)
+    shorter_layout = {"body": "\n\n".join(
+        f"Bekezdés {index}. " + ("A filozófiai érvelés és az ellenérv részletes kibontása. " * 2)
+        for index in range(4)
+    )}
+    assert processor.thinker_content_passes(accepted, shorter_layout)
+    assert not processor.thinker_content_passes(accepted, {"body": "Rövid."})
     accepted["counterargument_present"] = False
     assert not processor.thinker_content_passes(accepted)
     assert not processor.thinker_content_passes(None)

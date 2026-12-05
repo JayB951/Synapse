@@ -66,6 +66,13 @@ class FrozenAcceptedNewsTests(unittest.TestCase):
                                  "url": "https://konfront.hu/story", "published_at": "2026-12-04"}],
                     "article_summaries": [{"title": "Eredeti magyar cím", "summary": "Tényalapú magyar összefoglaló"}],
                 }],
+                "historical_figures": [{
+                    "scope": "hungary", "figure_id": "machiavelli",
+                    "name": "Niccolò Machiavelli", "role": "politikai gondolkodó",
+                    "lifespan": "1469–1527", "position": "A korábban elfogadott vélemény.",
+                    "provocative_question": "Ki viseli a döntés következményét?",
+                    "nationality": "olasz",
+                }],
             }},
             {"metadata": {
                 "content_type": "agora_world",
@@ -84,6 +91,11 @@ class FrozenAcceptedNewsTests(unittest.TestCase):
         world = next(event for event in frozen if event["scope"] == "international")
         self.assertEqual(world["hungarian_translation"]["language"], "hu")
         self.assertEqual(world["articles"][0]["summary"], "Magyar összefoglaló")
+        hungary = next(event for event in frozen if event["scope"] == "hungary")
+        self.assertEqual(
+            hungary["frozen_positions"]["machiavelli"]["figure_lifespan"],
+            "1469–1527",
+        )
 
     def test_missing_one_accepted_story_falls_back_to_first_rss_selection(self):
         rows = [{"metadata": {
