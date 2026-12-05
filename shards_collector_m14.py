@@ -45,6 +45,16 @@ HEADERS = {
     )
 }
 
+UNSOLVED_DIRECT_CASE_TITLES = [
+    "D. B. Cooper",
+    "Mary Celeste",
+    "Isdal Woman",
+    "Roanoke Colony",
+    "Sodder children disappearance",
+    "Yuba County Five",
+]
+
+
 UNSOLVED_QUERIES = [
     # Prefer individually identifiable, well-documented mysteries over generic
     # search results. The AI editor still has to verify that the case is open.
@@ -298,6 +308,24 @@ def fetch_unsolved_seed_list_pages():
     return page_data.get("query", {}).get("pages", [])
 
 
+def fetch_direct_unsolved_case_pages():
+    """Fetch a small, curated set of named open cases directly by Wikipedia title."""
+    data = get_json_with_retry(WIKIPEDIA_API, params={
+        "action": "query",
+        "titles": "|".join(UNSOLVED_DIRECT_CASE_TITLES),
+        "prop": "extracts|info",
+        "exintro": 1,
+        "explaintext": 1,
+        "inprop": "url",
+        "format": "json",
+        "formatversion": 2,
+    })
+    return [
+        page for page in data.get("query", {}).get("pages", [])
+        if not page.get("missing")
+    ]
+
+
 def fetch_wikipedia_pages(search_query):
     params = {
         "action": "query",
@@ -472,8 +500,13 @@ def collect_unsolved(supabase, scope_level=0):
     if scope_level == 0:
         try:
             seed_pages = fetch_unsolved_seed_list_pages()
-            logging.info("UNSOLVED: %s linked pages fetched from the seed list.", len(seed_pages))
-            for page in seed_pages:
+            direct_pages = fetch_direct_unsolved_case_pages()
+            combined_seed_pages = seed_pages + direct_pages
+            logging.info(
+                "UNSOLVED: %s linked pages and %s directly requested named cases fetched.",
+                len(seed_pages), len(direct_pages),
+            )
+            for page in combined_seed_pages:
                 if saved >= UNSOLVED_LIMIT:
                     break
                 fetched += 1
