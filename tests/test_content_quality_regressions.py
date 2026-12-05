@@ -23,6 +23,30 @@ def page(title, extract):
     return {"title": title, "extract": extract}
 
 
+def test_unsolved_builder_rejects_broad_overviews_and_requires_open_case_evidence():
+    assert not builder.is_usable_unsolved_candidate({
+        "title": "History of Israel",
+        "summary": "The origin of ancient Israel remains unknown to some scholars.",
+        "body": "A broad overview of the history, culture and politics of the region.",
+        "metadata": {"search_query": "seed-list:unsolved-historical-mysteries"},
+    })
+    assert builder.is_usable_unsolved_candidate({
+        "title": "Mary Celeste",
+        "summary": "The abandoned ship's crew disappeared.",
+        "body": (
+            "The fate of the crew remains unknown. The cause of the disappearance "
+            "remains a mystery, and no definitive explanation has been accepted."
+        ),
+        "metadata": {"search_query": "direct-case-or-seed-list:unsolved-historical-mysteries"},
+    })
+    assert not builder.is_usable_unsolved_candidate({
+        "title": "Mary Celeste",
+        "summary": "A merchant ship was discovered abandoned at sea.",
+        "body": "The article describes the vessel and its history.",
+        "metadata": {"search_query": "direct-case-or-seed-list:unsolved-historical-mysteries"},
+    })
+
+
 def test_battlefield_requires_one_specific_historical_military_event():
     valid_extract = (
         "The Battle of the Bulge was a major German offensive campaign fought "
