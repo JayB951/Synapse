@@ -177,22 +177,85 @@ def main():
         if draft:
             links = (
                 client.table("shard_edition_items")
-                .select("id,section_code,editor_note,position")
+                .select("id,content_item_id,section_code,editor_note,position")
                 .eq("edition_id", draft["id"])
                 .order("position")
                 .execute()
             )
-            if links.data and draft_is_complete(links.data):
+            link_rows = links.data or []
+            if link_rows and draft_is_complete(link_rows):
                 LOGGER.info(
                     "A mai draft már mind a 20 tételt tartalmazza; a gyűjtők nem generálnak duplikátumot."
                 )
                 _write_all(run=False)
                 return
-            if links.data:
-                LOGGER.warning(
-                    "A mai draft hiányos (%s/20); a hiányzó rovatokhoz szükséges gyűjtések újra engedélyezve.",
-                    len(links.data),
+            if link_rows:
+                # A meglévő draft az igazság forrása. Ne a teljes, régi
+                # candidate-pool méretéből következtessünk arra, hogy a mai
+                # rovatok elkészültek-e: ez korábban kihagyta a hiányzó
+                # Battlefield/Fundamentals/Unsolved gyűjtéseket.
+                counts = Counter(row.get("section_code") for row in link_rows)
+                notes = Counter(row.get("editor_note") for row in link_rows)
+                research_regular = (
+                    counts.get("research_frontier", 0)
+                    - notes.get("MAGYAR AGORA", 0)
+                    - notes.get("WORLD AGORA", 0)
                 )
+                content_ids = [
+                    row.get("content_item_id") for row in link_rows
+                    if row.get("content_item_id")
+                ]
+                content_rows = []
+                if content_ids:
+                    content_response = (
+                        client.table("shard_content_items")
+                        .select("id,metadata")
+                        .in_("id", content_ids)
+                        .execute()
+                    )
+                    content_rows = content_response.data or []
+                metadata_by_id = {
+                    str(row.get("id")): row.get("metadata") or {}
+                    for row in content_rows
+                }
+                world_types = {
+                    metadata_by_id.get(str(row.get("content_item_id")), {}).get("world_explorer_type")
+                    for row in link_rows
+                    if row.get("section_code") == "world_explorer"
+                }
+
+                missing_m13 = any(
+                    counts.get(section, 0) < 1
+                    for section in ("the_thinker", "battlefield", "fundamentals", "world_explorer")
+                )
+                missing_m14 = (
+                    counts.get("unsolved", 0) < 1
+                    or counts.get("closing", 0) < 2
+                )
+                readiness = {
+                    "core": research_regular >= 3 and counts.get("art_of_the_day", 0) >= 1,
+                    "m13": not missing_m13,
+                    "m14": not missing_m14,
+                    "music": counts.get("music_of_the_day", 0) >= 1,
+                    "agora": (
+                        notes.get("MAGYAR AGORA", 0) == 1
+                        and notes.get("WORLD AGORA", 0) == 1
+                    ),
+                    "world_explorer_space": {"life", "exoplanet"}.issubset(world_types),
+                    "what_if": counts.get("what_if", 0) >= 1,
+                    "monster_hunt": counts.get("monster_hunt", 0) >= 1,
+                    "vs": counts.get("vs", 0) >= 1,
+                    "captain_bridge": counts.get("captain_bridge", 0) >= 1,
+                }
+                LOGGER.warning(
+                    "Hiányos mai draft: %s/20. A gyűjtőket kizárólag a draftban hiányzó rovatok alapján engedélyezem. "
+                    "M1.3 szükséges=%s; M1.4 szükséges=%s; állapot=%s",
+                    len(link_rows), missing_m13, missing_m14, readiness,
+                )
+                _output("skip_all_collectors", False)
+                for key, ready in readiness.items():
+                    _output("skip_" + key, ready)
+                return
 
         rows = _records(client)
         history = load_recently_published(client)
