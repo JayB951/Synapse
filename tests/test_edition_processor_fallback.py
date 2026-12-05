@@ -65,6 +65,8 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertNotIn("Unsolved status has not been independently verified", prompt)
         self.assertIn("candidate_review_required kizárólag belső munkafolyamat-jelölés", prompt)
         self.assertIn("Ne követelj külön második forráslinket", prompt)
+        self.assertIn("szerkesztett forrás vagy enciklopédikus kivonat", prompt)
+        self.assertNotIn("a Wikipedia-cikk hivatkozásokat tartalmazhat", prompt)
 
     def test_unsolved_length_repair_prompt_targets_three_paragraphs_and_140_words(self):
         prompt = edition_processor.build_unsolved_length_repair_prompt(
