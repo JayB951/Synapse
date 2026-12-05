@@ -55,19 +55,21 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn("steps.check.outcome == 'failure'", workflow)
         self.assertIn("continue-on-error: true", workflow)
 
-    def test_daily_schedule_allows_late_catch_up_without_using_previous_date(self):
+    def test_daily_retries_are_not_blocked_by_a_waiting_watchdog_job(self):
         workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
-        self.assertIn("now.hour == 23", workflow)
-        self.assertNotIn("now.hour < 6", workflow)
-        self.assertIn("github.event_name == 'schedule'", workflow)
-        self.assertIn("Várakozás a 06:05-ös budapesti watchdog-határidőig", workflow)
-        self.assertIn("timeout-minutes: 240", workflow)
-        self.assertNotIn("github.event_name != 'schedule'", workflow)
+        self.assertIn('cron: "0 22-23,0-5 * * *"', workflow)
+        self.assertIn("group: world-shards-daily-edition", workflow)
+        self.assertIn("timeout-minutes: 90", workflow)
+        self.assertNotIn("failure-alert:", workflow)
+        self.assertNotIn("Várakozás a 06:05-ös budapesti watchdog-határidőig", workflow)
 
-    def test_standalone_watchdog_is_manual_only_to_prevent_duplicate_alerts(self):
+    def test_standalone_watchdog_runs_at_budapest_0605_in_both_dst_offsets(self):
         workflow = (ROOT / ".github/workflows/world-shards-matrix-watchdog.yml").read_text(encoding="utf-8")
+        self.assertIn('cron: "5 4 * * *"', workflow)
+        self.assertIn('cron: "5 5 * * *"', workflow)
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertNotIn("schedule:", workflow)
+        self.assertIn("SCHEDULE_CRON", workflow)
+        self.assertIn("expected_utc_hour", workflow)
 
     def test_online_publication_failure_remains_visible_after_archive_fallback(self):
         publisher = (ROOT / "publish_edition.py").read_text(encoding="utf-8")
