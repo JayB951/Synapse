@@ -368,12 +368,31 @@ jobs:
     needs:
       - schedule-gate
       - daily-edition
-    # Scheduled failures are reported once by the dedicated 06:05 Budapest watchdog;
-    # this job is reserved for manual/push runs to avoid duplicate alert emails.
-    if: ${{ always() && github.event_name != 'schedule' && (needs.daily-edition.result != 'skipped' || needs.schedule-gate.result != 'success') && needs.daily-edition.outputs.delivery_confirmed != 'true' }}
+    # A scheduled run saját failure-alert jobja vár 06:05-ig, így a watchdog
+    # akkor is biztosan lefut, ha egy külön schedule workflow nem indul el.
+    if: ${{ always() && (needs.daily-edition.result != 'skipped' || needs.schedule-gate.result != 'success') && needs.daily-edition.outputs.delivery_confirmed != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 240
     steps:
+      - name: Várakozás a 06:05-ös budapesti watchdog-határidőig
+        if: github.event_name == 'schedule'
+        run: |
+          python - <<'PY'
+          import time
+          from datetime import datetime, timedelta
+          from zoneinfo import ZoneInfo
+
+          tz = ZoneInfo("Europe/Budapest")
+          now = datetime.now(tz)
+          deadline = now.replace(hour=6, minute=5, second=0, microsecond=0)
+          if now >= deadline:
+              print("A 06:05-ös határidő már elmúlt; a riasztás azonnal küldhető.")
+          else:
+              seconds = (deadline - now).total_seconds()
+              print(f"Várakozás a 06:05-ös watchdog-határidőig: {seconds:.0f} másodperc.")
+              time.sleep(seconds)
+          PY
+
       - name: Publikáció tényleges státuszának visszaellenőrzése
         id: publication-check
         continue-on-error: true
