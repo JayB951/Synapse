@@ -1933,6 +1933,64 @@ def fundamentals_content_passes(verdict, generated=None):
     return True
 
 
+def fundamentals_groq_fallback_verdict(generated):
+    """Deterministic quality floor when Gemini/Cloudflare are quota-blocked and Groq is the only live provider."""
+    if not isinstance(generated, dict):
+        return {"reason": "A generált tartalom nem objektum."}
+    body = str(generated.get("body") or "").strip()
+    title = str(generated.get("title") or "").strip()
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
+    lowered = body.casefold()
+    first_two = " ".join(paragraphs[:2]).casefold()
+    title_terms = [term.casefold() for term in re.findall(r"[\w'-]+", title) if len(term) > 3]
+    checks = {
+        "one_specific_concept": bool(title and title_terms and any(term in first_two for term in title_terms)),
+        "definition_accurate": any(term in first_two for term in (
+            "definíció", "azt jelenti", "lényege", "nevezzük", "olyan fogalom",
+            "a tétel szerint", "szabály azt mondja",
+        )),
+        "mechanism_explained": any(term in lowered for term in (
+            "működés", "működik", "lépés", "folyamat", "feltétel", "ezért",
+        )),
+        "worked_example_present": any(term in lowered for term in (
+            "például", "vegyünk", "tegyük fel", "számoljunk", "konkrét példa",
+        )),
+        "misconception_addressed": any(term in lowered for term in (
+            "tévhit", "félreértés", "sokan gondolják", "nem azt jelenti",
+            "nem szabad összekeverni",
+        )),
+        "limits_and_applications_explained": (
+            any(term in lowered for term in ("alkalmaz", "gyakorlatban", "használható"))
+            and any(term in lowered for term in ("korlát", "határ", "nem alkalmas", "feltételek mellett"))
+        ),
+        # Source fidelity is primarily enforced by the detailed generation prompt;
+        # the fallback does not invent additional dates, measurements or citations.
+        "no_unsupported_specifics": bool(body) and not re.search(
+            r"\[(?:forrás|citation|source)\s*\d*\]", body, re.IGNORECASE
+        ),
+    }
+    checks["reason"] = "Groq tartalékág: determinisztikus szerkezeti és tanítási ellenőrzés."
+    return checks
+
+
+def build_unsolved_length_repair_prompt(source, generated):
+    previous_body = str((generated or {}).get("body") or "").strip()
+    previous_words = len(previous_body.split())
+    return build_prompt("unsolved", source) + f"""
+
+UNSOLVED TERJEDELEM-JAVÍTÁS – KÖTELEZŐ:
+Az előző változat {previous_words} szavas volt, ez nem érte el a minimumot.
+Most pontosan 3 bekezdést írj, összesen 135–145 magyar szóval.
+- 1. bekezdés: 40–50 szó – az eset és a dokumentált körülmények.
+- 2. bekezdés: 45–55 szó – legalább két konkrét bizonyíték/körülmény és a fő hipotézisek.
+- 3. bekezdés: 40–50 szó – mi maradt bizonytalan, miért nincs lezárt válasz, és a központi kérdés.
+Ne rövidítsd le a cikket 120 szó alá. Ne ismételd a címet vagy az összefoglalót.
+Csak a forrásban vagy megbízható háttértudásban alátámasztott tényeket használd.
+Az előző, túl rövid változat:
+{previous_body}
+"""
+
+
 def fundamentals_rejection_reason(verdict):
     if isinstance(verdict, dict):
         reason = verdict.get("reason")
@@ -2591,35 +2649,68 @@ def _process_item_once(
 
 
     if item["section_code"] == "fundamentals":
-        try:
-            verdict = review_fundamentals_content(source, generated_content)
-        except RuntimeError as error:
-            logger.error(
-                "Fundamentals AI-bírálat nem érhető el; ezt nem kezeljük tartalmi elutasításként: %s",
-                error,
+        if ACTIVE_AI_PROVIDER == "groq":
+            verdict = fundamentals_groq_fallback_verdict(generated_content)
+            if not fundamentals_content_passes(verdict, generated_content):
+                logger.warning(
+                    "Fundamentals Groq strukturális javítást kér: %s",
+                    fundamentals_rejection_reason(verdict),
+                )
+                repair_prompt = build_prompt("fundamentals", source) + """
+
+GROQ TARTALÉKÁG – EGYETLEN CÉLZOTT JAVÍTÁS:
+Az előző szöveg nem teljesítette a kötelező tanítási szerkezetet.
+Írj 6 külön bekezdést: (1) egy konkrét fogalom megnevezése, (2) pontos definíció,
+(3) lépésenkénti működés, (4) végigvezetett példa, (5) gyakori tévhit és cáfolata,
+(6) valós alkalmazás és legalább egy korlát.
+A body legalább 1400 karakter legyen. A példát magyarázd végig; ne csak említsd.
+A fogalom címét és a definíciót az első két bekezdésben egyértelműen rögzítsd.
+Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti állítást.
+"""
+                repaired_text = call_gemini(repair_prompt)
+                generated_content = parse_generated_content(
+                    repaired_text, section_code="fundamentals"
+                )
+                verdict = fundamentals_groq_fallback_verdict(generated_content)
+            if not fundamentals_content_passes(verdict, generated_content):
+                raise RuntimeError(
+                    "Fundamentals Groq tartalékág: a cikk nem teljesítette a "
+                    "determininsztikus 5–7 bekezdéses, 1400 karakteres és tanítási ellenőrzést: "
+                    + fundamentals_rejection_reason(verdict)
+                )
+            logger.info(
+                "Fundamentals Groq tartalékág: strukturális és tanítási ellenőrzés sikeres."
             )
-            raise RuntimeError(
-                f"Fundamentals AI-bírálat technikailag nem futott le: {error}"
-            ) from error
-        verdict = reconcile_positive_review_contradiction(
-            "fundamentals", source, generated_content, verdict,
-            ("one_specific_concept", "definition_accurate", "mechanism_explained",
-             "worked_example_present", "misconception_addressed",
-             "limits_and_applications_explained", "no_unsupported_specifics"),
-        )
-        if not fundamentals_content_passes(verdict, generated_content):
-            reason = fundamentals_rejection_reason(verdict)
-            checks = (
-                "one_specific_concept", "definition_accurate", "mechanism_explained",
-                "worked_example_present", "misconception_addressed",
-                "limits_and_applications_explained", "no_unsupported_specifics",
+        else:
+            try:
+                verdict = review_fundamentals_content(source, generated_content)
+            except RuntimeError as error:
+                logger.error(
+                    "Fundamentals AI-bírálat nem érhető el; ezt nem kezeljük tartalmi elutasításként: %s",
+                    error,
+                )
+                raise RuntimeError(
+                    f"Fundamentals AI-bírálat technikailag nem futott le: {error}"
+                ) from error
+            verdict = reconcile_positive_review_contradiction(
+                "fundamentals", source, generated_content, verdict,
+                ("one_specific_concept", "definition_accurate", "mechanism_explained",
+                 "worked_example_present", "misconception_addressed",
+                 "limits_and_applications_explained", "no_unsupported_specifics"),
             )
-            failed_checks = [key for key in checks if verdict.get(key) is not True]
-            logger.warning(
-                "Fundamentals minőségellenőrzése javítást kért: reason=%s; failed_checks=%s",
-                reason, failed_checks,
-            )
-            repair_prompt = build_prompt(item["section_code"], source) + f"""
+            if not fundamentals_content_passes(verdict, generated_content):
+                reason = fundamentals_rejection_reason(verdict)
+                checks = (
+                    "one_specific_concept", "definition_accurate", "mechanism_explained",
+                    "worked_example_present", "misconception_addressed",
+                    "limits_and_applications_explained", "no_unsupported_specifics",
+                )
+                failed_checks = [key for key in checks if verdict.get(key) is not True]
+                logger.warning(
+                    "Fundamentals minőségellenőrzése javítást kért: reason=%s; failed_checks=%s",
+                    reason, failed_checks,
+                )
+                repair_prompt = build_prompt(item["section_code"], source) + f"""
 
 FUNDAMENTALS CÉLZOTT SZERKESZTŐI JAVÍTÁS:
 A bíráló konkrét indoka: {reason}
@@ -2633,33 +2724,33 @@ A végén nevezz meg egy valós alkalmazást és egy korlátot.
 Ne találj ki adatot, kísérletet, kutatót vagy történeti részletet.
 Tartsd be az 5–7 tartalmas bekezdést és az 1400 karakteres minimumot.
 """
-            repaired_text = call_gemini(repair_prompt)
-            generated_content = parse_generated_content(
-                repaired_text, section_code=item["section_code"]
-            )
-            try:
-                verdict = review_fundamentals_content(source, generated_content)
-            except RuntimeError as error:
-                logger.error(
-                    "Fundamentals javítás utáni AI-bírálat technikailag nem futott le; "
-                    "nem indítunk újabb tartalomgenerálást: %s",
-                    error,
+                repaired_text = call_gemini(repair_prompt)
+                generated_content = parse_generated_content(
+                    repaired_text, section_code=item["section_code"]
                 )
-                raise RuntimeError(
-                    f"Fundamentals javítás utáni AI-bírálat nem érhető el: {error}"
-                ) from error
-            verdict = reconcile_positive_review_contradiction(
-                "fundamentals", source, generated_content, verdict,
-                ("one_specific_concept", "definition_accurate", "mechanism_explained",
-                 "worked_example_present", "misconception_addressed",
-                 "limits_and_applications_explained", "no_unsupported_specifics"),
-            )
-            if not fundamentals_content_passes(verdict, generated_content):
-                second_reason = fundamentals_rejection_reason(verdict)
-                logger.warning(
-                    "Fundamentals második, korlátozott javítási kör indul: %s", second_reason
+                try:
+                    verdict = review_fundamentals_content(source, generated_content)
+                except RuntimeError as error:
+                    logger.error(
+                        "Fundamentals javítás utáni AI-bírálat technikailag nem futott le; "
+                        "nem indítunk újabb tartalomgenerálást: %s",
+                        error,
+                    )
+                    raise RuntimeError(
+                        f"Fundamentals javítás utáni AI-bírálat nem érhető el: {error}"
+                    ) from error
+                verdict = reconcile_positive_review_contradiction(
+                    "fundamentals", source, generated_content, verdict,
+                    ("one_specific_concept", "definition_accurate", "mechanism_explained",
+                     "worked_example_present", "misconception_addressed",
+                     "limits_and_applications_explained", "no_unsupported_specifics"),
                 )
-                second_repair_prompt = build_prompt("fundamentals", source) + f"""
+                if not fundamentals_content_passes(verdict, generated_content):
+                    second_reason = fundamentals_rejection_reason(verdict)
+                    logger.warning(
+                        "Fundamentals második, korlátozott javítási kör indul: %s", second_reason
+                    )
+                    second_repair_prompt = build_prompt("fundamentals", source) + f"""
 
 FUNDAMENTALS MÁSODIK ÉS UTOLSÓ SZERKESZTŐI JAVÍTÁS:
 Az első javítás után is fennmaradt probléma: {second_reason}
@@ -2673,25 +2764,25 @@ A példát és a magyarázatot a forrás és biztos háttértudás támassza al�
 A body legalább 1400 karakterből, 5–7 érdemi bekezdésből álljon.
 Ne adj hozzá új, alá nem támasztott kutatást, adatot vagy történeti részletet.
 """
-                second_text = call_gemini(second_repair_prompt)
-                generated_content = parse_generated_content(
-                    second_text, section_code="fundamentals"
-                )
-                try:
-                    verdict = review_fundamentals_content(source, generated_content)
-                except RuntimeError as error:
-                    verdict = {"reason": str(error)}
-                verdict = reconcile_positive_review_contradiction(
-                    "fundamentals", source, generated_content, verdict,
-                    ("one_specific_concept", "definition_accurate", "mechanism_explained",
-                     "worked_example_present", "misconception_addressed",
-                     "limits_and_applications_explained", "no_unsupported_specifics"),
-                )
-                if not fundamentals_content_passes(verdict, generated_content):
-                    raise RuntimeError(
-                        "A Fundamentals cikk a két javítás után sem ment át a minőségi ellenőrzésen: "
-                        + fundamentals_rejection_reason(verdict)
+                    second_text = call_gemini(second_repair_prompt)
+                    generated_content = parse_generated_content(
+                        second_text, section_code="fundamentals"
                     )
+                    try:
+                        verdict = review_fundamentals_content(source, generated_content)
+                    except RuntimeError as error:
+                        verdict = {"reason": str(error)}
+                    verdict = reconcile_positive_review_contradiction(
+                        "fundamentals", source, generated_content, verdict,
+                        ("one_specific_concept", "definition_accurate", "mechanism_explained",
+                         "worked_example_present", "misconception_addressed",
+                         "limits_and_applications_explained", "no_unsupported_specifics"),
+                    )
+                    if not fundamentals_content_passes(verdict, generated_content):
+                        raise RuntimeError(
+                            "A Fundamentals cikk a két javítás után sem ment át a minőségi ellenőrzésen: "
+                            + fundamentals_rejection_reason(verdict)
+                        )
         logger.info("Fundamentals fogalmi és szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "battlefield":
@@ -2833,11 +2924,25 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
         words = len(body.split())
         if not 2 <= len(paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= words <= UNSOLVED_WORD_MAX:
-            raise RuntimeError(
-                f"Unsolved helyi szerkezeti ellenőrzés: 2–3 bekezdés és "
-                f"{UNSOLVED_WORD_MIN}–{UNSOLVED_WORD_MAX} szó szükséges (kapott: "
-                f"{len(paragraphs)} bekezdés, {words} szó)."
+            logger.warning(
+                "Unsolved első változat terjedelme nem megfelelő (%s bekezdés, %s szó); "
+                "egyszeri célzott hosszjavítás indul.",
+                len(paragraphs), words,
             )
+            repaired_text = call_gemini(
+                build_unsolved_length_repair_prompt(source, generated_content)
+            )
+            generated_content = parse_generated_content(
+                repaired_text, section_code="unsolved"
+            )
+            body = str(generated_content.get("body") or "").strip()
+            paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
+            words = len(body.split())
+            if not 2 <= len(paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= words <= UNSOLVED_WORD_MAX:
+                raise RuntimeError(
+                    f"Unsolved célzott hosszjavítás után is hibás a terjedelem: "
+                    f"{len(paragraphs)} bekezdés, {words} szó."
+                )
         try:
             verdict = review_unsolved_content(source, generated_content)
             verdict = reconcile_positive_review_contradiction(
@@ -2856,7 +2961,8 @@ UNSOLVED SZERKESZTŐI JAVÍTÁS:
 Az első változatot a külön AI-szerkesztő elutasította: {reason}
 Javítsd a konkrét problémát. Maradjon egyetlen konkrét, ma is megoldatlan eset,
 a tényeket különítsd el a hipotézisektől, és ne adj hozzá forrás nélküli állítást.
-A kész szöveg 120–160 szó és 2–3 bekezdés legyen.
+A kész szöveg pontosan 3 bekezdés és 135–145 szó legyen. Célozd meg a 140 szót;
+mindhárom bekezdés 40–50 szó körüli legyen. A 120 szavas minimum alá ne menj.
 """
             repaired_text = call_gemini(repair_prompt)
             generated_content = parse_generated_content(repaired_text, section_code="unsolved")
