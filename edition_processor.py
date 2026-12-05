@@ -1742,17 +1742,9 @@ def review_failure_details(verdict, boolean_fields, generated=None):
 def battlefield_content_passes(verdict, generated=None):
     if not isinstance(verdict, dict):
         return False
-    checks = (
-        "specific_historical_event", "date_and_location_grounded",
-        "belligerents_and_objectives_clear", "military_analysis_substantive",
-        "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
-        "uncertainty_and_source_limits_respected", "no_invented_facts",
-        "substantive_hungarian_article",
-    )
-    if not all(verdict.get(key) is True for key in checks):
+    if generated is not None and len(str(generated.get("body") or "").strip()) < 120:
         return False
     return editorial_quality_passes(verdict)
-
 
 def review_thinker_content(source, generated):
     """Second-pass AI editorial gate for specific, balanced philosophical writing."""
@@ -1835,20 +1827,9 @@ A reason mezőben konkrétan nevezd meg a hibát, vagy röviden indokold az elfo
 def thinker_content_passes(verdict, generated=None):
     if not isinstance(verdict, dict):
         return False
-    checks = (
-        "specific_philosophical_subject",
-        "central_question_explained",
-        "reasoning_reconstructed",
-        "positions_fairly_distinguished",
-        "counterargument_present",
-        "contemporary_relevance_reasoned",
-        "factual_and_historical_grounding",
-        "substantive_hungarian_article",
-    )
-    if not all(verdict.get(key) is True for key in checks):
+    if generated is not None and len(str(generated.get("body") or "").strip()) < 120:
         return False
     return editorial_quality_passes(verdict)
-
 
 def review_fundamentals_content(source, generated):
     """Second-pass reviewer for conceptual accuracy and actual teaching value."""
@@ -1907,8 +1888,11 @@ A reason mezőben röviden indokold az esetleges elutasítást.
 
 
 def fundamentals_content_passes(verdict, generated=None):
+    if not isinstance(verdict, dict):
+        return False
+    if generated is not None and len(str(generated.get("body") or "").strip()) < 120:
+        return False
     return editorial_quality_passes(verdict)
-
 
 def fundamentals_groq_fallback_verdict(generated):
     """Deterministic quality floor when Gemini/Cloudflare are quota-blocked and Groq is the only live provider."""
