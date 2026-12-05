@@ -210,27 +210,21 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             2,
         )
 
-    def test_positive_review_reason_with_false_flags_gets_one_consistency_review(self):
+    def test_positive_review_reason_with_false_flags_is_resolved_without_second_ai_call(self):
         previous = {
             "specific_historical_event": False,
             "date_and_location_grounded": True,
             "reason": "A cikk minden kritériumnak megfelel, a tények pontosak.",
         }
-        corrected = {
-            "specific_historical_event": True,
-            "date_and_location_grounded": True,
-            "reason": "A cikk megfelel minden követelménynek.",
-        }
-        with (
-            patch.object(edition_processor, "build_source_text", return_value="Grounded source text"),
-            patch.object(edition_processor, "call_gemini", return_value=__import__("json").dumps(corrected)),
-        ):
+        with patch.object(edition_processor, "call_gemini") as mocked:
             result = edition_processor.reconcile_positive_review_contradiction(
                 "battlefield", {"title": "A csata", "body": "Forrás"},
                 {"title": "Cikk", "summary": "Összefoglaló", "body": "Szöveg"},
                 previous, ("specific_historical_event", "date_and_location_grounded"),
             )
-        self.assertEqual(result, corrected)
+        mocked.assert_not_called()
+        self.assertEqual(result["severity"], "MAJOR")
+        self.assertFalse(result["specific_historical_event"])
 
     def test_groq_retries_json_validation_error_without_constrained_json_mode(self):
         first = Mock(status_code=400, text='{"error":{"code":"json_validate_failed"}}')
