@@ -322,7 +322,7 @@ def call_cloudflare_text_fallback(prompt):
     return generated_text
 
 
-def call_gemini(prompt, response_schema=None, max_output_tokens=None):
+def call_gemini(prompt, response_schema=None, max_output_tokens=None, model_override=None):
     """Call only the provider assigned to the current section-level attempt."""
     if ACTIVE_AI_PROVIDER in ("gemini_primary", "gemini_secondary") and quota_exhausted():
         raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
@@ -332,7 +332,7 @@ def call_gemini(prompt, response_schema=None, max_output_tokens=None):
         return groq_generate_text(
             prompt,
             system_prompt="You are a precise Hungarian-language editorial assistant. Follow the prompt exactly and return one valid JSON object only.",
-            model=ACTIVE_AI_MODEL,
+            model=model_override or ACTIVE_AI_MODEL,
             max_tokens=(max_output_tokens or (UNSOLVED_GROQ_MAX_TOKENS if ACTIVE_AI_SECTION == "unsolved" else MAX_OUTPUT_TOKENS)),
             temperature=0.2,
             # GPT-OSS constrained JSON validation has returned empty/invalid
@@ -3019,7 +3019,14 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
             repair_prompt = build_unsolved_editorial_repair_prompt(
                 source, generated_content, reason
             )
-            repaired_text = call_gemini(repair_prompt, max_output_tokens=1800)
+            logger.info(
+                "Unsolved végső javítás: Groq kisebb, JSON-kimenetre alkalmas modell használata."
+            )
+            repaired_text = call_gemini(
+                repair_prompt,
+                max_output_tokens=1800,
+                model_override="openai/gpt-oss-20b",
+            )
             generated_content = parse_generated_content(repaired_text, section_code="unsolved")
             repaired_body = str(generated_content.get("body") or "").strip()
             repaired_paragraphs = [p.strip() for p in re.split(r"\n\s*\n", repaired_body) if p.strip()]
