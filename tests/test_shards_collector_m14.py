@@ -16,7 +16,9 @@ class UnsolvedCollectorTests(unittest.TestCase):
             "extract": (
                 "D. B. Cooper was the alias used by an unidentified man who hijacked "
                 "a passenger aircraft in 1971 and disappeared after parachuting from it. "
-                "His identity remains unknown, and the case has never been solved."
+                "His identity remains unknown, and the case has never been solved. "
+                "Investigators have examined the flight, the ransom, and later "
+                "evidence, but no conclusion has been accepted."
             ),
         }))
         self.assertTrue(is_unsolved_candidate({
@@ -24,7 +26,8 @@ class UnsolvedCollectorTests(unittest.TestCase):
             "extract": (
                 "The Mary Celeste was found abandoned at sea with its crew missing. "
                 "The cause of the crew's disappearance remains a mystery, and no "
-                "definitive explanation has been accepted."
+                "definitive explanation has been accepted. The missing crew and "
+                "the circumstances of the abandonment continue to be debated."
             ),
         }))
 
