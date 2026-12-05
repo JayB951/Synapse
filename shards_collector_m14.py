@@ -507,34 +507,41 @@ def collect_unsolved(supabase, scope_level=0):
     # First tier: named cases linked from the established Wikipedia list.
     # This avoids starting with broad free-text search results.
     if scope_level == 0:
+        # Keep the two discovery sources independent: a rate limit on the broad
+        # seed list must not prevent the curated direct-title fetch from running.
+        try:
+            direct_pages = fetch_direct_unsolved_case_pages()
+        except Exception as direct_error:
+            direct_pages = []
+            logging.warning("UNSOLVED: direct named-case fetch failed: %s", direct_error)
         try:
             seed_pages = fetch_unsolved_seed_list_pages()
-            direct_pages = fetch_direct_unsolved_case_pages()
-            # Curated direct cases take priority over the broad seed-list
-            # links so the daily limit is not consumed by a weaker candidate.
-            combined_seed_pages = direct_pages + seed_pages
-            logging.info(
-                "UNSOLVED: %s linked pages and %s directly requested named cases fetched.",
-                len(seed_pages), len(direct_pages),
-            )
-            for page in combined_seed_pages:
-                if saved >= UNSOLVED_LIMIT:
-                    break
-                fetched += 1
-                if not is_unsolved_candidate(page):
-                    skipped += 1
-                    continue
-                record = build_unsolved_record(page, "seed-list:unsolved-historical-mysteries")
-                source_url = record["source_url"]
-                if source_url in seen_urls or content_exists_by_url(supabase, source_url):
-                    skipped += 1
-                    continue
-                seen_urls.add(source_url)
-                save_record(supabase, record)
-                saved += 1
-                logging.info("UNSOLVED: seed-list candidate saved '%s'.", record["title"])
         except Exception as seed_error:
+            seed_pages = []
             logging.warning("UNSOLVED: seed-list discovery failed; targeted search will continue: %s", seed_error)
+        # Curated direct cases take priority over broad seed-list links so the
+        # daily limit is not consumed by a weaker candidate.
+        combined_seed_pages = direct_pages + seed_pages
+        logging.info(
+            "UNSOLVED: %s directly requested named cases and %s linked seed-list pages fetched.",
+            len(direct_pages), len(seed_pages),
+        )
+        for page in combined_seed_pages:
+            if saved >= UNSOLVED_LIMIT:
+                break
+            fetched += 1
+            if not is_unsolved_candidate(page):
+                skipped += 1
+                continue
+            record = build_unsolved_record(page, "direct-case-or-seed-list:unsolved-historical-mysteries")
+            source_url = record["source_url"]
+            if source_url in seen_urls or content_exists_by_url(supabase, source_url):
+                skipped += 1
+                continue
+            seen_urls.add(source_url)
+            save_record(supabase, record)
+            saved += 1
+            logging.info("UNSOLVED: named-case candidate saved '%s'.", record["title"])
 
     for search_query in queries:
         if saved >= UNSOLVED_LIMIT:
