@@ -39,6 +39,19 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         }
         self.assertTrue(edition_processor.fundamentals_groq_fallback_passes(generated))
 
+    def test_unsolved_repair_can_override_groq_model(self):
+        with patch.object(edition_processor, "ACTIVE_AI_PROVIDER", "groq"), \
+             patch.object(edition_processor, "ACTIVE_AI_MODEL", "openai/gpt-oss-120b"), \
+             patch.object(edition_processor, "ACTIVE_AI_SECTION", "unsolved"), \
+             patch.object(edition_processor, "groq_generate_text", return_value='{"title":"x","summary":"y","body":"z"}') as mocked:
+            edition_processor.call_gemini(
+                "repair prompt",
+                max_output_tokens=1800,
+                model_override="openai/gpt-oss-20b",
+            )
+        self.assertEqual(mocked.call_args.kwargs["model"], "openai/gpt-oss-20b")
+        self.assertEqual(mocked.call_args.kwargs["max_tokens"], 1800)
+
     def test_unsolved_review_ignores_internal_candidate_bookkeeping(self):
         source = {
             "title": "Mary Celeste",
