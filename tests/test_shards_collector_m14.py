@@ -13,6 +13,7 @@ class UnsolvedCollectorTests(unittest.TestCase):
         case = CURATED_UNSOLVED_CASES[0]
         self.assertEqual(case["title"], "The Isdal Woman")
         self.assertEqual(case["source_name"], "The Norwegian American")
+        self.assertIn("identity", case["open_question"].casefold())
         self.assertTrue(is_unsolved_candidate({
             "title": case["title"],
             "extract": case["extract"],
