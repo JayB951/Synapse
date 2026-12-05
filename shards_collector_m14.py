@@ -45,6 +45,37 @@ HEADERS = {
     )
 }
 
+CURATED_UNSOLVED_CASES = [
+    {
+        "title": "The Isdal Woman",
+        "summary": (
+            "A woman found dead in Norway's Isdalen valley in 1970 was never identified; "
+            "the circumstances of her death remain disputed."
+        ),
+        "extract": (
+            "On 29 November 1970, hikers found the burned body of an unidentified woman "
+            "in Isdalen near Bergen, Norway. Investigators discovered that identifying "
+            "labels had been removed from clothing and belongings. Two suitcases at "
+            "Bergen railway station were later linked to her through fingerprints; they "
+            "contained wigs, clothes, cosmetics, foreign currency and travel records. "
+            "Hotel records showed that she had used several aliases while travelling "
+            "around Norway and Europe. Police concluded that her death was probably "
+            "suicide, but the precise sequence of events and the reasons for the false "
+            "identities were never established. Later DNA and isotope work narrowed her "
+            "possible geographical background without publicly confirming her name. "
+            "Her identity remains unknown, and the circumstances of her death remain "
+            "unresolved; theories about espionage have not been proven."
+        ),
+        "source_name": "The Norwegian American",
+        "source_url": "https://www.norwegianamerican.com/bergens-cold-case-isdal-woman/",
+        "source_published_at": "2024-03-16",
+        "source_language": "en",
+        "source_license": "Copyrighted source; facts paraphrased",
+        "search_query": "curated-direct:isdal-woman",
+    },
+]
+
+
 UNSOLVED_DIRECT_CASE_TITLES = [
     "D. B. Cooper",
     "Mary Celeste",
@@ -452,7 +483,7 @@ def build_unsolved_record(page, search_query):
     title = clean_text(page.get("title", ""))
     extract = clean_text(page.get("extract", ""))
 
-    source_url = page.get("fullurl")
+    source_url = page.get("source_url") or page.get("fullurl")
 
     if not source_url:
         source_url = (
@@ -470,25 +501,27 @@ def build_unsolved_record(page, search_query):
         "title": title,
         "summary": summary,
         "body": extract,
-        "source_name": "Wikipedia",
+        "source_name": page.get("source_name") or "Wikipedia",
         "source_url": source_url,
-        "source_language": "en",
+        "source_published_at": page.get("source_published_at"),
+        "source_language": page.get("source_language") or "en",
         "status": "candidate",
         "metadata": {
             "collector": "WORLD_SHARDS_M1.4",
             "collector_version": VERSION,
-            "source_provider": "Wikipedia",
-            "source_license": "CC BY-SA",
+            "source_provider": page.get("source_name") or "Wikipedia",
+            "source_license": page.get("source_license") or "CC BY-SA",
             "source_license_url": (
                 "https://creativecommons.org/licenses/by-sa/4.0/"
+                if not page.get("source_name") else None
             ),
             "attribution_required": True,
-            "search_query": search_query,
+            "search_query": page.get("search_query") or search_query,
             "wikipedia_page_id": page.get("pageid"),
             "candidate_review_required": True,
             "note": (
-                "Search result candidate only. "
-                "Unsolved status has not been independently verified."
+                "Curated named case or search-result candidate. "
+                "AI editorial review is required before publication."
             ),
         },
     }
@@ -509,6 +542,7 @@ def collect_unsolved(supabase, scope_level=0):
     if scope_level == 0:
         # Keep the two discovery sources independent: a rate limit on the broad
         # seed list must not prevent the curated direct-title fetch from running.
+        curated_pages = CURATED_UNSOLVED_CASES
         try:
             direct_pages = fetch_direct_unsolved_case_pages()
         except Exception as direct_error:
@@ -519,12 +553,12 @@ def collect_unsolved(supabase, scope_level=0):
         except Exception as seed_error:
             seed_pages = []
             logging.warning("UNSOLVED: seed-list discovery failed; targeted search will continue: %s", seed_error)
-        # Curated direct cases take priority over broad seed-list links so the
-        # daily limit is not consumed by a weaker candidate.
-        combined_seed_pages = direct_pages + seed_pages
+        # The curated externally sourced case is first; then direct Wikipedia
+        # pages; broad seed-list links are only a last resort.
+        combined_seed_pages = curated_pages + direct_pages + seed_pages
         logging.info(
-            "UNSOLVED: %s directly requested named cases and %s linked seed-list pages fetched.",
-            len(direct_pages), len(seed_pages),
+            "UNSOLVED: %s curated cases, %s directly requested named cases and %s linked seed-list pages fetched.",
+            len(curated_pages), len(direct_pages), len(seed_pages),
         )
         for page in combined_seed_pages:
             if saved >= UNSOLVED_LIMIT:
