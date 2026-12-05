@@ -1,9 +1,18 @@
 import unittest
 
-from shards_collector_m14 import UNSOLVED_QUERIES, is_unsolved_candidate
+from shards_collector_m14 import (
+    UNSOLVED_DIRECT_CASE_TITLES,
+    UNSOLVED_QUERIES,
+    is_unsolved_candidate,
+)
 
 
 class UnsolvedCollectorTests(unittest.TestCase):
+    def test_direct_seed_cases_include_named_open_mysteries(self):
+        for case in ("D. B. Cooper", "Mary Celeste", "Isdal Woman", "Roanoke Colony"):
+            with self.subTest(case=case):
+                self.assertIn(case, UNSOLVED_DIRECT_CASE_TITLES)
+
     def test_primary_queries_prioritize_named_documented_cases(self):
         queries = " ".join(UNSOLVED_QUERIES).casefold()
         for case in ("d. b. cooper", "mary celeste", "roanoke colony", "isdal woman"):
