@@ -35,7 +35,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         generated = {
             "title": "Bayes-tétel: hogyan változtatja meg a bizonyíték a véleményünket?",
             "summary": "A cikk megmutatja, hogyan frissítjük a korábbi valószínűséget új információ alapján.",
-            "body": "\\n\\n".join(paragraphs),
+            "body": "\n\n".join(paragraphs),
         }
         self.assertTrue(edition_processor.fundamentals_groq_fallback_passes(generated))
 
