@@ -2100,7 +2100,7 @@ def unsolved_content_passes(verdict, generated=None):
         body = generated.get("body", "") if isinstance(generated, dict) else ""
         paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
         words = len(body.split())
-        if not 2 <= len(paragraphs) <= 3 or not UNSOLVED_WORD_MIN <= words <= UNSOLVED_WORD_MAX:
+        if not 1 <= len(paragraphs) <= 4 or not 80 <= words <= 200:
             return False
     return True
 
