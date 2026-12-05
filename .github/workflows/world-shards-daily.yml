@@ -374,7 +374,7 @@ jobs:
       - daily-edition
     # A scheduled run saját failure-alert jobja vár 06:05-ig, így a watchdog
     # akkor is biztosan lefut, ha egy külön schedule workflow nem indul el.
-    if: ${{ always() }}
+    if: ${{ always() && (needs.daily-edition.result != 'skipped' || needs.schedule-gate.result != 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
