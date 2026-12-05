@@ -365,6 +365,7 @@ jobs:
             .world-shards-cloudflare-quota-exhausted
           if-no-files-found: ignore
           retention-days: 90
+          include-hidden-files: true
 
   failure-alert:
     name: WORLD SHARDS – Vészjelző e-mail
