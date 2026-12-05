@@ -246,6 +246,8 @@ def main():
                     for row in content_rows
                 }
                 readiness = readiness_from_draft_links(link_rows, metadata_by_id)
+                missing_m13 = not readiness["m13"]
+                missing_m14 = not readiness["m14"]
                 LOGGER.warning(
                     "Hiányos mai draft: %s/20. A gyűjtőket kizárólag a draftban hiányzó rovatok alapján engedélyezem. "
                     "M1.3 szükséges=%s; M1.4 szükséges=%s; állapot=%s",
