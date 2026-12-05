@@ -3383,6 +3383,7 @@ def process_edition(
                     marker in error_text for marker in (
                         "Unsolved cikk", "Unsolved helyi szerkezeti ellenőrzés",
                         "Unsolved AI-bírálat", "Unsolved AI-szerkesztői bírálat",
+                        "Unsolved helyi minőségi kapu",
                         "generált tartalom JSON-válasza", "JSON-válasz",
                     )
                 ):
