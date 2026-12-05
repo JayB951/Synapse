@@ -121,7 +121,11 @@ UNSOLVED_GENERIC_TITLES = {
 
 UNSOLVED_SPECIFICITY_PATTERNS = (
     r"\b(?:the )?(?:origin|cause|identity|location|fate|whereabouts) of .{3,100} (?:unknown|unexplained|unresolved)\b",
+    r"\b(?:identity|fate|cause|whereabouts) (?:remains?|is) (?:still )?(?:unknown|unresolved|unexplained)\b",
+    r"\b(?:cause|fate) of .{3,100} remains? (?:a )?mystery\b",
     r"\b(?:who|what|where|why|how) (?:was|were|is|are|did|does) .{3,120}\?",
+    r"\bwhat happened to .{3,120}\b",
+    r"\b(?:crew|person|children|individuals?) (?:disappeared|vanished|went missing)\b",
     r"\bremains? unexplained\b",
     r"\bhas not been (?:solved|explained|identified|located)\b",
     r"\bremain(?:s)? unsolved\b",
@@ -409,6 +413,11 @@ def is_unsolved_candidate(page):
         r"^people who (?:disappeared|vanished)",
         r"^list of people who",
         r"^list of unsolved",
+        r"^history of ",
+        r"^overview of ",
+        r"^culture of ",
+        r"^geography of ",
+        r"^history ",
     )
     if any(re.search(pattern, normalized_title) for pattern in rejected_title_patterns):
         return False
@@ -436,7 +445,7 @@ def is_unsolved_candidate(page):
         and word.casefold() not in {"the", "a", "an", "of", "and", "in", "on"}
     ]
     named_case_title = len(named_title_words) >= 2
-    return explicit_evidence and (title_matches or named_case_title)
+    return explicit_evidence and specific_question and (title_matches or named_case_title)
 
 
 def build_unsolved_record(page, search_query):
