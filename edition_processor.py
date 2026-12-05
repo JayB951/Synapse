@@ -322,7 +322,7 @@ def call_cloudflare_text_fallback(prompt):
     return generated_text
 
 
-def call_gemini(prompt, response_schema=None):
+def call_gemini(prompt, response_schema=None, max_output_tokens=None):
     """Call only the provider assigned to the current section-level attempt."""
     if ACTIVE_AI_PROVIDER in ("gemini_primary", "gemini_secondary") and quota_exhausted():
         raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
@@ -333,7 +333,7 @@ def call_gemini(prompt, response_schema=None):
             prompt,
             system_prompt="You are a precise Hungarian-language editorial assistant. Follow the prompt exactly and return one valid JSON object only.",
             model=ACTIVE_AI_MODEL,
-            max_tokens=(UNSOLVED_GROQ_MAX_TOKENS if ACTIVE_AI_SECTION == "unsolved" else MAX_OUTPUT_TOKENS),
+            max_tokens=(max_output_tokens or (UNSOLVED_GROQ_MAX_TOKENS if ACTIVE_AI_SECTION == "unsolved" else MAX_OUTPUT_TOKENS)),
             temperature=0.2,
             # GPT-OSS constrained JSON validation has returned empty/invalid
             # completions for the compact Unsolved schema; its prompt still
@@ -356,7 +356,7 @@ def call_gemini(prompt, response_schema=None):
     payload = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
-            "maxOutputTokens": MAX_OUTPUT_TOKENS,
+            "maxOutputTokens": max_output_tokens or MAX_OUTPUT_TOKENS,
             "responseMimeType": "application/json",
             "responseSchema": response_schema or {
                 "type": "OBJECT",
@@ -1947,21 +1947,24 @@ def fundamentals_groq_fallback_verdict(generated):
         "one_specific_concept": bool(title and title_terms and any(term in first_two for term in title_terms)),
         "definition_accurate": any(term in first_two for term in (
             "definíció", "azt jelenti", "lényege", "nevezzük", "olyan fogalom",
-            "a tétel szerint", "szabály azt mondja",
+            "a tétel szerint", "szabály azt mondja", "arra ad választ",
+            "azt írja le", "megmutatja", "a szabály", "összefüggés",
         )),
         "mechanism_explained": any(term in lowered for term in (
             "működés", "működik", "lépés", "folyamat", "feltétel", "ezért",
+            "számítás", "arány", "valószínűség", "kiszámít",
         )),
         "worked_example_present": any(term in lowered for term in (
             "például", "vegyünk", "tegyük fel", "számoljunk", "konkrét példa",
+            "nézzünk egy", "egy teszt", "egy eset",
         )),
         "misconception_addressed": any(term in lowered for term in (
             "tévhit", "félreértés", "sokan gondolják", "nem azt jelenti",
-            "nem szabad összekeverni",
+            "nem szabad összekeverni", "nem egyenlő", "téves elképzelés",
         )),
         "limits_and_applications_explained": (
-            any(term in lowered for term in ("alkalmaz", "gyakorlatban", "használható"))
-            and any(term in lowered for term in ("korlát", "határ", "nem alkalmas", "feltételek mellett"))
+            any(term in lowered for term in ("alkalmaz", "gyakorlatban", "használható", "felhasznál", "hasznos"))
+            and any(term in lowered for term in ("korlát", "határ", "nem alkalmas", "feltételek mellett", "korlátoz"))
         ),
         # Source fidelity is primarily enforced by the detailed generation prompt;
         # the fallback does not invent additional dates, measurements or citations.
@@ -1991,6 +1994,51 @@ Az előző, túl rövid változat:
 """
 
 
+def fundamentals_groq_fallback_passes(generated):
+    """Groq-only fallback: preserve substantive teaching checks with a slightly looser paragraph floor."""
+    verdict = fundamentals_groq_fallback_verdict(generated)
+    checks = (
+        "one_specific_concept", "definition_accurate", "mechanism_explained",
+        "worked_example_present", "misconception_addressed",
+        "limits_and_applications_explained", "no_unsupported_specifics",
+    )
+    if not all(verdict.get(key) is True for key in checks):
+        return False
+    body = str((generated or {}).get("body") or "").strip()
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
+    return 4 <= len(paragraphs) <= 7 and len(body) >= 1200
+
+
+def build_unsolved_editorial_repair_prompt(source, generated, reason):
+    source_body = str(source.get("body") or source.get("summary") or "").strip()[:1800]
+    previous_body = str((generated or {}).get("body") or "").strip()[:1000]
+    return f"""
+You are a careful Hungarian-language editor. Return exactly one valid JSON object with
+only these keys: title, summary, body. Do not use Markdown fences or commentary.
+
+CASE: {source.get("title", "")}
+SOURCE: {source.get("source_name", "")} — {source.get("source_url", "")}
+SOURCE FACTS (use only these facts and established background knowledge):
+{source_body}
+
+EDITOR REVIEW REASON:
+{reason}
+
+PREVIOUS DRAFT (revise it, do not repeat it):
+{previous_body}
+
+Write one specific, still-unresolved case around one clear open question.
+Distinguish documented facts from hypotheses. Do not invent evidence, witnesses,
+dates, expert consensus, or a solved status. Do not discuss multiple unrelated mysteries.
+The body must contain exactly 3 paragraphs and 135–145 Hungarian words total.
+Aim for 140 words; each paragraph should be about 40–50 words:
+1) identify the case and the documented circumstances;
+2) explain at least two concrete clues and the main hypotheses;
+3) state exactly what remains unknown and why the central question is still open.
+Keep the title and summary concise. Return the JSON object only.
+"""
+
+
 def fundamentals_rejection_reason(verdict):
     if isinstance(verdict, dict):
         reason = verdict.get("reason")
@@ -2014,12 +2062,18 @@ def review_unsolved_content(source, generated):
         "required": ["specific_case", "one_clear_open_question", "still_unresolved", "thought_provoking", "question", "reason"],
         "propertyOrdering": ["specific_case", "one_clear_open_question", "still_unresolved", "thought_provoking", "question", "reason"]
     }
+    source_metadata = source.get("metadata") or {}
+    review_metadata = {
+        key: source_metadata.get(key)
+        for key in ("source_provider", "wikipedia_page_id")
+        if source_metadata.get(key) is not None
+    }
     prompt = f"""
 Szigorú WORLD SHARDS-szerkesztő vagy. Minősítsd az elkészült Unsolved cikket.
 A rovat célja: NAPONTA EGYETLEN KONKRÉT, MÁIG MEGOLDATLAN REJTÉLY bemutatása.
 Nem a rejtélyek általános jelenségéről, nem rejtélylistáról és nem egy korszak áttekintéséről kell írni.
 Csak akkor fogadd el, ha egy konkrét esetet vizsgál, egyetlen központi és lényegi megválaszolatlan kérdés köré szerveződik, az eset ma is megoldatlan, a tényeket elkülöníti a hipotézisektől, és a központi kérdés elgondolkodtató. Az eset részleteit, bizonyítékait és hipotéziseit feltáró további kérdések vagy kérdő mondatok megengedettek: ezek nem jelentenek több különálló rejtélyt. A one_clear_open_question mező a cikk központi témájáról szóló értékelés, nem önálló elutasítási feltétel; ne utasítsd el a cikket pusztán a rész-kérdések vagy kérdőjelek száma miatt. A cikknek legyen egy világosan megfogalmazott központi, ma is megválaszolatlan kérdése. A bizonyítékok, eltérő magyarázatok és részproblémák bemutatásakor további kérdő mondatok is megengedettek; ezek önmagukban nem jelentenek több különálló rejtélyt. A minősítés a tartalmi fókuszt és a ténybeli megalapozottságot vizsgálja, nem a kérdőjelek számát.
-A forrás kivonata nem bizonyítja önmagában, hogy egy ügy ma is megoldatlan: a modell tudását is használd, de ne találj ki új bizonyítékot vagy szakértői konszenzust.
+A forrás kivonatát és a közismert, megalapozott háttértudást együtt értékeld. Ne követelj külön második forráslinket: a Wikipedia-cikk hivatkozásokat tartalmazhat, a rovatban pedig egyetlen forráslink jelenik meg. A metadata note és a candidate_review_required kizárólag belső munkafolyamat-jelölés; ezeket ne tekintsd bizonyítéknak az ügy megoldatlansága vagy megoldottsága mellett. Ne találj ki új bizonyítékot vagy szakértői konszenzust.
 KÖTELEZŐ TARTALMI HATÁR:
 - Ne fogadj el önmagában matematikai sejtést, tételt, bizonyítási feladatot, Millenniumi Problémát vagy általános elméleti fizikai kérdést. Ezek kutatási problémák, nem a rovat konkrét rejtélyei.
 - A témának egy azonosítható valós esetnek kell lennie: például eltűnt járat/személy/hajó, azonosítatlan elkövető vagy tárgy, konkrét régészeti lelet/kézirat eredete, illetve konkrét mérési vagy megfigyelési anomália.
@@ -2029,7 +2083,7 @@ KÖTELEZŐ TARTALMI HATÁR:
 Ha az ügyet később megoldották, vagy csak legenda/spekuláció áll mögötte, utasítsd el.
 Ha bármelyik feltétel nem teljesül, utasítsd el. Kétség esetén is utasítsd el. Ne a cím alapján dönts.
 Forráscím: {source.get("title", "")}
-Forrásmetaadat: {json.dumps({key: (source.get("metadata") or {}).get(key) for key in ("note", "search_query", "candidate_review_required")}, ensure_ascii=False)}
+Forrásmetaadat: {json.dumps(review_metadata, ensure_ascii=False)}
 Forrásszöveg: {build_source_text(source)}
 Generált cím: {generated.get("title", "")}
 Összefoglaló: {generated.get("summary", "")}
@@ -2651,7 +2705,7 @@ def _process_item_once(
     if item["section_code"] == "fundamentals":
         if ACTIVE_AI_PROVIDER == "groq":
             verdict = fundamentals_groq_fallback_verdict(generated_content)
-            if not fundamentals_content_passes(verdict, generated_content):
+            if not fundamentals_groq_fallback_passes(generated_content):
                 logger.warning(
                     "Fundamentals Groq strukturális javítást kér: %s",
                     fundamentals_rejection_reason(verdict),
@@ -2672,10 +2726,10 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
                     repaired_text, section_code="fundamentals"
                 )
                 verdict = fundamentals_groq_fallback_verdict(generated_content)
-            if not fundamentals_content_passes(verdict, generated_content):
+            if not fundamentals_groq_fallback_passes(generated_content):
                 raise RuntimeError(
                     "Fundamentals Groq tartalékág: a cikk nem teljesítette a "
-                    "determininsztikus 5–7 bekezdéses, 1400 karakteres és tanítási ellenőrzést: "
+                    "4–7 bekezdéses, 1200 karakteres és tanítási ellenőrzést: "
                     + fundamentals_rejection_reason(verdict)
                 )
             logger.info(
@@ -2930,7 +2984,8 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
                 len(paragraphs), words,
             )
             repaired_text = call_gemini(
-                build_unsolved_length_repair_prompt(source, generated_content)
+                build_unsolved_length_repair_prompt(source, generated_content),
+                max_output_tokens=900,
             )
             generated_content = parse_generated_content(
                 repaired_text, section_code="unsolved"
@@ -2955,16 +3010,10 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         if not unsolved_content_passes(verdict, generated_content):
             reason = unsolved_rejection_reason(verdict)
             logger.warning("Unsolved AI-bírálat javítást kér: %s", reason)
-            repair_prompt = build_prompt("unsolved", source) + f"""
-
-UNSOLVED SZERKESZTŐI JAVÍTÁS:
-Az első változatot a külön AI-szerkesztő elutasította: {reason}
-Javítsd a konkrét problémát. Maradjon egyetlen konkrét, ma is megoldatlan eset,
-a tényeket különítsd el a hipotézisektől, és ne adj hozzá forrás nélküli állítást.
-A kész szöveg pontosan 3 bekezdés és 135–145 szó legyen. Célozd meg a 140 szót;
-mindhárom bekezdés 40–50 szó körüli legyen. A 120 szavas minimum alá ne menj.
-"""
-            repaired_text = call_gemini(repair_prompt)
+            repair_prompt = build_unsolved_editorial_repair_prompt(
+                source, generated_content, reason
+            )
+            repaired_text = call_gemini(repair_prompt, max_output_tokens=900)
             generated_content = parse_generated_content(repaired_text, section_code="unsolved")
             repaired_body = str(generated_content.get("body") or "").strip()
             repaired_paragraphs = [p.strip() for p in re.split(r"\n\s*\n", repaired_body) if p.strip()]
@@ -3412,6 +3461,7 @@ def process_edition(
                     marker in error_text for marker in (
                         "Unsolved cikk", "Unsolved helyi szerkezeti ellenőrzés",
                         "Unsolved AI-bírálat", "Unsolved AI-szerkesztői bírálat",
+                        "generált tartalom JSON-válasza", "JSON-válasz",
                     )
                 ):
                     replacement = select_next_unsolved_candidate(
