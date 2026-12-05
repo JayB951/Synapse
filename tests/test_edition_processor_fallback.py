@@ -50,6 +50,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
                 "note": "Search result candidate only. Unsolved status has not been independently verified.",
                 "candidate_review_required": True,
                 "source_provider": "Wikipedia",
+                "editorial_open_question": "What happened to the crew?",
             },
         }
         generated = {"title": "Mary Celeste", "summary": "A legénység eltűnése.", "body": "Tények. " * 40}
@@ -65,6 +66,8 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertNotIn("Unsolved status has not been independently verified", prompt)
         self.assertIn("candidate_review_required kizárólag belső munkafolyamat-jelölés", prompt)
         self.assertIn("Ne követelj külön második forráslinket", prompt)
+        self.assertIn("KÖZPONTI NYITOTT KÉRDÉS: What happened to the crew?", prompt)
+        self.assertIn("egy eset akkor is megfelel", prompt)
         self.assertIn("szerkesztett forrás vagy enciklopédikus kivonat", prompt)
         self.assertNotIn("a Wikipedia-cikk hivatkozásokat tartalmazhat", prompt)
 
