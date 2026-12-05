@@ -501,7 +501,9 @@ def collect_unsolved(supabase, scope_level=0):
         try:
             seed_pages = fetch_unsolved_seed_list_pages()
             direct_pages = fetch_direct_unsolved_case_pages()
-            combined_seed_pages = seed_pages + direct_pages
+            # Curated direct cases take priority over the broad seed-list
+            # links so the daily limit is not consumed by a weaker candidate.
+            combined_seed_pages = direct_pages + seed_pages
             logging.info(
                 "UNSOLVED: %s linked pages and %s directly requested named cases fetched.",
                 len(seed_pages), len(direct_pages),
