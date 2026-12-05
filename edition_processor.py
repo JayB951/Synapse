@@ -1049,7 +1049,7 @@ Kizárólag érvényes JSON objektumot adj vissza:
 {{
   "title": "Magyar cím",
   "summary": "Rövid tanulási ígéret",
-  "body": "Az 5–7 bekezdéses magyarázat"
+  "body": "A részletes, rugalmasan tagolt magyarázat"
 }}
 Ne használj Markdown kódblokkot.
 """
@@ -1088,7 +1088,7 @@ KIMENETI SZERZŐDÉS:
 {{
   "title": "A konkrét esemény magyar címe",
   "summary": "Rövid magyar felvezetés",
-  "body": "Az 5–7 bekezdéses hadtörténeti elemzés"
+  "body": "A részletes, rugalmasan tagolt hadtörténeti elemzés"
 }}
 """
 
@@ -1149,7 +1149,7 @@ KIMENETI KÖVETELMÉNYEK:
 {{
   "title": "A konkrét filozófiai kérdés magyar címe",
   "summary": "Rövid, gondolatébresztő felvezetés",
-  "body": "Az 5–7 bekezdéses teljes magyar magazincikk"
+  "body": "A teljes magyar magazincikk természetes, rugalmas tagolással"
 }}
 Ne használj Markdown kódblokkot vagy a JSON-on kívüli magyarázatot.
 """
