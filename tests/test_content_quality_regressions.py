@@ -23,6 +23,14 @@ def page(title, extract):
     return {"title": title, "extract": extract}
 
 
+def test_unsolved_builder_accepts_curated_external_isdal_case():
+    case = m14.CURATED_UNSOLVED_CASES[0]
+    record = m14.build_unsolved_record(case, case["search_query"])
+    assert record["source_name"] == "The Norwegian American"
+    assert record["source_url"] == case["source_url"]
+    assert builder.is_usable_unsolved_candidate(record)
+
+
 def test_unsolved_builder_rejects_broad_overviews_and_requires_open_case_evidence():
     assert not builder.is_usable_unsolved_candidate({
         "title": "History of Israel",
