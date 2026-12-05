@@ -202,6 +202,8 @@ def test_unsolved_specificity_regex_accepts_question_form_and_excludes_generic_t
 def test_unsolved_collection_searches_fallback_queries_until_daily_quota(monkeypatch):
     queries = ["primary query", "fallback query", "last query"]
     monkeypatch.setattr(m14, "get_daily_unsolved_queries", lambda: queries)
+    monkeypatch.setattr(m14, "fetch_unsolved_seed_list_pages", lambda: [])
+    monkeypatch.setattr(m14, "fetch_direct_unsolved_case_pages", lambda: [])
     page_text = (
         "The Wow! signal is a strong narrowband radio signal detected in 1977. "
         "Its origin remains unexplained and it has not been observed again. "
@@ -241,6 +243,8 @@ def test_unsolved_collection_searches_fallback_queries_until_daily_quota(monkeyp
 
 def test_unsolved_collector_raises_only_when_every_query_fails(monkeypatch):
     monkeypatch.setattr(m14, "get_daily_unsolved_queries", lambda: ["one", "two"])
+    monkeypatch.setattr(m14, "fetch_unsolved_seed_list_pages", lambda: [])
+    monkeypatch.setattr(m14, "fetch_direct_unsolved_case_pages", lambda: [])
     monkeypatch.setattr(
         m14, "fetch_wikipedia_pages",
         lambda query: (_ for _ in ()).throw(RuntimeError("network unavailable")),
