@@ -236,6 +236,7 @@ def test_unsolved_collection_searches_fallback_queries_until_daily_quota(monkeyp
     monkeypatch.setattr(m14, "get_daily_unsolved_queries", lambda: queries)
     monkeypatch.setattr(m14, "fetch_unsolved_seed_list_pages", lambda: [])
     monkeypatch.setattr(m14, "fetch_direct_unsolved_case_pages", lambda: [])
+    monkeypatch.setattr(m14, "CURATED_UNSOLVED_CASES", [])
     page_text = (
         "The Wow! signal is a strong narrowband radio signal detected in 1977. "
         "Its origin remains unexplained and it has not been observed again. "
