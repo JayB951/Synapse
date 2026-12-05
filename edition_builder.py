@@ -140,6 +140,8 @@ def is_usable_unsolved_candidate(item):
         r"\bno definitive (?:account|explanation|answer)\b",
         r"\bno accepted explanation\b",
         r"\bdisappeared without a trace\b",
+        r"\bdisappeared from radar\b",
+        r"\baircraft .{0,80}(?:missing|disappeared)\b",
         r"\bhas never been identified\b",
         r"\bwhat happened to .{3,120}\b",
     )
