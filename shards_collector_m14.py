@@ -46,14 +46,16 @@ HEADERS = {
 }
 
 UNSOLVED_QUERIES = [
+    # Prefer individually identifiable, well-documented mysteries over generic
+    # search results. The AI editor still has to verify that the case is open.
+    "D. B. Cooper disappearance identity remains unknown",
+    "Mary Celeste abandoned ship crew disappearance mystery",
+    "Roanoke Colony disappearance fate remains unknown",
+    "Isdal Woman unidentified identity unresolved",
+    "Sodder children disappearance unsolved case",
+    "Yuba County Five disappearance unresolved",
+    "Princes in the Tower fate remains unknown",
     "specific unsolved historical mystery named case",
-    "unsolved disappearance named person ship aircraft",
-    "unresolved archaeological mystery named site artifact",
-    "unexplained historical event specific incident",
-    "unsolved aviation mystery named flight incident",
-    "unresolved manuscript origin named manuscript",
-    "unexplained scientific observation named signal anomaly",
-    "historical mystery remains unexplained specific case",
 ]
 
 # Wider discovery scopes are used only after all existing candidates fail.
@@ -126,6 +128,9 @@ UNSOLVED_EVIDENCE_PATTERNS = (
     r"\b(?:is|remains?|has remained) (?:still )?(?:unknown|unclear|unexplained|unresolved)\b",
     r"\b(?:fate|identity|origin|cause|whereabouts) .{0,100} (?:unknown|unclear|unexplained|unresolved)\b",
     r"\bno (?:accepted )?(?:account|explanation|theory) has been confirmed\b",
+    r"\bno definitive (?:account|explanation|answer)\b",
+    r"\bthe case remains? unresolved\b",
+    r"\bremains? unidentified\b",
     r"\bno consensus (?:exists|has emerged|has been reached)\b",
     r"\bthe evidence remains inconclusive\b",
     r"\bthe question of .{3,100} remains open\b",
