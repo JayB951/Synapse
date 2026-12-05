@@ -1474,8 +1474,8 @@ def split_editorial_sentences(value):
 
 def normalize_article_paragraphs(body, section_code=None):
     """Normalize line endings while preserving the model's chosen paragraph count."""
-    normalized = re.sub(r"\\r\\n?", "\\n", str(body or "")).strip()
-    normalized = re.sub(r"\\n[ \\t]*\\n(?:[ \\t]*\\n)+", "\\n\\n", normalized)
+    normalized = re.sub(r"\r\n?", "\n", str(body or "")).strip()
+    normalized = re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", normalized)
     return normalized
 
 
