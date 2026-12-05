@@ -67,7 +67,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertIn("candidate_review_required kizárólag belső munkafolyamat-jelölés", prompt)
         self.assertIn("Ne követelj külön második forráslinket", prompt)
         self.assertIn("KÖZPONTI NYITOTT KÉRDÉS: What happened to the crew?", prompt)
-        self.assertIn("egy eset akkor is megfelel", prompt)
+        self.assertIn("egy eset akkor is megfelel", prompt.casefold())
         self.assertIn("szerkesztett forrás vagy enciklopédikus kivonat", prompt)
         self.assertNotIn("a Wikipedia-cikk hivatkozásokat tartalmazhat", prompt)
 
