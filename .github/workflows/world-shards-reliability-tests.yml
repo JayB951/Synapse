@@ -37,6 +37,7 @@ on:
       - "test_edition_stage_checkpoint.py"
       - "edition_processor.py"
       - "tests/test_edition_processor_fallback.py"
+      - "tests/test_shards_collector_m14.py"
       - "ai_provider_fallback.py"
       - "test_ai_provider_fallback.py"
       - "groq_text.py"
@@ -168,8 +169,10 @@ jobs:
       - name: AGORA preferred publisher first-item fallback tests
         run: python -m unittest test_agora_daily_editorial.py -v
 
-      - name: Recent Wikimedia backfill scope tests
-        run: python -m unittest test_shards_collector_m13.py -v
+      - name: M1.3 and M1.4 collector scope tests
+        run: |
+          python -m unittest test_shards_collector_m13.py -v
+          python -m unittest discover -s tests -p "test_shards_collector_m14.py" -v
 
       - name: VS. and Captain on the Bridge offline feature tests
         run: |
