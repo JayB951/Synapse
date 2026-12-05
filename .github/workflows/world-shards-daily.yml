@@ -45,6 +45,9 @@ jobs:
     outputs:
       publication_confirmed: ${{ steps.publish.outputs.published == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true' }}
       delivery_confirmed: ${{ steps.email.outputs.delivery_sent == 'true' || steps.restore.outputs.delivery_sent == 'true' }}
+      failed_sections: ${{ steps.publish.outputs.missing_section_names }}
+      failed_section_codes: ${{ steps.publish.outputs.missing_sections }}
+      edition_completion: ${{ steps.publish.outputs.edition_completion }}
 
     steps:
       - name: Repository letoltese
@@ -456,6 +459,8 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           COMMIT_SHA: ${{ github.sha }}
           DAILY_RESULT: ${{ needs.daily-edition.result }}
+          MISSING_SECTIONS: ${{ needs.daily-edition.outputs.failed_sections || 'A részletes rovatlista nem érhető el' }}
+          EDITION_COMPLETION: ${{ needs.daily-edition.outputs.edition_completion || 'nem áll rendelkezésre' }}
         run: |
           python - <<'PY'
           import os
@@ -490,6 +495,8 @@ jobs:
               "HIBA A MÁTRIXBAN!\n\n"
               "A WORLD SHARDS napi kiadása nem jutott el igazolt e-mail-kézbesítésig.\n\n"
               f"Napi folyamat állapota: {os.environ.get('DAILY_RESULT', 'unknown')}\n"
+              f"Elkészült kiadvány: {os.environ.get('EDITION_COMPLETION', 'nem áll rendelkezésre')}\\n"
+              "Nem elkészült rovat(ok): " + os.environ.get("MISSING_SECTIONS", "A részletes rovatlista nem érhető el") + "\\n\\n"
               f"Futás azonosító: {os.environ.get('RUN_ID', '')}\n"
               f"Futás sorszáma: {os.environ.get('RUN_NUMBER', '')}\n"
               f"Ág: {os.environ.get('BRANCH', '')}\n"
