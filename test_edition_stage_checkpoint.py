@@ -1,6 +1,6 @@
 import unittest
 
-from edition_stage_checkpoint import draft_is_complete, readiness_from_rows
+from edition_stage_checkpoint import draft_is_complete, readiness_from_rows, readiness_from_draft_links
 
 
 def record(section, metadata=None, image_url=None, body="A saved daily item"):
@@ -30,6 +30,42 @@ class EditionStageCheckpointTests(unittest.TestCase):
         links[0]["editor_note"] = "MAGYAR AGORA"
         links[1]["editor_note"] = "WORLD AGORA"
         self.assertFalse(draft_is_complete(links))
+
+    def test_incomplete_draft_forces_only_missing_m13_and_m14_collectors(self):
+        sections = (
+            ["research_frontier"] * 5
+            + ["art_of_the_day", "the_thinker"]
+            + ["world_explorer"] * 3
+            + ["what_if", "music_of_the_day", "monster_hunt", "vs", "captain_bridge"]
+            + ["closing"] * 2
+        )
+        links = [
+            {
+                "content_item_id": f"content-{index}",
+                "section_code": section,
+                "editor_note": (
+                    "MAGYAR AGORA" if index == 0 else
+                    "WORLD AGORA" if index == 1 else
+                    "Automatikusan kiválasztva."
+                ),
+            }
+            for index, section in enumerate(sections)
+        ]
+        metadata = {
+            "content-7": {"world_explorer_type": "life"},
+            "content-8": {"world_explorer_type": "exoplanet"},
+        }
+        readiness = readiness_from_draft_links(links, metadata)
+        self.assertTrue(readiness["core"])
+        self.assertFalse(readiness["m13"])
+        self.assertFalse(readiness["m14"])
+        self.assertTrue(readiness["music"])
+        self.assertTrue(readiness["agora"])
+        self.assertTrue(readiness["world_explorer_space"])
+        self.assertTrue(readiness["what_if"])
+        self.assertTrue(readiness["monster_hunt"])
+        self.assertTrue(readiness["vs"])
+        self.assertTrue(readiness["captain_bridge"])
 
     def test_only_exact_twenty_item_draft_with_two_agora_notes_is_complete(self):
         sections = [
