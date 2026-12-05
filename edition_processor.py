@@ -140,6 +140,10 @@ def editorial_quality_severity(verdict):
         return "MAJOR"
     severity = str(verdict.get("severity") or "").strip().upper()
     if severity in {"NONE", "MINOR", "MAJOR", "CRITICAL"}:
+        failed = [key for key, value in verdict.items()
+                  if isinstance(value, bool) and value is False]
+        if severity == "NONE" and failed:
+            return "MAJOR"
         return severity
     failed = [key for key, value in verdict.items()
               if isinstance(value, bool) and value is False]
@@ -1907,15 +1911,6 @@ A reason mezőben röviden indokold az esetleges elutasítást.
 
 
 def fundamentals_content_passes(verdict, generated=None):
-    if not isinstance(verdict, dict):
-        return False
-    checks = (
-        "one_specific_concept", "definition_accurate", "mechanism_explained",
-        "worked_example_present", "misconception_addressed",
-        "limits_and_applications_explained", "no_unsupported_specifics",
-    )
-    if not all(verdict.get(key) is True for key in checks):
-        return False
     return editorial_quality_passes(verdict)
 
 
