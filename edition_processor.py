@@ -1679,6 +1679,8 @@ def reconcile_positive_review_contradiction(section_code, source, generated, ver
     """Re-check only contradictory reviews: positive prose paired with one or more false flags."""
     if not isinstance(verdict, dict):
         return verdict
+    if str(verdict.get("severity") or "").strip().upper() in {"NONE", "MINOR"}:
+        return verdict
     failed = [key for key in boolean_fields if verdict.get(key) is not True]
     if not failed:
         return verdict
@@ -1878,12 +1880,12 @@ def review_fundamentals_content(source, generated):
         "required": [
             "one_specific_concept", "definition_accurate", "mechanism_explained",
             "worked_example_present", "misconception_addressed",
-            "limits_and_applications_explained", "no_unsupported_specifics", "reason",
+            "limits_and_applications_explained", "no_unsupported_specifics", "severity", "reason",
         ],
         "propertyOrdering": [
             "one_specific_concept", "definition_accurate", "mechanism_explained",
             "worked_example_present", "misconception_addressed",
-            "limits_and_applications_explained", "no_unsupported_specifics", "reason",
+            "limits_and_applications_explained", "no_unsupported_specifics", "severity", "reason",
         ],
     }
     prompt = f"""
@@ -2993,7 +2995,7 @@ def process_item(supabase, item):
     try:
         for provider, model in providers:
             if provider in ("gemini_primary", "gemini_secondary") and quota_exhausted():
-                logger.warning("Gemini napi kvótakorlát aktív; a következő rovat Groq-ra vagy az elérhető tartalékra vált.")
+                logger.warning("Gemini napi kvótakorlát aktív; a következő szolgáltató a Cloudflare, majd szükség esetén a Groq.")
                 continue
             if provider == "gemini_secondary" and not model:
                 logger.warning("A második Gemini-modell nincs konfigurálva; ez a szint kimarad.")
