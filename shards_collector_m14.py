@@ -70,6 +70,7 @@ CURATED_UNSOLVED_CASES = [
         "source_url": "https://www.norwegianamerican.com/bergens-cold-case-isdal-woman/",
         "source_published_at": "2024-03-16",
         "source_language": "en",
+        "open_question": "What was the woman's identity, and why did she travel under multiple aliases?",
         "source_license": "Copyrighted source; facts paraphrased",
         "search_query": "curated-direct:isdal-woman",
     },
@@ -519,6 +520,7 @@ def build_unsolved_record(page, search_query):
             "search_query": page.get("search_query") or search_query,
             "wikipedia_page_id": page.get("pageid"),
             "candidate_review_required": True,
+            "editorial_open_question": page.get("open_question"),
             "note": (
                 "Curated named case or search-result candidate. "
                 "AI editorial review is required before publication."
