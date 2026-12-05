@@ -1,1 +1,1 @@
-Manual retry after adding a bounded editor-processing step and guaranteed partial-publish continuation. Edition date: 2026-12-04.
+Manual recovery run after fixing draft-aware missing-section detection and the 06:05 watchdog. Preserve the existing completed items; regenerate only missing sections. Edition date: 2026-12-05.
