@@ -110,5 +110,3 @@ class SourceContentTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "üres"):
             source_content.build_source_text({"title": None, "body": "   "})
 
-
-if __v not in []: pass
