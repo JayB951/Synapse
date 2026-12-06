@@ -4,7 +4,7 @@ import unittest
 from world_shards.section_handlers import (
     art_of_the_day, battlefield, fundamentals, the_thinker, unsolved,
     research_frontier, world_explorer, music_of_the_day, closing,
-    what_if, vs, captain_bridge, monster_hunt,
+    what_if, vs, captain_bridge, monster_hunt, agora,
 )
 from world_shards.quality_policy import QualityGateError
 from world_shards.content_generation import generate_content_with_retries
@@ -155,6 +155,21 @@ class SectionHandlerTests(unittest.TestCase):
         ))
         self.assertEqual(calls, ["xkcd"])
 
+
+
+    def test_agora_handoff_requires_approved_independent_qa_and_preserves_text(self):
+        source = {
+            "title": "AGORA title", "summary": "AGORA summary", "body": "AGORA body",
+            "metadata": {"content_type": "agora_hungary", "qa_status": "approved",
+                         "qa_engine": "AGORA_STRICT_EDITORIAL_QA_M1",
+                         "historical_figures": [{"figure_id": "one"}, {"figure_id": "two"}]}
+        }
+        self.assertTrue(agora.is_agora_source(source))
+        self.assertEqual(agora.preserve_approved_content(source),
+                         {"title": "AGORA title", "summary": "AGORA summary", "body": "AGORA body"})
+        rejected = dict(source, metadata=dict(source["metadata"], qa_status="pending"))
+        with self.assertRaises(QualityGateError):
+            agora.preserve_approved_content(rejected)
 
 if __name__ == "__main__":
     unittest.main()

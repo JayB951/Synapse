@@ -1224,20 +1224,26 @@ def _process_item_legacy(
     )
 
     metadata = source.get("metadata") or {}
-    if (
-        metadata.get("content_type") in {"agora_hungary", "agora_world", "monster_hunt", "vs", "captain_bridge"}
+    from world_shards.section_handlers.agora import (
+        is_agora_source, preserve_approved_content,
+    )
+    if is_agora_source(source):
+        # AGORA is produced and strictly approved by its own pipeline.
+        # Its content is transferred verbatim; generic Research Frontier logic is forbidden.
+        generated_content = preserve_approved_content(source)
+        logger.info("Jóváhagyott AGORA-csomag változtatás nélkül átadva a kiadványnak.")
+    elif (
+        metadata.get("content_type") in {"monster_hunt", "vs", "captain_bridge"}
         or metadata.get("world_explorer_type") in {"life", "exoplanet"}
         or item["section_code"] in {"what_if", "vs", "captain_bridge"}
     ):
-        # AGORA and the GBIF/NASA World Explorer features are already AI-edited
-        # upstream with their source-specific factual/speculative structure.
-        # Preserve these Hungarian texts verbatim during edition processing.
+        # These source-authored sections are preserved verbatim as well.
         generated_content = {
             "title": source["title"],
             "summary": source["summary"],
             "body": source["body"],
         }
-        logger.info("Előre szerkesztett AGORA/Világjáró tartalom változtatás nélkül kerül a kiadványba.")
+        logger.info("Előre szerkesztett forrásrekord változtatás nélkül kerül a kiadványba.")
     else:
         generated_content = generate_content_with_retries(
             item["section_code"],

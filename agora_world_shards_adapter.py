@@ -273,6 +273,8 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
                 "content_type": section_code, "news_items": [event_record],
                 "historical_figures": historical_figures, "source_references": sources, "agora_verdict": verdict,
                 "qa_status": "approved", "qa_engine": qa_report.get("qa_engine"),
+                "qa_summary": qa_report.get("summary"),
+                "qa_editorial_engine": qa_report.get("editorial_qa_engine"),
                 "publishing_performed": False,
             },
         })
