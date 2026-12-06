@@ -1604,14 +1604,35 @@ def review_battlefield_content(source, generated):
             "no_invented_facts": {"type": "BOOLEAN"},
             "substantive_hungarian_article": {"type": "BOOLEAN"},
             "severity": {"type": "STRING", "enum": ["NONE", "MINOR", "MAJOR", "CRITICAL"]},
-            "reason": {"type": "STRING"}
+            "reason": {"type": "STRING"},
+            "criterion_diagnostics": {
+                "type": "OBJECT",
+                "properties": {
+                    "specific_historical_event": {"type": "STRING"},
+                    "date_and_location_grounded": {"type": "STRING"},
+                    "belligerents_and_objectives_clear": {"type": "STRING"},
+                    "military_analysis_substantive": {"type": "STRING"},
+                    "chronology_and_turning_point_clear": {"type": "STRING"},
+                    "outcome_and_consequences_accurate": {"type": "STRING"},
+                    "uncertainty_and_source_limits_respected": {"type": "STRING"},
+                    "no_invented_facts": {"type": "STRING"},
+                    "substantive_hungarian_article": {"type": "STRING"}
+                },
+                "required": [
+                    "specific_historical_event", "date_and_location_grounded",
+                    "belligerents_and_objectives_clear", "military_analysis_substantive",
+                    "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+                    "uncertainty_and_source_limits_respected", "no_invented_facts",
+                    "substantive_hungarian_article"
+                ]
+            }
         },
         "required": [
             "specific_historical_event", "date_and_location_grounded",
             "belligerents_and_objectives_clear", "military_analysis_substantive",
             "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
             "uncertainty_and_source_limits_respected", "no_invented_facts",
-            "substantive_hungarian_article", "severity", "reason"
+            "substantive_hungarian_article", "severity", "reason", "criterion_diagnostics"
         ],
         "propertyOrdering": [
             "specific_historical_event", "date_and_location_grounded",
@@ -1660,7 +1681,14 @@ GENERÁLT CÍM: {generated.get("title", "")}
 ÖSSZEFOGLALÓ: {generated.get("summary", "")}
 CIKK:
 {generated.get("body", "")}
-A reason mezőben nevezd meg konkrétan a hibát, vagy röviden indokold az elfogadást.
+A reason mezőben adj rövid összefoglaló indoklást.
+A criterion_diagnostics objektum MIND A KILENC mezőjét töltsd ki:
+- ha az adott feltétel true, egy rövid mondatban nevezd meg, mi támasztja alá;
+- ha false, nevezd meg a cikk konkrét hiányát vagy téves állítását, és idézd vagy
+  pontosan hivatkozd a releváns részt; ne használj általános indoklást.
+- soha ne adj minden mezőre automatikusan false értéket; külön-külön vizsgáld őket.
+Ha a cikk túl rövid vagy a forrás nem tartalmaz elég adatot, ezt a megfelelő
+diagnosztikai mezőben nevezd meg, és különítsd el a cikk hibáját a forráskorláttól.
 """
     raw = call_gemini(prompt, response_schema=schema)
     try:
@@ -1702,13 +1730,59 @@ def review_failure_details(verdict, boolean_fields, generated=None):
     if not isinstance(verdict, dict):
         return "értelmezhetetlen AI-bírálat"
     failed = [key for key in boolean_fields if verdict.get(key) is not True]
-    details = [f"hibás/elutasított feltétel: {', '.join(failed)}"] if failed else []
+    details = []
+    diagnostics = verdict.get("criterion_diagnostics")
+    if not isinstance(diagnostics, dict):
+        diagnostics = {}
+    for key in failed:
+        explanation = str(diagnostics.get(key) or "").strip()
+        details.append(
+            f"{key}: {explanation}" if explanation
+            else f"{key}: a bíráló elutasította, de nem adott konkrét bizonyítékot"
+        )
+    reason = str(verdict.get("reason") or "").strip()
+    if reason and reason.casefold() not in {
+        "a cikk nem felelt meg a hadtörténeti szerkesztési feltételeknek.",
+        "nem megfelelő hadtörténeti cikk.",
+    }:
+        details.append(f"összegző indok: {reason}")
     if isinstance(generated, dict):
-        paragraphs = [p for p in re.split(r"\n\s*\n", str(generated.get("body") or "")) if p.strip()]
-        details.append(f"bekezdések: {len(paragraphs)}")
-        details.append(f"szavak: {len(str(generated.get('body') or '').split())}")
+        body = str(generated.get("body") or "")
+        paragraphs = [p for p in re.split(r"\\n\\s*\\n", body) if p.strip()]
+        words = len(body.split())
+        details.extend([f"bekezdések: {len(paragraphs)}", f"szavak: {words}"])
+        if words < 350:
+            details.append(f"terjedelmi hiba: {words} szó; legalább 350 szükséges (cél: 450–650)")
     return "; ".join(details) or "a helyi szerkezeti feltétel nem teljesült"
 
+
+BATTLEFIELD_MIN_WORDS = 350
+
+
+def battlefield_word_count(generated):
+    return len(str((generated or {}).get("body") or "").split())
+
+
+def battlefield_short_article_verdict(generated):
+    words = battlefield_word_count(generated)
+    if words >= BATTLEFIELD_MIN_WORDS:
+        return None
+    return {
+        "specific_historical_event": True,
+        "date_and_location_grounded": True,
+        "belligerents_and_objectives_clear": True,
+        "military_analysis_substantive": True,
+        "chronology_and_turning_point_clear": True,
+        "outcome_and_consequences_accurate": True,
+        "uncertainty_and_source_limits_respected": True,
+        "no_invented_facts": True,
+        "substantive_hungarian_article": False,
+        "severity": "MAJOR",
+        "reason": f"A cikk csak {words} szavas; a Battlefield minimum {BATTLEFIELD_MIN_WORDS} szó, a célterjedelem 450–650 szó.",
+        "criterion_diagnostics": {
+            "substantive_hungarian_article": f"A teljes cikk {words} szó, ezért nem éri el a minimum {BATTLEFIELD_MIN_WORDS} szót."
+        },
+    }
 
 def battlefield_review_is_contradictory(verdict):
     """Detect a reviewer that marks every field false while describing a successful article."""
@@ -2808,54 +2882,71 @@ A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ism�
         logger.info("Fundamentals fogalmi és szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "battlefield":
-        verdict = review_battlefield_content_with_consistency_retry(source, generated_content)
+        battlefield_fields = (
+            "specific_historical_event", "date_and_location_grounded",
+            "belligerents_and_objectives_clear", "military_analysis_substantive",
+            "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+            "uncertainty_and_source_limits_respected", "no_invented_facts",
+            "substantive_hungarian_article",
+        )
+        # A clearly undersized first draft is a deterministic failure. Do not
+        # spend a separate AI-review call merely to rediscover its word count.
+        verdict = battlefield_short_article_verdict(generated_content)
+        if verdict is None:
+            verdict = review_battlefield_content_with_consistency_retry(source, generated_content)
         verdict = reconcile_positive_review_contradiction(
-            "battlefield", source, generated_content, verdict,
-            ("specific_historical_event", "date_and_location_grounded",
-             "belligerents_and_objectives_clear", "military_analysis_substantive",
-             "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
-             "uncertainty_and_source_limits_respected", "no_invented_facts",
-             "substantive_hungarian_article"),
+            "battlefield", source, generated_content, verdict, battlefield_fields
         )
         if not battlefield_content_passes(verdict, generated_content):
-            logger.warning("Battlefield elutasítás részletei: %s", review_failure_details(
-                verdict, ("specific_historical_event", "date_and_location_grounded",
-                          "belligerents_and_objectives_clear", "military_analysis_substantive",
-                          "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
-                          "uncertainty_and_source_limits_respected", "no_invented_facts",
-                          "substantive_hungarian_article"), generated_content
-            ))
-            reason = verdict.get("reason", "A cikk nem felelt meg a hadtörténeti szerkesztési feltételeknek.") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat."
+            failure_detail = review_failure_details(verdict, battlefield_fields, generated_content)
+            logger.warning("Battlefield tételes elutasítás: %s", failure_detail)
+            reason = str(verdict.get("reason") or "").strip() if isinstance(verdict, dict) else ""
+            if not reason:
+                reason = failure_detail
             logger.warning("Battlefield minőségellenőrzése javítást kért: %s", reason)
             repair_prompt = build_prompt(item["section_code"], source) + f"""
 
-HADTÖRTÉNETI SZERKESZTŐI JAVÍTÁS:
-Az előző cikket a második szerkesztő elutasította: {reason}
-Írd újra egyetlen konkrét történelmi esemény hadtörténeti elemzéseként.
-Tedd világossá az időpontot, helyszínt, a feleket, a célokat, a hadműveleti
-helyzetet, a fő szakaszokat, a fordulópontot és a következményeket.
-Ne találj ki számadatot, idézetet, parancsot vagy taktikai részletet.
-Használj természetes tagolást; a bekezdések száma nem minőségi feltétel.
+HADTÖRTÉNETI SZERKESZTŐI JAVÍTÁS – CÉLZOTT, EGYETLEN PRÓBÁLKOZÁS:
+Az előző változatot az alábbi konkrét okok miatt utasítottuk el:
+{failure_detail}
+
+Az előző cikk:
+CÍM: {generated_content.get("title", "")}
+ÖSSZEFOGLALÓ: {generated_content.get("summary", "")}
+SZÖVEG:
+{generated_content.get("body", "")}
+
+A fenti hibákat egyenként javítsd. A már helyes adatokat és elemzéseket őrizd
+meg; ne írj teljesen új, a forrástól elszakadó cikket. Minden elutasított
+feltételhez adj konkrét, ellenőrizhető javítást. Legalább {BATTLEFIELD_MIN_WORDS}
+szót írj (cél: 450–650 szó), és ne pótold a hiányzó adatokat kitalálással.
+Ha a forrás nem támaszt alá egy részletet, jelezd a bizonytalanságot.
 """
             repaired_text = call_gemini(repair_prompt)
             generated_content = parse_generated_content(
-                repaired_text,
-                section_code=item["section_code"]
+                repaired_text, section_code=item["section_code"]
             )
+            repaired_words = battlefield_word_count(generated_content)
+            if repaired_words < BATTLEFIELD_MIN_WORDS:
+                raise QualityGateError(
+                    f"Battlefield javítás terjedelmi hiba: {repaired_words} szó; "
+                    f"legalább {BATTLEFIELD_MIN_WORDS} szükséges. "
+                    f"Eredeti diagnózis: {failure_detail}"
+                )
             verdict = review_battlefield_content_with_consistency_retry(source, generated_content)
             verdict = reconcile_positive_review_contradiction(
-                "battlefield", source, generated_content, verdict,
-                ("specific_historical_event", "date_and_location_grounded",
-                 "belligerents_and_objectives_clear", "military_analysis_substantive",
-                 "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
-                 "uncertainty_and_source_limits_respected", "no_invented_facts",
-                 "substantive_hungarian_article"),
+                "battlefield", source, generated_content, verdict, battlefield_fields
             )
             if not battlefield_content_passes(verdict, generated_content):
-                reason = verdict.get("reason", "Nem megfelelő hadtörténeti cikk.") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat."
-                raise QualityGateError("A Battlefield cikk a javítás után sem ment át a hadtörténeti ellenőrzésen: " + str(reason))
+                final_detail = review_failure_details(verdict, battlefield_fields, generated_content)
+                reason = str(verdict.get("reason") or "").strip() if isinstance(verdict, dict) else ""
+                if not reason:
+                    reason = final_detail
+                raise QualityGateError(
+                    "A Battlefield cikk a célzott javítás után sem ment át. "
+                    + final_detail + f"; összegző indok: {reason}"
+                )
         logger.info("Battlefield hadtörténeti szerkesztői ellenőrzése sikeres.")
-
     if item["section_code"] == "the_thinker":
         verdict = review_thinker_content(source, generated_content)
         verdict = reconcile_positive_review_contradiction(
