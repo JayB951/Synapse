@@ -44,7 +44,8 @@ function missingLogicalSections(rows: Record<string, unknown>[]) {
     row.processing_status === "completed" &&
     String(row.display_title || "").trim() &&
     String(row.display_summary || "").trim() &&
-    String(row.display_body || "").trim()
+    String(row.display_body || "").trim() &&
+    !!row.content_item_id
   );
   const missing: Record<string, number> = {};
   const count = (section: string) => completed.filter(row => row.section_code === section).length;
@@ -108,7 +109,7 @@ Deno.serve(async (req: Request) => {
 
       const rowsResponse = await supabase
         .from("shard_edition_items")
-        .select("section_code,editor_note,processing_status,display_title,display_summary,display_body")
+        .select("content_item_id,section_code,editor_note,processing_status,display_title,display_summary,display_body")
         .eq("edition_id", edition.id);
       if (rowsResponse.error) throw rowsResponse.error;
       const missingSections = missingLogicalSections(rowsResponse.data || []);
