@@ -250,7 +250,10 @@ def enrich_battlefield_candidate_sources(supabase):
         .eq("section_code", "battlefield")
         .eq("status", "candidate")
         .order("relevance_score", desc=True)
-        .limit(50)
+        # Enrich only the five highest-ranked candidates needed for the edition.
+        # The previous 50-row sweep could make up to 50 rate-limited Wikimedia
+        # requests (10 seconds apart) before the collector reached other sections.
+        .limit(5)
         .execute()
     )
     rows = response.data or []
