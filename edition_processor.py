@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 import requests
 import shards_collector_m14
+from world_shards import ai_gateway
 # Compatibility re-exports: existing callers keep the same processor API.
 from world_shards.quality_policy import (
     QualityGateError,
@@ -186,249 +187,46 @@ def wait_with_deadline(seconds, deadline):
 # ============================================================
 
 def call_cloudflare_text_fallback(prompt):
-    """Use Cloudflare Workers AI only when Gemini is temporarily unavailable."""
-    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
-    token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
-    if not account_id or not token:
-        raise RuntimeError(
-            "A Gemini modellek nem elérhetők, és a Cloudflare Workers AI harmadik "
-            "szintű tartalékmodell hitelesítése hiányzik."
-        )
-
-    model_name = os.getenv(
-        "CLOUDFLARE_TEXT_MODEL",
-        CLOUDFLARE_DEFAULT_MODEL,
-    ).strip()
-    url = (
-        f"https://api.cloudflare.com/client/v4/accounts/{account_id}"
-        f"/ai/run/{model_name}"
+    """Compatibility wrapper; transport is owned by the shared AI gateway."""
+    return ai_gateway.generate_cloudflare_text(
+        prompt,
+        max_output_tokens=MAX_OUTPUT_TOKENS,
+        temperature=0.2,
+        timeout=(15, 180),
+        quota_marker=mark_cloudflare_quota_exhausted,
     )
-    request_payload = {
-        "messages": [
-            {
-                "role": "system",
-                "content": (
-                    "You are a precise Hungarian-language editorial assistant. "
-                    "Follow the user prompt exactly. Return only one valid JSON object, "
-                    "without markdown fences or commentary."
-                ),
-            },
-            {"role": "user", "content": prompt},
-        ],
-        "max_tokens": MAX_OUTPUT_TOKENS,
-        "temperature": 0.2,
-        "response_format": {"type": "json_object"},
-    }
-    # GLM can take longer than Gemini for long editorial JSON responses.
-    # Retry transient network timeouts instead of failing a whole section immediately.
-    response = None
-    for attempt in range(1, 4):
-        try:
-            response = requests.post(
-                url,
-                headers={
-                    "Authorization": f"Bearer {token}",
-                    "Content-Type": "application/json",
-                },
-                json=request_payload,
-                timeout=(15, 180),
-            )
-            break
-        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
-            if attempt >= 3:
-                raise
-            delay = 5 * attempt
-            logger.warning(
-                "Cloudflare Workers AI hálózati időtúllépés/kapcsolati hiba "
-                "(%s/3); újrapróbálkozás %s másodperc múlva.",
-                attempt,
-                delay,
-            )
-            time.sleep(delay)
-    if response.status_code >= 400:
-        detail = response.text[:1200]
-        lowered = detail.lower()
-        if response.status_code == 429 and any(
-            marker in lowered for marker in (
-                "daily free allocation", "daily quota", "daily limit",
-                "neurons", "quota exceeded",
-            )
-        ):
-            mark_cloudflare_quota_exhausted(detail)
-            logger.error(
-                "Cloudflare napi Workers AI keret kimerült; a mai futásban "
-                "nem próbáljuk újra ezt a szolgáltatót."
-            )
-        raise RuntimeError(
-            f"Cloudflare Workers AI fallback HTTP {response.status_code}: "
-            f"{detail}"
-        )
-    payload = response.json()
-    if payload.get("success") is False:
-        raise RuntimeError(
-            "Cloudflare Workers AI fallback hiba: "
-            + json.dumps(payload.get("errors") or payload, ensure_ascii=False)[:1200]
-        )
-    result_data = payload.get("result") or {}
-    generated_text = result_data.get("response") or ""
-
-    # Cloudflare GLM chat-completion responses can expose content through
-    # message.content, reasoning_content, or delta/text depending on the
-    # serving path. Prefer the final content, with compatible fallbacks.
-    choices = result_data.get("choices") or payload.get("choices") or []
-    if not generated_text and choices and isinstance(choices[0], dict):
-        choice = choices[0]
-        message = choice.get("message") or {}
-        delta = choice.get("delta") or {}
-        generated_text = (
-            message.get("content")
-            or message.get("reasoning_content")
-            or message.get("reasoning")
-            or delta.get("content")
-            or choice.get("text")
-            or ""
-        )
-
-    if not generated_text:
-        generated_text = (
-            result_data.get("text")
-            or result_data.get("output")
-            or payload.get("response")
-            or ""
-        )
-
-    if isinstance(generated_text, list):
-        generated_text = "\n".join(
-            part.get("text", "") if isinstance(part, dict) else str(part)
-            for part in generated_text
-        )
-    generated_text = str(generated_text).strip()
-
-    if not generated_text:
-        first_choice = choices[0] if choices and isinstance(choices[0], dict) else {}
-        first_message = first_choice.get("message") or {}
-        first_delta = first_choice.get("delta") or {}
-        response_shape = {
-            "top_level_keys": sorted(payload.keys()),
-            "result_keys": sorted(result_data.keys()) if isinstance(result_data, dict) else [],
-            "choice_count": len(choices),
-            "choice_keys": sorted(first_choice.keys()),
-            "message_keys": sorted(first_message.keys()) if isinstance(first_message, dict) else [],
-            "delta_keys": sorted(first_delta.keys()) if isinstance(first_delta, dict) else [],
-            "finish_reason": first_choice.get("finish_reason"),
-            "content_type": type(first_message.get("content")).__name__ if isinstance(first_message, dict) else None,
-            "model": model_name,
-        }
-        raise RuntimeError(
-            "A Cloudflare Workers AI fallback nem tartalmazott kinyerhető szöveget: "
-            + json.dumps(response_shape, ensure_ascii=False)
-        )
-    logger.warning(
-        "Gemini modellek átmeneti hibája/kvótakorlátja miatt Cloudflare Workers AI fallback használva: %s",
-        model_name,
-    )
-    return generated_text
 
 
 def call_gemini(prompt, response_schema=None, max_output_tokens=None, model_override=None):
-    """Call only the provider assigned to the current section-level attempt."""
+    """Compatibility wrapper preserving the section-level provider selection contract."""
     if ACTIVE_AI_PROVIDER in ("gemini_primary", "gemini_secondary") and quota_exhausted():
         raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
+
     if ACTIVE_AI_PROVIDER == "cloudflare":
         return call_cloudflare_text_fallback(prompt)
+
     if ACTIVE_AI_PROVIDER == "groq":
-        return groq_generate_text(
+        return ai_gateway.generate_groq_text(
             prompt,
+            generator=groq_generate_text,
             system_prompt="You are a precise Hungarian-language editorial assistant. Follow the prompt exactly and return one valid JSON object only.",
             model=model_override or ACTIVE_AI_MODEL,
             max_tokens=(max_output_tokens or (UNSOLVED_GROQ_MAX_TOKENS if ACTIVE_AI_SECTION == "unsolved" else MAX_OUTPUT_TOKENS)),
             temperature=0.2,
-            # GPT-OSS constrained JSON validation has returned empty/invalid
-            # completions for the compact Unsolved schema; its prompt still
-            # requires one JSON object and the local parser validates it.
             json_mode=(ACTIVE_AI_SECTION != "unsolved"),
             timeout=120,
         )
 
-    if not GEMINI_API_KEY:
-        raise RuntimeError("Hiányzik a GEMINI_API_KEY; a Gemini-próbálkozás nem indítható.")
-
     model_name = MODEL_NAME if ACTIVE_AI_PROVIDER == "gemini_primary" else FALLBACK_MODEL_NAME
-    if not model_name:
-        raise RuntimeError("A második Gemini-modell neve nincs beállítva.")
-
-    headers = {
-        "Content-Type": "application/json",
-        "x-goog-api-key": GEMINI_API_KEY,
-    }
-    payload = {
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "maxOutputTokens": max_output_tokens or MAX_OUTPUT_TOKENS,
-            "responseMimeType": "application/json",
-            "responseSchema": response_schema or {
-                "type": "OBJECT",
-                "properties": {
-                    "title": {"type": "STRING"},
-                    "summary": {"type": "STRING"},
-                    "body": {"type": "STRING"},
-                },
-                "required": ["title", "summary", "body"],
-                "propertyOrdering": ["title", "summary", "body"],
-            },
-        },
-    }
-    model_url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model_name}:generateContent"
+    return ai_gateway.generate_gemini_text(
+        prompt,
+        api_key=GEMINI_API_KEY,
+        model_name=model_override or model_name,
+        response_schema=response_schema,
+        max_output_tokens=max_output_tokens or MAX_OUTPUT_TOKENS,
+        timeout=REQUEST_TIMEOUT,
+        quota_marker=mark_quota_exhausted,
     )
-    logger.info(
-        "AI-szolgáltató az aktuális rovat teljes próbálkozásához: %s (%s)",
-        ACTIVE_AI_PROVIDER,
-        model_name,
-    )
-    try:
-        response = requests.post(
-            model_url,
-            headers=headers,
-            json=payload,
-            timeout=REQUEST_TIMEOUT,
-        )
-    except requests.RequestException as error:
-        raise RuntimeError(f"Gemini hálózati hiba ({model_name}): {error}") from error
-
-    if response.status_code >= 400:
-        detail = response.text[:1500]
-        if response.status_code == 429 and any(
-            marker in detail.lower()
-            for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
-        ):
-            mark_quota_exhausted(detail)
-        raise RuntimeError(
-            f"Gemini API hiba ({response.status_code}, {model_name}): "
-            f"{detail}"
-        )
-
-    try:
-        result = response.json()
-        candidates = result.get("candidates", [])
-        if not candidates:
-            raise RuntimeError("A Gemini API nem adott vissza feldolgozható választ.")
-        candidate = candidates[0]
-        finish_reason = candidate.get("finishReason")
-        if finish_reason == "MAX_TOKENS":
-            raise RuntimeError("A Gemini válasza elérte a kimeneti tokenkorlátot.")
-        parts = candidate.get("content", {}).get("parts", [])
-        generated_text = "\n".join(
-            part.get("text", "") for part in parts if part.get("text")
-        ).strip()
-        if not generated_text:
-            raise RuntimeError("A Gemini API üres választ adott.")
-        return generated_text
-    except (ValueError, KeyError, TypeError) as error:
-        raise RuntimeError(
-            f"A Gemini API válaszának feldolgozása sikertelen ({model_name}): {error}"
-        ) from error
 
 
 # ============================================================
