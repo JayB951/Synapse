@@ -68,6 +68,8 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn('cron: "5 4 * * *"', workflow)
         self.assertIn('cron: "5 5 * * *"', workflow)
         self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("workflow_run:", workflow)
+        self.assertIn('"WORLD SHARDS - Daily Automatic Edition"', workflow)
         self.assertIn("SCHEDULE_CRON", workflow)
         self.assertIn("expected_utc_hour", workflow)
 
