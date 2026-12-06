@@ -4,9 +4,9 @@ import uuid
 import os
 import json
 import tempfile
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 from datetime import datetime, timezone
-from send_edition_email import build_email_bodies, build_rating_links, validate_edition, send_email, load_local_archive, save_delivery_receipt
+from send_edition_email import build_email_bodies, build_rating_links, validate_edition, send_email, load_local_archive, load_published_edition, save_delivery_receipt
 
 class EditionEmailTests(unittest.TestCase):
     def setUp(self):
@@ -65,6 +65,40 @@ class EditionEmailTests(unittest.TestCase):
         plain, rendered, _ = build_email_bodies(partial_edition, partial_items, {})
         self.assertIn("16/20 elkészült tartalom", plain)
         self.assertIn("A hiányzó rovatok nem készültek el", plain)
+
+    def test_manual_section_email_can_load_a_draft_that_is_not_yet_publishable(self):
+        edition_table = MagicMock()
+        items_table = MagicMock()
+        sources_table = MagicMock()
+        edition_query = edition_table.select.return_value.eq.return_value
+        edition_query.in_.return_value = edition_query
+        edition_query.limit.return_value.execute.return_value.data = [{
+            "id": "edition-draft",
+            "edition_date": "2026-11-26",
+            "title": "WORLD SHARDS",
+            "introduction": "Napi bevezető",
+            "status": "draft",
+            "metadata": {"publication_mode": "partial"},
+        }]
+        partial_rows = [dict(item) for item in self.items]
+        partial_rows[-1]["processing_status"] = "failed"
+        partial_rows[-1]["display_title"] = None
+        partial_rows[-1]["display_summary"] = None
+        partial_rows[-1]["display_body"] = None
+        items_table.select.return_value.eq.return_value.order.return_value.execute.return_value.data = partial_rows
+        sources_table.select.return_value.in_.return_value.execute.return_value.data = []
+        supabase = MagicMock()
+        supabase.table.side_effect = [edition_table, items_table, sources_table]
+
+        with patch.dict(os.environ, {
+            "EMAIL_SECTION_CODE": "battlefield",
+            "EDITION_DATE": "2026-11-26",
+        }):
+            edition, items, sources = load_published_edition(supabase)
+
+        self.assertEqual(edition["status"], "draft")
+        self.assertEqual(len(items), 19)
+        self.assertEqual(sources, {})
 
     def test_rejects_draft_edition(self):
         draft = dict(self.edition, status="draft")
