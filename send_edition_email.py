@@ -592,6 +592,12 @@ def main():
             ]
             if len(items) != 2:
                 raise RuntimeError("Az AGORA külön e-mailje csak mindkét AGORA-rész elkészülte után küldhető.")
+        elif section_code == "research_frontier":
+            items = [
+                item for item in items
+                if item.get("section_code") == "research_frontier"
+                and item.get("editor_note") not in {"MAGYAR AGORA", "WORLD AGORA"}
+            ]
         else:
             items = [item for item in items if item.get("section_code") == section_code]
         if not items:
