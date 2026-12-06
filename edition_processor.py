@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 import requests
 import shards_collector_m14
+# Compatibility re-exports: existing callers keep the same processor API.
 from world_shards.quality_policy import (
     QualityGateError,
     editorial_quality_passes,
