@@ -229,30 +229,28 @@ jobs:
                           print("A hibás rovatok naplójának lekérése nem sikerült:", type(error).__name__)
                           continue
 
-                      # Also recognize failures that happen before the final 20/20 summary.
-                  # These messages carry the actual content section, unlike GitHub step names.
-                  early_failures = []
-                  for line in job_log.splitlines():
-                      match = re.search(
-                          r"(?P<section>Research Frontier|Art of the Day|The Thinker|Battlefield|"
-                          r"Fundamentals|World Explorer|Unsolved|Music of the Day|"
-                          r"WHAT IF|Napi szörnyvadászat|VS\\.|Kapitány a hídon|Closing)"
-                          r"\\s+(?:collector failed|collection failed|collection stopped because Wikimedia denied)",
-                          line,
-                          re.IGNORECASE,
-                      )
-                      if match and match.group("section") not in early_failures:
-                          early_failures.append(match.group("section"))
-                  active_section = None
-                  for line in job_log.splitlines():
-                      started = re.search(r"Feldolgozás:\\s*([a-z0-9_]+)\\s*/\\s*pozíció:", line, re.IGNORECASE)
-                      if started:
-                          active_section = started.group(1)
-                      if "Feldolgozási hiba a(z)" in line and active_section:
-                          label = section_labels.get(active_section, active_section)
-                          if label not in early_failures:
-                              early_failures.append(label)
-
+                      # Recognize section failures before the final 20/20 summary.
+                      early_failures = []
+                      for line in job_log.splitlines():
+                          match = re.search(
+                              r"(?P<section>Research Frontier|Art of the Day|The Thinker|Battlefield|"
+                              r"Fundamentals|World Explorer|Unsolved|Music of the Day|"
+                              r"WHAT IF|Napi szörnyvadászat|VS\.|Kapitány a hídon|Closing)"
+                              r"\s+(?:collector failed|collection failed|collection stopped because Wikimedia denied)",
+                              line,
+                              re.IGNORECASE,
+                          )
+                          if match and match.group("section") not in early_failures:
+                              early_failures.append(match.group("section"))
+                      active_section = None
+                      for line in job_log.splitlines():
+                          started = re.search(r"Feldolgozás:\s*([a-z0-9_]+)\s*/\s*pozíció:", line, re.IGNORECASE)
+                          if started:
+                              active_section = started.group(1)
+                          if "Feldolgozási hiba a(z)" in line and active_section:
+                              label = section_labels.get(active_section, active_section)
+                              if label not in early_failures:
+                                  early_failures.append(label)
                   section_match = re.search(r"rovateltérések=(\{[^\n]*\})", job_log)
                       agora_match = re.search(r"AGORA-eltérések=(\[[^\n]*\])", job_log)
                       missing = {}
