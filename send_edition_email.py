@@ -159,15 +159,20 @@ def build_rating_links(items, supabase_url, signing_secret, voter_token, now=Non
 
 def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
     date_label = datetime.strptime(edition["edition_date"], "%Y-%m-%d").strftime("%Y. %m. %d.")
+    section_code = os.getenv("EMAIL_SECTION_CODE", "").strip()
     plain = [
         f"WORLD SHARDS – {date_label}",
         edition.get("introduction") or "A napi WORLD SHARDS kiadása.",
         "",
         (
-            f"FIGYELEM: automatikusan publikált részleges kiadás: "
-            f"{len(items)}/{EXPECTED_TOTAL} elkészült tartalom. A hiányzó rovatok nem készültek el."
-            if (edition.get("metadata") or {}).get("publication_mode") == "partial"
-            else f"A kiadás mind a {EXPECTED_TOTAL} tartalma, rovatonként rendezve:"
+            f"MANUÁLISAN HELYREÁLLÍTOTT ROVAT: {('AGORA' if section_code == 'agora' else SECTION_NAMES.get(section_code, section_code))}."
+            if section_code
+            else (
+                f"FIGYELEM: automatikusan publikált részleges kiadás: "
+                f"{len(items)}/{EXPECTED_TOTAL} elkészült tartalom. A hiányzó rovatok nem készültek el."
+                if (edition.get("metadata") or {}).get("publication_mode") == "partial"
+                else f"A kiadás mind a {EXPECTED_TOTAL} tartalma, rovatonként rendezve:"
+            )
         ),
         "",
     ]
@@ -471,14 +476,17 @@ def load_local_archive():
 
 def load_published_edition(supabase):
     edition_date = os.getenv("EDITION_DATE") or datetime.now(TIMEZONE).date().isoformat()
-    edition_response = (
+    section_recovery = bool(os.getenv("EMAIL_SECTION_CODE", "").strip())
+    edition_query = (
         supabase.table("shard_editions")
         .select("id,edition_date,title,introduction,status,metadata")
         .eq("edition_date", edition_date)
-        .eq("status", "published")
-        .limit(1)
-        .execute()
     )
+    if section_recovery:
+        edition_query = edition_query.in_("status", ["draft", "published"])
+    else:
+        edition_query = edition_query.eq("status", "published")
+    edition_response = edition_query.limit(1).execute()
     if not edition_response.data:
         raise RuntimeError(f"Nincs ma ({edition_date}) published kiadás; e-mail nem küldhető.")
     edition = edition_response.data[0]
@@ -496,7 +504,7 @@ def load_published_edition(supabase):
     items = items_response.data or []
     if (edition.get("metadata") or {}).get("publication_mode") == "partial":
         items = [item for item in items if item.get("processing_status") == "completed"]
-    validate_edition(edition, items)
+    validate_edition(edition, items, require_published=not section_recovery)
 
     content_ids = list(dict.fromkeys(item["content_item_id"] for item in items if item.get("content_item_id")))
     source_by_id = {}
