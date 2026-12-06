@@ -184,7 +184,8 @@ class TwoVoiceAgoraTests(unittest.TestCase):
                         "A döntés csak akkor védhető, ha az átvilágítás szabályait előre rögzítik. "
                         "A vizsgált hivatal nem kerülhet a vizsgálatot kezdeményező politikai szereplő közvetlen irányítása alá. "
                         "A nyilvánosság számára ellenőrizhető eredmény nélkül az átvilágítás könnyen politikai eszközzé válik. "
-                    "Ezért a vizsgálat minden lépésének és következtetésének utólag is ellenőrizhetőnek kell lennie, különben a felelősség elvész a politikai értelmezések között."
+                    "Ezért a vizsgálat minden lépésének és következtetésének utólag is ellenőrizhetőnek kell lennie, különben a felelősség elvész a politikai értelmezések között. "
+                    "Ez különösen fontos, amikor a vizsgálat politikai bizalmat érint."
                     ),
                     "provocative_question": "Ki ellenőrzi az ellenőrzőket, ha politikai érdek sérül?",
                 }
@@ -345,8 +346,10 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         client = FakeClient([
             {"position": "Az új Montesquieu-vélemény konkrétan a döntés intézményi korlátait vizsgálja. "
                          "A hatalmi ágak elválasztása megakadályozza, hogy a döntéshozó ellenőrzés nélkül járjon el. "
+                         "A döntés legitimitása nem pusztán a meghirdetett célon, hanem az alkalmazott eszközök arányosságán is múlik. "
+                         "A nyilvános ellenőrzésnek ezért a végrehajtás teljes folyamatára ki kell terjednie. "
                          "Ezért a döntés következményeit független intézménynek kell vizsgálnia.",
-             "provocative_question": "Ki ellenőrzi a döntés végrehajtását?",
+             "provocative_question": "Ki ellenőrzi a döntés végrehajtását a gyakorlatban?",
              "direct_quote_used": False},
             {"first_question": "Milyen bizonyíték igazolja, hogy a döntés ténylegesen eléri a kitűzött célt?",
              "second_question": "Melyik független intézmény védi meg az érintettek jogait a döntéshozó önkényétől?"},
