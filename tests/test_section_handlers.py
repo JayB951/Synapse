@@ -3,6 +3,8 @@ import unittest
 
 from world_shards.section_handlers import (
     art_of_the_day, battlefield, fundamentals, the_thinker, unsolved,
+    research_frontier, world_explorer, music_of_the_day, closing,
+    what_if, vs, captain_bridge, monster_hunt,
 )
 from world_shards.quality_policy import QualityGateError
 from world_shards.content_generation import generate_content_with_retries
@@ -97,6 +99,56 @@ class SectionHandlerTests(unittest.TestCase):
         )
         self.assertEqual(result["title"], "ok")
         self.assertEqual(calls, {"model": 2, "parse": 2})
+
+
+    def test_research_frontier_sentence_contract(self):
+        valid = {
+            "summary": "Ez a kutatás új megvilágításba helyezi a jelenséget.",
+            "novelty": "Első mondat. Második mondat. Harmadik mondat. Negyedik mondat.",
+            "challenge": "Az eredmény korlátja az adatforrás szűk köre.",
+            "synthesis": "Az eredmény új kérdéseket nyit meg."
+        }
+        self.assertTrue(research_frontier.validate({"title": "Paper"}, valid))
+        with self.assertRaises(QualityGateError):
+            research_frontier.validate({"title": "Paper"}, dict(valid, novelty="Túl rövid."))
+
+    def test_world_explorer_preserves_preedited_science_records(self):
+        source = {"title": "Kepler-186f", "summary": "Summary", "body": "Body",
+                  "metadata": {"world_explorer_type": "exoplanet"}}
+        self.assertTrue(world_explorer.validate(source, dict(source)))
+
+    def test_music_gate_requires_catalogue_identity(self):
+        source = {"source_url": "https://music.apple.com/us/song/example/1",
+                  "metadata": {"track_name": "Song", "artist_name": "Artist"}}
+        generated = {"title": "Artist – Song", "summary": "Artist and Song",
+                     "body": ("Artist and Song are presented in a substantial editorial recommendation. " * 3)}
+        self.assertTrue(music_of_the_day.validate(source, generated))
+        with self.assertRaises(QualityGateError):
+            music_of_the_day.validate(source, dict(generated, title="Unknown"))
+
+    def test_preedited_sections_are_immutable(self):
+        source = {"title": "Film", "summary": "Summary", "body": "Story",
+                  "metadata": {"what_if_film_title": "Film", "what_if_film_year": 2000}}
+        self.assertTrue(what_if.validate(source, dict(source)))
+        with self.assertRaises(QualityGateError):
+            what_if.validate(source, dict(source, body="Changed"))
+
+    def test_vs_captain_bridge_and_monster_hunt_contracts(self):
+        base = {"title": "Title", "summary": "Summary", "body": "Body"}
+        self.assertTrue(vs.validate(dict(base, metadata={"fighter_a":"A","fighter_b":"B","arena":"Earth"}), base))
+        self.assertTrue(captain_bridge.validate(dict(base, metadata={"scenario_key":"x","vessel_or_station":"Ship"}), base))
+        self.assertTrue(monster_hunt.validate(dict(base, metadata={"content_type":"monster_hunt"}), base))
+
+    def test_closing_gate_delegates_to_objective_source_validators(self):
+        calls = []
+        source = {"title": "Comic", "body": "Alt text", "metadata": {}}
+        generated = {"title": "Comic", "summary": "Summary", "body": "Translated alt text"}
+        self.assertTrue(closing.validate(
+            source, generated, is_xkcd=lambda s: True,
+            validate_xkcd=lambda s,g: calls.append("xkcd"),
+            is_jokeapi=lambda s: False, validate_jokeapi=lambda s,g: calls.append("joke")
+        ))
+        self.assertEqual(calls, ["xkcd"])
 
 
 if __name__ == "__main__":
