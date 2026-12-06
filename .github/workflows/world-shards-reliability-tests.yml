@@ -36,6 +36,8 @@ on:
       - "edition_stage_checkpoint.py"
       - "test_edition_stage_checkpoint.py"
       - "edition_processor.py"
+      - "world_shards/source_content.py"
+      - "tests/test_source_content.py"
       - "tests/test_edition_processor_fallback.py"
       - "tests/test_shards_collector_m14.py"
       - "ai_provider_fallback.py"
@@ -222,6 +224,9 @@ jobs:
 
       - name: Edition processor Cloudflare fallback tests
         run: python -m unittest discover -s tests -p "test_edition_processor_fallback.py" -v
+
+      - name: Source content adapter tests
+        run: python -m unittest discover -s tests -p "test_source_content.py" -v
 
       - name: GBIF and NASA World Explorer collector tests
         run: python -m unittest discover -s tests -p "test_world_explorer_space_collector.py" -v
