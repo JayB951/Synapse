@@ -64,7 +64,7 @@ class EditorialQualityModuleTests(unittest.TestCase):
         self.assertTrue(validate_manual_recovery_content("battlefield", {
             "title": "A csata",
             "summary": "A forrás alapján rövid áttekintés.",
-            "body": "A dokumentált események rövid, forráshű összefoglalása.",
+            "body": "A dokumentált események rövid, forráshű összefoglalása a rendelkezésre álló adatok alapján, lényegre törően.",
         }))
 
     def test_manual_recovery_still_rejects_empty_or_placeholder_content(self):
