@@ -31,6 +31,12 @@ def build_source_text(source):
     return source_content.build_source_text(source, max_length=12000)
 
 
+def build_prompt(*args, **kwargs):
+    """Late-bound bridge to the processor's established section prompt builder."""
+    import edition_processor
+    return edition_processor.build_prompt(*args, **kwargs)
+
+
 def clean_source_text(value):
     return source_content.clean_source_text(value)
 
