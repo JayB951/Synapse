@@ -184,6 +184,7 @@ def generate_gemini_text(
     response_schema=None,
     max_output_tokens=4096,
     timeout=60,
+    quota_marker=None,
 ):
     """Call one explicitly selected Gemini model and return its raw text."""
     if not api_key:
@@ -220,6 +221,12 @@ def generate_gemini_text(
 
     if response.status_code >= 400:
         detail = (response.text or "")[:1500]
+        if response.status_code == 429 and any(
+            marker in detail.lower()
+            for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
+        ):
+            if quota_marker is not None:
+                quota_marker(detail)
         raise RuntimeError(
             f"Gemini API hiba ({response.status_code}, {model_name}): {detail}"
         )
