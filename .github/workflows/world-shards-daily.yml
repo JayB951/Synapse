@@ -307,9 +307,9 @@ jobs:
           WORLD_SHARDS_SYNC_REQUIRED: "true"
         run: python sync_fallback_store.py
 
-      - name: Teljessegi ellenorzes es automatikus publikacio (20/20)
+      - name: Rovat-szintu teljességi ellenőrzés és automatikus publikáció (legfeljebb 3 hibás rovat)
         id: publish
-        # Automatikusan kizárólag teljes, 20/20-as draft publikálható; hiány esetén javítás és riasztás következik.
+        # Legfeljebb három hibás logikai rovat engedélyezett; az AGORA két része egy rovatnak számít.
         if: always() && steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true' && steps.edition_builder.outcome == 'success'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -327,7 +327,7 @@ jobs:
             git push
           fi
 
-      - name: Napi kiadás e-mailben (20/20)
+      - name: Napi kiadás e-mailben (teljes vagy legfeljebb 3 hibás rovattal publikált kiadás)
         id: email
         if: always() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
         env:
