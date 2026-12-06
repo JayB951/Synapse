@@ -1268,7 +1268,7 @@ def verify_edition_completion(
 # ITEM PROCESSING
 # ============================================================
 
-def _process_item_once(
+def _process_item_legacy(
     supabase,
     item
 ):
@@ -1605,40 +1605,6 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
 
 
 
-def _process_item_legacy(supabase, item):
-    """Run one complete section attempt using the established provider order."""
-    providers = (
-        ("gemini_primary", MODEL_NAME),
-        ("gemini_secondary", FALLBACK_MODEL_NAME),
-        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", ai_gateway.CLOUDFLARE_DEFAULT_MODEL).strip()),
-        ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
-    )
-    last_error = None
-    try:
-        for provider, model in providers:
-            available, reason = ai_gateway.provider_available(provider, model)
-            if not available:
-                logger.warning("%s; szolgáltatói szint kihagyva: %s", reason, provider)
-                continue
-            if provider == "groq" and item.get("section_code") == "unsolved":
-                model = ai_gateway.UNSOLVED_GROQ_MODEL
-                logger.info("Unsolved takarékos Groq-modell kiválasztva: %s", model)
-            ai_gateway.set_active_provider(provider, model, item.get("section_code"))
-            logger.warning("ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: %s | %s | %s", item.get("section_code"), provider, model)
-            try:
-                _process_item_once(supabase, item)
-                logger.info("A rovat sikeresen elkészült ezzel a szolgáltatóval: %s (%s).", provider, model)
-                return
-            except QualityGateError:
-                logger.exception("A rovat minőségi kapun bukott el (%s / %s); tartalmi elutasítás miatt nem indítunk teljes újragenerálást másik szolgáltatóval.", provider, model)
-                raise
-            except Exception as error:
-                last_error = error
-                logger.exception("A teljes rovatpróbálkozás technikai vagy generálási hibával elbukott (%s / %s): %s", provider, model, error)
-        raise RuntimeError(f"A(z) {item.get('section_code')} rovat egyik AI-szolgáltatóval sem készült el. Utolsó hiba: {last_error}") from last_error
-    finally:
-        ai_gateway.reset_active_provider()
-
 
 def _process_item_once(supabase, item):
     """Dispatch section-specific editorial processing through its module boundary."""
@@ -1658,6 +1624,7 @@ def process_item(supabase, item):
         MODEL_NAME,
         FALLBACK_MODEL_NAME,
     )
+
 
 def is_usable_unsolved_candidate(candidate):
     """Reject abstract proof problems and broad topics before spending an AI generation."""
