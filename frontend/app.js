@@ -1381,10 +1381,19 @@ async function refreshDraftRecoveryPanel() {
     if (state.editionStatus === "published") {
       draftRecoveryPanel.hidden = true;
       const todayEdition = publishedEditions.find(item => item.edition_date === state.editionDate);
-      if (todayEdition && activeEditionId !== todayEdition.id) {
-        await loadEdition(todayEdition);
-      } else if (!todayEdition) {
+      if (!todayEdition) {
         await loadPublishedEdition();
+      } else {
+        const previousMissing = JSON.stringify(todayEdition.metadata?.missing_sections || {});
+        const nextMissing = JSON.stringify(state.missingSections || {});
+        if (previousMissing !== nextMissing || activeEditionId !== todayEdition.id) {
+          todayEdition.metadata = {
+            ...(todayEdition.metadata || {}),
+            missing_sections: state.missingSections || {},
+            publication_mode: Object.keys(state.missingSections || {}).length ? "partial" : "full",
+          };
+          await loadEdition(todayEdition);
+        }
       }
       return;
     }
