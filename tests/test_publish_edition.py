@@ -45,6 +45,24 @@ class PublishEditionSafetyTests(unittest.TestCase):
         self.assertIn("battlefield", publish_edition.missing_logical_sections(items))
         publish_edition.validate_full_edition(items)
 
+    def test_publication_gate_allows_exactly_three_failed_sections(self):
+        failed = {"battlefield", "art_of_the_day", "music_of_the_day"}
+        items = [
+            item for item in self._full_edition_items()
+            if item["section_code"] not in failed
+        ]
+        self.assertEqual(len(publish_edition.missing_logical_sections(items)), 3)
+        publish_edition.validate_full_edition(items)
+
+    def test_multiple_missing_items_in_one_section_count_as_one_failure(self):
+        items = [
+            item for item in self._full_edition_items()
+            if item["section_code"] != "world_explorer"
+        ]
+        missing = publish_edition.missing_logical_sections(items)
+        self.assertEqual(missing, {"world_explorer": 3})
+        publish_edition.validate_full_edition(items)
+
     def test_publication_gate_blocks_four_failed_sections(self):
         failed = {"battlefield", "art_of_the_day", "music_of_the_day", "unsolved"}
         items = [
