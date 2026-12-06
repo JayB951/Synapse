@@ -178,14 +178,18 @@ class ContentDeduplicationTests(unittest.TestCase):
                     ],
                     "shard_edition_items": [
                         {"edition_id": "published-edition", "content_item_id": "actually-published"},
+                        {"edition_id": "published-edition", "content_item_id": "linked-but-still-candidate"},
                         {"edition_id": "draft-edition", "content_item_id": "draft-only"},
                     ],
                     "shard_content_items": [
                         {"id": "actually-published", "section_code": "battlefield",
-                         "title": "Published content", "status": "candidate",
+                         "title": "Published content", "status": "published",
                          "source_url": "https://example.org/published", "metadata": {}},
+                        {"id": "linked-but-still-candidate", "section_code": "battlefield",
+                         "title": "Never delivered", "status": "candidate",
+                         "source_url": "https://example.org/candidate", "metadata": {}},
                         {"id": "draft-only", "section_code": "battlefield",
-                         "title": "Never published", "status": "candidate",
+                         "title": "Draft only", "status": "candidate",
                          "source_url": "https://example.org/draft", "metadata": {}},
                     ],
                 }
@@ -199,8 +203,9 @@ class ContentDeduplicationTests(unittest.TestCase):
             now=datetime(2026, 12, 3, tzinfo=timezone.utc),
         )
         self.assertEqual([item["id"] for item in history], ["actually-published"])
-        # A stale content status alone is not enough; the published edition link is the proof.
-        self.assertEqual(history[0]["status"], "candidate")
+        # Both signals are required: a candidate linked to a published edition
+        # item is still not proof that the content was delivered.
+        self.assertEqual(history[0]["status"], "published")
 
 
 if __name__ == "__main__":
