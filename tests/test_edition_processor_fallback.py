@@ -380,7 +380,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             with (
                 patch.object(ai_gateway, "CLOUDFLARE_QUOTA_MARKER", marker),
                 patch.object(
-                    edition_processor,
+                    ai_gateway,
                     "datetime",
                     Mock(now=Mock(return_value=local_now)),
                 ),
@@ -531,7 +531,6 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
 
         schema = {"type": "OBJECT", "properties": {"title": {"type": "STRING"}}}
         with (
-            patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
             patch.object(ai_gateway, "_ACTIVE_MODEL", "gemini-test"),
             patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}),
             patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
@@ -557,8 +556,8 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
 
         with (
             patch.object(ai_gateway, "_ACTIVE_PROVIDER", "gemini_primary"),
-            patch.object(edition_processor, "MODEL_NAME", "gemini-test"),
-            patch.object(edition_processor, "GEMINI_API_KEY", "test-key"),
+            patch.object(ai_gateway, "_ACTIVE_MODEL", "gemini-test"),
+            patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}),
             patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
             patch.object(edition_processor.requests, "post", return_value=QuotaResponse()),
             patch.object(ai_gateway, "mark_quota_exhausted") as mark_quota,
