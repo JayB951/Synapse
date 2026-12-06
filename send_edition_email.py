@@ -447,7 +447,7 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
 
 def load_local_archive():
     """Load a previously validated, complete edition without requiring Supabase."""
-    target_date = datetime.now(TIMEZONE).date().isoformat()
+    target_date = os.getenv("EDITION_DATE") or datetime.now(TIMEZONE).date().isoformat()
     configured_path = os.getenv("WORLD_SHARDS_ARCHIVE_PATH")
     archive_path = (
         Path(configured_path) if configured_path
@@ -470,7 +470,7 @@ def load_local_archive():
 
 
 def load_published_edition(supabase):
-    edition_date = datetime.now(TIMEZONE).date().isoformat()
+    edition_date = os.getenv("EDITION_DATE") or datetime.now(TIMEZONE).date().isoformat()
     edition_response = (
         supabase.table("shard_editions")
         .select("id,edition_date,title,introduction,status,metadata")
@@ -522,7 +522,12 @@ def send_email(plain_body, html_body, date_label, edition=None):
         )
 
     message = EmailMessage()
-    message["Subject"] = f"WORLD SHARDS – {'részleges' if ((edition or {}).get('metadata') or {}).get('publication_mode') == 'partial' else 'teljes'} napi kiadás ({date_label})"
+    section_code = os.getenv("EMAIL_SECTION_CODE", "").strip()
+    if section_code:
+        section_label = "AGORA" if section_code == "agora" else SECTION_NAMES.get(section_code, section_code)
+        message["Subject"] = f"WORLD SHARDS – rovat-helyreállítás: {section_label} ({date_label})"
+    else:
+        message["Subject"] = f"WORLD SHARDS – {'részleges' if ((edition or {}).get('metadata') or {}).get('publication_mode') == 'partial' else 'teljes'} napi kiadás ({date_label})"
     message["From"] = sender
     message["To"] = recipient
     message.set_content(plain_body)
@@ -571,12 +576,26 @@ def save_delivery_receipt(edition):
 
 
 def main():
-    archived = load_local_archive()
+    section_code = os.getenv("EMAIL_SECTION_CODE", "").strip()
+    archived = None if section_code else load_local_archive()
     if archived:
         edition, items, source_by_id = archived
     else:
         supabase = get_supabase_client()
         edition, items, source_by_id = load_published_edition(supabase)
+
+    if section_code:
+        if section_code == "agora":
+            items = [
+                item for item in items
+                if item.get("editor_note") in {"MAGYAR AGORA", "WORLD AGORA"}
+            ]
+            if len(items) != 2:
+                raise RuntimeError("Az AGORA külön e-mailje csak mindkét AGORA-rész elkészülte után küldhető.")
+        else:
+            items = [item for item in items if item.get("section_code") == section_code]
+        if not items:
+            raise RuntimeError(f"A(z) {section_code} rovat külön e-mailje nem küldhető: nincs kész tartalom.")
 
     rating_links = None
     rating_secret = os.getenv("EMAIL_RATING_SECRET")
@@ -604,7 +623,8 @@ def main():
     logger.info("E-mail tartalma ellenőrizve: %s elem, benne mindkét AGORA-rovat.", len(items))
     if not send_email(plain_body, html_body, date_label, edition=edition):
         raise RuntimeError("Az SMTP-küldés nem igazolható; a napi workflow hibával álljon le.")
-    save_delivery_receipt(edition)
+    if not section_code:
+        save_delivery_receipt(edition)
     output_path = os.getenv("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as output:
