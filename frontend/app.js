@@ -1380,7 +1380,10 @@ async function refreshDraftRecoveryPanel() {
 
     if (state.editionStatus === "published") {
       draftRecoveryPanel.hidden = true;
-      if (!publishedEditions.some(item => item.edition_date === state.editionDate)) {
+      const todayEdition = publishedEditions.find(item => item.edition_date === state.editionDate);
+      if (todayEdition && activeEditionId !== todayEdition.id) {
+        await loadEdition(todayEdition);
+      } else if (!todayEdition) {
         await loadPublishedEdition();
       }
       return;
