@@ -255,3 +255,28 @@
   .manual-section-recovery-button{max-width:100%;white-space:normal;text-align:center}
   .agora-opening-heading .manual-section-recovery-button{width:100%;order:3}
 }
+
+
+/* Draft kiadás helyreállító felülete: akkor is látható, ha a 3-rovat küszöb miatt nincs publikált mai lapszám. */
+.draft-recovery-panel{
+  margin:0 0 34px;
+  padding:clamp(20px,3vw,34px);
+  border:1px solid rgba(208,125,91,.38);
+  background:linear-gradient(145deg,rgba(208,125,91,.08),rgba(12,20,30,.82));
+}
+.draft-recovery-panel[hidden]{display:none}
+.draft-recovery-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:20px}
+.draft-recovery-heading h2{margin:8px 0;font:700 clamp(22px,3vw,32px)/1.2 Manrope,sans-serif;color:var(--text)}
+.draft-recovery-heading h2 em{color:var(--gold);font-style:normal}
+.draft-recovery-heading p{margin:0;color:#9eacbb;font:13px/1.65 'DM Sans',sans-serif}
+.draft-recovery-label{flex:none;padding:8px 10px;border:1px solid rgba(208,125,91,.45);color:#f0b29b;font:10px 'DM Mono',monospace;letter-spacing:1px}
+.draft-recovery-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.draft-recovery-item{padding:16px;border:1px solid var(--line);background:rgba(5,12,20,.48)}
+.draft-recovery-item-title{display:block;color:#e5c28e;font:600 13px Manrope,sans-serif}
+.draft-recovery-item-copy{margin:8px 0 2px;color:#aab6c4;font:12px/1.6 'DM Sans',sans-serif}
+.draft-recovery-item .manual-section-recovery-button{margin-bottom:0}
+@media(max-width:760px){
+  .draft-recovery-heading{display:block}
+  .draft-recovery-label{display:inline-block;margin-top:14px}
+  .draft-recovery-list{grid-template-columns:1fr}
+}
