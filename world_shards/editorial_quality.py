@@ -408,16 +408,17 @@ def battlefield_review_is_contradictory(verdict):
     return bool(reason and any(marker in reason for marker in positive_markers))
 
 
-def review_battlefield_content_with_consistency_retry(source, generated):
+def review_battlefield_content_with_consistency_retry(source, generated, reviewer=None):
     """Repeat only a self-contradictory Battlefield review; never weaken its criteria."""
-    verdict = review_battlefield_content(source, generated)
+    reviewer = reviewer or review_battlefield_content
+    verdict = reviewer(source, generated)
     if not battlefield_review_is_contradictory(verdict):
         return verdict
     logger.warning(
         "Battlefield bírálati ellentmondás: minden minőségi mező false, "
         "miközben az indoklás pozitív. Független második bírálat indul."
     )
-    retry = review_battlefield_content(source, generated)
+    retry = reviewer(source, generated)
     if battlefield_review_is_contradictory(retry):
         logger.error(
             "A Battlefield második bírálata is ellentmondásos; a minőségi kapu "

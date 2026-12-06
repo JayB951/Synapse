@@ -7,7 +7,7 @@ import ast
 import time
 import logging
 import requests
-from world_shards import ai_gateway, collector_gateway, source_content
+from world_shards import ai_gateway, collector_gateway, editorial_quality, source_content
 # Compatibility re-exports: existing callers keep the same processor API.
 from world_shards.quality_policy import (
     QualityGateError,
@@ -927,7 +927,6 @@ from world_shards.editorial_quality import (
     reconcile_positive_review_contradiction,
     review_failure_details,
     battlefield_review_is_contradictory,
-    review_battlefield_content_with_consistency_retry,
     battlefield_content_passes,
     review_thinker_content,
     thinker_content_passes,
@@ -949,12 +948,20 @@ from world_shards.editorial_quality import (
     is_jokeapi_source,
     validate_joke_translation,
     joke_translation_passes,
+
 )
 
+def review_battlefield_content_with_consistency_retry(source, generated):
+    """Compatibility bridge honoring callers that replace the legacy reviewer."""
+    return editorial_quality.review_battlefield_content_with_consistency_retry(
+        source,
+        generated,
+        reviewer=review_battlefield_content,
+    )
+
 
 # ============================================================
-# GENERATION WITH JSON RETRIES
-# ============================================================
+# GENERATION WITH JSON RETRIES# ============================================================
 
 def generate_content_with_retries(
     section_code,
