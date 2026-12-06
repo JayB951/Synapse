@@ -139,6 +139,42 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Érvénytelen kiadásdátum vagy rovat." }, 400);
   }
 
+  if (editionDate !== budapestDate()) {
+    return json({ error: "Csak a mai budapesti kiadás rovatai állíthatók helyre." }, 400);
+  }
+
+  const editionResponse = await supabase
+    .from("shard_editions")
+    .select("id,status,metadata")
+    .eq("edition_date", editionDate)
+    .in("status", ["draft", "published"])
+    .maybeSingle();
+  if (editionResponse.error) {
+    console.error("Manual section recovery edition lookup failed:", editionResponse.error);
+    return json({ error: "A napi kiadás nem olvasható." }, 500);
+  }
+  const edition = editionResponse.data;
+  if (!edition) return json({ error: "A mai kiadás nem található." }, 404);
+
+  let missingSections: Record<string, number>;
+  if (edition.status === "published") {
+    const metadata = edition.metadata && typeof edition.metadata === "object" ? edition.metadata : {};
+    missingSections = (metadata.missing_sections || {}) as Record<string, number>;
+  } else {
+    const rowsResponse = await supabase
+      .from("shard_edition_items")
+      .select("content_item_id,section_code,editor_note,processing_status,display_title,display_summary,display_body")
+      .eq("edition_id", edition.id);
+    if (rowsResponse.error) {
+      console.error("Manual section recovery item lookup failed:", rowsResponse.error);
+      return json({ error: "A napi rovatok állapota nem olvasható." }, 500);
+    }
+    missingSections = missingLogicalSections(rowsResponse.data || []);
+  }
+  if (!Object.prototype.hasOwnProperty.call(missingSections, sectionCode)) {
+    return json({ error: "Ez a rovat jelenleg nem szerepel a hibás vagy hiányzó rovatok között." }, 409);
+  }
+
   const endpoint = `https://api.github.com/repos/${repository}/actions/workflows/world-shards-manual-section-recovery.yml/dispatches`;
   const response = await fetch(endpoint, {
     method: "POST",
