@@ -36,6 +36,17 @@ on:
       - "edition_stage_checkpoint.py"
       - "test_edition_stage_checkpoint.py"
       - "edition_processor.py"
+      - "world_shards/source_content.py"
+      - "tests/test_source_content.py"
+      - "world_shards/collector_gateway.py"
+      - "tests/test_collector_gateway.py"
+      - "world_shards/editorial_quality.py"
+      - "world_shards/processing_orchestrator.py"
+      - "world_shards/section_processors.py"
+      - "world_shards/content_generation.py"
+      - "world_shards/section_handlers/**"
+      - "tests/test_section_handlers.py"
+      - "tests/test_editorial_quality.py"
       - "tests/test_edition_processor_fallback.py"
       - "tests/test_shards_collector_m14.py"
       - "ai_provider_fallback.py"
@@ -54,6 +65,8 @@ on:
       - "tests/test_content_quality_regressions.py"
       - "tests/test_research_frontier_selection.py"
       - "agora_automation.py"
+      - "agora_quality_gate.py"
+      - "agora_world_shards_adapter.py"
       - "agora_daily_editorial.py"
       - "agora_rss_collector.py"
       - "test_agora_daily_editorial.py"
@@ -105,6 +118,8 @@ on:
       - "tests/test_research_frontier.py"
       - "tests/test_content_quality_regressions.py"
       - "agora_automation.py"
+      - "agora_quality_gate.py"
+      - "agora_world_shards_adapter.py"
       - "agora_daily_editorial.py"
       - "agora_rss_collector.py"
       - "test_agora_daily_editorial.py"
@@ -222,6 +237,18 @@ jobs:
 
       - name: Edition processor Cloudflare fallback tests
         run: python -m unittest discover -s tests -p "test_edition_processor_fallback.py" -v
+
+      - name: Source content adapter tests
+        run: python -m unittest discover -s tests -p "test_source_content.py" -v
+
+      - name: Collector gateway tests
+        run: python -m unittest discover -s tests -p "test_collector_gateway.py" -v
+
+      - name: Editorial quality module tests
+        run: python -m unittest discover -s tests -p "test_editorial_quality.py" -v
+
+      - name: Independent section handler and generation tests
+        run: python -m unittest discover -s tests -p "test_section_handlers.py" -v
 
       - name: GBIF and NASA World Explorer collector tests
         run: python -m unittest discover -s tests -p "test_world_explorer_space_collector.py" -v
