@@ -7,7 +7,6 @@ import ast
 import time
 import html
 import logging
-from pathlib import Path
 import requests
 import shards_collector_m14
 from world_shards import ai_gateway
@@ -21,8 +20,6 @@ from world_shards.quality_policy import (
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from resilient_storage import create_resilient_client
-from gemini_budget import mark_quota_exhausted, quota_exhausted
-from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_text as groq_generate_text
 # ============================================================
 # WORLD SHARDS - EDITION PROCESSOR
 # Version: 0.4.1
@@ -61,32 +58,6 @@ MAX_OUTPUT_TOKENS = 4096
 MAX_SOURCE_LENGTH = 12000
 UNSOLVED_SOURCE_MAX_CHARS = 4500
 UNSOLVED_GROQ_MAX_TOKENS = 1800
-ACTIVE_AI_SECTION = None
-CLOUDFLARE_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-CLOUDFLARE_QUOTA_MARKER = Path(".world-shards-cloudflare-quota-exhausted")
-
-
-def cloudflare_quota_exhausted():
-    """Return True after Cloudflare's daily free Workers AI allocation is exhausted."""
-    try:
-        marker = json.loads(CLOUDFLARE_QUOTA_MARKER.read_text(encoding="utf-8"))
-        return marker.get("date") == datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
-    except (OSError, ValueError, TypeError):
-        return False
-
-
-def mark_cloudflare_quota_exhausted(detail=""):
-    payload = {
-        "date": datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat(),
-        "detail": str(detail)[:500],
-    }
-    try:
-        CLOUDFLARE_QUOTA_MARKER.write_text(
-            json.dumps(payload, ensure_ascii=False), encoding="utf-8"
-        )
-    except OSError as error:
-        logger.warning("Cloudflare kvótajelző nem menthető: %s", error)
-
 RESEARCH_FRONTIER_SCHEMA = {
     "type": "OBJECT",
     "properties": {
@@ -119,10 +90,6 @@ EXPECTED_ITEMS = 20
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-
-# Per-section provider stage; each section gets a complete attempt per provider.
-ACTIVE_AI_PROVIDER = "gemini_primary"
-ACTIVE_AI_MODEL = MODEL_NAME
 
 
 # ============================================================
@@ -187,46 +154,16 @@ def wait_with_deadline(seconds, deadline):
 # ============================================================
 
 def call_cloudflare_text_fallback(prompt):
-    """Compatibility wrapper; transport is owned by the shared AI gateway."""
-    return ai_gateway.generate_cloudflare_text(
-        prompt,
-        max_output_tokens=MAX_OUTPUT_TOKENS,
-        temperature=0.2,
-        timeout=(15, 180),
-        quota_marker=mark_cloudflare_quota_exhausted,
-    )
+    """Backward-compatible entry point; transport and quota state live in AI Gateway."""
+    return ai_gateway.generate_cloudflare_text(prompt, max_output_tokens=MAX_OUTPUT_TOKENS,
+        temperature=0.2, timeout=(15, 180), quota_marker=ai_gateway.mark_cloudflare_quota_exhausted)
 
 
 def call_gemini(prompt, response_schema=None, max_output_tokens=None, model_override=None):
-    """Compatibility wrapper preserving the section-level provider selection contract."""
-    if ACTIVE_AI_PROVIDER in ("gemini_primary", "gemini_secondary") and quota_exhausted():
-        raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
-
-    if ACTIVE_AI_PROVIDER == "cloudflare":
-        return call_cloudflare_text_fallback(prompt)
-
-    if ACTIVE_AI_PROVIDER == "groq":
-        return ai_gateway.generate_groq_text(
-            prompt,
-            generator=groq_generate_text,
-            system_prompt="You are a precise Hungarian-language editorial assistant. Follow the prompt exactly and return one valid JSON object only.",
-            model=model_override or ACTIVE_AI_MODEL,
-            max_tokens=(max_output_tokens or (UNSOLVED_GROQ_MAX_TOKENS if ACTIVE_AI_SECTION == "unsolved" else MAX_OUTPUT_TOKENS)),
-            temperature=0.2,
-            json_mode=(ACTIVE_AI_SECTION != "unsolved"),
-            timeout=120,
-        )
-
-    model_name = MODEL_NAME if ACTIVE_AI_PROVIDER == "gemini_primary" else FALLBACK_MODEL_NAME
-    return ai_gateway.generate_gemini_text(
-        prompt,
-        api_key=GEMINI_API_KEY,
-        model_name=model_override or model_name,
-        response_schema=response_schema,
-        max_output_tokens=max_output_tokens or MAX_OUTPUT_TOKENS,
-        timeout=REQUEST_TIMEOUT,
-        quota_marker=mark_quota_exhausted,
-    )
+    """Backward-compatible section API; AI Gateway owns active provider dispatch."""
+    return ai_gateway.generate_active_text(prompt, response_schema=response_schema,
+        max_output_tokens=max_output_tokens or MAX_OUTPUT_TOKENS, model_override=model_override,
+        gemini_timeout=REQUEST_TIMEOUT, cloudflare_timeout=(15, 180))
 
 
 # ============================================================
@@ -2279,7 +2216,7 @@ def save_processed_content(
         "processed_at": datetime.now(
             timezone.utc
         ).isoformat(),
-        "model_name": ACTIVE_AI_MODEL
+        "model_name": ai_gateway.get_active_model()
     }
 
     (
@@ -2531,7 +2468,7 @@ def _process_item_once(
 
 
     if item["section_code"] == "fundamentals":
-        if ACTIVE_AI_PROVIDER == "groq":
+        if ai_gateway.get_active_provider() == "groq":
             verdict = fundamentals_groq_fallback_verdict(generated_content)
             if not fundamentals_groq_fallback_passes(generated_content):
                 logger.warning(
@@ -2823,85 +2760,38 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
 
 
 def process_item(supabase, item):
-    """Run a complete section attempt with Gemini primary, Gemini secondary, then Cloudflare."""
-    global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL, ACTIVE_AI_SECTION
-    ACTIVE_AI_SECTION = item.get("section_code")
-    # Preserve the configured priority: Gemini -> Cloudflare -> Groq.
+    """Run one complete section attempt using the established provider order."""
     providers = (
         ("gemini_primary", MODEL_NAME),
         ("gemini_secondary", FALLBACK_MODEL_NAME),
-        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", CLOUDFLARE_DEFAULT_MODEL).strip()),
+        ("cloudflare", os.getenv("CLOUDFLARE_TEXT_MODEL", ai_gateway.CLOUDFLARE_DEFAULT_MODEL).strip()),
         ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
     )
     last_error = None
     try:
         for provider, model in providers:
-            if provider in ("gemini_primary", "gemini_secondary") and quota_exhausted():
-                logger.warning("Gemini napi kvótakorlát aktív; a következő szolgáltató a Cloudflare, majd szükség esetén a Groq.")
+            available, reason = ai_gateway.provider_available(provider, model)
+            if not available:
+                logger.warning("%s; szolgáltatói szint kihagyva: %s", reason, provider)
                 continue
-            if provider == "gemini_secondary" and not model:
-                logger.warning("A második Gemini-modell nincs konfigurálva; ez a szint kimarad.")
-                continue
-            if provider == "groq" and (not groq_configured() or groq_quota_exhausted()):
-                logger.warning("Groq nincs konfigurálva vagy a napi kvótája kimerült; ez a szint kimarad.")
-                continue
-            if provider == "cloudflare":
-                if not (
-                    os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
-                    and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
-                ):
-                    logger.warning("Cloudflare tartalék hitelesítése hiányzik; ez a szint kimarad.")
-                    continue
-                if cloudflare_quota_exhausted():
-                    logger.warning("Cloudflare napi ingyenes kerete már kimerült; ez a szint kimarad.")
-                    continue
-            ACTIVE_AI_PROVIDER = provider
             if provider == "groq" and item.get("section_code") == "unsolved":
-                model = os.getenv(
-                    "UNSOLVED_GROQ_MODEL", "openai/gpt-oss-20b"
-                ).strip()
-                logger.info(
-                    "Unsolved takarékos Groq-modell kiválasztva: %s",
-                    model,
-                )
-            ACTIVE_AI_MODEL = model
-            logger.warning(
-                "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: %s | %s | %s",
-                item.get("section_code"),
-                provider,
-                model,
-            )
+                model = ai_gateway.UNSOLVED_GROQ_MODEL
+                logger.info("Unsolved takarékos Groq-modell kiválasztva: %s", model)
+            ai_gateway.set_active_provider(provider, model, item.get("section_code"))
+            logger.warning("ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: %s | %s | %s", item.get("section_code"), provider, model)
             try:
                 _process_item_once(supabase, item)
-                logger.info(
-                    "A rovat sikeresen elkészült ezzel a szolgáltatóval: %s (%s).",
-                    provider,
-                    model,
-                )
+                logger.info("A rovat sikeresen elkészült ezzel a szolgáltatóval: %s (%s).", provider, model)
                 return
             except QualityGateError:
-                logger.exception(
-                    "A rovat minőségi kapun bukott el (%s / %s); tartalmi elutasítás miatt "
-                    "nem indítunk teljes újragenerálást másik szolgáltatóval.",
-                    provider,
-                    model,
-                )
+                logger.exception("A rovat minőségi kapun bukott el (%s / %s); tartalmi elutasítás miatt nem indítunk teljes újragenerálást másik szolgáltatóval.", provider, model)
                 raise
             except Exception as error:
                 last_error = error
-                logger.exception(
-                    "A teljes rovatpróbálkozás technikai vagy generálási hibával elbukott (%s / %s): %s",
-                    provider,
-                    model,
-                    error,
-                )
-        raise RuntimeError(
-            f"A(z) {item.get('section_code')} rovat egyik AI-szolgáltatóval sem készült el. "
-            f"Utolsó hiba: {last_error}"
-        ) from last_error
+                logger.exception("A teljes rovatpróbálkozás technikai vagy generálási hibával elbukott (%s / %s): %s", provider, model, error)
+        raise RuntimeError(f"A(z) {item.get('section_code')} rovat egyik AI-szolgáltatóval sem készült el. Utolsó hiba: {last_error}") from last_error
     finally:
-        ACTIVE_AI_PROVIDER = "gemini_primary"
-        ACTIVE_AI_SECTION = None
+        ai_gateway.reset_active_provider()
 
 def is_usable_unsolved_candidate(candidate):
     """Reject abstract proof problems and broad topics before spending an AI generation."""

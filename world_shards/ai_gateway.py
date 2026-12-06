@@ -274,3 +274,78 @@ def generate_groq_text(
         json_mode=json_mode,
         timeout=timeout,
     )
+
+
+
+# Provider state and availability live here so the processor remains provider-agnostic.
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+from gemini_budget import quota_exhausted as gemini_quota_exhausted
+from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_text as groq_generate_text
+CLOUDFLARE_QUOTA_MARKER = Path(".world-shards-cloudflare-quota-exhausted")
+_ACTIVE_PROVIDER = "gemini_primary"
+_ACTIVE_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+_ACTIVE_SECTION = None
+_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
+_GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+UNSOLVED_GROQ_MODEL = os.getenv("UNSOLVED_GROQ_MODEL", "openai/gpt-oss-20b").strip()
+UNSOLVED_GROQ_MAX_TOKENS = 1800
+
+def set_active_provider(provider, model, section=None):
+    global _ACTIVE_PROVIDER, _ACTIVE_MODEL, _ACTIVE_SECTION
+    _ACTIVE_PROVIDER, _ACTIVE_MODEL = str(provider or "gemini_primary"), str(model or "")
+    if section is not None: _ACTIVE_SECTION = str(section)
+    return get_active_context()
+
+def reset_active_provider():
+    global _ACTIVE_PROVIDER, _ACTIVE_MODEL, _ACTIVE_SECTION
+    _ACTIVE_PROVIDER, _ACTIVE_MODEL, _ACTIVE_SECTION = "gemini_primary", os.getenv("GEMINI_MODEL", "gemini-3.8-flash"), None
+
+def get_active_provider(): return _ACTIVE_PROVIDER
+def get_active_model(): return _ACTIVE_MODEL
+def get_active_context(): return {"provider": _ACTIVE_PROVIDER, "model": _ACTIVE_MODEL, "section": _ACTIVE_SECTION}
+
+def cloudflare_quota_exhausted():
+    try:
+        marker = json.loads(CLOUDFLARE_QUOTA_MARKER.read_text(encoding="utf-8"))
+        return marker.get("date") == datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
+    except (OSError, ValueError, TypeError): return False
+
+def mark_cloudflare_quota_exhausted(detail=""):
+    payload = {"date": datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat(), "detail": str(detail)[:500]}
+    try: CLOUDFLARE_QUOTA_MARKER.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    except OSError as error: LOGGER.warning("Cloudflare kvótajelző nem menthető: %s", error)
+
+def provider_available(provider, model=None):
+    if provider in ("gemini_primary", "gemini_secondary"):
+        if provider == "gemini_secondary" and not (model or _FALLBACK_MODEL): return False, "A második Gemini-modell nincs konfigurálva."
+        if gemini_quota_exhausted(): return False, "A Gemini napi kvótája kimerült."
+        if not _GEMINI_API_KEY: return False, "Hiányzik a GEMINI_API_KEY."
+        return True, ""
+    if provider == "cloudflare":
+        if not (os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()): return False, "Cloudflare tartalék hitelesítése hiányzik."
+        if cloudflare_quota_exhausted(): return False, "Cloudflare napi ingyenes kerete már kimerült."
+        return True, ""
+    if provider == "groq":
+        if not groq_configured(): return False, "Groq nincs konfigurálva."
+        if groq_quota_exhausted(): return False, "A Groq napi kvótája kimerült."
+        return True, ""
+    return False, f"Ismeretlen AI-szolgáltató: {provider}"
+
+def generate_active_text(prompt, *, response_schema=None, max_output_tokens=4096, model_override=None, gemini_timeout=60, cloudflare_timeout=(15, 180)):
+    provider = _ACTIVE_PROVIDER
+    if provider in ("gemini_primary", "gemini_secondary") and gemini_quota_exhausted():
+        raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
+    if provider == "cloudflare":
+        return generate_cloudflare_text(prompt, max_output_tokens=max_output_tokens, temperature=0.2, timeout=cloudflare_timeout, quota_marker=mark_cloudflare_quota_exhausted)
+    if provider == "groq":
+        unsolved = _ACTIVE_SECTION == "unsolved"
+        return generate_groq_text(prompt, generator=groq_generate_text,
+            system_prompt="You are a precise Hungarian-language editorial assistant. Follow the prompt exactly and return one valid JSON object only.",
+            model=model_override or _ACTIVE_MODEL,
+            max_tokens=(UNSOLVED_GROQ_MAX_TOKENS if unsolved and max_output_tokens == 4096 else max_output_tokens),
+            temperature=0.2, json_mode=not unsolved, timeout=120)
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.8-flash") if provider == "gemini_primary" else _FALLBACK_MODEL
+    return generate_gemini_text(prompt, api_key=_GEMINI_API_KEY, model_name=model_override or model_name,
+        response_schema=response_schema, max_output_tokens=max_output_tokens, timeout=gemini_timeout, quota_marker=None)
