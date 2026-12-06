@@ -7,8 +7,7 @@ import ast
 import time
 import logging
 import requests
-import shards_collector_m14
-from world_shards import ai_gateway, source_content
+from world_shards import ai_gateway, collector_gateway, source_content
 # Compatibility re-exports: existing callers keep the same processor API.
 from world_shards.quality_policy import (
     QualityGateError,
@@ -2901,7 +2900,7 @@ def process_edition(
                             MAX_UNSOLVED_DISCOVERY_ROUNDS,
                         )
                         try:
-                            discovery_result = shards_collector_m14.collect_unsolved(
+                            discovery_result = collector_gateway.collect_unsolved_candidates(
                                 supabase,
                                 scope_level=unsolved_discovery_round,
                             )
