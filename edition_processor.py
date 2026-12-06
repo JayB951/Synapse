@@ -1073,6 +1073,12 @@ KÖTELEZŐ TARTALMI ÍV:
 4. Vezesd végig az események fő szakaszait, és magyarázd el a fordulópont katonai okát.
 5. Értékeld az eredményt és a következményeket; a vitatott adatokat jelöld bizonytalanként.
 
+TERJEDELEM ÉS SZERKESZTÉS:
+- Törekedj 450–650 szavas, 5–7 természetes bekezdésből álló magazincikkre.
+- Ne töltsd fel a terjedelmet általános háborús háttérrel vagy ismétléssel.
+- A rövid forráskivonatnál használj megalapozott történelmi háttértudást, de ne találj ki részleteket.
+- Ha egy részlet nem ellenőrizhető, mondd ki a bizonytalanságot, és az elemzést a biztosan ismert körülményekre építsd.
+
 TÉNYBELI KORLÁTOK:
 - Ne találj ki dátumot, létszámot, veszteségadatot, idézetet, parancsot vagy taktikai részletet; ne adj hamis pontosságot.
 - A forrás rövid kivonata nem jogosít fel nem közölt részletek tényként kezelésére.
@@ -1702,6 +1708,46 @@ def review_failure_details(verdict, boolean_fields, generated=None):
         details.append(f"bekezdések: {len(paragraphs)}")
         details.append(f"szavak: {len(str(generated.get('body') or '').split())}")
     return "; ".join(details) or "a helyi szerkezeti feltétel nem teljesült"
+
+
+def battlefield_review_is_contradictory(verdict):
+    """Detect a reviewer that marks every field false while describing a successful article."""
+    if not isinstance(verdict, dict):
+        return False
+    required = (
+        "specific_historical_event", "date_and_location_grounded",
+        "belligerents_and_objectives_clear", "military_analysis_substantive",
+        "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+        "uncertainty_and_source_limits_respected", "no_invented_facts",
+        "substantive_hungarian_article",
+    )
+    if not all(verdict.get(key) is False for key in required):
+        return False
+    reason = str(verdict.get("reason") or "").casefold()
+    positive_markers = (
+        "hiteles", "egyértelmű", "tartalmaz", "pontos", "megfelelően jelöli",
+        "nincs kitalált", "dolgoz fel", "accurate", "clearly identifies",
+        "contains substantive", "no invented", "correctly identifies",
+    )
+    return bool(reason and any(marker in reason for marker in positive_markers))
+
+
+def review_battlefield_content_with_consistency_retry(source, generated):
+    """Repeat only a self-contradictory Battlefield review; never weaken its criteria."""
+    verdict = review_battlefield_content(source, generated)
+    if not battlefield_review_is_contradictory(verdict):
+        return verdict
+    logger.warning(
+        "Battlefield bírálati ellentmondás: minden minőségi mező false, "
+        "miközben az indoklás pozitív. Független második bírálat indul."
+    )
+    retry = review_battlefield_content(source, generated)
+    if battlefield_review_is_contradictory(retry):
+        logger.error(
+            "A Battlefield második bírálata is ellentmondásos; a minőségi kapu "
+            "változatlanul elutasítja a cikket."
+        )
+    return retry
 
 
 def battlefield_content_passes(verdict, generated=None):
@@ -2762,7 +2808,7 @@ A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ism�
         logger.info("Fundamentals fogalmi és szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "battlefield":
-        verdict = review_battlefield_content(source, generated_content)
+        verdict = review_battlefield_content_with_consistency_retry(source, generated_content)
         verdict = reconcile_positive_review_contradiction(
             "battlefield", source, generated_content, verdict,
             ("specific_historical_event", "date_and_location_grounded",
@@ -2796,7 +2842,7 @@ Használj természetes tagolást; a bekezdések száma nem minőségi feltétel.
                 repaired_text,
                 section_code=item["section_code"]
             )
-            verdict = review_battlefield_content(source, generated_content)
+            verdict = review_battlefield_content_with_consistency_retry(source, generated_content)
             verdict = reconcile_positive_review_contradiction(
                 "battlefield", source, generated_content, verdict,
                 ("specific_historical_event", "date_and_location_grounded",
