@@ -1639,7 +1639,7 @@ def review_battlefield_content(source, generated):
             "belligerents_and_objectives_clear", "military_analysis_substantive",
             "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
             "uncertainty_and_source_limits_respected", "no_invented_facts",
-            "substantive_hungarian_article", "severity", "reason"
+            "substantive_hungarian_article", "severity", "reason", "criterion_diagnostics"
         ]
     }
     prompt = f"""
@@ -1751,38 +1751,9 @@ def review_failure_details(verdict, boolean_fields, generated=None):
         paragraphs = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
         words = len(body.split())
         details.extend([f"bekezdések: {len(paragraphs)}", f"szavak: {words}"])
-        if words < 350:
-            details.append(f"terjedelmi hiba: {words} szó; legalább 350 szükséges (cél: 450–650)")
+        # Length is a presentation/assembly concern, not a substantive
+        # Battlefield quality failure. Keep it diagnostic-only.
     return "; ".join(details) or "a helyi szerkezeti feltétel nem teljesült"
-
-
-BATTLEFIELD_MIN_WORDS = 350
-
-
-def battlefield_word_count(generated):
-    return len(str((generated or {}).get("body") or "").split())
-
-
-def battlefield_short_article_verdict(generated):
-    words = battlefield_word_count(generated)
-    if words >= BATTLEFIELD_MIN_WORDS:
-        return None
-    return {
-        "specific_historical_event": True,
-        "date_and_location_grounded": True,
-        "belligerents_and_objectives_clear": True,
-        "military_analysis_substantive": True,
-        "chronology_and_turning_point_clear": True,
-        "outcome_and_consequences_accurate": True,
-        "uncertainty_and_source_limits_respected": True,
-        "no_invented_facts": True,
-        "substantive_hungarian_article": False,
-        "severity": "MAJOR",
-        "reason": f"A cikk csak {words} szavas; a Battlefield minimum {BATTLEFIELD_MIN_WORDS} szó, a célterjedelem 450–650 szó.",
-        "criterion_diagnostics": {
-            "substantive_hungarian_article": f"A teljes cikk {words} szó, ezért nem éri el a minimum {BATTLEFIELD_MIN_WORDS} szót."
-        },
-    }
 
 def battlefield_review_is_contradictory(verdict):
     """Detect a reviewer that marks every field false while describing a successful article."""
@@ -1836,10 +1807,10 @@ def battlefield_content_passes(verdict, generated=None):
     )
     if any(not isinstance(verdict.get(key), bool) for key in required):
         return False
-    if generated is not None:
-        body = str(generated.get("body") or "").strip()
-        if len(body) < 120 or battlefield_word_count(generated) < BATTLEFIELD_MIN_WORDS:
-            return False
+    if generated is not None and len(str(generated.get("body") or "").strip()) < 120:
+        return False
+    # Paragraph count and word count are not hard editorial gates. They are
+    # handled by the shared second-assembly recovery; only severity blocks here.
     return editorial_quality_passes(verdict)
 
 def review_thinker_content(source, generated):
@@ -2891,11 +2862,10 @@ A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ism�
             "uncertainty_and_source_limits_respected", "no_invented_facts",
             "substantive_hungarian_article",
         )
-        # A clearly undersized first draft is a deterministic failure. Do not
-        # spend a separate AI-review call merely to rediscover its word count.
-        verdict = battlefield_short_article_verdict(generated_content)
-        if verdict is None:
-            verdict = review_battlefield_content_with_consistency_retry(source, generated_content)
+        # Respect the shared severity policy: formatting/length/minor issues
+        # are not grounds for blocking a section; MAJOR/CRITICAL still get one
+        # bounded, targeted repair and remain blocked if the repair fails.
+        verdict = review_battlefield_content_with_consistency_retry(source, generated_content)
         verdict = reconcile_positive_review_contradiction(
             "battlefield", source, generated_content, verdict, battlefield_fields
         )
@@ -2908,8 +2878,9 @@ A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ism�
             logger.warning("Battlefield minőségellenőrzése javítást kért: %s", reason)
             repair_prompt = build_prompt(item["section_code"], source) + f"""
 
-HADTÖRTÉNETI SZERKESZTŐI JAVÍTÁS – CÉLZOTT, EGYETLEN PRÓBÁLKOZÁS:
-Az előző változatot az alábbi konkrét okok miatt utasítottuk el:
+HADTÖRTÉNETI SZERKESZTŐI JAVÍTÁS – EGYETLEN CÉLZOTT PRÓBÁLKOZÁS:
+Az előző változatot az alábbi konkrét, MAJOR/CRITICAL tartalmi okok miatt
+utasítottuk el:
 {failure_detail}
 
 Az előző cikk:
@@ -2918,23 +2889,14 @@ CÍM: {generated_content.get("title", "")}
 SZÖVEG:
 {generated_content.get("body", "")}
 
-A fenti hibákat egyenként javítsd. A már helyes adatokat és elemzéseket őrizd
-meg; ne írj teljesen új, a forrástól elszakadó cikket. Minden elutasított
-feltételhez adj konkrét, ellenőrizhető javítást. Legalább {BATTLEFIELD_MIN_WORDS}
-szót írj (cél: 450–650 szó), és ne pótold a hiányzó adatokat kitalálással.
-Ha a forrás nem támaszt alá egy részletet, jelezd a bizonytalanságot.
+A valódi tartalmi hibákat egyenként javítsd, a már helyes részeket őrizd meg.
+A bekezdésszám és a pontos szószám nem minőségi követelmény; ezek miatt ne
+utasítsd el a cikket. Ne találj ki hiányzó adatokat, és jelezd a forráskorlátot.
 """
             repaired_text = call_gemini(repair_prompt)
             generated_content = parse_generated_content(
                 repaired_text, section_code=item["section_code"]
             )
-            repaired_words = battlefield_word_count(generated_content)
-            if repaired_words < BATTLEFIELD_MIN_WORDS:
-                raise QualityGateError(
-                    f"Battlefield javítás terjedelmi hiba: {repaired_words} szó; "
-                    f"legalább {BATTLEFIELD_MIN_WORDS} szükséges. "
-                    f"Eredeti diagnózis: {failure_detail}"
-                )
             verdict = review_battlefield_content_with_consistency_retry(source, generated_content)
             verdict = reconcile_positive_review_contradiction(
                 "battlefield", source, generated_content, verdict, battlefield_fields
