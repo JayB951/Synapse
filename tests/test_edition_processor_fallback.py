@@ -5,6 +5,7 @@ from unittest.mock import Mock, patch
 
 import edition_processor
 import groq_text
+import world_shards.ai_gateway as ai_gateway
 
 
 class EditionProcessorSectionFallbackTests(unittest.TestCase):
@@ -21,14 +22,14 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         seen = []
 
         def reject(_supabase, _item):
-            seen.append(edition_processor.ACTIVE_AI_PROVIDER)
+            seen.append(ai_gateway.get_active_provider())
             raise edition_processor.QualityGateError("Major content error after one repair")
 
         with (
             patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
             patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
             patch.object(edition_processor, "_process_item_once", side_effect=reject),
-            patch.object(edition_processor, "quota_exhausted", return_value=False),
+            patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
         ):
             with self.assertRaises(edition_processor.QualityGateError):
                 edition_processor.process_item(None, {"section_code": "battlefield"})
@@ -68,10 +69,8 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertTrue(edition_processor.fundamentals_groq_fallback_passes(generated))
 
     def test_unsolved_repair_can_override_groq_model(self):
-        with patch.object(edition_processor, "ACTIVE_AI_PROVIDER", "groq"), \
-             patch.object(edition_processor, "ACTIVE_AI_MODEL", "openai/gpt-oss-120b"), \
-             patch.object(edition_processor, "ACTIVE_AI_SECTION", "unsolved"), \
-             patch.object(edition_processor, "groq_generate_text", return_value='{"title":"x","summary":"y","body":"z"}') as mocked:
+        with patch.object(ai_gateway, "groq_generate_text", return_value='{"title":"x","summary":"y","body":"z"}') as mocked:
+            ai_gateway.set_active_provider("groq", "openai/gpt-oss-120b", "unsolved")
             edition_processor.call_gemini(
                 "repair prompt",
                 max_output_tokens=1800,
@@ -263,7 +262,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         with (
             patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
             patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
-            patch.object(edition_processor, "groq_quota_exhausted", return_value=False),
+            patch.object(ai_gateway, "groq_quota_exhausted", return_value=False),
             patch.dict(os.environ, {
                 "GROQ_API_KEY": "test-groq-key",
                 "CLOUDFLARE_ACCOUNT_ID": "test-account",
@@ -376,14 +375,14 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             marker = Path(directory) / "cloudflare-quota.json"
             with (
-                patch.object(edition_processor, "CLOUDFLARE_QUOTA_MARKER", marker),
+                patch.object(ai_gateway, "CLOUDFLARE_QUOTA_MARKER", marker),
                 patch.object(
                     edition_processor,
                     "datetime",
                     Mock(now=Mock(return_value=local_now)),
                 ),
             ):
-                edition_processor.mark_cloudflare_quota_exhausted("daily limit reached")
+                ai_gateway.mark_cloudflare_quota_exhausted("daily limit reached")
             saved = json.loads(marker.read_text(encoding="utf-8"))
         self.assertEqual(saved["date"], "2026-12-04")
 
@@ -458,12 +457,8 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertLess(len(prompt), 7000)
 
     def test_unsolved_groq_call_uses_smaller_output_budget(self):
-        with (
-            patch.object(edition_processor, "ACTIVE_AI_PROVIDER", "groq"),
-            patch.object(edition_processor, "ACTIVE_AI_MODEL", "openai/gpt-oss-120b"),
-            patch.object(edition_processor, "ACTIVE_AI_SECTION", "unsolved"),
-            patch.object(edition_processor, "groq_generate_text", return_value='{"ok":true}') as groq,
-        ):
+        with patch.object(ai_gateway, "groq_generate_text", return_value='{"ok":true}') as groq:
+            ai_gateway.set_active_provider("groq", "openai/gpt-oss-120b", "unsolved")
             edition_processor.call_gemini("UNSOLVED PROMPT")
         self.assertEqual(groq.call_args.kwargs["max_tokens"], 1800)
         self.assertFalse(groq.call_args.kwargs["json_mode"])
@@ -477,7 +472,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
 
     def test_cloudflare_default_model_is_shared_by_provider_chain(self):
         self.assertEqual(
-            edition_processor.CLOUDFLARE_DEFAULT_MODEL,
+            ai_gateway.CLOUDFLARE_DEFAULT_MODEL,
             "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
         )
 
@@ -533,12 +528,12 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
 
         schema = {"type": "OBJECT", "properties": {"title": {"type": "STRING"}}}
         with (
-            patch.object(edition_processor, "ACTIVE_AI_PROVIDER", "gemini_primary"),
+            patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
             patch.object(edition_processor, "MODEL_NAME", "gemini-test"),
             patch.object(edition_processor, "GEMINI_API_KEY", "test-key"),
             patch.object(edition_processor, "quota_exhausted", return_value=False),
             patch.object(edition_processor.requests, "post", return_value=FakeResponse()) as post,
-            patch.object(edition_processor, "mark_quota_exhausted") as mark_quota,
+            patch.object(ai_gateway, "mark_quota_exhausted") as mark_quota,
         ):
             result = edition_processor.call_gemini(
                 "Return JSON", response_schema=schema, max_output_tokens=321
@@ -563,7 +558,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             patch.object(edition_processor, "GEMINI_API_KEY", "test-key"),
             patch.object(edition_processor, "quota_exhausted", return_value=False),
             patch.object(edition_processor.requests, "post", return_value=QuotaResponse()),
-            patch.object(edition_processor, "mark_quota_exhausted") as mark_quota,
+            patch.object(ai_gateway, "mark_quota_exhausted") as mark_quota,
         ):
             with self.assertRaisesRegex(RuntimeError, "Gemini API hiba"):
                 edition_processor.call_gemini("Return JSON")

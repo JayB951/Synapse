@@ -281,14 +281,13 @@ def generate_groq_text(
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from gemini_budget import quota_exhausted as gemini_quota_exhausted
+from gemini_budget import quota_exhausted as gemini_quota_exhausted, mark_quota_exhausted
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_text as groq_generate_text
 CLOUDFLARE_QUOTA_MARKER = Path(".world-shards-cloudflare-quota-exhausted")
 _ACTIVE_PROVIDER = "gemini_primary"
 _ACTIVE_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 _ACTIVE_SECTION = None
 _FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
-_GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 UNSOLVED_GROQ_MODEL = os.getenv("UNSOLVED_GROQ_MODEL", "openai/gpt-oss-20b").strip()
 UNSOLVED_GROQ_MAX_TOKENS = 1800
 
@@ -321,7 +320,6 @@ def provider_available(provider, model=None):
     if provider in ("gemini_primary", "gemini_secondary"):
         if provider == "gemini_secondary" and not (model or _FALLBACK_MODEL): return False, "A második Gemini-modell nincs konfigurálva."
         if gemini_quota_exhausted(): return False, "A Gemini napi kvótája kimerült."
-        if not _GEMINI_API_KEY: return False, "Hiányzik a GEMINI_API_KEY."
         return True, ""
     if provider == "cloudflare":
         if not (os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()): return False, "Cloudflare tartalék hitelesítése hiányzik."
@@ -346,6 +344,6 @@ def generate_active_text(prompt, *, response_schema=None, max_output_tokens=4096
             model=model_override or _ACTIVE_MODEL,
             max_tokens=(UNSOLVED_GROQ_MAX_TOKENS if unsolved and max_output_tokens == 4096 else max_output_tokens),
             temperature=0.2, json_mode=not unsolved, timeout=120)
-    model_name = os.getenv("GEMINI_MODEL", "gemini-3.8-flash") if provider == "gemini_primary" else _FALLBACK_MODEL
-    return generate_gemini_text(prompt, api_key=_GEMINI_API_KEY, model_name=model_override or model_name,
-        response_schema=response_schema, max_output_tokens=max_output_tokens, timeout=gemini_timeout, quota_marker=None)
+    model_name = _ACTIVE_MODEL or (os.getenv("GEMINI_MODEL", "gemini-3.8-flash") if provider == "gemini_primary" else _FALLBACK_MODEL)
+    return generate_gemini_text(prompt, api_key=os.getenv("GEMINI_API_KEY", "").strip(), model_name=model_override or model_name,
+        response_schema=response_schema, max_output_tokens=max_output_tokens, timeout=gemini_timeout, quota_marker=mark_quota_exhausted)
