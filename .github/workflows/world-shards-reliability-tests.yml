@@ -40,6 +40,8 @@ on:
       - "tests/test_source_content.py"
       - "world_shards/collector_gateway.py"
       - "tests/test_collector_gateway.py"
+      - "world_shards/editorial_quality.py"
+      - "tests/test_editorial_quality.py"
       - "tests/test_edition_processor_fallback.py"
       - "tests/test_shards_collector_m14.py"
       - "ai_provider_fallback.py"
@@ -232,6 +234,9 @@ jobs:
 
       - name: Collector gateway tests
         run: python -m unittest discover -s tests -p "test_collector_gateway.py" -v
+
+      - name: Editorial quality module tests
+        run: python -m unittest discover -s tests -p "test_editorial_quality.py" -v
 
       - name: GBIF and NASA World Explorer collector tests
         run: python -m unittest discover -s tests -p "test_world_explorer_space_collector.py" -v
