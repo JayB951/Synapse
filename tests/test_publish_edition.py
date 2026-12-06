@@ -148,7 +148,7 @@ class PublishEditionSafetyTests(unittest.TestCase):
             "Example source",
         )
 
-    def test_incomplete_items_are_removed_and_sources_return_to_candidate_pool(self):
+    def test_incomplete_items_are_hidden_from_publication_but_retained_for_recovery(self):
         supabase = MagicMock()
         (
             supabase.table.return_value
@@ -179,9 +179,8 @@ class PublishEditionSafetyTests(unittest.TestCase):
         )
 
         self.assertEqual([item["id"] for item in remaining], ["item-1", "item-3"])
-        self.assertEqual([item["position"] for item in remaining], [1, 2])
-        supabase.table.assert_any_call("shard_content_items")
-        supabase.table.assert_any_call("shard_edition_items")
+        self.assertEqual([item["position"] for item in remaining], [1, 3])
+        supabase.table.assert_not_called()
 
     def test_linked_source_records_are_marked_published_and_verified(self):
         supabase = MagicMock()
