@@ -1292,11 +1292,11 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
         else:
             try:
                 from world_shards.section_handlers.fundamentals import review as section_review
-        verdict = section_review(
-            source, generated_content,
-            reviewer=review_fundamentals_content,
-            reconcile=reconcile_positive_review_contradiction,
-        )
+                verdict = section_review(
+                    source, generated_content,
+                    reviewer=review_fundamentals_content,
+                    reconcile=reconcile_positive_review_contradiction,
+                )
             except RuntimeError as error:
                 logger.error(
                     "Fundamentals AI-bírálat nem érhető el; ezt nem kezeljük tartalmi elutasításként: %s",
