@@ -1,6 +1,13 @@
 name: WORLD SHARDS - Matrix Error Watchdog
 
 on:
+  # A napi kiadás bármely befejezése külön watchdog-futást indít,
+  # így a hibás kézi és automatikus futás után sem csak a cronra várunk.
+  workflow_run:
+    workflows:
+      - "WORLD SHARDS - Daily Automatic Edition"
+    types:
+      - completed
   # A téli és nyári budapesti 06:05-höz két UTC cron tartozik;
   # a lentebbi időzóna-kapu minden nap csak a megfelelő ágat engedi futni.
   schedule:
