@@ -314,6 +314,7 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
                 {"source_code": prefix + "_b", "url": "https://b.example/news", "summary": "Summary B"},
             ]
             event = {"event_id": event_id, "scope": scope, "representative_title": "Napi esemény",
+                     "latest_published_at": "2026-12-04T09:00:00+00:00",
                      "articles": articles}
             if scope == "international":
                 event["hungarian_translation"] = {"language": "hu", "event_title": "Magyar cím",
@@ -321,22 +322,57 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
                                  {"title": "Cím B", "summary": "Összefoglaló B"}]}
             groups.append(event)
             figures = [{"figure_id": prefix + "_one"}, {"figure_id": prefix + "_two"}]
-            briefs = [{"figure_id": prefix + "_one", "position": "Rövid vélemény"},
-                      {"figure_id": prefix + "_two", "position": "Másik rövid vélemény"}]
+            position = (
+                "Az esemény megmutatja, hogy a politikai döntések mögött egymással versengő "
+                "érdekek és eltérő történelmi tapasztalatok állnak. A döntés rövid távon "
+                "stabilitást ígérhet, de hosszabb távon új konfliktusokat is teremthet. "
+                "A vezetők felelőssége ezért nem választható el a következmények mérlegelésétől."
+            )
+            briefs = [
+                {"figure_id": prefix + "_one", "figure_name": "Történelmi személy A",
+                 "position": position,
+                 "provocative_question": "Milyen árat fizetne ezért a döntésért a közösség?",
+                 "evidence_notes": "A személy dokumentált politikai nézetei alapján.",
+                 "historical_source_urls": ["https://history.example/source"],
+                 "news_source_urls": ["https://news.example/story"]},
+                {"figure_id": prefix + "_two", "figure_name": "Történelmi személy B",
+                 "position": position,
+                 "provocative_question": "Ki viseli a felelősséget a döntés következményeiért?",
+                 "evidence_notes": "A személy dokumentált politikai nézetei alapján.",
+                 "historical_source_urls": ["https://history.example/source2"],
+                 "news_source_urls": ["https://news.example/story"]},
+            ]
+            verdict = (
+                "Az első álláspont helyesen mutat rá a döntés közvetlen kockázataira, "
+                "de alábecsüli a hosszú távú következményeket. A második megközelítés "
+                "tágabb összefüggésben értelmez, ugyanakkor nem ad kielégítő választ "
+                "a rövid távú felelősség kérdésére."
+            )
             daily[scope] = {
                 "news_selection": {"status": "selected", "selected_event_id": event_id},
                 "historical_selection": {"event_id": event_id, "figures": figures},
                 "commentary_package": {"figure_count": 2, "commentary_count": 2,
-                    "debate_count": 1, "briefs": briefs, "verdict": "Rövid vita"},
+                    "debate_count": 1, "briefs": briefs, "verdict": verdict},
             }
         return {"groups": groups}, {"daily_editorial": daily}, now
 
-    def test_approves_short_prose_without_format_gate(self):
+    def test_approves_complete_editorial_quality_package(self):
         from agora_automation import automated_quality_gate
         pipeline, editorial, now = self._fixture()
         result = automated_quality_gate(pipeline, editorial, now=now)
         self.assertTrue(result["approved"])
-        self.assertFalse(result["prose_quality_gates"])
+        self.assertTrue(result["prose_quality_gates"])
+        self.assertTrue(result["editorial_qa"]["approved"])
+        self.assertGreater(result["summary"]["editorial_check_count"], 0)
+
+    def test_rejects_shallow_position_and_missing_historical_evidence(self):
+        from agora_automation import automated_quality_gate
+        pipeline, editorial, now = self._fixture()
+        brief = editorial["daily_editorial"]["hungary"]["commentary_package"]["briefs"][0]
+        brief["position"] = "Rövid, általános vélemény."
+        brief["historical_source_urls"] = []
+        with self.assertRaises(RuntimeError):
+            automated_quality_gate(pipeline, editorial, now=now)
 
     def test_rejects_missing_hungarian_translation(self):
         from agora_automation import automated_quality_gate

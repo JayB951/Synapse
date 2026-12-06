@@ -98,7 +98,8 @@ def automated_quality_gate(pipeline, editorial, now=None):
     }
     if errors:
         raise RuntimeError("AGORA szerkezeti ellenőrzés blokkolta a mentést:\n- " + "\n- ".join(errors))
-    return report
+    from agora_quality_gate import enforce_editorial_quality
+    return enforce_editorial_quality(pipeline, editorial, report, now=now)
 
 
 
