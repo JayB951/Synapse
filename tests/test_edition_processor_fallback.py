@@ -17,23 +17,37 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertFalse(edition_processor.editorial_quality_passes({"severity": "MAJOR"}))
         self.assertFalse(edition_processor.editorial_quality_passes({"severity": "CRITICAL"}))
 
-    def test_quality_rejection_does_not_trigger_provider_failover(self):
+    def test_quality_rejection_advances_through_provider_chain_to_groq(self):
         seen = []
 
-        def reject(_supabase, _item):
-            seen.append(edition_processor.ACTIVE_AI_PROVIDER)
-            raise edition_processor.QualityGateError("Major content error after one repair")
+        def reject_until_groq(_supabase, _item):
+            provider = edition_processor.ACTIVE_AI_PROVIDER
+            seen.append(provider)
+            if provider != "groq":
+                raise edition_processor.QualityGateError(
+                    "The provider output failed the section quality gate"
+                )
 
         with (
             patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
             patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
-            patch.object(edition_processor, "_process_item_once", side_effect=reject),
+            patch.object(edition_processor, "_process_item_once", side_effect=reject_until_groq),
             patch.object(edition_processor, "quota_exhausted", return_value=False),
+            patch.object(edition_processor, "groq_quota_exhausted", return_value=False),
+            patch.dict(os.environ, {
+                "GROQ_API_KEY": "test-groq-key",
+                "CLOUDFLARE_ACCOUNT_ID": "test-account",
+                "CLOUDFLARE_API_TOKEN": "test-token",
+                "CLOUDFLARE_TEXT_MODEL": "@cf/zai-org/glm-4.7-flash",
+                "GROQ_MODEL": "openai/gpt-oss-120b",
+            }),
         ):
-            with self.assertRaises(edition_processor.QualityGateError):
-                edition_processor.process_item(None, {"section_code": "battlefield"})
+            edition_processor.process_item(None, {"section_code": "battlefield"})
 
-        self.assertEqual(seen, ["gemini_primary"])
+        self.assertEqual(
+            seen,
+            ["gemini_primary", "gemini_secondary", "cloudflare", "groq"],
+        )
         self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
 
     def test_groq_fundamentals_fallback_requires_the_full_teaching_structure(self):
