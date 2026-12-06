@@ -1748,7 +1748,7 @@ def review_failure_details(verdict, boolean_fields, generated=None):
         details.append(f"összegző indok: {reason}")
     if isinstance(generated, dict):
         body = str(generated.get("body") or "")
-        paragraphs = [p for p in re.split(r"\\n\\s*\\n", body) if p.strip()]
+        paragraphs = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
         words = len(body.split())
         details.extend([f"bekezdések: {len(paragraphs)}", f"szavak: {words}"])
         if words < 350:
