@@ -42,8 +42,12 @@ class SectionHandlerTests(unittest.TestCase):
             "different events, and the surviving records do not resolve those "
             "contradictions. The available evidence supports more than one account, "
             "but none can be confirmed. Researchers continue to examine the records "
-            "and the physical evidence. The central question is still open: what "
-            "happened to the expedition, and why did it disappear?"
+            "and the physical evidence, comparing testimony with the few surviving "
+            "documents and checking whether later accounts introduced assumptions "
+            "that cannot be verified. No single explanation has been established "
+            "by the available material, and responsible accounts distinguish "
+            "documented evidence from speculation. The central question is still "
+            "open: what happened to the expedition, and why did it disappear?"
         )
         unsolved.validate(
             {"title": "Missing expedition"},
