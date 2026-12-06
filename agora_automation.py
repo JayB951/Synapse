@@ -30,11 +30,11 @@ LOGGER = logging.getLogger("agora-automation")
 def _long_form_ok(text):
     sentences=[x.strip() for x in re.split(r"(?<=[.!?])\s+",str(text or "").strip()) if len(x.strip().split())>=4]
     words=len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b",str(text or "")))
-    return 2<=len(sentences)<=5 and 35<=words<=120
+    return 4<=len(sentences)<=5 and 60<=words<=150
 
 
 def automated_quality_gate(pipeline, editorial, now=None):
-    """Structural safety checks only; opinion and debate prose are not quality-gated."""
+    """Structural safety checks; the dedicated strict editorial QA runs immediately afterward."""
     now = now or datetime.now(timezone.utc)
     groups = {item.get("event_id"): item for item in pipeline.get("groups", [])}
     errors, summary, all_figure_ids, event_ids = [], {}, set(), set()

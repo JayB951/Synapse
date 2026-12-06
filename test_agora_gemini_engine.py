@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from agora_gemini_engine import (
     GeminiClient, GeminiError, build_gemini_commentary_package, select_historical_figures,
-    simulate_historical_figure, translate_event_to_hungarian,
+    simulate_historical_figure, translate_event_to_hungarian, _validate_agora_position,
 )
 
 
@@ -40,7 +40,8 @@ EVENT = {
 def position_response(name="A politikai döntés tényleges hatása nem a jelszavakban, hanem az árképzésben mérhető. "
     "A szabályozás a kiskereskedelmi láncok árrését korlátozta, miközben a fogyasztók rövid távú védelmét célozta; "
     "a kivezetés a láncok árképzési mozgásterét növelheti, de a végső árhatás a versenytől és a beszállítói feltételektől függ. "
-    "A hír nem bizonyítja, hogy a kivezetés automatikusan alacsonyabb árakat eredményez."):
+    "A hír nem bizonyítja, hogy a kivezetés automatikusan alacsonyabb árakat eredményez. "
+    "Ezért a döntés következményeit a következő hónapok tényleges adatai alapján kell megítélni."):
     return {"position": name,
         "evidence_notes": ["A hír közli a szabályozás célját és a kivezetés indokát."],
         "source_titles": ["A fejedelem"],
@@ -162,15 +163,16 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertIn("konkrét döntés", position)
         self.assertEqual(question, "Ki ellenőrzi a végrehajtást?")
 
-    def test_short_opinion_is_accepted_without_format_quality_gate(self):
+    def test_short_opinion_is_rejected_and_uses_validated_fallback(self):
         client = FakeClient([{
             "position": "A konkrét döntés következményeit a tényleges ösztönzők mutatják meg.",
             "provocative_question": "Ki viseli a döntés valódi költségét?",
             "direct_quote_used": True,
         }])
         result = simulate_historical_figure(EVENT, PROFILE, client)
-        self.assertIn("konkrét döntés", result["position"])
-        self.assertFalse(result["deterministic_fallback"])
+        self.assertTrue(result["deterministic_fallback"])
+        _validate_agora_position(result["position"], "Machiavelli")
+        self.assertIn("Az árrésstop kivezetése", result["position"])
 
     def test_empty_primary_opinion_triggers_direct_groq_failover(self):
         class EmptyPrimaryWithGroq:
@@ -181,9 +183,11 @@ class TwoVoiceAgoraTests(unittest.TestCase):
                     "position": (
                         "A döntés csak akkor védhető, ha az átvilágítás szabályait előre rögzítik. "
                         "A vizsgált hivatal nem kerülhet a vizsgálatot kezdeményező politikai szereplő közvetlen irányítása alá. "
-                        "A nyilvánosság számára ellenőrizhető eredmény nélkül az átvilágítás könnyen politikai eszközzé válik."
+                        "A nyilvánosság számára ellenőrizhető eredmény nélkül az átvilágítás könnyen politikai eszközzé válik. "
+                    "Ezért a vizsgálat minden lépésének és következtetésének utólag is ellenőrizhetőnek kell lennie, különben a felelősség elvész a politikai értelmezések között. "
+                    "Ez különösen fontos, amikor a vizsgálat politikai bizalmat érint."
                     ),
-                    "provocative_question": "Ki ellenőrzi az ellenőrzőket?",
+                    "provocative_question": "Ki ellenőrzi az ellenőrzőket, ha politikai érdek sérül?",
                 }
         result = simulate_historical_figure(EVENT, PROFILE2, EmptyPrimaryWithGroq())
         self.assertFalse(result["deterministic_fallback"])
@@ -342,8 +346,10 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         client = FakeClient([
             {"position": "Az új Montesquieu-vélemény konkrétan a döntés intézményi korlátait vizsgálja. "
                          "A hatalmi ágak elválasztása megakadályozza, hogy a döntéshozó ellenőrzés nélkül járjon el. "
-                         "Ezért a döntés következményeit független intézménynek kell vizsgálnia.",
-             "provocative_question": "Ki ellenőrzi a döntés végrehajtását?",
+                         "A döntés legitimitása nem pusztán a meghirdetett célon, hanem az alkalmazott eszközök arányosságán is múlik. "
+                         "A nyilvános ellenőrzésnek ezért a végrehajtás teljes folyamatára ki kell terjednie. "
+                         "Ezért a döntés következményeit független intézménynek kell vizsgálnia, és az eredményeket a nyilvánosság számára is hozzáférhetővé kell tenni.",
+             "provocative_question": "Ki ellenőrzi a döntés végrehajtását a gyakorlatban?",
              "direct_quote_used": False},
             {"first_question": "Milyen bizonyíték igazolja, hogy a döntés ténylegesen eléri a kitűzött célt?",
              "second_question": "Melyik független intézmény védi meg az érintettek jogait a döntéshozó önkényétől?"},

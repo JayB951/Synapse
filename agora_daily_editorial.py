@@ -51,10 +51,13 @@ def _build_emergency_commentary_package(event, historical, client=None):
         if not connection or not angle:
             raise ValueError(f"{name}: a relevanciakapuból hiányzik a hírhez kötött véleményirány.")
         position = (
-            f"{name} dokumentált gondolkodása alapján: {angle} "
-            f"A konkrét kapcsolódás: {connection} "
-            "Ez hipotetikus történelmi rekonstrukció, nem a személynek tulajdonított mai kijelentés; "
-            "a hírben nem közölt szándékot vagy oksági kapcsolatot nem állít."
+            f"{name} dokumentált gondolkodása alapján: {angle.rstrip('. ')}. "
+            f"A konkrét kapcsolódás ehhez az eseményhez: {connection.rstrip('. ')}. "
+            "Ez a vélemény a személy történeti elveit alkalmazza a jelen ügyre, "
+            "nem pedig egy neki tulajdonított mai kijelentés. "
+            "A hírben nem közölt szándékot vagy oksági kapcsolatot nem állít, "
+            "és különválasztja a dokumentált tényeket az értelmezéstől. "
+            "A vitás kérdéseket ezért bizonyítékokkal, nem feltételezett indítékokkal kell megítélni."
         )
         briefs.append({
             "figure_id": profile.get("figure_id") or profile.get("id"),
