@@ -228,3 +228,30 @@
 .manual-partial-publish-button:disabled{opacity:.62;cursor:default}
 .manual-partial-publish-button[hidden]{display:none}
 @media(max-width:760px){.manual-partial-publish-button{width:100%;order:4}.status-code{order:5}}
+
+
+/* Kézi, rovatonkénti helyreállítás – külön a teljes kiadás indításától. */
+.manual-section-recovery-button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  margin:12px 0 18px;
+  padding:10px 14px;
+  border:1px solid rgba(208,125,91,.62);
+  background:rgba(208,125,91,.09);
+  color:#f0b29b;
+  font:10px 'DM Mono',monospace;
+  letter-spacing:.7px;
+  cursor:pointer;
+  transition:background .2s,border-color .2s,opacity .2s;
+}
+.manual-section-recovery-button:hover:not(:disabled){
+  background:rgba(208,125,91,.2);
+  border-color:#e6a188;
+}
+.manual-section-recovery-button:disabled{opacity:.6;cursor:wait}
+.agora-opening-heading .manual-section-recovery-button{align-self:center;flex:none}
+@media(max-width:760px){
+  .manual-section-recovery-button{max-width:100%;white-space:normal;text-align:center}
+  .agora-opening-heading .manual-section-recovery-button{width:100%;order:3}
+}
