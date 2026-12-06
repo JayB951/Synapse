@@ -56,8 +56,80 @@ def write_github_output(**values):
             output.write(f"{key}={str(value).lower() if isinstance(value, bool) else value}\n")
 
 
+def missing_logical_sections(items):
+    """Return missing logical sections; both AGORA columns count as one section."""
+    actual = Counter(item.get("section_code") for item in items)
+    missing = {}
+
+    # Research Frontier contains three papers plus the two AGORA records.
+    research_items = [
+        item for item in items
+        if item.get("section_code") == "research_frontier"
+        and item.get("editor_note") not in {"MAGYAR AGORA", "WORLD AGORA"}
+    ]
+    if len(research_items) < 3:
+        missing["research_frontier"] = 3 - len(research_items)
+
+    for section, expected in EXPECTED_COUNTS.items():
+        if section == "research_frontier":
+            continue
+        if actual.get(section, 0) < expected:
+            missing[section] = expected - actual.get(section, 0)
+
+    agora_notes = Counter(
+        item.get("editor_note") for item in items
+        if item.get("section_code") == "research_frontier"
+    )
+    if any(agora_notes.get(note, 0) != 1 for note in ("MAGYAR AGORA", "WORLD AGORA")):
+        # One logical rovat even when both columns are absent.
+        missing["agora"] = sum(
+            1 for note in ("MAGYAR AGORA", "WORLD AGORA")
+            if agora_notes.get(note, 0) != 1
+        )
+
+    return missing
+
+
 def validate_full_edition(items):
-    """Reject every incomplete automatic edition before archive, DB publication, or email."""
+    """Allow publication with at most three failed logical sections."""
+    actual_counts = Counter(item.get("section_code") for item in items)
+    missing_sections = missing_logical_sections(items)
+    editor_notes = Counter(item.get("editor_note") for item in items)
+    unexpected = {
+        section: count for section, count in actual_counts.items()
+        if section not in EXPECTED_COUNTS or count > EXPECTED_COUNTS[section]
+    }
+    if unexpected:
+        raise RuntimeError(f"Ismeretlen vagy túl sok rovat-elem: {unexpected}.")
+
+    failed_count = len(missing_sections)
+    if failed_count > 3:
+        write_github_output(
+            missing_sections=";".join(missing_sections.keys()),
+            missing_section_names="; ".join(missing_sections.keys()),
+            edition_completion=f"{len(items)}/{EXPECTED_TOTAL}",
+            failed_section_count=failed_count,
+        )
+        raise RuntimeError(
+            "A publikálási kapu blokkolta a kiadást: "
+            f"{failed_count} hibás rovat (maximum 3 engedélyezett); "
+            f"hibák={missing_sections}."
+        )
+
+    logger.info(
+        "Publikálási kapu: %s/%s tétel; %s hibás logikai rovat; AGORA egy rovatként számolva.",
+        len(items), EXPECTED_TOTAL, failed_count,
+    )
+    write_github_output(
+        missing_sections=";".join(missing_sections.keys()),
+        missing_section_names="; ".join(missing_sections.keys()) or "Nincs hiányzó rovat",
+        edition_completion=f"{len(items)}/{EXPECTED_TOTAL}",
+        failed_section_count=failed_count,
+    )
+    return actual_counts
+
+
+
     actual_counts = Counter(item.get("section_code") for item in items)
     missing_sections = {
         section: expected - actual_counts.get(section, 0)
