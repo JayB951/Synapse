@@ -138,6 +138,7 @@ def main():
             output.write("recovered=true\n")
             output.write(f"section_code={section_code}\n")
             output.write(f"remaining_failed_sections={len(missing)}\n")
+            output.write(f"edition_status={edition.get('status', 'draft')}\n")
 
 
 if __name__ == "__main__":
