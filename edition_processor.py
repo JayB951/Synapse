@@ -1247,6 +1247,7 @@ def _process_item_legacy(
     # Independent deterministic gates for all non-AGORA sections. AGORA remains
     # on its own separately maintained editorial pipeline.
     section_code = item["section_code"]
+    from world_shards.section_processors import should_apply_non_agora_quality_gate
     from world_shards.section_handlers import (
         research_frontier as research_gate,
         world_explorer as world_explorer_gate,
@@ -1257,7 +1258,7 @@ def _process_item_legacy(
         captain_bridge as captain_bridge_gate,
         monster_hunt as monster_hunt_gate,
     )
-    if section_code == "research_frontier" and __import__("world_shards.section_processors", fromlist=["should_apply_non_agora_quality_gate"]).should_apply_non_agora_quality_gate(section_code, source):
+    if section_code == "research_frontier" and should_apply_non_agora_quality_gate(section_code, source):
         research_gate.validate(source, generated_content)
     elif section_code == "world_explorer":
         world_explorer_gate.validate(source, generated_content)
