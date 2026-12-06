@@ -348,7 +348,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
                          "A hatalmi ágak elválasztása megakadályozza, hogy a döntéshozó ellenőrzés nélkül járjon el. "
                          "A döntés legitimitása nem pusztán a meghirdetett célon, hanem az alkalmazott eszközök arányosságán is múlik. "
                          "A nyilvános ellenőrzésnek ezért a végrehajtás teljes folyamatára ki kell terjednie. "
-                         "Ezért a döntés következményeit független intézménynek kell vizsgálnia.",
+                         "Ezért a döntés következményeit független intézménynek kell vizsgálnia, és az eredményeket a nyilvánosság számára is hozzáférhetővé kell tenni.",
              "provocative_question": "Ki ellenőrzi a döntés végrehajtását a gyakorlatban?",
              "direct_quote_used": False},
             {"first_question": "Milyen bizonyíték igazolja, hogy a döntés ténylegesen eléri a kitűzött célt?",
