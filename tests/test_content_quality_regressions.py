@@ -180,7 +180,7 @@ def test_battlefield_retries_only_a_contradictory_review_without_weakening_gate(
 
 
 def test_battlefield_length_is_not_a_hard_quality_gate_when_content_is_minor():
-    short = {"title": "Battle of Augusta", "body": "A csata rövid leírása. " * 30}
+    short = {"title": "Battle of Augusta", "body": "Rövid hadtörténeti szöveg." * 3}
     minor_verdict = {
         "specific_historical_event": True,
         "date_and_location_grounded": True,
