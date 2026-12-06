@@ -326,7 +326,9 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
                 "Az esemény megmutatja, hogy a politikai döntések mögött egymással versengő "
                 "érdekek és eltérő történelmi tapasztalatok állnak. A döntés rövid távon "
                 "stabilitást ígérhet, de hosszabb távon új konfliktusokat is teremthet. "
-                "A vezetők felelőssége ezért nem választható el a következmények mérlegelésétől."
+                "A vezetők felelőssége ezért nem választható el a következmények mérlegelésétől. "
+                "A hiteles értékeléshez azt is meg kell vizsgálni, kik viselik a döntés költségeit, "
+                "és milyen intézményi korlátok akadályozzák meg a visszaéléseket."
             )
             briefs = [
                 {"figure_id": prefix + "_one", "figure_name": "Történelmi személy A",

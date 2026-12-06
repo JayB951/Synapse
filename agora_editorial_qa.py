@@ -18,7 +18,7 @@ def _sentences(text):
 
 def _position_ok(text):
     words = len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b", str(text or "")))
-    return 2 <= len(_sentences(text)) <= 5 and 35 <= words <= 120
+    return 4 <= len(_sentences(text)) <= 5 and 60 <= words <= 150
 
 
 def evaluate_quality(pipeline, editorial, review=None, now=None):

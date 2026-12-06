@@ -675,8 +675,8 @@ def select_historical_figures(event, catalog, client=None, excluded_figure_ids=N
 def _validate_agora_position(text, figure_name):
     sentences=[x.strip() for x in re.split(r"(?<=[.!?])\s+",str(text or "").strip()) if len(x.split())>=4]
     words=len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b",str(text or "")))
-    if not 2<=len(sentences)<=5 or not 35<=words<=120:
-        raise GeminiError(f"{figure_name}: 2–5 mondat és 35–120 szó szükséges (mondat: {len(sentences)}, szó: {words}).")
+    if not 4<=len(sentences)<=5 or not 60<=words<=150:
+        raise GeminiError(f"{figure_name}: 4–5 összetett mondat és 60–150 szó szükséges (mondat: {len(sentences)}, szó: {words}).")
 
 
 SIMULATION_SCHEMA = {
@@ -693,7 +693,11 @@ def _simulation_result_is_valid(result, figure_name):
         return False
     position = str(result.get("position") or "").strip()
     question = str(result.get("provocative_question") or "").strip()
-    if not position or not question.endswith("?") or len(question.split()) < 4:
+    if not position or not question.endswith("?") or len(question.split()) < 6:
+        return False
+    try:
+        _validate_agora_position(position, figure_name)
+    except GeminiError:
         return False
     forbidden = (
         r"^a hír szerint\b", r"folyamatosan frissülő cikkben",
@@ -712,11 +716,13 @@ def _fallback_historical_simulation(event, profile, source_titles):
     # Source summaries often contain publisher boilerplate. Never copy them into an opinion.
     position = (
         f"A „{title}” ügyében {name} nem fogadná el önmagában a döntéshozó magyarázatát: "
-        f"azt nézné, milyen rendet és milyen érdekeket szolgál a döntés. {lens} "
-        f"Ebből az következik, hogy a döntés mércéje nem a politikai szándék hangoztatása, "
-        f"hanem az, hogy a következményei megfelelnek-e a közösség hosszú távú érdekének, "
-        f"és a hatalom gyakorlója elszámoltatható marad-e. Ha a döntés új jogosítványt vagy mozgásteret ad "
-        f"valakinek, annak korlátait és az érintettek jogait is nyilvánosan rögzíteni kell."
+        f"azt vizsgálná, milyen rendet és milyen érdekeket szolgál a döntés. "
+        f"A mérlegelés középpontjába {lens} kérdését állítaná, mert a hatalom célja önmagában "
+        f"nem igazolja az alkalmazott eszközöket. "
+        f"Ebből az következik, hogy a döntés mércéje a közösség hosszú távú érdeke, "
+        f"az arányosság és a felelősségre vonhatóság. "
+        f"Ha a döntés új jogosítványt vagy mozgásteret ad valakinek, annak korlátait "
+        f"és az érintettek jogait is nyilvánosan rögzíteni kell."
     )
     question = (
         f"A „{title}” ügyében milyen konkrét bizonyíték mutatja meg, hogy a döntés valóban a meghirdetett célt szolgálja?"
@@ -768,7 +774,7 @@ def simulate_historical_figure(event, profile, client):
         "TILOS a 'A hír szerint' fordulat, a kiadó vagy hírportál említése, a forrás szerkesztőségi "
         "működésének leírása, valamint a cikkfrissítésről/tudósításról szóló mondat. "
         "Ne találj ki tényt vagy motivációt; ha a hír nem bizonyít valamit, mondd ki röviden. "
-        "A vélemény 3–5 összetett mondat legyen. A kérdés külön mezőbe kerüljön. "
+        "A vélemény pontosan 4–5 összetett, eseményspecifikus mondat legyen, legalább 60 szóban. A kérdés külön mezőbe kerüljön. "
         "A position mezőbe kizárólag a kész véleményszöveg kerüljön. Csak JSON."
     )
     payload = {
