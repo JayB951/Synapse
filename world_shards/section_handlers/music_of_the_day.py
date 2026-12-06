@@ -11,7 +11,7 @@ def validate(source, generated):
     url = str(source.get("source_url") or "").strip()
     if not track or not artist or not url.startswith(("https://music.apple.com/", "https://itunes.apple.com/")):
         raise QualityGateError("A nap zenéje minőségi kapu: hiányos vagy nem ellenőrzött katalógusrekord.")
-    text = " ".join(str(generated.get("title") or "") + " " + str(generated.get("summary") or "") + " " + str(generated.get("body") or "")).casefold().split())
+    text = " ".join((str(generated.get("title") or "") + " " + str(generated.get("summary") or "") + " " + str(generated.get("body") or "")).casefold().split())
     if artist.casefold() not in text or track.casefold() not in text:
         raise QualityGateError("A nap zenéje minőségi kapu: az előadó vagy a zeneszám nem azonosítható a megjelenített tartalomban.")
     if len(str(generated.get("body") or "").strip()) < 120:
