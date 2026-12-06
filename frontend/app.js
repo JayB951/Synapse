@@ -24,6 +24,8 @@ const statusText = document.querySelector("#edition-status-text");
 const statusCode = document.querySelector("#edition-status-code");
 const manualDispatchButton = document.querySelector("#manual-dispatch-button");
 const manualPartialPublishButton = document.querySelector("#manual-partial-publish-button");
+const draftRecoveryPanel = document.querySelector("#draft-recovery-panel");
+const draftRecoveryList = document.querySelector("#draft-recovery-list");
 const dateNode = document.querySelector("#edition-date");
 const headerDate = document.querySelector("#header-date");
 const yearNode = document.querySelector("#year");
@@ -45,6 +47,7 @@ let feedbackHeaders = null;
 let feedbackApiUrl = "";
 let readerFeedbackItemId = null;
 let readerFeedbackSectionName = "";
+let activeRecoveryEditionDate = null;
 
 function showStatus(title, message, code = "SUPABASE · READ ONLY") {
   if (statusTitle) statusTitle.textContent = title;
@@ -1148,6 +1151,7 @@ async function loadEdition(edition) {
 
   try {
     activeEditionId = edition.id;
+    activeRecoveryEditionDate = edition.edition_date;
     renderArchive(publishedEditions);
     showStatus("A kiadás betöltése", `${formatEditionDate(edition.edition_date)} – a tartalom betöltése folyamatban…`);
     // Load edition rows and source records separately. This avoids relying on
@@ -1315,7 +1319,7 @@ async function startManualSectionRecovery(sectionCode, sectionLabel, button) {
   const config = window.WORLD_SHARDS_CONFIG || {};
   const supabaseUrl = (config.supabaseUrl || "").replace(/\/$/, "");
   const anonKey = config.supabaseAnonKey || "";
-  const editionDate = publishedEditions.find(item => item.id === activeEditionId)?.edition_date;
+  const editionDate = activeRecoveryEditionDate || publishedEditions.find(item => item.id === activeEditionId)?.edition_date;
   if (!supabaseUrl || !anonKey || !editionDate) {
     showStatus("A rovat-helyreállítás nem érhető el", "Hiányzik a kiadás vagy a Supabase-kapcsolat.", "SECTION RECOVERY · CONFIG ERROR");
     return;
@@ -1353,6 +1357,58 @@ function createSectionRecoveryButton(sectionCode, sectionLabel) {
   button.type = "button";
   button.addEventListener("click", () => startManualSectionRecovery(sectionCode, sectionLabel, button));
   return button;
+}
+
+async function refreshDraftRecoveryPanel() {
+  if (!draftRecoveryPanel || !draftRecoveryList) return;
+  const config = window.WORLD_SHARDS_CONFIG || {};
+  const supabaseUrl = (config.supabaseUrl || "").replace(/\/$/, "");
+  const anonKey = config.supabaseAnonKey || "";
+  if (!supabaseUrl || !anonKey) {
+    draftRecoveryPanel.hidden = true;
+    return;
+  }
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manual-section-recovery`, {
+      method: "GET",
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, Accept: "application/json" },
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const state = await response.json();
+
+    if (state.editionStatus === "published") {
+      draftRecoveryPanel.hidden = true;
+      if (!publishedEditions.some(item => item.edition_date === state.editionDate)) {
+        await loadPublishedEdition();
+      }
+      return;
+    }
+    if (state.editionStatus !== "draft" || !state.missingSections || !Object.keys(state.missingSections).length) {
+      draftRecoveryPanel.hidden = true;
+      return;
+    }
+
+    activeRecoveryEditionDate = state.editionDate;
+    draftRecoveryList.replaceChildren();
+    Object.keys(state.missingSections).forEach(sectionCode => {
+      const section = sections.find(item => item[1] === sectionCode);
+      const sectionLabel = sectionCode === "agora" ? "AGORA · MAGYAR + NEMZETKÖZI" : (section?.[2] || sectionCode.toUpperCase());
+      const card = makeElement("article", "draft-recovery-item");
+      card.append(makeElement("strong", "draft-recovery-item-title", sectionLabel));
+      card.append(makeElement("p", "draft-recovery-item-copy",
+        sectionCode === "agora"
+          ? "Az AGORA két része egyetlen rovat. A helyreállítás mindkét részt együtt kezeli."
+          : "Ez a rovat nem ment át az automatikus feldolgozáson. A többi rovat újragenerálása nélkül javítható."
+      ));
+      card.append(createSectionRecoveryButton(sectionCode, sectionLabel));
+      draftRecoveryList.append(card);
+    });
+    draftRecoveryPanel.hidden = false;
+  } catch (error) {
+    console.warn("WORLD SHARDS draft recovery status unavailable:", error);
+    draftRecoveryPanel.hidden = true;
+  }
 }
 
 async function refreshPartialPublishAvailability() {
@@ -1498,3 +1554,5 @@ if (manualPartialPublishButton) {
 
 if (yearNode) yearNode.textContent = new Date().getFullYear();
 loadPublishedEdition();
+refreshDraftRecoveryPanel();
+window.setInterval(refreshDraftRecoveryPanel, 45000);
