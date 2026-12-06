@@ -210,6 +210,7 @@ jobs:
                       "closing": "Closing",
                   }
                   diagnostic_lines = []
+                  early_failures = []
                   for job in jobs:
                       if job.get("conclusion") not in ("failure", "cancelled"):
                           continue
@@ -230,7 +231,6 @@ jobs:
                           continue
 
                       # Recognize section failures before the final 20/20 summary.
-                      early_failures = []
                       for line in job_log.splitlines():
                           match = re.search(
                               r"(?P<section>Research Frontier|Art of the Day|The Thinker|Battlefield|"
@@ -251,7 +251,7 @@ jobs:
                               label = section_labels.get(active_section, active_section)
                               if label not in early_failures:
                                   early_failures.append(label)
-                  section_match = re.search(r"rovateltérések=(\{[^\n]*\})", job_log)
+                      section_match = re.search(r"rovateltérések=(\{[^\n]*\})", job_log)
                       agora_match = re.search(r"AGORA-eltérések=(\[[^\n]*\])", job_log)
                       missing = {}
                       missing_agora = []
