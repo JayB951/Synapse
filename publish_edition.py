@@ -285,7 +285,7 @@ def mark_linked_content_published(supabase, items):
 
 
 def discard_incomplete_edition_items(supabase, edition_id, items):
-    """Remove failed/pending sections from today's partial edition and return them to the candidate pool."""
+    """Exclude failed rows from this email/archive while retaining them for UI recovery."""
     incomplete = [
         item for item in items
         if not (
@@ -293,66 +293,20 @@ def discard_incomplete_edition_items(supabase, edition_id, items):
             and bool(item.get("display_title"))
             and bool(item.get("display_summary"))
             and bool(item.get("display_body"))
+            and bool(item.get("content_item_id"))
         )
     ]
-    if not incomplete:
-        return items
-
-    incomplete_ids = [item.get("id") for item in incomplete if item.get("id")]
-    content_ids = list(dict.fromkeys(
-        item.get("content_item_id") for item in incomplete if item.get("content_item_id")
-    ))
-    if len(incomplete_ids) != len(incomplete) or len(content_ids) != len(incomplete):
-        raise RuntimeError("A hibás rovatok biztonságos leválasztása nem lehetséges; a draft megmarad.")
-
-    logger.warning(
-        "Részleges publikálás: %s hibás vagy befejezetlen tétel kimarad: %s",
-        len(incomplete),
-        [f"{item.get('section_code')}@{item.get('position')}" for item in incomplete],
-    )
-    deleted = (
-        supabase.table("shard_edition_items")
-        .delete()
-        .in_("id", incomplete_ids)
-        .execute()
-    )
-    remaining_deleted = (
-        supabase.table("shard_edition_items")
-        .select("id")
-        .in_("id", incomplete_ids)
-        .execute()
-        .data or []
-    )
-    if remaining_deleted:
-        raise RuntimeError("A hibás kiadástételek leválasztása nem igazolható; a draft megmarad.")
-
-    (
-        supabase.table("shard_content_items")
-        .update({"status": "candidate"})
-        .in_("id", content_ids)
-        .execute()
-    )
-
-    remaining = [
+    if incomplete:
+        logger.warning(
+            "A kiadásból %s hibás tétel kimarad a publikált tartalomból, "
+            "de az adatbázisban megmarad kézi rovat-helyreállításhoz: %s",
+            len(incomplete),
+            [f"{item.get('section_code')}@{item.get('position')}" for item in incomplete],
+        )
+    return [
         item for item in items
-        if item.get("id") not in set(incomplete_ids)
+        if item not in incomplete
     ]
-    for position, item in enumerate(remaining, start=1):
-        if item.get("position") != position:
-            (
-                supabase.table("shard_edition_items")
-                .update({"position": position})
-                .eq("id", item["id"])
-                .execute()
-            )
-            item["position"] = position
-
-    logger.info(
-        "A kiadás a hibás tételek nélkül folytatható: %s/%s tétel; "
-        "a kimaradt források candidate státusszal másnap újrapróbálhatók.",
-        len(remaining), len(items),
-    )
-    return remaining
 
 
 def main():
@@ -409,9 +363,12 @@ def main():
         if editor_notes.get(note, 0) > 1:
             raise RuntimeError(f"Duplikált AGORA-rovat: {note}. A kiadás draft marad.")
 
-    positions = sorted(item.get("position") for item in items)
-    if positions != list(range(1, len(items) + 1)):
-        raise RuntimeError(f"A pozíciók nem folytonosak 1–{len(items)} között. A kiadás draft marad.")
+    positions = [item.get("position") for item in items]
+    if (
+        len(positions) != len(set(positions))
+        or any(not isinstance(position, int) or position < 1 or position > EXPECTED_TOTAL for position in positions)
+    ):
+        raise RuntimeError("A pozíciók hibásak vagy ismétlődnek. A kiadás draft marad.")
 
     validate_global_deduplication(supabase, items)
 
