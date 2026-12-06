@@ -132,6 +132,72 @@ def test_battlefield_editorial_prompt_and_gate_require_grounded_analysis():
     assert not processor.battlefield_content_passes(None)
 
 
+def test_battlefield_retries_only_a_contradictory_review_without_weakening_gate(monkeypatch):
+    contradictory = {
+        "specific_historical_event": False,
+        "date_and_location_grounded": False,
+        "belligerents_and_objectives_clear": False,
+        "military_analysis_substantive": False,
+        "chronology_and_turning_point_clear": False,
+        "outcome_and_consequences_accurate": False,
+        "uncertainty_and_source_limits_respected": False,
+        "no_invented_facts": False,
+        "substantive_hungarian_article": False,
+        "severity": "MAJOR",
+        "reason": (
+            "Az esemény pontos, a helyszín hiteles, a felek egyértelműek, "
+            "az elemzés tartalmazza a fordulópontot, az eredmény pontos, "
+            "és nincs kitalált információ."
+        ),
+    }
+    accepted = {
+        "specific_historical_event": True,
+        "date_and_location_grounded": True,
+        "belligerents_and_objectives_clear": True,
+        "military_analysis_substantive": True,
+        "chronology_and_turning_point_clear": True,
+        "outcome_and_consequences_accurate": True,
+        "uncertainty_and_source_limits_respected": True,
+        "no_invented_facts": True,
+        "substantive_hungarian_article": True,
+        "severity": "MINOR",
+        "reason": "A cikk megfelel; csak kisebb stilisztikai finomítás indokolt.",
+    }
+    calls = []
+    def reviewer(source, generated):
+        calls.append((source, generated))
+        return contradictory if len(calls) == 1 else accepted
+    monkeypatch.setattr(processor, "review_battlefield_content", reviewer)
+
+    result = processor.review_battlefield_content_with_consistency_retry(
+        {"title": "Battle of Augusta"}, {"body": "Hadtörténeti elemzés"}
+    )
+
+    assert len(calls) == 2
+    assert result == accepted
+    assert processor.battlefield_content_passes(result, {"body": "x" * 150})
+
+
+def test_battlefield_quality_gate_still_rejects_major_and_critical():
+    accepted = {
+        "specific_historical_event": True,
+        "date_and_location_grounded": True,
+        "belligerents_and_objectives_clear": True,
+        "military_analysis_substantive": True,
+        "chronology_and_turning_point_clear": True,
+        "outcome_and_consequences_accurate": True,
+        "uncertainty_and_source_limits_respected": True,
+        "no_invented_facts": True,
+        "substantive_hungarian_article": True,
+        "reason": "A cikk megfelel.",
+    }
+    for severity in ("MAJOR", "CRITICAL"):
+        assert not processor.battlefield_content_passes(
+            {**accepted, "severity": severity},
+            {"body": "Részletes cikk. " * 20},
+        )
+
+
 def test_fundamentals_requires_a_concrete_concept():
     assert m13.is_valid_fundamentals_article(page(
         "Conservation of energy",
