@@ -129,59 +129,6 @@ def validate_full_edition(items):
     return actual_counts
 
 
-
-    actual_counts = Counter(item.get("section_code") for item in items)
-    missing_sections = {
-        section: expected - actual_counts.get(section, 0)
-        for section, expected in EXPECTED_COUNTS.items()
-        if actual_counts.get(section, 0) != expected
-    }
-    editor_notes = Counter(item.get("editor_note") for item in items)
-    missing_agora = [
-        note for note in ("MAGYAR AGORA", "WORLD AGORA")
-        if editor_notes.get(note, 0) != 1
-    ]
-    if len(items) != EXPECTED_TOTAL or missing_sections or missing_agora:
-        section_labels = {
-            "research_frontier": "Research Frontier",
-            "art_of_the_day": "Art of the Day",
-            "the_thinker": "The Thinker",
-            "battlefield": "Battlefield",
-            "fundamentals": "Fundamentals",
-            "what_if": "WHAT IF",
-            "world_explorer": "World Explorer",
-            "unsolved": "Unsolved",
-            "music_of_the_day": "Music of the Day",
-            "monster_hunt": "Napi szörnyvadászat",
-            "vs": "VS.",
-            "captain_bridge": "Kapitány a hídon",
-            "closing": "Closing",
-        }
-        missing_names = [
-            f"{section_labels.get(section, section)} ({count} db)"
-            for section, count in missing_sections.items()
-        ]
-        if missing_agora:
-            missing_names.extend(
-                "AGORA – " + ("magyar" if note == "MAGYAR AGORA" else "nemzetközi")
-                for note in missing_agora
-            )
-        # Expose human-readable section diagnostics to the downstream watchdog job.
-        write_github_output(
-            missing_sections=";".join(missing_sections.keys()),
-            missing_section_names="; ".join(missing_names) or "Nincs részletes rovatadat",
-            edition_completion=f"{len(items)}/{EXPECTED_TOTAL}",
-        )
-        raise RuntimeError(
-            "A teljes automatikus kiadás kapuja blokkolta a publikálást: "
-            f"{len(items)}/{EXPECTED_TOTAL} tétel; "
-            f"rovateltérések={missing_sections or 'nincs'}; "
-            f"AGORA-eltérések={missing_agora or 'nincs'}. "
-            "A draft megmarad javításra; részleges kiadás automatikusan nem küldhető."
-        )
-    return actual_counts
-
-
 def save_local_archive(edition, items, supabase):
     """Persist the complete validated edition before attempting the DB status change."""
     content_ids = list(dict.fromkeys(
