@@ -963,76 +963,19 @@ def review_battlefield_content_with_consistency_retry(source, generated):
 # ============================================================
 # GENERATION WITH JSON RETRIES# ============================================================
 
-def generate_content_with_retries(
-    section_code,
-    source
-):
-
-    prompt = build_prompt(
+def generate_content_with_retries(section_code, source):
+    """Compatibility entry point for the dedicated generation module."""
+    from world_shards.content_generation import generate_content_with_retries as generate
+    return generate(
         section_code,
-        source
-    )
-
-    metadata = source.get("metadata") or {}
-    joke_twopart = (
-        section_code == "closing"
-        and (metadata.get("source_provider") == "JokeAPI" or metadata.get("joke_id") is not None)
-        and metadata.get("joke_type") == "twopart"
-    )
-    response_schema = (
-        RESEARCH_FRONTIER_SCHEMA
-        if section_code == "research_frontier"
-        else JOKE_TWOPART_SCHEMA
-        if joke_twopart
-        else None
-    )
-
-    last_error = None
-    retry_limit = 0 if section_code == "unsolved" else JSON_RETRY_LIMIT
-
-    for attempt in range(1, retry_limit + 2):
-
-        logger.info(
-            f"Gemini generálás: {attempt}. próbálkozás."
-        )
-
-        generated_text = call_gemini(
-            prompt,
-            response_schema=response_schema
-        )
-
-        try:
-
-            return parse_generated_content(
-                generated_text,
-                section_code=section_code,
-                source=source,
-            )
-
-        except RuntimeError as error:
-
-            last_error = error
-
-            logger.warning(
-                f"Hibás Gemini-kimenet: {error}"
-            )
-
-            if attempt <= retry_limit:
-
-                prompt += (
-                    "\n\nJAVÍTSD A KIMENETET. Az előző válasz konkrét validációs hibája: "
-                    + str(error) + ". Kizárólag érvényes JSON-t adj vissza. "
-                    "Research Frontier esetén a summary pontosan EGY teljes magyar mondat legyen; "
-                    "a novelty 4–5, a challenge 1–3, a synthesis pontosan 1 mondat. "
-                    "Pontosan title, summary, novelty, challenge és synthesis mezőket használj. "
-                    "Kétrészes JokeAPI-viccnél pontosan title, summary, setup és delivery mezőket adj vissza. "
-                    "Más rovatnál maradjon a title, summary, body struktúra. "
-                    "Ne írj a JSON elé vagy mögé semmit."
-                )
-
-    raise RuntimeError(
-        f"A Gemini többszöri próbálkozás után sem adott "
-        f"érvényes JSON-t: {last_error}"
+        source,
+        build_prompt=build_prompt,
+        call_gemini=call_gemini,
+        parse_generated_content=parse_generated_content,
+        logger=logger,
+        research_frontier_schema=RESEARCH_FRONTIER_SCHEMA,
+        joke_twopart_schema=JOKE_TWOPART_SCHEMA,
+        json_retry_limit=JSON_RETRY_LIMIT,
     )
 
 
