@@ -1257,7 +1257,7 @@ def _process_item_legacy(
         captain_bridge as captain_bridge_gate,
         monster_hunt as monster_hunt_gate,
     )
-    if section_code == "research_frontier":
+    if section_code == "research_frontier" and __import__("world_shards.section_processors", fromlist=["should_apply_non_agora_quality_gate"]).should_apply_non_agora_quality_gate(section_code, source):
         research_gate.validate(source, generated_content)
     elif section_code == "world_explorer":
         world_explorer_gate.validate(source, generated_content)

@@ -50,3 +50,13 @@ def process_section(item: dict[str, Any], legacy_processor: Callable[[dict[str, 
     # The injected callback preserves all established per-section editorial
     # behavior while this registry becomes the stable module boundary.
     legacy_processor(item)
+
+
+def is_agora_source(source: dict[str, Any]) -> bool:
+    """Identify AGORA records stored under the shared Research Frontier section code."""
+    return (source.get("metadata") or {}).get("content_type") in {"agora_hungary", "agora_world"}
+
+
+def should_apply_non_agora_quality_gate(section_code: str, source: dict[str, Any]) -> bool:
+    """Prevent AGORA's pre-edited editorial packages from entering Research Frontier QA."""
+    return section_code != "agora" and not is_agora_source(source)

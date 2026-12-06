@@ -8,7 +8,7 @@ from world_shards.section_handlers import (
 )
 from world_shards.quality_policy import QualityGateError
 from world_shards.content_generation import generate_content_with_retries
-from world_shards.section_processors import registered_sections, SECTION_HANDLERS
+from world_shards.section_processors import registered_sections, SECTION_HANDLERS, should_apply_non_agora_quality_gate
 
 
 class SectionHandlerTests(unittest.TestCase):
@@ -18,6 +18,11 @@ class SectionHandlerTests(unittest.TestCase):
                     "closing", "what_if", "vs", "captain_bridge", "monster_hunt"}
         self.assertTrue(expected.issubset(set(registered_sections())))
         self.assertEqual(SECTION_HANDLERS.get("agora"), "agora")
+
+    def test_agora_research_frontier_records_bypass_non_agora_quality_gate(self):
+        self.assertFalse(should_apply_non_agora_quality_gate("research_frontier", {"metadata": {"content_type": "agora_hungary"}}))
+        self.assertFalse(should_apply_non_agora_quality_gate("research_frontier", {"metadata": {"content_type": "agora_world"}}))
+        self.assertTrue(should_apply_non_agora_quality_gate("research_frontier", {"metadata": {}}))
 
     def test_section_review_contracts(self):
         cases = [
