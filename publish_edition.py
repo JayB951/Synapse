@@ -415,11 +415,7 @@ def main():
 
     validate_global_deduplication(supabase, items)
 
-    missing_sections = {
-        section: expected - actual_counts.get(section, 0)
-        for section, expected in EXPECTED_COUNTS.items()
-        if actual_counts.get(section, 0) < expected
-    }
+    missing_sections = missing_logical_sections(items)
     # A 20/20 és a két külön AGORA-blokk kötelező. A részleges publikáció
     # kizárólag a külön, kézi vészpublikáló workflow feladata.
     validate_full_edition(items)
