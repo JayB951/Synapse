@@ -111,14 +111,14 @@ def main():
     ):
         raise RuntimeError(f"A(z) {section_code} rovat kézi helyreállítása nem igazolható.")
 
-    publish_edition.mark_linked_content_published(supabase, verified_targets)
-
     completed_rows = [
         row for row in verified_rows
         if row.get("processing_status") == "completed"
         and row.get("display_title") and row.get("display_summary") and row.get("display_body")
     ]
     missing = publish_edition.missing_logical_sections(completed_rows)
+    if edition.get("status") == "published":
+        publish_edition.mark_linked_content_published(supabase, verified_targets)
     metadata = edition.get("metadata") if isinstance(edition.get("metadata"), dict) else {}
     metadata["missing_sections"] = missing
     metadata["publication_mode"] = "partial" if missing else "full"
