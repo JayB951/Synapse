@@ -966,10 +966,26 @@ def review_battlefield_content_with_consistency_retry(source, generated):
 def generate_content_with_retries(section_code, source):
     """Compatibility entry point for the dedicated generation module."""
     from world_shards.content_generation import generate_content_with_retries as generate
+
+    def selected_prompt(selected_section, selected_source):
+        prompt = build_prompt(selected_section, selected_source)
+        if os.getenv("WORLD_SHARDS_MANUAL_RECOVERY", "").lower() == "true":
+            prompt += """
+
+KÉZI ROVAT-HELYREÁLLÍTÁSI MÓD:
+A cél egy rövidebb, kisebb tartalmi scope-ú, de önmagában értelmes magyar rovatcikk.
+A stilisztikai, retorikai, bekezdésszám- és terjedelmi elvárásokat hagyd figyelmen kívül.
+Csak a forrásból alátámasztható legfontosabb állításokat és összefüggést dolgozd fel.
+Ne találj ki neveket, dátumokat, számokat, idézeteket vagy ok-okozati kapcsolatokat.
+Ha a forrás nem támaszt alá egy részletet, hagyd ki vagy jelezd a bizonytalanságot.
+Adj rövid, informatív címet, rövid összefoglalót és egy tömör, de teljes szöveget.
+"""
+        return prompt
+
     return generate(
         section_code,
         source,
-        build_prompt=build_prompt,
+        build_prompt=selected_prompt,
         call_gemini=call_gemini,
         parse_generated_content=parse_generated_content,
         logger=logger,
@@ -1249,6 +1265,18 @@ def _process_item_legacy(
             item["section_code"],
             source
         )
+
+    section_code = item["section_code"]
+    if os.getenv("WORLD_SHARDS_MANUAL_RECOVERY", "").lower() == "true":
+        from world_shards.quality_policy import validate_manual_recovery_content
+        validate_manual_recovery_content(section_code, generated_content)
+        logger.warning(
+            "KÉZI ROVAT-HELYREÁLLÍTÁS: stilisztikai kapuk kihagyva; "
+            "alapvető szerkezeti/tartalmi minimum sikeres (%s).",
+            section_code,
+        )
+        save_processed_content(supabase, item_id, generated_content)
+        return
 
     # Independent deterministic gates for all non-AGORA sections. AGORA remains
     # on its own separately maintained editorial pipeline.
