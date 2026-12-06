@@ -41,6 +41,8 @@ on:
       - "world_shards/collector_gateway.py"
       - "tests/test_collector_gateway.py"
       - "world_shards/editorial_quality.py"
+      - "world_shards/processing_orchestrator.py"
+      - "world_shards/section_processors.py"
       - "tests/test_editorial_quality.py"
       - "tests/test_edition_processor_fallback.py"
       - "tests/test_shards_collector_m14.py"

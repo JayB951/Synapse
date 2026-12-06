@@ -1605,7 +1605,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
 
 
 
-def process_item(supabase, item):
+def _process_item_legacy(supabase, item):
     """Run one complete section attempt using the established provider order."""
     providers = (
         ("gemini_primary", MODEL_NAME),
@@ -1638,6 +1638,26 @@ def process_item(supabase, item):
         raise RuntimeError(f"A(z) {item.get('section_code')} rovat egyik AI-szolgáltatóval sem készült el. Utolsó hiba: {last_error}") from last_error
     finally:
         ai_gateway.reset_active_provider()
+
+
+def _process_item_once(supabase, item):
+    """Dispatch section-specific editorial processing through its module boundary."""
+    from world_shards.section_processors import process_section
+    return process_section(
+        item,
+        lambda selected_item: _process_item_legacy(supabase, selected_item),
+    )
+
+
+def process_item(supabase, item):
+    """Run one complete section attempt using the established provider order."""
+    from world_shards.processing_orchestrator import process_with_provider_fallback
+    return process_with_provider_fallback(
+        item,
+        lambda selected_item: _process_item_once(supabase, selected_item),
+        MODEL_NAME,
+        FALLBACK_MODEL_NAME,
+    )
 
 def is_usable_unsolved_candidate(candidate):
     """Reject abstract proof problems and broad topics before spending an AI generation."""
