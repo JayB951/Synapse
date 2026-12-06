@@ -2942,7 +2942,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
 
 
 def process_item(supabase, item):
-    """Try Gemini primary, Gemini secondary, Cloudflare, then Groq until a quality gate passes."""
+    """Run a complete section attempt with Gemini primary, Gemini secondary, then Cloudflare."""
     global ACTIVE_AI_PROVIDER, ACTIVE_AI_MODEL, ACTIVE_AI_SECTION
     ACTIVE_AI_SECTION = item.get("section_code")
     # Preserve the configured priority: Gemini -> Cloudflare -> Groq.
@@ -2998,19 +2998,14 @@ def process_item(supabase, item):
                     model,
                 )
                 return
-            except QualityGateError as error:
-                # A minőségi elutasítás nem jelentheti a szolgáltatói lánc végét:
-                # a következő, még elérhető szolgáltató új, önálló cikket készíthet.
-                # Publikálni továbbra is kizárólag a saját szerkesztői kapuján átment
-                # változatot szabad; a hibás szolgáltató eredménye nem kerül mentésre.
-                last_error = error
+            except QualityGateError:
                 logger.exception(
-                    "A rovat minőségi kapun bukott el (%s / %s); továbblépés a következő "
-                    "konfigurált AI-szolgáltatóra.",
+                    "A rovat minőségi kapun bukott el (%s / %s); tartalmi elutasítás miatt "
+                    "nem indítunk teljes újragenerálást másik szolgáltatóval.",
                     provider,
                     model,
                 )
-                continue
+                raise
             except Exception as error:
                 last_error = error
                 logger.exception(
