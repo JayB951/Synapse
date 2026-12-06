@@ -56,7 +56,8 @@ def _build_emergency_commentary_package(event, historical, client=None):
             "Ez a vélemény a személy történeti elveit alkalmazza a jelen ügyre, "
             "nem pedig egy neki tulajdonított mai kijelentés. "
             "A hírben nem közölt szándékot vagy oksági kapcsolatot nem állít, "
-            "és különválasztja a dokumentált tényeket az értelmezéstől."
+            "és különválasztja a dokumentált tényeket az értelmezéstől. "
+            "A vitás kérdéseket ezért bizonyítékokkal, nem feltételezett indítékokkal kell megítélni."
         )
         briefs.append({
             "figure_id": profile.get("figure_id") or profile.get("id"),

@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from agora_gemini_engine import (
     GeminiClient, GeminiError, build_gemini_commentary_package, select_historical_figures,
-    simulate_historical_figure, translate_event_to_hungarian,
+    simulate_historical_figure, translate_event_to_hungarian, _validate_agora_position,
 )
 
 
@@ -184,7 +184,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
                         "A döntés csak akkor védhető, ha az átvilágítás szabályait előre rögzítik. "
                         "A vizsgált hivatal nem kerülhet a vizsgálatot kezdeményező politikai szereplő közvetlen irányítása alá. "
                         "A nyilvánosság számára ellenőrizhető eredmény nélkül az átvilágítás könnyen politikai eszközzé válik. "
-                    "Ezért a vizsgálat minden lépésének és következtetésének utólag is ellenőrizhetőnek kell lennie."
+                    "Ezért a vizsgálat minden lépésének és következtetésének utólag is ellenőrizhetőnek kell lennie, különben a felelősség elvész a politikai értelmezések között."
                     ),
                     "provocative_question": "Ki ellenőrzi az ellenőrzőket, ha politikai érdek sérül?",
                 }

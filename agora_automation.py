@@ -34,7 +34,7 @@ def _long_form_ok(text):
 
 
 def automated_quality_gate(pipeline, editorial, now=None):
-    """Structural safety checks only; opinion and debate prose are not quality-gated."""
+    """Structural safety checks; the dedicated strict editorial QA runs immediately afterward."""
     now = now or datetime.now(timezone.utc)
     groups = {item.get("event_id"): item for item in pipeline.get("groups", [])}
     errors, summary, all_figure_ids, event_ids = [], {}, set(), set()
