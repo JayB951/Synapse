@@ -1241,8 +1241,9 @@ async function loadEdition(edition) {
         : (edition.introduction || "A kiválasztott kiadás betöltődött."),
       isPartial ? `PARTIAL PUBLISHED · ${items.length}/${expectedCount}` : `PUBLISHED · ${items.length} ITEMS`
     );
-    renderAgora(items);
-    renderArticles(items);
+    const missingSections = edition.metadata?.missing_sections || {};
+    renderAgora(items, missingSections);
+    renderArticles(items, missingSections);
     renderArchive(publishedEditions);
     const agoraAnchor = ["#agora-hungary", "#agora-world"].includes(window.location.hash) ? document.querySelector(window.location.hash) : null;
     (agoraAnchor || document.querySelector("#edition"))?.scrollIntoView({ behavior: "smooth", block: "start" });
