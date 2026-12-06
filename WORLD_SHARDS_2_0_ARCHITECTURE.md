@@ -274,3 +274,33 @@ Az új rendszer nem tekinthető késznek, amíg az alábbiak mind nem teljesüln
 5. Az új architektúra első, viselkedésváltozás nélküli modulhatárainak kialakítása egy külön ágon.
 
 **Biztonsági szabály:** amíg a staging rendszer nem teljesítette a 20/20-as elfogadási feltételeket, a jelenlegi `main` marad az éles napi kiadás egyetlen forrása.
+
+## 10. Megvalósítási napló – 2026-12-06
+
+### 1. modulhatár: közös minőségpolitika – elkészült
+
+- Új modul: `world_shards/quality_policy.py`.
+- Kiemelve: `QualityGateError`, `editorial_quality_severity`, `editorial_quality_passes`.
+- Az `edition_processor.py` kompatibilitási újraexporttal őrzi a régi importfelületet.
+- A severity-szabályok működése nem változott.
+
+### 2. modulhatár: AI provider transport gateway – elkészült
+
+- Új modul: `world_shards/ai_gateway.py`.
+- A központi processor Gemini, Cloudflare és Groq hálózati hívásait ezen a modulon keresztül végzi.
+- A szolgáltató kiválasztása továbbra is a meglévő section-level vezérlés feladata; a gateway nem dönt szolgáltatói sorrendről.
+- A Groq meglévő, kvóta- és TPM-kezelő kliense maradt a tényleges Groq transport; a gateway explicit adapterként delegál neki.
+- A Cloudflare és Gemini napi kvótajelző callbackje megmaradt.
+- A régi `call_gemini` és `call_cloudflare_text_fallback` függvények kompatibilitási wrapperként megmaradtak, így a rovatlogika és a régi tesztek hívási felülete nem változott.
+- A tartalmi minőségi elutasítás továbbra sem szolgáltatói hiba, nem vált ki automatikus provider failovert.
+- A központi processor provider transport része kb. 10 KB-ról 1,8 KB wrapperréteg méretűre csökkent; a teljes fájl kb. 152 KB-ról 144 KB-ra csökkent.
+
+### Ellenőrzés
+
+- A teljes WORLD SHARDS Reliability Regression Tests workflow sikeresen lefutott.
+- Run: `47655899056`, branch: `critical-reliability-world-shards-2.0-ai-gateway`.
+- Sikeres lépések többek között: Python compile, napi publikáció és watchdog szerződés, Gemini/Cloudflare/Groq failover, Groq kvótakezelés, AGORA helyreállítási és reziliencia tesztek, tartalmi minőség, archívum, SQLite fallback, kiadás-idempotencia, frontend JavaScript szintaxis, resumable checkpoint és globális deduplikáció.
+- Külön új regressziós tesztek ellenőrzik a Gemini gateway sématovábbítását és a napi kvóta callbacket.
+- A futás nem hívott külső AI szolgáltatót és nem módosított éles adatot.
+
+**Élesítési állapot:** továbbra is csak a külön architekturális munkágon dolgozunk. A `main`, a napi workflow, a Supabase és a watchdog változatlan.
