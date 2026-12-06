@@ -22,7 +22,7 @@ concurrency:
 jobs:
   recover-section:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Repository letoltese
         uses: actions/checkout@v4
@@ -51,8 +51,34 @@ jobs:
           SECTION_CODE: ${{ inputs.section_code }}
         run: python manual_section_recovery.py
 
-      - name: A helyreállított rovat külön e-mailben
-        if: steps.recovery.outputs.recovered == 'true'
+      - name: Draft kiadás publikálása, ha a javítás után legfeljebb 3 hibás rovat maradt
+        id: publish
+        if: steps.recovery.outputs.recovered == 'true' && steps.recovery.outputs.edition_status == 'draft' && fromJSON(steps.recovery.outputs.remaining_failed_sections) <= 3
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          EDITION_DATE: ${{ inputs.edition_date }}
+          WORLD_SHARDS_ARCHIVE_DIR: world-shards-archive
+        run: python publish_edition.py
+
+      - name: Teljes vagy részleges napi kiadás e-mailben
+        if: steps.publish.outputs.archive_ready == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
+          EMAIL_RATING_SECRET: ${{ secrets.EMAIL_RATING_SECRET }}
+          EMAIL_RATING_VOTER_TOKEN: ${{ secrets.EMAIL_RATING_VOTER_TOKEN }}
+          EDITION_DATE: ${{ inputs.edition_date }}
+          WORLD_SHARDS_ARCHIVE_DIR: world-shards-archive
+        run: |
+          python -m unittest test_send_edition_email.py -v
+          python send_edition_email.py
+
+      - name: Csak a helyreállított rovat e-mailben
+        if: always() && steps.recovery.outputs.recovered == 'true' && steps.publish.outputs.archive_ready != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
