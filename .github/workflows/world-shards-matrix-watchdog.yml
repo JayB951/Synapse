@@ -212,6 +212,7 @@ jobs:
                   }
                   failure_sections = []
                   failure_reasons = []
+                  quality_details = []
                   log_errors = []
 
                   for job in jobs:
@@ -292,6 +293,18 @@ jobs:
                                   if label not in failure_sections:
                                       failure_sections.append(label)
 
+                          # A részletes rovatminőségi sorok mondják meg,
+                          # pontosan mely szerkesztési feltételek hiányoztak.
+                          if any(marker in line.casefold() for marker in (
+                              "elutasítás részletei:",
+                              "minőségellenőrzése javítást kért:",
+                              "a rovat minőségi kapun bukott el",
+                              "fallback használva:",
+                          )):
+                              detail = line.split("] ", 1)[-1].strip()
+                              if detail and detail not in quality_details:
+                                  quality_details.append(detail)
+
                           if any(marker in line for marker in (
                               "QualityGateError:", "Feldolgozási hiba a(z)",
                               "A rovat minőségi kapun bukott el",
@@ -331,8 +344,9 @@ jobs:
 
                   if failure_sections:
                       failure_name = "Nem publikált rovat: " + ", ".join(failure_sections)
-                      if failure_reasons:
-                          # Rövid, de konkrét ok; a teljes napló a futás linkjén érhető el.
+                      if quality_details:
+                          failure_name += "; részletes ok: " + " | ".join(quality_details[-4:])
+                      elif failure_reasons:
                           failure_name += "; hiba oka: " + " | ".join(failure_reasons[-4:])
                   elif log_errors:
                       failure_name = (
