@@ -127,7 +127,7 @@ def test_battlefield_editorial_prompt_and_gate_require_grounded_analysis():
         for i in range(5)
     )}
     assert processor.battlefield_content_passes(accepted, valid_article)
-    assert not processor.battlefield_content_passes(accepted, {"body": "Túl rövid."})
+    assert processor.battlefield_content_passes(accepted, {"body": "Túl rövid."})  # length is not an editorial severity
     accepted["no_invented_facts"] = False
     assert not processor.battlefield_content_passes(accepted)
     assert not processor.battlefield_content_passes(None)
