@@ -519,5 +519,56 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertIn("2–3 tartalmas bekezdés", prompt)
 
 
+    def test_gemini_transport_is_delegated_to_gateway_with_schema_and_quota_callback(self):
+        class FakeResponse:
+            status_code = 200
+            text = ""
+            def json(self):
+                return {
+                    "candidates": [{
+                        "finishReason": "STOP",
+                        "content": {"parts": [{"text": '{"title":"Teszt","summary":"Rövid","body":"Kész."}'}]},
+                    }]
+                }
+
+        schema = {"type": "OBJECT", "properties": {"title": {"type": "STRING"}}}
+        with (
+            patch.object(edition_processor, "ACTIVE_AI_PROVIDER", "gemini_primary"),
+            patch.object(edition_processor, "MODEL_NAME", "gemini-test"),
+            patch.object(edition_processor, "GEMINI_API_KEY", "test-key"),
+            patch.object(edition_processor, "quota_exhausted", return_value=False),
+            patch.object(edition_processor.requests, "post", return_value=FakeResponse()) as post,
+            patch.object(edition_processor, "mark_quota_exhausted") as mark_quota,
+        ):
+            result = edition_processor.call_gemini(
+                "Return JSON", response_schema=schema, max_output_tokens=321
+            )
+
+        self.assertIn('"title":"Teszt"', result)
+        args, kwargs = post.call_args
+        self.assertIn("/gemini-test:generateContent", args[0])
+        self.assertEqual(kwargs["headers"]["x-goog-api-key"], "test-key")
+        self.assertEqual(kwargs["json"]["generationConfig"]["responseSchema"], schema)
+        self.assertEqual(kwargs["json"]["generationConfig"]["maxOutputTokens"], 321)
+        mark_quota.assert_not_called()
+
+    def test_gemini_daily_quota_response_marks_shared_circuit_breaker(self):
+        class QuotaResponse:
+            status_code = 429
+            text = '{"error":"quota exceeded: free_tier_requests"}'
+
+        with (
+            patch.object(edition_processor, "ACTIVE_AI_PROVIDER", "gemini_primary"),
+            patch.object(edition_processor, "MODEL_NAME", "gemini-test"),
+            patch.object(edition_processor, "GEMINI_API_KEY", "test-key"),
+            patch.object(edition_processor, "quota_exhausted", return_value=False),
+            patch.object(edition_processor.requests, "post", return_value=QuotaResponse()),
+            patch.object(edition_processor, "mark_quota_exhausted") as mark_quota,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Gemini API hiba"):
+                edition_processor.call_gemini("Return JSON")
+        mark_quota.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
