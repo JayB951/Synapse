@@ -1244,16 +1244,42 @@ def _process_item_legacy(
             source
         )
 
-    if is_xkcd_source(source):
-        validate_xkcd_translation(source, generated_content)
-
-    if is_jokeapi_source(source):
-        # The translation prompt already protects meaning and punchline. A second
-        # model-based judge was inconsistent, quota-expensive, and could reject
-        # a good translation while explaining that it was acceptable. Validate
-        # only objective completeness and the two-part paragraph structure.
-        validate_joke_translation(source, generated_content)
-        logger.info("JokeAPI magyar fordítás teljességi és szerkezeti ellenőrzése sikeres.")
+    # Independent deterministic gates for all non-AGORA sections. AGORA remains
+    # on its own separately maintained editorial pipeline.
+    section_code = item["section_code"]
+    from world_shards.section_handlers import (
+        research_frontier as research_gate,
+        world_explorer as world_explorer_gate,
+        music_of_the_day as music_gate,
+        closing as closing_gate,
+        what_if as what_if_gate,
+        vs as vs_gate,
+        captain_bridge as captain_bridge_gate,
+        monster_hunt as monster_hunt_gate,
+    )
+    if section_code == "research_frontier":
+        research_gate.validate(source, generated_content)
+    elif section_code == "world_explorer":
+        world_explorer_gate.validate(source, generated_content)
+    elif section_code == "music_of_the_day":
+        music_gate.validate(source, generated_content)
+    elif section_code == "closing":
+        closing_gate.validate(
+            source, generated_content,
+            is_xkcd=is_xkcd_source,
+            validate_xkcd=validate_xkcd_translation,
+            is_jokeapi=is_jokeapi_source,
+            validate_jokeapi=validate_joke_translation,
+        )
+        logger.info("Closing rovat forrás- és fordításteljességi kapuja sikeres.")
+    elif section_code == "what_if":
+        what_if_gate.validate(source, generated_content)
+    elif section_code == "vs":
+        vs_gate.validate(source, generated_content)
+    elif section_code == "captain_bridge":
+        captain_bridge_gate.validate(source, generated_content)
+    elif section_code == "monster_hunt":
+        monster_hunt_gate.validate(source, generated_content)
 
 
     if item["section_code"] == "fundamentals":

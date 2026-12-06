@@ -6,9 +6,17 @@ from world_shards.section_handlers import (
 )
 from world_shards.quality_policy import QualityGateError
 from world_shards.content_generation import generate_content_with_retries
+from world_shards.section_processors import registered_sections, SECTION_HANDLERS
 
 
 class SectionHandlerTests(unittest.TestCase):
+    def test_every_non_agora_section_has_a_dedicated_registry_route(self):
+        expected = {"research_frontier", "art_of_the_day", "the_thinker", "battlefield",
+                    "fundamentals", "world_explorer", "unsolved", "music_of_the_day",
+                    "closing", "what_if", "vs", "captain_bridge", "monster_hunt"}
+        self.assertTrue(expected.issubset(set(registered_sections())))
+        self.assertEqual(SECTION_HANDLERS.get("agora"), "agora")
+
     def test_section_review_contracts(self):
         cases = [
             (battlefield, "battlefield", "military_analysis_substantive"),
