@@ -572,3 +572,5 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# World Shards 2.0 AI gateway extraction regression coverage.
