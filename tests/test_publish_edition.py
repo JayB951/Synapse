@@ -37,23 +37,60 @@ class PublishEditionSafetyTests(unittest.TestCase):
         self.assertEqual(len(items), 20)
         publish_edition.validate_full_edition(items)
 
-    def test_full_publication_gate_rejects_missing_battlefield(self):
+    def test_publication_gate_allows_one_failed_section(self):
         items = [
             item for item in self._full_edition_items()
             if item["section_code"] != "battlefield"
         ]
-        with self.assertRaisesRegex(RuntimeError, "19/20"):
+        self.assertIn("battlefield", publish_edition.missing_logical_sections(items))
+        publish_edition.validate_full_edition(items)
+
+    def test_publication_gate_allows_exactly_three_failed_sections(self):
+        failed = {"battlefield", "art_of_the_day", "music_of_the_day"}
+        items = [
+            item for item in self._full_edition_items()
+            if item["section_code"] not in failed
+        ]
+        self.assertEqual(len(publish_edition.missing_logical_sections(items)), 3)
+        publish_edition.validate_full_edition(items)
+
+    def test_multiple_missing_items_in_one_section_count_as_one_failure(self):
+        items = [
+            item for item in self._full_edition_items()
+            if item["section_code"] != "world_explorer"
+        ]
+        missing = publish_edition.missing_logical_sections(items)
+        self.assertEqual(missing, {"world_explorer": 3})
+        publish_edition.validate_full_edition(items)
+
+    def test_publication_gate_blocks_four_failed_sections(self):
+        failed = {"battlefield", "art_of_the_day", "music_of_the_day", "unsolved"}
+        items = [
+            item for item in self._full_edition_items()
+            if item["section_code"] not in failed
+        ]
+        with self.assertRaisesRegex(RuntimeError, "4 hibás rovat"):
             publish_edition.validate_full_edition(items)
 
-    def test_full_publication_gate_rejects_missing_agora_even_when_count_is_twenty(self):
+    def test_missing_agora_column_counts_as_one_failed_section(self):
         items = self._full_edition_items()
         items = [
             {**item, "editor_note": "Automatikusan kiválasztva."}
             if item["editor_note"] == "WORLD AGORA" else item
             for item in items
         ]
-        with self.assertRaisesRegex(RuntimeError, "AGORA-eltérések"):
-            publish_edition.validate_full_edition(items)
+        missing = publish_edition.missing_logical_sections(items)
+        self.assertEqual(missing, {"agora": 1})
+        publish_edition.validate_full_edition(items)
+
+    def test_both_missing_agora_columns_still_count_as_one_failed_section(self):
+        items = [
+            item for item in self._full_edition_items()
+            if item["editor_note"] not in {"MAGYAR AGORA", "WORLD AGORA"}
+        ]
+        missing = publish_edition.missing_logical_sections(items)
+        self.assertEqual(missing, {"agora": 2})
+        publish_edition.validate_full_edition(items)
 
     def test_builder_requires_exact_twenty_item_composition(self):
         items = []
@@ -129,7 +166,7 @@ class PublishEditionSafetyTests(unittest.TestCase):
             "Example source",
         )
 
-    def test_incomplete_items_are_removed_and_sources_return_to_candidate_pool(self):
+    def test_incomplete_items_are_hidden_from_publication_but_retained_for_recovery(self):
         supabase = MagicMock()
         (
             supabase.table.return_value
@@ -160,9 +197,8 @@ class PublishEditionSafetyTests(unittest.TestCase):
         )
 
         self.assertEqual([item["id"] for item in remaining], ["item-1", "item-3"])
-        self.assertEqual([item["position"] for item in remaining], [1, 2])
-        supabase.table.assert_any_call("shard_content_items")
-        supabase.table.assert_any_call("shard_edition_items")
+        self.assertEqual([item["position"] for item in remaining], [1, 3])
+        supabase.table.assert_not_called()
 
     def test_linked_source_records_are_marked_published_and_verified(self):
         supabase = MagicMock()

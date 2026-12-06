@@ -24,6 +24,8 @@ const statusText = document.querySelector("#edition-status-text");
 const statusCode = document.querySelector("#edition-status-code");
 const manualDispatchButton = document.querySelector("#manual-dispatch-button");
 const manualPartialPublishButton = document.querySelector("#manual-partial-publish-button");
+const draftRecoveryPanel = document.querySelector("#draft-recovery-panel");
+const draftRecoveryList = document.querySelector("#draft-recovery-list");
 const dateNode = document.querySelector("#edition-date");
 const headerDate = document.querySelector("#header-date");
 const yearNode = document.querySelector("#year");
@@ -45,6 +47,7 @@ let feedbackHeaders = null;
 let feedbackApiUrl = "";
 let readerFeedbackItemId = null;
 let readerFeedbackSectionName = "";
+let activeRecoveryEditionDate = null;
 
 function showStatus(title, message, code = "SUPABASE · READ ONLY") {
   if (statusTitle) statusTitle.textContent = title;
@@ -915,9 +918,14 @@ function formatAgoraNewsDate(value) {
   }).format(date);
 }
 
-function renderAgora(items = []) {
+function renderAgora(items = [], missingSections = {}) {
   if (!agoraFeed) return;
   agoraFeed.replaceChildren();
+  const agoraHeading = document.querySelector(".agora-opening-heading");
+  agoraHeading?.querySelector(".manual-section-recovery-button")?.remove();
+  if (Number(missingSections.agora || 0) > 0) {
+    agoraHeading?.append(createSectionRecoveryButton("agora", "AGORA"));
+  }
   const definitions = [
     { code: "agora_hungary", id: "agora-hungary", title: "MAGYAR AGORA", subtitle: "A nap magyarországi eseménye", scope: "hungary" },
     { code: "agora_world", id: "agora-world", title: "WORLD AGORA", subtitle: "A nap nemzetközi eseménye", scope: "international" }
@@ -1019,7 +1027,7 @@ function renderAgora(items = []) {
   });
 }
 
-function renderArticles(items = []) {
+function renderArticles(items = [], missingSections = {}) {
   if (!feed) return;
   feed.replaceChildren();
 
@@ -1032,7 +1040,8 @@ function renderArticles(items = []) {
     const sectionItems = items.filter(item =>
       item.section_code === code && !(code === "research_frontier" && getAgoraContentType(item))
     ).sort((a, b) => (a.position || 0) - (b.position || 0));
-    if (!sectionItems.length) return;
+    const sectionMissing = Number(missingSections[code] || 0) > 0;
+    if (!sectionItems.length && !sectionMissing) return;
 
     const group = makeElement("section", "article-group");
     group.id = "rovat-" + code;
@@ -1042,6 +1051,9 @@ function renderArticles(items = []) {
     headingCopy.append(makeElement("p", "group-description", description));
     heading.append(headingCopy, makeElement("span", "group-total", String(sectionItems.length).padStart(2, "0")));
     group.append(heading);
+    if (sectionMissing) {
+      group.append(createSectionRecoveryButton(code, title));
+    }
 
     const cards = makeElement("div", code === "research_frontier" ? "article-cards research-frontier-cards" : code === "world_explorer" ? "article-cards world-explorer-cards" : "article-cards");
     sectionItems.forEach((item, index) => {
@@ -1096,7 +1108,7 @@ function renderArticles(items = []) {
       card.append(meta, titleNode, summary, feedback, button);
       cards.append(card);
     });
-    group.append(cards);
+    if (sectionItems.length) group.append(cards);
     feed.append(group);
   });
   renderSectionNavigation();
@@ -1139,6 +1151,7 @@ async function loadEdition(edition) {
 
   try {
     activeEditionId = edition.id;
+    activeRecoveryEditionDate = edition.edition_date;
     renderArchive(publishedEditions);
     showStatus("A kiadás betöltése", `${formatEditionDate(edition.edition_date)} – a tartalom betöltése folyamatban…`);
     // Load edition rows and source records separately. This avoids relying on
@@ -1232,8 +1245,9 @@ async function loadEdition(edition) {
         : (edition.introduction || "A kiválasztott kiadás betöltődött."),
       isPartial ? `PARTIAL PUBLISHED · ${items.length}/${expectedCount}` : `PUBLISHED · ${items.length} ITEMS`
     );
-    renderAgora(items);
-    renderArticles(items);
+    const missingSections = edition.metadata?.missing_sections || {};
+    renderAgora(items, missingSections);
+    renderArticles(items, missingSections);
     renderArchive(publishedEditions);
     const agoraAnchor = ["#agora-hungary", "#agora-world"].includes(window.location.hash) ? document.querySelector(window.location.hash) : null;
     (agoraAnchor || document.querySelector("#edition"))?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1298,6 +1312,116 @@ if (reader) {
   reader.addEventListener("click", event => {
     if (event.target === reader) reader.close();
   });
+}
+
+async function startManualSectionRecovery(sectionCode, sectionLabel, button, requestedEditionDate) {
+  if (!button || button.disabled) return;
+  const config = window.WORLD_SHARDS_CONFIG || {};
+  const supabaseUrl = (config.supabaseUrl || "").replace(/\/$/, "");
+  const anonKey = config.supabaseAnonKey || "";
+  const editionDate = requestedEditionDate || activeRecoveryEditionDate || publishedEditions.find(item => item.id === activeEditionId)?.edition_date;
+  if (!supabaseUrl || !anonKey || !editionDate) {
+    showStatus("A rovat-helyreállítás nem érhető el", "Hiányzik a kiadás vagy a Supabase-kapcsolat.", "SECTION RECOVERY · CONFIG ERROR");
+    return;
+  }
+  button.disabled = true;
+  button.textContent = sectionLabel.toUpperCase() + " · ÚJRAGENERÁLÁS…";
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manual-section-recovery`, {
+      method: "POST",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ edition_date: editionDate, section_code: sectionCode }),
+      cache: "no-store"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `A rovat-helyreállítás nem indítható (HTTP ${response.status}).`);
+    button.textContent = sectionLabel.toUpperCase() + " · ELINDÍTVA";
+    showStatus(
+      sectionLabel + " helyreállítása folyamatban",
+      "Csak a kiválasztott rovat készül újra. Sikeres feldolgozás után a rovat külön e-mailben is kiküldésre kerül.",
+      "SECTION RECOVERY · DISPATCHED"
+    );
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = "ROVAT ÚJRAGENERÁLÁSA · " + sectionLabel.toUpperCase();
+    showStatus("A rovat-helyreállítás nem indult el", error.message || "Ismeretlen hiba.", "SECTION RECOVERY · ERROR");
+  }
+}
+
+function createSectionRecoveryButton(sectionCode, sectionLabel) {
+  const button = makeElement("button", "manual-section-recovery-button", "ROVAT ÚJRAGENERÁLÁSA · " + sectionLabel.toUpperCase());
+  const requestedEditionDate = activeRecoveryEditionDate;
+  button.type = "button";
+  button.addEventListener("click", () => startManualSectionRecovery(sectionCode, sectionLabel, button, requestedEditionDate));
+  return button;
+}
+
+async function refreshDraftRecoveryPanel() {
+  if (!draftRecoveryPanel || !draftRecoveryList) return;
+  const config = window.WORLD_SHARDS_CONFIG || {};
+  const supabaseUrl = (config.supabaseUrl || "").replace(/\/$/, "");
+  const anonKey = config.supabaseAnonKey || "";
+  if (!supabaseUrl || !anonKey) {
+    draftRecoveryPanel.hidden = true;
+    return;
+  }
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manual-section-recovery`, {
+      method: "GET",
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, Accept: "application/json" },
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const state = await response.json();
+
+    if (state.editionStatus === "published") {
+      draftRecoveryPanel.hidden = true;
+      const todayEdition = publishedEditions.find(item => item.edition_date === state.editionDate);
+      if (!todayEdition) {
+        await loadPublishedEdition();
+      } else {
+        const previousMissing = JSON.stringify(todayEdition.metadata?.missing_sections || {});
+        const nextMissing = JSON.stringify(state.missingSections || {});
+        if (previousMissing !== nextMissing || activeEditionId !== todayEdition.id) {
+          todayEdition.metadata = {
+            ...(todayEdition.metadata || {}),
+            missing_sections: state.missingSections || {},
+            publication_mode: Object.keys(state.missingSections || {}).length ? "partial" : "full",
+          };
+          await loadEdition(todayEdition);
+        }
+      }
+      return;
+    }
+    if (state.editionStatus !== "draft" || !state.missingSections || !Object.keys(state.missingSections).length) {
+      draftRecoveryPanel.hidden = true;
+      return;
+    }
+
+    activeRecoveryEditionDate = state.editionDate;
+    draftRecoveryList.replaceChildren();
+    Object.keys(state.missingSections).forEach(sectionCode => {
+      const section = sections.find(item => item[1] === sectionCode);
+      const sectionLabel = sectionCode === "agora" ? "AGORA · MAGYAR + NEMZETKÖZI" : (section?.[2] || sectionCode.toUpperCase());
+      const card = makeElement("article", "draft-recovery-item");
+      card.append(makeElement("strong", "draft-recovery-item-title", sectionLabel));
+      card.append(makeElement("p", "draft-recovery-item-copy",
+        sectionCode === "agora"
+          ? "Az AGORA két része egyetlen rovat. A helyreállítás mindkét részt együtt kezeli."
+          : "Ez a rovat nem ment át az automatikus feldolgozáson. A többi rovat újragenerálása nélkül javítható."
+      ));
+      card.append(createSectionRecoveryButton(sectionCode, sectionLabel));
+      draftRecoveryList.append(card);
+    });
+    draftRecoveryPanel.hidden = false;
+  } catch (error) {
+    console.warn("WORLD SHARDS draft recovery status unavailable:", error);
+    draftRecoveryPanel.hidden = true;
+  }
 }
 
 async function refreshPartialPublishAvailability() {
@@ -1443,3 +1567,5 @@ if (manualPartialPublishButton) {
 
 if (yearNode) yearNode.textContent = new Date().getFullYear();
 loadPublishedEdition();
+refreshDraftRecoveryPanel();
+window.setInterval(refreshDraftRecoveryPanel, 45000);

@@ -1,0 +1,145 @@
+"""Regenerate exactly one failed WORLD SHARDS section without rerunning the edition."""
+import logging
+import os
+
+import edition_processor
+import publish_edition
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger("world-shards-manual-section-recovery")
+
+ALLOWED_SECTIONS = {
+    "research_frontier", "art_of_the_day", "the_thinker", "battlefield",
+    "fundamentals", "what_if", "world_explorer", "unsolved",
+    "music_of_the_day", "monster_hunt", "vs", "captain_bridge", "closing",
+    "agora",
+}
+
+
+def main():
+    edition_date = (os.getenv("EDITION_DATE") or "").strip()
+    section_code = (os.getenv("SECTION_CODE") or "").strip()
+    if not edition_date or section_code not in ALLOWED_SECTIONS:
+        raise RuntimeError("Érvénytelen kiadásdátum vagy rovatkód.")
+
+    supabase = edition_processor.get_supabase_client()
+    edition_response = (
+        supabase.table("shard_editions")
+        .select("id,edition_date,title,status,metadata")
+        .eq("edition_date", edition_date)
+        .in_("status", ["draft", "published"])
+        .limit(1)
+        .execute()
+    )
+    if not edition_response.data:
+        raise RuntimeError(f"Nem található draft vagy published kiadás: {edition_date}.")
+    edition = edition_response.data[0]
+
+    rows_response = (
+        supabase.table("shard_edition_items")
+        .select(
+            "id,edition_id,content_item_id,section_code,position,editor_note,"
+            "processing_status,display_title,display_summary,display_body"
+        )
+        .eq("edition_id", edition["id"])
+        .order("position")
+        .execute()
+    )
+    all_rows = rows_response.data or []
+
+    if section_code == "agora":
+        targets = [
+            row for row in all_rows
+            if row.get("section_code") == "research_frontier"
+            and row.get("editor_note") in {"MAGYAR AGORA", "WORLD AGORA"}
+        ]
+        if len(targets) != 2:
+            raise RuntimeError(
+                "Az AGORA kézi helyreállításához mindkét AGORA-rekordnak meg kell lennie "
+                "a kiadásban. A két rész egyetlen rovat."
+            )
+    else:
+        targets = [
+            row for row in all_rows
+            if row.get("section_code") == section_code
+            and row.get("editor_note") not in {"MAGYAR AGORA", "WORLD AGORA"}
+            and not (
+                row.get("processing_status") == "completed"
+                and row.get("display_title") and row.get("display_summary") and row.get("display_body")
+            )
+        ]
+
+    if not targets:
+        raise RuntimeError(f"A(z) {section_code} rovatban nincs helyreállítható hibás tétel.")
+
+    os.environ["WORLD_SHARDS_MANUAL_RECOVERY"] = "true"
+    for row in targets:
+        logger.info(
+            "Kézi rovat-helyreállítás: %s / pozíció %s / státusz %s",
+            section_code, row.get("position"), row.get("processing_status"),
+        )
+        supabase.table("shard_edition_items").update({
+            "processing_status": "pending",
+        }).eq("id", row["id"]).execute()
+        row["processing_status"] = "pending"
+        try:
+            edition_processor.process_item(supabase, row)
+        except Exception:
+            supabase.table("shard_edition_items").update({
+                "processing_status": "failed",
+            }).eq("id", row["id"]).execute()
+            raise
+
+    verified_rows = (
+        supabase.table("shard_edition_items")
+        .select(
+            "id,content_item_id,section_code,position,editor_note,processing_status,"
+            "display_title,display_summary,display_body"
+        )
+        .eq("edition_id", edition["id"])
+        .order("position")
+        .execute().data or []
+    )
+    target_ids = {str(row["id"]) for row in targets}
+    verified_targets = [row for row in verified_rows if str(row["id"]) in target_ids]
+    if len(verified_targets) != len(targets) or any(
+        row.get("processing_status") != "completed"
+        or not row.get("display_title")
+        or not row.get("display_summary")
+        or not row.get("display_body")
+        for row in verified_targets
+    ):
+        raise RuntimeError(f"A(z) {section_code} rovat kézi helyreállítása nem igazolható.")
+
+    completed_rows = [
+        row for row in verified_rows
+        if row.get("processing_status") == "completed"
+        and row.get("display_title") and row.get("display_summary") and row.get("display_body")
+    ]
+    missing = publish_edition.missing_logical_sections(completed_rows)
+    if edition.get("status") == "published":
+        publish_edition.mark_linked_content_published(supabase, verified_targets)
+    metadata = edition.get("metadata") if isinstance(edition.get("metadata"), dict) else {}
+    metadata["missing_sections"] = missing
+    metadata["publication_mode"] = "partial" if missing else "full"
+    metadata["manual_section_recovery"] = {
+        "last_recovered_section": section_code,
+        "recovered_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+    }
+    supabase.table("shard_editions").update({"metadata": metadata}).eq("id", edition["id"]).execute()
+
+    logger.info(
+        "A(z) %s rovat kézi helyreállítása sikeres. Továbbra is hiányzó rovatok: %s",
+        section_code, missing or "nincs",
+    )
+    output_path = os.getenv("GITHUB_OUTPUT")
+    if output_path:
+        with open(output_path, "a", encoding="utf-8") as output:
+            output.write("recovered=true\n")
+            output.write(f"section_code={section_code}\n")
+            output.write(f"remaining_failed_sections={len(missing)}\n")
+            output.write(f"edition_status={edition.get('status', 'draft')}\n")
+
+
+if __name__ == "__main__":
+    main()

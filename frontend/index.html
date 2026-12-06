@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261203-manual-partial2">
+  <link rel="stylesheet" href="style.css?v=20261206-manual-section-recovery2">
   <script src="config.js" defer></script>
-  <script src="app.js?v=20261203-manual-partial2" defer></script>
+  <script src="app.js?v=20261206-manual-section-recovery2" defer></script>
 </head>
 <body>
   <div class="page-noise" aria-hidden="true"></div>
@@ -54,6 +54,14 @@
       <div class="status-mark"><span></span></div>
       <div><strong id="edition-status-title">A napi kiadás ellenőrzése</strong><p id="edition-status-text">Kapcsolódás a tartalom-adatbázishoz…</p></div>
       <button class="manual-dispatch-button" id="manual-dispatch-button" type="button">MAI KIADÁS INDÍTÁSA</button><button class="manual-partial-publish-button" id="manual-partial-publish-button" type="button" hidden>ELKÉSZÜLT KIADÁS KÉZI PUBLIKÁLÁSA</button><span class="status-code" id="edition-status-code">SUPABASE · READ ONLY</span>
+    </section>
+
+    <section class="draft-recovery-panel" id="draft-recovery-panel" aria-live="polite" hidden>
+      <div class="draft-recovery-heading">
+        <div><div class="eyebrow">WORLD SHARDS · BIZTONSÁGI HELYREÁLLÍTÁS</div><h2>A mai kiadás <em>javítás alatt</em></h2><p>A publikálási küszöböt meghaladó hibás rovatok itt külön-külön újragenerálhatók.</p></div>
+        <span class="draft-recovery-label">MANUAL RECOVERY</span>
+      </div>
+      <div class="draft-recovery-list" id="draft-recovery-list"></div>
     </section>
 
     <section class="daily-edition" id="edition" aria-label="A napi kiadás">

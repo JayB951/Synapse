@@ -56,57 +56,76 @@ def write_github_output(**values):
             output.write(f"{key}={str(value).lower() if isinstance(value, bool) else value}\n")
 
 
-def validate_full_edition(items):
-    """Reject every incomplete automatic edition before archive, DB publication, or email."""
-    actual_counts = Counter(item.get("section_code") for item in items)
-    missing_sections = {
-        section: expected - actual_counts.get(section, 0)
-        for section, expected in EXPECTED_COUNTS.items()
-        if actual_counts.get(section, 0) != expected
-    }
-    editor_notes = Counter(item.get("editor_note") for item in items)
-    missing_agora = [
-        note for note in ("MAGYAR AGORA", "WORLD AGORA")
-        if editor_notes.get(note, 0) != 1
+def missing_logical_sections(items):
+    """Return missing logical sections; both AGORA columns count as one section."""
+    actual = Counter(item.get("section_code") for item in items)
+    missing = {}
+
+    # Research Frontier contains three papers plus the two AGORA records.
+    research_items = [
+        item for item in items
+        if item.get("section_code") == "research_frontier"
+        and item.get("editor_note") not in {"MAGYAR AGORA", "WORLD AGORA"}
     ]
-    if len(items) != EXPECTED_TOTAL or missing_sections or missing_agora:
-        section_labels = {
-            "research_frontier": "Research Frontier",
-            "art_of_the_day": "Art of the Day",
-            "the_thinker": "The Thinker",
-            "battlefield": "Battlefield",
-            "fundamentals": "Fundamentals",
-            "what_if": "WHAT IF",
-            "world_explorer": "World Explorer",
-            "unsolved": "Unsolved",
-            "music_of_the_day": "Music of the Day",
-            "monster_hunt": "Napi szörnyvadászat",
-            "vs": "VS.",
-            "captain_bridge": "Kapitány a hídon",
-            "closing": "Closing",
-        }
-        missing_names = [
-            f"{section_labels.get(section, section)} ({count} db)"
-            for section, count in missing_sections.items()
-        ]
-        if missing_agora:
-            missing_names.extend(
-                "AGORA – " + ("magyar" if note == "MAGYAR AGORA" else "nemzetközi")
-                for note in missing_agora
-            )
-        # Expose human-readable section diagnostics to the downstream watchdog job.
+    if len(research_items) < 3:
+        missing["research_frontier"] = 3 - len(research_items)
+
+    for section, expected in EXPECTED_COUNTS.items():
+        if section == "research_frontier":
+            continue
+        if actual.get(section, 0) < expected:
+            missing[section] = expected - actual.get(section, 0)
+
+    agora_notes = Counter(
+        item.get("editor_note") for item in items
+        if item.get("section_code") == "research_frontier"
+    )
+    if any(agora_notes.get(note, 0) != 1 for note in ("MAGYAR AGORA", "WORLD AGORA")):
+        # One logical rovat even when both columns are absent.
+        missing["agora"] = sum(
+            1 for note in ("MAGYAR AGORA", "WORLD AGORA")
+            if agora_notes.get(note, 0) != 1
+        )
+
+    return missing
+
+
+def validate_full_edition(items):
+    """Allow publication with at most three failed logical sections."""
+    actual_counts = Counter(item.get("section_code") for item in items)
+    missing_sections = missing_logical_sections(items)
+    editor_notes = Counter(item.get("editor_note") for item in items)
+    unexpected = {
+        section: count for section, count in actual_counts.items()
+        if section not in EXPECTED_COUNTS or count > EXPECTED_COUNTS[section]
+    }
+    if unexpected:
+        raise RuntimeError(f"Ismeretlen vagy túl sok rovat-elem: {unexpected}.")
+
+    failed_count = len(missing_sections)
+    if failed_count > 3:
         write_github_output(
             missing_sections=";".join(missing_sections.keys()),
-            missing_section_names="; ".join(missing_names) or "Nincs részletes rovatadat",
+            missing_section_names="; ".join(missing_sections.keys()),
             edition_completion=f"{len(items)}/{EXPECTED_TOTAL}",
+            failed_section_count=failed_count,
         )
         raise RuntimeError(
-            "A teljes automatikus kiadás kapuja blokkolta a publikálást: "
-            f"{len(items)}/{EXPECTED_TOTAL} tétel; "
-            f"rovateltérések={missing_sections or 'nincs'}; "
-            f"AGORA-eltérések={missing_agora or 'nincs'}. "
-            "A draft megmarad javításra; részleges kiadás automatikusan nem küldhető."
+            "A publikálási kapu blokkolta a kiadást: "
+            f"{failed_count} hibás rovat (maximum 3 engedélyezett); "
+            f"hibák={missing_sections}."
         )
+
+    logger.info(
+        "Publikálási kapu: %s/%s tétel; %s hibás logikai rovat; AGORA egy rovatként számolva.",
+        len(items), EXPECTED_TOTAL, failed_count,
+    )
+    write_github_output(
+        missing_sections=";".join(missing_sections.keys()),
+        missing_section_names="; ".join(missing_sections.keys()) or "Nincs hiányzó rovat",
+        edition_completion=f"{len(items)}/{EXPECTED_TOTAL}",
+        failed_section_count=failed_count,
+    )
     return actual_counts
 
 
@@ -213,7 +232,7 @@ def mark_linked_content_published(supabase, items):
 
 
 def discard_incomplete_edition_items(supabase, edition_id, items):
-    """Remove failed/pending sections from today's partial edition and return them to the candidate pool."""
+    """Exclude failed rows from this email/archive while retaining them for UI recovery."""
     incomplete = [
         item for item in items
         if not (
@@ -221,66 +240,20 @@ def discard_incomplete_edition_items(supabase, edition_id, items):
             and bool(item.get("display_title"))
             and bool(item.get("display_summary"))
             and bool(item.get("display_body"))
+            and bool(item.get("content_item_id"))
         )
     ]
-    if not incomplete:
-        return items
-
-    incomplete_ids = [item.get("id") for item in incomplete if item.get("id")]
-    content_ids = list(dict.fromkeys(
-        item.get("content_item_id") for item in incomplete if item.get("content_item_id")
-    ))
-    if len(incomplete_ids) != len(incomplete) or len(content_ids) != len(incomplete):
-        raise RuntimeError("A hibás rovatok biztonságos leválasztása nem lehetséges; a draft megmarad.")
-
-    logger.warning(
-        "Részleges publikálás: %s hibás vagy befejezetlen tétel kimarad: %s",
-        len(incomplete),
-        [f"{item.get('section_code')}@{item.get('position')}" for item in incomplete],
-    )
-    deleted = (
-        supabase.table("shard_edition_items")
-        .delete()
-        .in_("id", incomplete_ids)
-        .execute()
-    )
-    remaining_deleted = (
-        supabase.table("shard_edition_items")
-        .select("id")
-        .in_("id", incomplete_ids)
-        .execute()
-        .data or []
-    )
-    if remaining_deleted:
-        raise RuntimeError("A hibás kiadástételek leválasztása nem igazolható; a draft megmarad.")
-
-    (
-        supabase.table("shard_content_items")
-        .update({"status": "candidate"})
-        .in_("id", content_ids)
-        .execute()
-    )
-
-    remaining = [
+    if incomplete:
+        logger.warning(
+            "A kiadásból %s hibás tétel kimarad a publikált tartalomból, "
+            "de az adatbázisban megmarad kézi rovat-helyreállításhoz: %s",
+            len(incomplete),
+            [f"{item.get('section_code')}@{item.get('position')}" for item in incomplete],
+        )
+    return [
         item for item in items
-        if item.get("id") not in set(incomplete_ids)
+        if item not in incomplete
     ]
-    for position, item in enumerate(remaining, start=1):
-        if item.get("position") != position:
-            (
-                supabase.table("shard_edition_items")
-                .update({"position": position})
-                .eq("id", item["id"])
-                .execute()
-            )
-            item["position"] = position
-
-    logger.info(
-        "A kiadás a hibás tételek nélkül folytatható: %s/%s tétel; "
-        "a kimaradt források candidate státusszal másnap újrapróbálhatók.",
-        len(remaining), len(items),
-    )
-    return remaining
 
 
 def main():
@@ -337,17 +310,16 @@ def main():
         if editor_notes.get(note, 0) > 1:
             raise RuntimeError(f"Duplikált AGORA-rovat: {note}. A kiadás draft marad.")
 
-    positions = sorted(item.get("position") for item in items)
-    if positions != list(range(1, len(items) + 1)):
-        raise RuntimeError(f"A pozíciók nem folytonosak 1–{len(items)} között. A kiadás draft marad.")
+    positions = [item.get("position") for item in items]
+    if (
+        len(positions) != len(set(positions))
+        or any(not isinstance(position, int) or position < 1 or position > EXPECTED_TOTAL for position in positions)
+    ):
+        raise RuntimeError("A pozíciók hibásak vagy ismétlődnek. A kiadás draft marad.")
 
     validate_global_deduplication(supabase, items)
 
-    missing_sections = {
-        section: expected - actual_counts.get(section, 0)
-        for section, expected in EXPECTED_COUNTS.items()
-        if actual_counts.get(section, 0) < expected
-    }
+    missing_sections = missing_logical_sections(items)
     # A 20/20 és a két külön AGORA-blokk kötelező. A részleges publikáció
     # kizárólag a külön, kézi vészpublikáló workflow feladata.
     validate_full_edition(items)
