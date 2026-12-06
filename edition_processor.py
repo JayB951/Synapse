@@ -1291,7 +1291,7 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
             )
         else:
             try:
-                from world_shards.section_processors.fundamentals import review as section_review
+                from world_shards.section_handlers.fundamentals import review as section_review
         verdict = section_review(
             source, generated_content,
             reviewer=review_fundamentals_content,
@@ -1361,12 +1361,12 @@ A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ism�
         logger.info("Fundamentals fogalmi és szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "battlefield":
-        from world_shards.section_processors.battlefield import QUALITY_FIELDS as battlefield_fields
+        from world_shards.section_handlers.battlefield import QUALITY_FIELDS as battlefield_fields
 
         # Respect the shared severity policy: formatting/length/minor issues
         # are not grounds for blocking a section; MAJOR/CRITICAL still get one
         # bounded, targeted repair and remain blocked if the repair fails.
-        from world_shards.section_processors.battlefield import review as review_battlefield
+        from world_shards.section_handlers.battlefield import review as review_battlefield
         verdict = review_battlefield(
             source, generated_content,
             reviewer=review_battlefield_content_with_consistency_retry,
@@ -1416,7 +1416,7 @@ utasítsd el a cikket. Ne találj ki hiányzó adatokat, és jelezd a forráskor
                 )
         logger.info("Battlefield hadtörténeti szerkesztői ellenőrzése sikeres.")
     if item["section_code"] == "the_thinker":
-        from world_shards.section_processors.the_thinker import review as section_review
+        from world_shards.section_handlers.the_thinker import review as section_review
         verdict = section_review(
             source, generated_content,
             reviewer=review_thinker_content,
@@ -1460,7 +1460,7 @@ A mai párhuzam legyen konkrét és indokolt. Használj természetes tagolást.
         logger.info("The Thinker filozófiai szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "art_of_the_day":
-        from world_shards.section_processors.art_of_the_day import review as section_review
+        from world_shards.section_handlers.art_of_the_day import review as section_review
         verdict = section_review(
             source, generated_content,
             reviewer=review_art_content,
@@ -1506,7 +1506,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         # chain consumed 4-5 calls for one short article and exhausted the daily
         # shared provider budget. The curated/source-backed candidate filter plus
         # deterministic checks below provide the safety gate without another AI.
-        from world_shards.section_processors.unsolved import validate as validate_unsolved
+        from world_shards.section_handlers.unsolved import validate as validate_unsolved
         validate_unsolved(source, generated_content, logger)
 
     save_processed_content(
