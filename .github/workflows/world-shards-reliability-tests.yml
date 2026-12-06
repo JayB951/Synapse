@@ -243,6 +243,9 @@ jobs:
       - name: Editorial quality module tests
         run: python -m unittest discover -s tests -p "test_editorial_quality.py" -v
 
+      - name: Independent section handler and generation tests
+        run: python -m unittest discover -s tests -p "test_section_handlers.py" -v
+
       - name: GBIF and NASA World Explorer collector tests
         run: python -m unittest discover -s tests -p "test_world_explorer_space_collector.py" -v
 
