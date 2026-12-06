@@ -9,6 +9,9 @@ import world_shards.ai_gateway as ai_gateway
 
 
 class EditionProcessorSectionFallbackTests(unittest.TestCase):
+    def tearDown(self):
+        ai_gateway.reset_active_provider()
+
     def test_minor_quality_issues_are_accepted_but_major_issues_are_not(self):
         self.assertEqual(
             edition_processor.editorial_quality_severity({"severity": "MINOR", "reason": "Slightly awkward wording"}),
@@ -35,7 +38,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
                 edition_processor.process_item(None, {"section_code": "battlefield"})
 
         self.assertEqual(seen, ["gemini_primary"])
-        self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
+        self.assertEqual(ai_gateway.get_active_provider(), "gemini_primary")
 
     def test_groq_fundamentals_fallback_requires_the_full_teaching_structure(self):
         paragraphs = [
@@ -254,8 +257,8 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         providers_seen = []
 
         def attempt(_supabase, _item):
-            providers_seen.append(edition_processor.ACTIVE_AI_PROVIDER)
-            if edition_processor.ACTIVE_AI_PROVIDER != "cloudflare":
+            providers_seen.append(ai_gateway.get_active_provider())
+            if ai_gateway.get_active_provider() != "cloudflare":
                 raise RuntimeError("A teljes rovatpróbálkozás sikertelen")
             return None
 
@@ -277,14 +280,14 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             providers_seen,
             ["gemini_primary", "gemini_secondary", "cloudflare"],
         )
-        self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
+        self.assertEqual(ai_gateway.get_active_provider(), "gemini_primary")
 
     def test_cloudflare_is_not_used_when_second_gemini_succeeds(self):
         providers_seen = []
 
         def attempt(_supabase, _item):
-            providers_seen.append(edition_processor.ACTIVE_AI_PROVIDER)
-            if edition_processor.ACTIVE_AI_PROVIDER == "gemini_primary":
+            providers_seen.append(ai_gateway.get_active_provider())
+            if ai_gateway.get_active_provider() == "gemini_primary":
                 raise RuntimeError("Első Gemini-próba elbukott")
 
         with (
@@ -407,7 +410,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         providers_seen = []
 
         def attempt(_supabase, _item):
-            providers_seen.append(edition_processor.ACTIVE_AI_PROVIDER)
+            providers_seen.append(ai_gateway.get_active_provider())
             raise RuntimeError("Próba sikertelen")
 
         with (
@@ -420,7 +423,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
                 edition_processor.process_item(None, {"section_code": "battlefield"})
 
         self.assertEqual(providers_seen, ["gemini_primary", "gemini_secondary"])
-        self.assertEqual(edition_processor.ACTIVE_AI_PROVIDER, "gemini_primary")
+        self.assertEqual(ai_gateway.get_active_provider(), "gemini_primary")
 
 
     def test_unsolved_generation_uses_one_ai_call_without_json_retry(self):
@@ -529,9 +532,9 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         schema = {"type": "OBJECT", "properties": {"title": {"type": "STRING"}}}
         with (
             patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
-            patch.object(edition_processor, "MODEL_NAME", "gemini-test"),
-            patch.object(edition_processor, "GEMINI_API_KEY", "test-key"),
-            patch.object(edition_processor, "quota_exhausted", return_value=False),
+            patch.object(ai_gateway, "_ACTIVE_MODEL", "gemini-test"),
+            patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}),
+            patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
             patch.object(edition_processor.requests, "post", return_value=FakeResponse()) as post,
             patch.object(ai_gateway, "mark_quota_exhausted") as mark_quota,
         ):
@@ -553,10 +556,10 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             text = '{"error":"quota exceeded: free_tier_requests"}'
 
         with (
-            patch.object(edition_processor, "ACTIVE_AI_PROVIDER", "gemini_primary"),
+            patch.object(ai_gateway, "_ACTIVE_PROVIDER", "gemini_primary"),
             patch.object(edition_processor, "MODEL_NAME", "gemini-test"),
             patch.object(edition_processor, "GEMINI_API_KEY", "test-key"),
-            patch.object(edition_processor, "quota_exhausted", return_value=False),
+            patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
             patch.object(edition_processor.requests, "post", return_value=QuotaResponse()),
             patch.object(ai_gateway, "mark_quota_exhausted") as mark_quota,
         ):
