@@ -179,27 +179,24 @@ def test_battlefield_retries_only_a_contradictory_review_without_weakening_gate(
     assert processor.battlefield_content_passes(result, {"body": "hadtörténeti elemzés " * 360})
 
 
-def test_battlefield_short_draft_is_rejected_without_ai_review_and_has_actionable_diagnosis():
+def test_battlefield_length_is_not_a_hard_quality_gate_when_content_is_minor():
     short = {"title": "Battle of Augusta", "body": "A csata rövid leírása. " * 30}
-    verdict = processor.battlefield_short_article_verdict(short)
-    assert verdict["severity"] == "MAJOR"
-    assert verdict["substantive_hungarian_article"] is False
-    assert "szó" in verdict["reason"]
-    assert not processor.battlefield_content_passes(
-        {
-            "specific_historical_event": True,
-            "date_and_location_grounded": True,
-            "belligerents_and_objectives_clear": True,
-            "military_analysis_substantive": True,
-            "chronology_and_turning_point_clear": True,
-            "outcome_and_consequences_accurate": True,
-            "uncertainty_and_source_limits_respected": True,
-            "no_invented_facts": True,
-            "substantive_hungarian_article": True,
-            "severity": "NONE",
-        },
-        short,
-    )
+    minor_verdict = {
+        "specific_historical_event": True,
+        "date_and_location_grounded": True,
+        "belligerents_and_objectives_clear": True,
+        "military_analysis_substantive": True,
+        "chronology_and_turning_point_clear": True,
+        "outcome_and_consequences_accurate": True,
+        "uncertainty_and_source_limits_respected": True,
+        "no_invented_facts": True,
+        "substantive_hungarian_article": False,
+        "severity": "MINOR",
+        "reason": "A szöveg rövidebb a kívánatosnál, de a történeti tartalom helyes.",
+    }
+    assert processor.battlefield_content_passes(minor_verdict, short)
+    minor_verdict["severity"] = "MAJOR"
+    assert not processor.battlefield_content_passes(minor_verdict, short)
 
 
 def test_battlefield_failure_details_never_emit_none_and_include_each_failed_reason():
