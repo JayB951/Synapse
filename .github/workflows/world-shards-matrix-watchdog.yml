@@ -227,7 +227,33 @@ jobs:
                                   "X-GitHub-Api-Version": "2022-11-28",
                               },
                           )
-                          with urllib.request.urlopen(request, timeout=45) as response:
+
+                          # GitHub a jobnaplóhoz másik hostra (rövid életű,
+                          # aláírt tárhely-URL-re) irányít át. A GITHUB_TOKEN
+                          # kizárólag az api.github.com felé küldhető; a redirect
+                          # követésekor kötelező eltávolítani az Authorization fejlécet.
+                          class StripAuthOnCrossHostRedirect(urllib.request.HTTPRedirectHandler):
+                              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                                  redirected = super().redirect_request(
+                                      req, fp, code, msg, headers, newurl
+                                  )
+                                  if redirected:
+                                      old_host = urllib.parse.urlparse(req.full_url).netloc
+                                      new_host = urllib.parse.urlparse(newurl).netloc
+                                      if old_host.lower() != new_host.lower():
+                                          for header_map in (
+                                              redirected.headers,
+                                              redirected.unredirected_hdrs,
+                                          ):
+                                              for header in list(header_map):
+                                                  if header.lower() == "authorization":
+                                                      del header_map[header]
+                                  return redirected
+
+                          log_opener = urllib.request.build_opener(
+                              StripAuthOnCrossHostRedirect()
+                          )
+                          with log_opener.open(request, timeout=45) as response:
                               job_log = response.read().decode("utf-8", errors="replace")
                       except Exception as error:
                           log_errors.append(type(error).__name__ + ": " + str(error))
