@@ -229,8 +229,8 @@ jobs:
                           print("A hibás rovatok naplójának lekérése nem sikerült:", type(error).__name__)
                           continue
 
-                      section_match = re.search(r"rovateltérések=(\\{[^\\n]*\\})", job_log)
-                      agora_match = re.search(r"AGORA-eltérések=(\\[[^\\n]*\\])", job_log)
+                      section_match = re.search(r"rovateltérések=(\{[^\n]*\})", job_log)
+                      agora_match = re.search(r"AGORA-eltérések=(\[[^\n]*\])", job_log)
                       missing = {}
                       missing_agora = []
                       if section_match:
