@@ -222,6 +222,81 @@ def fetch_wikipedia_pages(search_query):
     return pages
 
 
+def fetch_wikipedia_full_extract(page_id):
+    """Fetch a longer plaintext source extract for Battlefield editorial work."""
+    if not page_id:
+        return ""
+    params = {
+        "action": "query",
+        "pageids": str(page_id),
+        "prop": "extracts",
+        "explaintext": 1,
+        "exchars": 12000,
+        "format": "json",
+        "formatversion": 2,
+    }
+    data = wikimedia_get_json(WIKIPEDIA_API, params)
+    pages = data.get("query", {}).get("pages", [])
+    if not pages or pages[0].get("missing"):
+        return ""
+    return clean_text(pages[0].get("extract", ""))
+
+
+def enrich_battlefield_candidate_sources(supabase):
+    """Replace short intro-only extracts on unused Battlefield candidates with fuller sources."""
+    response = (
+        supabase.table("shard_content_items")
+        .select("id,title,body,source_url,metadata")
+        .eq("section_code", "battlefield")
+        .eq("status", "candidate")
+        .order("relevance_score", desc=True)
+        .limit(50)
+        .execute()
+    )
+    rows = response.data or []
+    refreshed = 0
+    seen_page_ids = set()
+    for row in rows:
+        metadata = row.get("metadata") or {}
+        page_id = metadata.get("wikipedia_page_id") if isinstance(metadata, dict) else None
+        if not page_id or str(page_id) in seen_page_ids:
+            continue
+        seen_page_ids.add(str(page_id))
+        current_body = clean_text(row.get("body", ""))
+        if len(current_body) >= 1800:
+            continue
+        try:
+            full_extract = fetch_wikipedia_full_extract(page_id)
+        except WikimediaPolicyBlock:
+            raise
+        except Exception as error:
+            logging.warning(
+                "Battlefield source enrichment failed for '%s'; keeping existing source: %s",
+                row.get("title", ""),
+                error,
+            )
+            continue
+        if len(full_extract) <= len(current_body):
+            continue
+        (
+            supabase.table("shard_content_items")
+            .update({"body": full_extract})
+            .eq("section_code", "battlefield")
+            .eq("source_url", row.get("source_url"))
+            .eq("status", "candidate")
+            .execute()
+        )
+        refreshed += 1
+        logging.info(
+            "Battlefield source enriched: '%s' (%s -> %s characters).",
+            row.get("title", ""),
+            len(current_body),
+            len(full_extract),
+        )
+    logging.info("Battlefield source enrichment: %s candidate sources refreshed.", refreshed)
+    return refreshed
+
+
 def is_valid_article(page):
     title = page.get("title", "").strip()
     extract = clean_text(page.get("extract", ""))
@@ -789,6 +864,10 @@ def collect_section(supabase, section_code):
         return collect_fundamentals(supabase)
 
     existing = existing_candidate_reserve(supabase, section_code)
+    if section_code == "battlefield":
+        # The collector's normal search uses intro-only extracts. Enrich
+        # reusable candidates before the edition builder selects one.
+        enrich_battlefield_candidate_sources(supabase)
     if existing >= ITEMS_PER_SECTION:
         logging.info(
             "%s: %s mentett jelölt újrafelhasználható; Wikipedia-keresés kihagyva.",
