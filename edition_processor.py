@@ -1291,7 +1291,12 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
             )
         else:
             try:
-                verdict = review_fundamentals_content(source, generated_content)
+                from world_shards.section_processors.fundamentals import review as section_review
+        verdict = section_review(
+            source, generated_content,
+            reviewer=review_fundamentals_content,
+            reconcile=reconcile_positive_review_contradiction,
+        )
             except RuntimeError as error:
                 logger.error(
                     "Fundamentals AI-bírálat nem érhető el; ezt nem kezeljük tartalmi elutasításként: %s",
@@ -1300,12 +1305,7 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
                 raise RuntimeError(
                     f"Fundamentals AI-bírálat technikailag nem futott le: {error}"
                 ) from error
-            verdict = reconcile_positive_review_contradiction(
-                "fundamentals", source, generated_content, verdict,
-                ("one_specific_concept", "definition_accurate", "mechanism_explained",
-                 "worked_example_present", "misconception_addressed",
-                 "limits_and_applications_explained", "no_unsupported_specifics"),
-            )
+    
             if not fundamentals_content_passes(verdict, generated_content):
                 reason = fundamentals_rejection_reason(verdict)
                 checks = (
@@ -1361,19 +1361,16 @@ A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ism�
         logger.info("Fundamentals fogalmi és szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "battlefield":
-        battlefield_fields = (
-            "specific_historical_event", "date_and_location_grounded",
-            "belligerents_and_objectives_clear", "military_analysis_substantive",
-            "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
-            "uncertainty_and_source_limits_respected", "no_invented_facts",
-            "substantive_hungarian_article",
-        )
+        from world_shards.section_processors.battlefield import QUALITY_FIELDS as battlefield_fields
+
         # Respect the shared severity policy: formatting/length/minor issues
         # are not grounds for blocking a section; MAJOR/CRITICAL still get one
         # bounded, targeted repair and remain blocked if the repair fails.
-        verdict = review_battlefield_content_with_consistency_retry(source, generated_content)
-        verdict = reconcile_positive_review_contradiction(
-            "battlefield", source, generated_content, verdict, battlefield_fields
+        from world_shards.section_processors.battlefield import review as review_battlefield
+        verdict = review_battlefield(
+            source, generated_content,
+            reviewer=review_battlefield_content_with_consistency_retry,
+            reconcile=reconcile_positive_review_contradiction,
         )
         if not battlefield_content_passes(verdict, generated_content):
             failure_detail = review_failure_details(verdict, battlefield_fields, generated_content)
@@ -1403,9 +1400,10 @@ utasítsd el a cikket. Ne találj ki hiányzó adatokat, és jelezd a forráskor
             generated_content = parse_generated_content(
                 repaired_text, section_code=item["section_code"]
             )
-            verdict = review_battlefield_content_with_consistency_retry(source, generated_content)
-            verdict = reconcile_positive_review_contradiction(
-                "battlefield", source, generated_content, verdict, battlefield_fields
+            verdict = review_battlefield(
+                source, generated_content,
+                reviewer=review_battlefield_content_with_consistency_retry,
+                reconcile=reconcile_positive_review_contradiction,
             )
             if not battlefield_content_passes(verdict, generated_content):
                 final_detail = review_failure_details(verdict, battlefield_fields, generated_content)
@@ -1418,14 +1416,13 @@ utasítsd el a cikket. Ne találj ki hiányzó adatokat, és jelezd a forráskor
                 )
         logger.info("Battlefield hadtörténeti szerkesztői ellenőrzése sikeres.")
     if item["section_code"] == "the_thinker":
-        verdict = review_thinker_content(source, generated_content)
-        verdict = reconcile_positive_review_contradiction(
-            "the_thinker", source, generated_content, verdict,
-            ("specific_philosophical_subject", "central_question_explained",
-             "reasoning_reconstructed", "positions_fairly_distinguished",
-             "counterargument_present", "contemporary_relevance_reasoned",
-             "factual_and_historical_grounding", "substantive_hungarian_article"),
+        from world_shards.section_processors.the_thinker import review as section_review
+        verdict = section_review(
+            source, generated_content,
+            reviewer=review_thinker_content,
+            reconcile=reconcile_positive_review_contradiction,
         )
+
         if not thinker_content_passes(verdict, generated_content):
             logger.warning(
                 "The Thinker minőségellenőrzése javítást kért: %s",
@@ -1463,12 +1460,13 @@ A mai párhuzam legyen konkrét és indokolt. Használj természetes tagolást.
         logger.info("The Thinker filozófiai szerkesztői ellenőrzése sikeres.")
 
     if item["section_code"] == "art_of_the_day":
-        verdict = review_art_content(source, generated_content)
-        verdict = reconcile_positive_review_contradiction(
-            "art_of_the_day", source, generated_content, verdict,
-            ("source_fidelity", "artist_context_grounded", "creation_and_technique_grounded",
-             "visual_analysis_responsible", "significance_explained", "specific_and_substantive"),
+        from world_shards.section_processors.art_of_the_day import review as section_review
+        verdict = section_review(
+            source, generated_content,
+            reviewer=review_art_content,
+            reconcile=reconcile_positive_review_contradiction,
         )
+
         if not art_content_passes(verdict):
             logger.warning(
                 "Art of the Day minőségellenőrzése javítást kért: %s",
@@ -1508,37 +1506,8 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         # chain consumed 4-5 calls for one short article and exhausted the daily
         # shared provider budget. The curated/source-backed candidate filter plus
         # deterministic checks below provide the safety gate without another AI.
-        body = str(generated_content.get("body") or "").strip()
-        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", body) if part.strip()]
-        words = len(body.split())
-        source_title = str(source.get("title") or "").casefold()
-        article_text = (
-            str(generated_content.get("title") or "") + " " + body
-        ).casefold()
-        case_tokens = [
-            token for token in re.findall(r"[a-z0-9]+", source_title)
-            if len(token) >= 4 and token not in {"the", "case", "mystery"}
-        ]
-        case_identified = not case_tokens or any(token in article_text for token in case_tokens)
-        has_open_question = "?" in body
-        if (
-            not 1 <= len(paragraphs) <= 4
-            or not 80 <= words <= 200
-            or not case_identified
-            or not has_open_question
-        ):
-            raise QualityGateError(
-                "Unsolved helyi minőségi kapu: "
-                f"{len(paragraphs)} bekezdés, {words} szó, "
-                f"konkrét eset azonosítva={case_identified}, "
-                f"nyitott kérdés={has_open_question}. "
-                "Másik forrásjelölt szükséges; újabb AI-javító hívás nem indul."
-            )
-        logger.info(
-            "Unsolved determinisztikus minőségi ellenőrzése sikeres: "
-            "%s bekezdés, %s szó; további AI-bírálati/javítási hívás nélkül.",
-            len(paragraphs), words,
-        )
+        from world_shards.section_processors.unsolved import validate as validate_unsolved
+        validate_unsolved(source, generated_content, logger)
 
     save_processed_content(
         supabase,
