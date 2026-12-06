@@ -122,7 +122,8 @@ def test_battlefield_editorial_prompt_and_gate_require_grounded_analysis():
         "substantive_hungarian_article": True,
     }
     valid_article = {"body": "\n\n".join(
-        f"Bekezdés {i}. " + ("A csata eseményei és a hadműveleti döntések részletes elemzése. " * 2)
+        f"Bekezdés {i}. " + ("A csata eseményei és a hadműveleti döntések részletes elemzése, "
+        "a terep és az utánpótlás szerepének értékelése. " * 14)
         for i in range(5)
     )}
     assert processor.battlefield_content_passes(accepted, valid_article)
@@ -175,7 +176,50 @@ def test_battlefield_retries_only_a_contradictory_review_without_weakening_gate(
 
     assert len(calls) == 2
     assert result == accepted
-    assert processor.battlefield_content_passes(result, {"body": "x" * 150})
+    assert processor.battlefield_content_passes(result, {"body": "hadtörténeti elemzés " * 360})
+
+
+def test_battlefield_short_draft_is_rejected_without_ai_review_and_has_actionable_diagnosis():
+    short = {"title": "Battle of Augusta", "body": "A csata rövid leírása. " * 30}
+    verdict = processor.battlefield_short_article_verdict(short)
+    assert verdict["severity"] == "MAJOR"
+    assert verdict["substantive_hungarian_article"] is False
+    assert "szó" in verdict["reason"]
+    assert not processor.battlefield_content_passes(
+        {
+            "specific_historical_event": True,
+            "date_and_location_grounded": True,
+            "belligerents_and_objectives_clear": True,
+            "military_analysis_substantive": True,
+            "chronology_and_turning_point_clear": True,
+            "outcome_and_consequences_accurate": True,
+            "uncertainty_and_source_limits_respected": True,
+            "no_invented_facts": True,
+            "substantive_hungarian_article": True,
+            "severity": "NONE",
+        },
+        short,
+    )
+
+
+def test_battlefield_failure_details_never_emit_none_and_include_each_failed_reason():
+    fields = ("specific_historical_event", "date_and_location_grounded")
+    details = processor.review_failure_details(
+        {
+            "specific_historical_event": False,
+            "date_and_location_grounded": False,
+            "reason": None,
+            "criterion_diagnostics": {
+                "specific_historical_event": "A cikk általános hadjáratot ír le, nem egyetlen csatát.",
+                "date_and_location_grounded": "A pontos dátum és helyszín hiányzik.",
+            },
+        },
+        fields,
+        {"body": "Rövid cikk " * 20},
+    )
+    assert "nem egyetlen csatát" in details
+    assert "pontos dátum és helyszín hiányzik" in details
+    assert "None" not in details
 
 
 def test_battlefield_quality_gate_still_rejects_major_and_critical():
@@ -194,7 +238,7 @@ def test_battlefield_quality_gate_still_rejects_major_and_critical():
     for severity in ("MAJOR", "CRITICAL"):
         assert not processor.battlefield_content_passes(
             {**accepted, "severity": severity},
-            {"body": "Részletes cikk. " * 20},
+            {"body": "Részletes hadtörténeti cikk. " * 360},
         )
 
 
