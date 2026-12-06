@@ -1314,12 +1314,12 @@ if (reader) {
   });
 }
 
-async function startManualSectionRecovery(sectionCode, sectionLabel, button) {
+async function startManualSectionRecovery(sectionCode, sectionLabel, button, requestedEditionDate) {
   if (!button || button.disabled) return;
   const config = window.WORLD_SHARDS_CONFIG || {};
   const supabaseUrl = (config.supabaseUrl || "").replace(/\/$/, "");
   const anonKey = config.supabaseAnonKey || "";
-  const editionDate = activeRecoveryEditionDate || publishedEditions.find(item => item.id === activeEditionId)?.edition_date;
+  const editionDate = requestedEditionDate || activeRecoveryEditionDate || publishedEditions.find(item => item.id === activeEditionId)?.edition_date;
   if (!supabaseUrl || !anonKey || !editionDate) {
     showStatus("A rovat-helyreállítás nem érhető el", "Hiányzik a kiadás vagy a Supabase-kapcsolat.", "SECTION RECOVERY · CONFIG ERROR");
     return;
@@ -1354,8 +1354,9 @@ async function startManualSectionRecovery(sectionCode, sectionLabel, button) {
 
 function createSectionRecoveryButton(sectionCode, sectionLabel) {
   const button = makeElement("button", "manual-section-recovery-button", "ROVAT ÚJRAGENERÁLÁSA · " + sectionLabel.toUpperCase());
+  const requestedEditionDate = activeRecoveryEditionDate;
   button.type = "button";
-  button.addEventListener("click", () => startManualSectionRecovery(sectionCode, sectionLabel, button));
+  button.addEventListener("click", () => startManualSectionRecovery(sectionCode, sectionLabel, button, requestedEditionDate));
   return button;
 }
 
