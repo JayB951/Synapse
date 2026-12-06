@@ -2,6 +2,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+from world_shards import editorial_quality
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -238,7 +240,7 @@ def test_art_review_uses_structured_editorial_verdict(monkeypatch):
         "specific_and_substantive": True,
         "reason": "Részletes, forráshű elemzés.",
     }
-    monkeypatch.setattr(processor, "call_gemini", lambda prompt, response_schema=None: json.dumps(verdict))
+    monkeypatch.setattr(editorial_quality, "call_gemini", lambda prompt, response_schema=None, max_output_tokens=None, model_override=None: json.dumps(verdict))
     source = {
         "title": "A Garden in Spring",
         "summary": "A museum artwork.",
