@@ -1,12 +1,9 @@
 """Regenerate exactly one failed WORLD SHARDS section without rerunning the edition."""
-import json
 import logging
 import os
-from collections import Counter
 
 import edition_processor
 import publish_edition
-from world_shards.quality_policy import QualityGateError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("world-shards-manual-section-recovery")
@@ -85,7 +82,13 @@ def main():
             "processing_status": "pending",
         }).eq("id", row["id"]).execute()
         row["processing_status"] = "pending"
-        edition_processor.process_item(supabase, row)
+        try:
+            edition_processor.process_item(supabase, row)
+        except Exception:
+            supabase.table("shard_edition_items").update({
+                "processing_status": "failed",
+            }).eq("id", row["id"]).execute()
+            raise
 
     verified_rows = (
         supabase.table("shard_edition_items")
@@ -107,6 +110,8 @@ def main():
         for row in verified_targets
     ):
         raise RuntimeError(f"A(z) {section_code} rovat kézi helyreállítása nem igazolható.")
+
+    publish_edition.mark_linked_content_published(supabase, verified_targets)
 
     completed_rows = [
         row for row in verified_rows
