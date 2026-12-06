@@ -39,7 +39,14 @@ def validate_manual_recovery_content(section_code, generated_content):
         raise QualityGateError("A kézi helyreállítás nem adott értelmezhető cikket.")
     title = str(generated_content.get("title") or "").strip()
     summary = str(generated_content.get("summary") or "").strip()
-    body = str(generated_content.get("body") or "").strip()
+    body_value = generated_content.get("body")
+    if section_code == "research_frontier" and not body_value:
+        body_value = "\\n\\n".join(
+            str(generated_content.get(key) or "").strip()
+            for key in ("novelty", "challenge", "synthesis")
+            if str(generated_content.get(key) or "").strip()
+        )
+    body = str(body_value or "").strip()
     if len(title) < 4 or len(summary) < 12:
         raise QualityGateError("A kézi helyreállítás címe vagy összefoglalója üres/túl rövid.")
     minimum_body = 18 if section_code in {"closing", "joke", "xkcd"} else 60
