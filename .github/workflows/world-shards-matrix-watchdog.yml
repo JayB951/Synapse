@@ -237,7 +237,7 @@ jobs:
                       active_section = None
                       for index, line in enumerate(lines):
                           started = re.search(
-                              r"Feldolgozás:\\s*([a-z0-9_]+)\\s*/\\s*pozíció:",
+                              r"Feldolgozás:\s*([a-z0-9_]+)\s*/\s*pozíció:",
                               line,
                               re.IGNORECASE,
                           )
@@ -258,7 +258,7 @@ jobs:
                           # Ha a kivétel saját sora tartalmazza a rovat nevét,
                           # ezt akkor is felismerjük, ha a kezdő marker hiányzik.
                           for code, label in section_labels.items():
-                              if re.search(r"\\b" + re.escape(code) + r"\\b", line, re.IGNORECASE) and (
+                              if re.search(r"\b" + re.escape(code) + r"\b", line, re.IGNORECASE) and (
                                   "QualityGateError" in line
                                   or "minőségi kapun bukott el" in line
                                   or "feldolgozási hiba" in line.casefold()
@@ -279,7 +279,7 @@ jobs:
                       # A végső publikációs kapu a legbiztosabb összesített forrás:
                       # akkor is megadja a rovatot, ha a korábbi sorpár nem olvasható.
                       for line in lines:
-                          match = re.search(r"rovateltérések\\s*=\\s*(\\{.*?\\})", line)
+                          match = re.search(r"rovateltérések\s*=\s*(\{.*?\})", line)
                           if match:
                               try:
                                   missing = ast.literal_eval(match.group(1))
@@ -291,7 +291,7 @@ jobs:
                               except (ValueError, SyntaxError, TypeError):
                                   pass
 
-                          agora = re.search(r"AGORA-eltérések\\s*=\\s*(\\[[^]]*\\])", line)
+                          agora = re.search(r"AGORA-eltérések\s*=\s*(\[[^]]*\])", line)
                           if agora:
                               try:
                                   for item in ast.literal_eval(agora.group(1)):
