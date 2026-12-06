@@ -1,8 +1,9 @@
 """Cross-section, 365-day publication deduplication for WORLD SHARDS.
 
-Only content linked to an edition whose status is actually published is
-eligible for the historical exclusion list. Candidate/selected rows and
-orphaned content records are never treated as publication history.
+Only content whose own status is published AND which is linked to an edition
+whose status is published is eligible for the historical exclusion list.
+Candidate/selected rows and orphaned content records are never treated as
+publication history.
 """
 import logging
 import re
@@ -142,11 +143,12 @@ def _chunks(values, size=IDENTIFIER_BATCH_SIZE):
 
 
 def load_recently_published(supabase, now=None):
-    """Load content linked to a published edition during the previous 365 days.
+    """Load actually published content from published editions in the previous 365 days.
 
-    Read from remote Supabase when available. SQLite's pending-write overlay can
-    contain stale status values, so it is not proof of publication. If remote
-    history cannot be verified, fail open rather than suppress fresh content.
+    Both publication signals are required: the edition must be published and
+    the content row must have been marked published by the publication step.
+    A candidate row linked to an abandoned/reused edition item is not proof
+    that readers received it. If remote history cannot be verified, fail open.
     """
     now = now or datetime.now(timezone.utc)
     cutoff = (now - timedelta(days=HISTORY_DAYS)).date().isoformat()
@@ -206,13 +208,12 @@ def load_recently_published(supabase, now=None):
             )
             published_content.extend(response.data or [])
 
-        # The edition-item relation is the publication proof. Do not require
-        # content_items.status='published': older successful editions may have
-        # stale content statuses while their edition links remain authoritative.
+        # Require both signals. A relation left behind by a draft/recovery path
+        # must not suppress a candidate that was never actually published.
         by_id = {
             str(row.get("id")): row
             for row in published_content
-            if row.get("id") is not None
+            if row.get("id") is not None and row.get("status") == "published"
         }
         return [by_id[item_id] for item_id in content_ids if item_id in by_id]
 
