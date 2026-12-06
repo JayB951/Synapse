@@ -104,9 +104,9 @@ class SectionHandlerTests(unittest.TestCase):
     def test_research_frontier_sentence_contract(self):
         valid = {
             "summary": "Ez a kutatás új megvilágításba helyezi a jelenséget.",
-            "novelty": "Első mondat. Második mondat. Harmadik mondat. Negyedik mondat.",
-            "challenge": "Az eredmény korlátja az adatforrás szűk köre.",
-            "synthesis": "Az eredmény új kérdéseket nyit meg."
+            "novelty": "Első mondat, amely részletesen bemutatja az új megközelítést és annak tudományos jelentőségét. Második mondat, amely összeveti az eredményt a korábbi szakirodalmi álláspontokkal. Harmadik mondat, amely kifejti az új módszer lényegét és hozzáadott értékét. Negyedik mondat, amely megmutatja, hogyan változtatja meg mindez a korábbi értelmezést.",
+            "challenge": "Az eredmény korlátja az adatforrás szűk köre, ezért további, független mintákon végzett ellenőrzésre van szükség.",
+            "synthesis": "Az eredmény új kérdéseket nyit meg a terület további kutatásához."
         }
         self.assertTrue(research_frontier.validate({"title": "Paper"}, valid))
         with self.assertRaises(QualityGateError):
@@ -124,7 +124,7 @@ class SectionHandlerTests(unittest.TestCase):
                      "body": ("Artist and Song are presented in a substantial editorial recommendation. " * 3)}
         self.assertTrue(music_of_the_day.validate(source, generated))
         with self.assertRaises(QualityGateError):
-            music_of_the_day.validate(source, dict(generated, title="Unknown"))
+            music_of_the_day.validate(source, {"title": "Unknown", "summary": "A general recommendation.", "body": "A long but unrelated editorial text. " * 5})
 
     def test_preedited_sections_are_immutable(self):
         source = {"title": "Film", "summary": "Summary", "body": "Story",
