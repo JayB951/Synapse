@@ -188,13 +188,84 @@ jobs:
                       + str(latest.get("conclusion") or latest.get("status"))
                   )
                   jobs = get_json(latest["url"] + "/jobs").get("jobs", [])
+                  # A rovatneveket a publikációs kapu naplójából olvassuk ki.
+                  # A GitHub-lépés neve nem rovatnév, ezért azt soha nem küldjük
+                  # hibás rovatként a watchdog e-mailben.
+                  import ast
+                  import re
+
+                  section_labels = {
+                      "research_frontier": "Research Frontier",
+                      "art_of_the_day": "Art of the Day",
+                      "the_thinker": "The Thinker",
+                      "battlefield": "Battlefield",
+                      "fundamentals": "Fundamentals",
+                      "what_if": "WHAT IF",
+                      "world_explorer": "World Explorer",
+                      "unsolved": "Unsolved",
+                      "music_of_the_day": "Music of the Day",
+                      "monster_hunt": "Napi szörnyvadászat",
+                      "vs": "VS.",
+                      "captain_bridge": "Kapitány a hídon",
+                      "closing": "Closing",
+                  }
+                  diagnostic_lines = []
                   for job in jobs:
-                      for step in job.get("steps", []):
-                          if step.get("conclusion") in ("failure", "cancelled"):
-                              failure_name = step.get("name") or failure_name
-                              break
-                      if job.get("conclusion") in ("failure", "cancelled"):
-                          break
+                      if job.get("conclusion") not in ("failure", "cancelled"):
+                          continue
+                      try:
+                          log_url = api + "/actions/jobs/" + str(job["id"]) + "/logs"
+                          request = urllib.request.Request(
+                              log_url,
+                              headers={
+                                  "Authorization": "Bearer " + token,
+                                  "Accept": "application/vnd.github+json",
+                                  "X-GitHub-Api-Version": "2022-11-28",
+                              },
+                          )
+                          with urllib.request.urlopen(request, timeout=30) as response:
+                              job_log = response.read().decode("utf-8", errors="replace")
+                      except Exception as error:
+                          print("A hibás rovatok naplójának lekérése nem sikerült:", type(error).__name__)
+                          continue
+
+                      section_match = re.search(r"rovateltérések=(\\{[^\\n]*\\})", job_log)
+                      agora_match = re.search(r"AGORA-eltérések=(\\[[^\\n]*\\])", job_log)
+                      missing = {}
+                      missing_agora = []
+                      if section_match:
+                          try:
+                              missing = ast.literal_eval(section_match.group(1))
+                          except (ValueError, SyntaxError):
+                              missing = {}
+                      if agora_match:
+                          try:
+                              missing_agora = ast.literal_eval(agora_match.group(1))
+                          except (ValueError, SyntaxError):
+                              missing_agora = []
+
+                      if missing:
+                          names = [
+                              f"{section_labels.get(code, code)} ({count} db)"
+                              for code, count in missing.items()
+                          ]
+                          diagnostic_lines.append("Hiányzó rovatok: " + ", ".join(names))
+                      if missing_agora:
+                          names = [
+                              "AGORA – magyar" if note == "MAGYAR AGORA"
+                              else "AGORA – nemzetközi" if note == "WORLD AGORA"
+                              else "AGORA – " + str(note)
+                              for note in missing_agora
+                          ]
+                          diagnostic_lines.append("Hiányzó AGORA-elemek: " + ", ".join(names))
+
+                  if diagnostic_lines:
+                      failure_name = "; ".join(diagnostic_lines)
+                  elif latest.get("conclusion") in ("failure", "cancelled"):
+                      failure_name = (
+                          "A napi kiadás technikai hibával állt le; "
+                          "a hibás rovat neve a naplóból nem volt megállapítható"
+                      )
 
           set_output("alert", "true")
           set_output("failure_name", failure_name)
