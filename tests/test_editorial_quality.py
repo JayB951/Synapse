@@ -67,6 +67,15 @@ class EditorialQualityModuleTests(unittest.TestCase):
             "body": "A dokumentált események rövid, forráshű összefoglalása a rendelkezésre álló adatok alapján, lényegre törően.",
         }))
 
+    def test_manual_recovery_accepts_research_frontier_structured_body(self):
+        self.assertTrue(validate_manual_recovery_content("research_frontier", {
+            "title": "A kutatás eredménye",
+            "summary": "A tanulmány új összefüggést mutat be a vizsgált területen.",
+            "novelty": "A korábbi megközelítéstől eltérő eredmény részletes bemutatása.",
+            "challenge": "A bizonyíték korlátai és az értelmezés nyitott kérdései.",
+            "synthesis": "A megállapítások rövid összegzése és következményei.",
+        }))
+
     def test_manual_recovery_still_rejects_empty_or_placeholder_content(self):
         with self.assertRaises(QualityGateError):
             validate_manual_recovery_content("battlefield", {
