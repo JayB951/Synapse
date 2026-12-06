@@ -1836,8 +1836,10 @@ def battlefield_content_passes(verdict, generated=None):
     )
     if any(not isinstance(verdict.get(key), bool) for key in required):
         return False
-    if generated is not None and len(str(generated.get("body") or "").strip()) < 120:
-        return False
+    if generated is not None:
+        body = str(generated.get("body") or "").strip()
+        if len(body) < 120 or battlefield_word_count(generated) < BATTLEFIELD_MIN_WORDS:
+            return False
     return editorial_quality_passes(verdict)
 
 def review_thinker_content(source, generated):
