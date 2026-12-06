@@ -1807,10 +1807,9 @@ def battlefield_content_passes(verdict, generated=None):
     )
     if any(not isinstance(verdict.get(key), bool) for key in required):
         return False
-    if generated is not None and len(str(generated.get("body") or "").strip()) < 120:
-        return False
-    # Paragraph count and word count are not hard editorial gates. They are
-    # handled by the shared second-assembly recovery; only severity blocks here.
+    # Formatting, paragraph count, and length are handled by the shared
+    # second-assembly recovery. This editorial gate blocks only MAJOR/CRITICAL
+    # substantive defects, never a merely structural length deviation.
     return editorial_quality_passes(verdict)
 
 def review_thinker_content(source, generated):
