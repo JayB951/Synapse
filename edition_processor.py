@@ -1270,7 +1270,7 @@ def _process_item_legacy(
         world_explorer_gate.validate(source, generated_content)
     elif section_code == "music_of_the_day":
         music_gate.validate(source, generated_content)
-    elif section_code == "closing":
+    elif section_code in {"closing", "joke", "xkcd"}:
         closing_gate.validate(
             source, generated_content,
             is_xkcd=is_xkcd_source,
