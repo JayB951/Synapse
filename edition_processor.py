@@ -366,6 +366,14 @@ SECTION_STYLES = {
         )
     },
 
+    "language_of_the_day": {
+        "name": "Language of the Day",
+        "description": "Előzetesen forrásolt nyelvészeti minirovat; a dokumentált alakot, kiejtést, nyelvtant és etimológiát őrizd meg.",
+    },
+    "cisa_daily_challenge": {
+        "name": "CISA Daily Challenge",
+        "description": "Eredeti, audithelyzet-alapú CISA gyakorlókérdés. A négy válasz, a helyes válaszkulcs és az ellenőrzött indoklás változtatás nélkül maradjon.",
+    },
     "closing": {
         "name": "Closing",
         "description": (
@@ -1251,6 +1259,7 @@ def _process_item_legacy(
     elif (
         metadata.get("content_type") in {"monster_hunt", "vs", "captain_bridge"}
         or metadata.get("world_explorer_type") in {"life", "exoplanet"}
+        or (metadata.get("preedited_record") is True and item["section_code"] in {"language_of_the_day", "cisa_daily_challenge"})
         or item["section_code"] in {"what_if", "vs", "captain_bridge"}
     ):
         # These source-authored sections are preserved verbatim as well.
@@ -1291,6 +1300,8 @@ def _process_item_legacy(
         vs as vs_gate,
         captain_bridge as captain_bridge_gate,
         monster_hunt as monster_hunt_gate,
+        language_of_the_day as language_gate,
+        cisa_daily_challenge as cisa_gate,
     )
     if section_code == "research_frontier" and should_apply_non_agora_quality_gate(section_code, source):
         research_gate.validate(source, generated_content)
@@ -1315,6 +1326,10 @@ def _process_item_legacy(
         captain_bridge_gate.validate(source, generated_content)
     elif section_code == "monster_hunt":
         monster_hunt_gate.validate(source, generated_content)
+    elif section_code == "language_of_the_day":
+        language_gate.validate(source, generated_content)
+    elif section_code == "cisa_daily_challenge":
+        cisa_gate.validate(source, generated_content)
 
 
     if item["section_code"] == "fundamentals":
