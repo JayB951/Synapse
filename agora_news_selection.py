@@ -195,8 +195,7 @@ A jelöltek közül azt a Magyarországhoz közvetlenül kapcsolódó eseményt 
 amelynek a legnagyobb közérdekű jelentősége, hírértéke és ellenőrizhetősége van.
 
 Értékelési szempontok: tényleges következmény, közérdekűség, aktualitás,
-újdonság és a rendelkezésre álló tények minősége. A valódi jelentőség fontosabb a kattintottságnál, a források
-számánál és a puszta frissességnél; részesítsd előnyben az országos vagy
+újdonság és a rendelkezésre álló tények minősége. A valódi jelentőség fontosabb a kattintottságnál és a puszta frissességnél; részesítsd előnyben az országos vagy
 rendszerszintű következményekkel járó eseményeket. Nincs politikai kvóta, bal-jobb egyensúly, kormány-ellenzék
 arány vagy politikai irányultság szerinti súlyozás. A recent_agora_events mezőben
 szereplő előző kiadások eseményeit eseményazonosság alapján kerüld: egy vonatbaleset
@@ -251,7 +250,7 @@ def select_hungarian_news_event(candidates, client, recent_events=None):
                     "published_at": article.get("published_at"),
                     "summary": str(article.get("summary") or "")[:360],
                 }
-                for article in (event.get("articles") or [])[:3]
+                for article in [_primary_source_article(event)] if article
             ],
         })
 
