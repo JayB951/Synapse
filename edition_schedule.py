@@ -113,7 +113,7 @@ def write_github_outputs(path):
     }
     with open(path, "a", encoding="utf-8") as output:
         for key, value in values.items():
-            output.write("%s=%s\\n" % (key, value))
+            output.write("%s=%s\n" % (key, value))
 
 
 if __name__ == "__main__":
@@ -134,5 +134,5 @@ if __name__ == "__main__":
         }
         with open(args.github_output, "a", encoding="utf-8") as output:
             for key, value in values.items():
-                output.write("%s=%s\\n" % (key, value))
+                output.write("%s=%s\n" % (key, value))
     print(manifest)
