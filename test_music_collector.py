@@ -190,10 +190,10 @@ class MusicCollectorTests(unittest.TestCase):
         response = Mock()
         response.raise_for_status.return_value = None
         response.json.return_value = {"query": {"pages": {"1": {
-            "extract": "Example Artist is a British rock band. It formed in 1970. It became internationally known."
+            "extract": "Az Example Artist brit rockegyüttes. 1970-ben alakult. Nemzetközi sikert ért el."
         }}}}
         context = fetch_artist_context("Example Artist", http_get=Mock(return_value=response))
-        self.assertIn("British rock band", context)
+        self.assertIn("brit rockegyüttes", context)
         self.assertIn("1970", context)
 
     def test_record_keeps_original_listening_link_and_metadata(self):
