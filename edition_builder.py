@@ -559,7 +559,7 @@ def select_edition_items(supabase, edition_date):
 def get_existing_edition(supabase, edition_date):
     response = (
         supabase.table("shard_editions")
-        .select("id,status,metadata")
+        .select("id,status,metadata,edition_date")
         .eq("edition_date", edition_date)
         .limit(1)
         .execute()
@@ -729,6 +729,8 @@ def add_agora_to_existing_edition(supabase, edition, edition_date):
     )
     existing_items = existing_response.data or []
 
+    manifest = edition_manifest(edition_date)
+    expected_total = manifest["planned_item_count"]
     present_types = {item.get("editor_note") for item in existing_items}
     missing = []
     for content_type in AGORA_SECTION_LIMITS:
@@ -827,7 +829,8 @@ def add_agora_to_existing_edition(supabase, edition, edition_date):
     if not isinstance(metadata, dict):
         metadata = {}
     metadata.update({
-        "planned_item_count": len(existing_items) + len(missing),
+        "planned_item_count": expected_total,
+        "edition_manifest": manifest,
         "agora_backfilled": True,
     })
     supabase.table("shard_editions").update(
@@ -1001,7 +1004,8 @@ def add_research_to_existing_edition(supabase, edition):
     if not isinstance(metadata, dict):
         metadata = {}
     metadata.update({
-        "planned_item_count": len(existing_items) + len(chosen),
+        "planned_item_count": int(manifest.get("planned_item_count") or len(existing_items) + len(chosen)),
+        "edition_manifest": manifest,
         "research_frontier_backfill": True,
     })
     supabase.table("shard_editions").update(
@@ -1014,6 +1018,8 @@ def add_research_to_existing_edition(supabase, edition):
 def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
     """Idempotently add VS. and Captain on the Bridge to an existing draft."""
     edition_id = edition["id"]
+    manifest = edition_manifest(edition_date)
+    expected_total = manifest["planned_item_count"]
     rows = (supabase.table("shard_edition_items").select("id,section_code,position,content_item_id")
         .eq("edition_id", edition_id).order("position").execute().data or [])
     present = {row.get("section_code") for row in rows}
@@ -1055,7 +1061,7 @@ def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
     supabase.table("shard_content_items").update({"status":"selected"}).in_("id",ids).execute()
     metadata = edition.get("metadata") or {}
     if not isinstance(metadata,dict): metadata = {}
-    metadata.update({"planned_item_count":len(rows)+len(missing),"fiction_sections_backfilled":True})
+    metadata.update({"planned_item_count":expected_total,"edition_manifest":manifest,"fiction_sections_backfilled":True})
     supabase.table("shard_editions").update({"metadata":metadata}).eq("id",edition_id).execute()
     logger.info("VS. és Kapitány a hídon hozzáadva a meglévő draft kiadáshoz.")
 
@@ -1415,6 +1421,21 @@ def main():
             raise RuntimeError("A mai kiadás nem kezelhető státuszú: %r." % status)
         metadata = existing.get("metadata") or {}
         if metadata.get("edition_manifest_version") == 1:
+            manifest = edition_manifest(edition_date)
+            if metadata.get("edition_manifest") is None:
+                if (
+                    metadata.get("edition_parity") != manifest["parity"]
+                    or int(metadata.get("planned_item_count") or 0) != manifest["planned_item_count"]
+                ):
+                    raise RuntimeError(
+                        "A meglévő draft manifest-metaadata nem egyezik a mai kanonikus manifesttel; "
+                        "automatikus átírás helyett kézi audit szükséges."
+                    )
+                metadata["edition_manifest"] = manifest
+                supabase.table("shard_editions").update(
+                    {"metadata": metadata}
+                ).eq("id", existing["id"]).execute()
+                logger.info("A meglévő dátum-manifestes draft megkapta a kanonikus manifest-pillanatképet.")
             logger.info("A dátum-manifest alapján már létrehozott napi draft idempotensen megőrizve.")
             return
         raise RuntimeError(
