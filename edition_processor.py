@@ -13,6 +13,8 @@ from world_shards.quality_policy import (
     QualityGateError,
     editorial_quality_passes,
     editorial_quality_severity,
+    record_quality_gate,
+    run_quality_gate,
 )
 
 from datetime import datetime, timezone
@@ -1278,7 +1280,7 @@ def _process_item_legacy(
     section_code = item["section_code"]
     if os.getenv("WORLD_SHARDS_MANUAL_RECOVERY", "").lower() == "true":
         from world_shards.quality_policy import validate_manual_recovery_content
-        validate_manual_recovery_content(section_code, generated_content)
+        run_quality_gate(section_code, "Kézi helyreállítás – szerkezeti minimum", validate_manual_recovery_content, section_code, generated_content, fields=("title", "summary", "body", "no_placeholders"))
         logger.warning(
             "KÉZI ROVAT-HELYREÁLLÍTÁS: stilisztikai kapuk kihagyva; "
             "alapvető szerkezeti/tartalmi minimum sikeres (%s).",
@@ -1304,13 +1306,14 @@ def _process_item_legacy(
         cisa_daily_challenge as cisa_gate,
     )
     if section_code == "research_frontier" and should_apply_non_agora_quality_gate(section_code, source):
-        research_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "Research Frontier – szerkezeti és tartalmi kapu", research_gate.validate, source, generated_content, fields=research_gate.QUALITY_FIELDS)
     elif section_code == "world_explorer":
-        world_explorer_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "World Explorer – forráshűség és leírás", world_explorer_gate.validate, source, generated_content, fields=world_explorer_gate.QUALITY_FIELDS)
     elif section_code == "music_of_the_day":
-        music_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "Music of the Day – katalógus és ajánló", music_gate.validate, source, generated_content, fields=music_gate.QUALITY_FIELDS)
     elif section_code in {"closing", "joke", "xkcd"}:
-        closing_gate.validate(
+        run_quality_gate(
+            section_code, "Closing – forrás és fordítás teljessége", closing_gate.validate,
             source, generated_content,
             is_xkcd=is_xkcd_source,
             validate_xkcd=validate_xkcd_translation,
@@ -1319,17 +1322,17 @@ def _process_item_legacy(
         )
         logger.info("Closing rovat forrás- és fordításteljességi kapuja sikeres.")
     elif section_code == "what_if":
-        what_if_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "WHAT IF – előreszerkesztett tartalom megőrzése", what_if_gate.validate, source, generated_content, fields=("source_content_preserved", "film_metadata_present"))
     elif section_code == "vs":
-        vs_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "VS. – párosítás és forgatókönyv megőrzése", vs_gate.validate, source, generated_content, fields=("participants_and_arena_present", "source_content_preserved"))
     elif section_code == "captain_bridge":
-        captain_bridge_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "Kapitány a hídon – forgatókönyv megőrzése", captain_bridge_gate.validate, source, generated_content, fields=("scenario_metadata_present", "source_content_preserved"))
     elif section_code == "monster_hunt":
-        monster_hunt_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "Napi szörnyvadászat – játékadat-integritás", monster_hunt_gate.validate, source, generated_content, fields=("content_type_valid", "source_content_preserved", "story_present"))
     elif section_code == "language_of_the_day":
-        language_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "Language of the Day – ellenőrzött rekord megőrzése", language_gate.validate, source, generated_content, fields=("preedited_record", "source_content_preserved", "language_and_image_present"))
     elif section_code == "cisa_daily_challenge":
-        cisa_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "CISA Daily Challenge – válaszkulcs és magyarázat", cisa_gate.validate, source, generated_content, fields=("independent_answer_review", "four_unique_options", "domain_and_topic", "answer_explanation_match", "source_content_preserved"))
 
 
     if item["section_code"] == "fundamentals":
@@ -1583,7 +1586,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         # shared provider budget. The curated/source-backed candidate filter plus
         # deterministic checks below provide the safety gate without another AI.
         from world_shards.section_handlers.unsolved import validate as validate_unsolved
-        validate_unsolved(source, generated_content, logger)
+        run_quality_gate(section_code, "Unsolved – esetazonosítás és szerkezeti minimum", validate_unsolved, source, generated_content, logger, fields=("paragraph_count", "word_count", "case_identified", "open_question"))
 
     save_processed_content(
         supabase,
