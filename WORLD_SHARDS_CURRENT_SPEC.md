@@ -1,9 +1,9 @@
 # WORLD SHARDS – CURRENT CANONICAL SPECIFICATION
 
-**Dokumentum státusza:** aktuális kanonikus specifikáció, első konszolidált kiadás  
+**Dokumentum státusza:** aktuális kanonikus specifikáció, audit alapján frissítve 2026-12-08  
 **Alapág:** `main`  
-**Alap commit:** `3014b089545ae3fdf3849ed0fb670709c0d4cd8b`  
-**Spec-verzió:** 1.1-draft  
+**Ellenőrzött main commit:** `33b433abc66b3503ea61f9e0d6ab92f1e04a276a`  
+**Spec-verzió:** 1.2  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -13,7 +13,7 @@
 1. A napi kiadás szerkezetének egyetlen gépi forrása az `edition_schedule.py` manifestje.
 2. A napi kiadás **19 tartalmi elemből és 13 logikai rovatból** áll.
 3. Az AGORA **két tartalmi blokk**: Magyar AGORA és World AGORA. Ezek együtt **egy logikai rovatnak** számítanak.
-4. A teljes publikáló, a kézi részleges publikáló, a frontend és a diagnosztika nem tarthat fenn egymástól független, kézzel beírt napi elemszámot. Ahol a napi elvárt elemszám szükséges, azt a dátumhoz tartozó manifestből kell meghatározni.
+4. A teljes publikáló, a kézi részleges publikáló, a frontend és a diagnosztika nem tarthat fenn egymástól független, kézzel beírt napi elemszámot. A kiadásépítő a Python-manifest teljes pillanatképét (metadata.edition_manifest) és a planned_item_count értéket menti a kiadásba; az Edge Functionök ezt a pillanatképet olvassák, a frontend pedig a kiadás metaadatát használja. A snapshot a dátumhoz kötött edition_schedule.py eredménye, nem második manifest.
 5. Ha dokumentumok, korábbi döntések vagy implementációk ellentmondanak egymásnak, nem szabad önkényesen választani. Az eltérést fel kell venni a nyitott döntések közé, és a felhasználótól kell megkérdezni, melyik maradjon.
 6. Éles adatbázis- vagy Edge Function-változtatás nem része a specifikáció létrehozásának; ilyen módosítás külön jóváhagyást igényel.
 
@@ -93,7 +93,7 @@ A jelenlegi kód és korábbi felhasználói döntés alapján:
 - csak akkor, ha a Gemini, Cloudflare és Groq napi kvótakimerülése egyaránt igazolt;
 - csak teljesen feldolgozott, cím/összefoglaló/törzsszöveg mezőkkel rendelkező tételek kerülhetnek bele;
 - duplikált forrásrekord vagy duplikált kiadási pozíció nem fogadható el;
-- az elvárt pozíciótartomány 1–19, a napi manifest alapján;
+- az elvárt pozíciótartomány 1-től a dátumspecifikus manifest planned_item_count értékéig tart;
 - az archívum mentése és a publikáció utóellenőrzése kötelező.
 
 A kézi részleges publikáció nem helyettesíti a normál automatikus publikációt. Ha mind a 19 elem kész, a normál publikációs útvonalat kell használni.
@@ -201,7 +201,7 @@ A pontos provider-prioritást, retry- és kvótaszabályokat az aktuális `world
 - A napi kvótajelző Budapest helyi dátumához kötött és monoton: ugyanazon a napon egy korábban észlelt kimerülés nem törölhető egy későbbi sikeres próbálkozás miatt.
 
 **Tokenmérési szerződés:**
-- Minden tényleges Gemini, Cloudflare és Groq API-próbálkozás külön eseményt rögzít, beleértve a sikertelen szolgáltatói hívásokat is.
+- Minden tényleges Gemini, Cloudflare és Groq API-próbálkozás külön eseményt rögzít, beleértve a sikertelen szolgáltatói hívásokat és az újrapróbált kéréseket is. A Cloudflare hálózati retry-k és a Groq JSON-validációs retry-k külön események; ahol a szolgáltató nem ad használati adatot, a tokenmezők ismeretlenek, nem nullás tényleges fogyasztásként értelmezendők.
 - Az esemény legalább kiadási dátumot, logikai rovatot, szolgáltatót, modellt, műveletet, hívásállapotot, tokenadatot vagy annak ismeretlen/becsült jelölését, valamint hiba esetén diagnosztikai részletet tartalmaz.
 - Az AGORA a tokenelszámolásban egyetlen `agora` logikai rovat.
 - A prompt és a generált tartalom nem kerülhet a telemetria-adatbázisba.
@@ -209,14 +209,61 @@ A pontos provider-prioritást, retry- és kvótaszabályokat az aktuális `world
 
 ## 6. Minőségkapuk
 
-- A rovatok minőségellenőrzése elkülönített, rovat-specifikus szabályokra épül.
-- Az AGORA külön, szigorú minőségkaput használ.
+Minden rovat saját, elkülönített validátort vagy minőségellenőrzési útvonalat használ. Az alábbi lista a 2026-12-08-i main kód tényleges ellenőrzési szerződése; nem új termékkövetelmény.
+
+| Rovat | Tényleges elfogadási kritérium |
+|---|---|
+| Research Frontier | A jelentőség mező pontosan 1 mondat; az újdonság 4–5 mondat; a kritikai kihívás legfeljebb 3 mondat; a szintézis 1 mondat. A mezők minimális tartalmi terjedelmét is ellenőrzi. |
+| Art of the Day | Forráshűség, alkotói háttér, keletkezés és technika, felelős vizuális elemzés, művészettörténeti jelentőség és érdemi cikkterjedelem. |
+| The Thinker | Konkrét filozófiai probléma és központi kérdés, rekonstruált érvelés, pontos álláspont, ellenérv, mai relevancia, történeti pontosság és érdemi magyar cikk. |
+| Battlefield | Konkrét csata vagy hadművelet, időpont és helyszín, hadviselő felek és céljaik, katonai elemzés, kronológia és fordulópont, következmények, forráskorlátok; kitalált tény nem fogadható el. |
+| Fundamentals | Egy konkrét fogalom, pontos definíció, működés, végigvezetett példa, tévhit cáfolata, alkalmazás és korlát; forrás nélküli konkrétum nem fogadható el. |
+| World Explorer | Konkrét helyszín vagy entitás, érdemi leírás és forráskapcsolat. A helyszíncikk legalább 900 karakteres; az előreszerkesztett élőlény- és exobolygó-tartalom megőrzendő. |
+| Unsolved | Felismerhető konkrét eset, valódi nyitott kérdés, 1–4 bekezdés és 80–200 szó. |
+| Music of the Day | Ellenőrzött Apple/iTunes katalóguslink, az előadó és a szám azonosíthatósága, legalább 120 karakteres ajánló. |
+| Closing – Joke / XKCD | Forrásspecifikus teljesség- és fordításellenőrzés; az általános tartalékágon legalább 20 karakteres törzsszöveg. |
+| WHAT IF | Az előreszerkesztett történet változatlan megőrzése és az eredeti filmazonosítók megléte. |
+| VS. | Két résztvevő és az aréna azonosítása; az előreszerkesztett forgatókönyv változatlan megőrzése. |
+| Kapitány a hídon | Forgatókönyv-azonosító, hajó vagy állomás megadása, az előreszerkesztett tartalom változatlansága. |
+| Napi szörnyvadászat | Helyes tartalomtípus, a játékadatok változatlansága és nem üres történet. |
+| Language of the Day | Előzetesen ellenőrzött rekord, nyelvazonosító és írásrendszer-kép; a tartalom változatlan megőrzése. |
+| CISA Daily Challenge | Független válaszkulcs-ellenőrzés, négy egyedi válasz, helyes domain és téma, egyező megjelenített válasz és magyarázat; a kérdés változatlan megőrzése. |
+| AGORA | Külön determinisztikus szerkesztői kapu, független szemantikai bírálat és offline exportkapu; nem a Research Frontier általános validátora. |
+
+### 6.1 AI-alapú szerkesztői review severity
+
+Az Art of the Day, The Thinker, Battlefield és Fundamentals AI-alapú szerkesztői review-jában a közös severity-szerződés:
+
+- NONE: elfogadás.
+- MINOR: elfogadás; nem indít javítást.
+- MAJOR: célzott javítás.
+- CRITICAL: célzott javítás; ha a korlátozott javítási próbálkozások után sem teljesül, a rovat blokkolandó.
+- A Battlefield egy ellentmondásos első bírálatot még egyszer ellenőriz, de a tartalmi követelményeket nem enyhíti.
+- A tartalmi minőségkapu elutasítása nem szolgáltatói hiba, ezért nem indít automatikus provider-failovert.
+
+### 6.2 WatchDog-esemény és helyreállítás
+
 - A minőségkapu eredménye géppel olvasható WatchDog-eseményként naplózandó.
 - A kapu eredményét és a próbálkozás sorszámát meg kell őrizni; hiányzó telemetria nem jelent automatikus sikeres ellenőrzést.
-- A minőségkapu hibája és az AI-provider technikai hibája külön kategória.
+- A kapu hibája és az AI-provider technikai hibája külön kategória.
 - Egy rovat helyreállítása nem írhatja felül a többi, már elfogadott rovatot.
+- Az AGORA determinisztikus szerkesztői és szemantikai kapuja külön eseményt naplóz; a kiadásba ténylegesen bekerülő két rekordot az offline exportkapu is ellenőrzi.
 
-A rovatonkénti pontos elfogadási kritériumokat a jelenlegi handler- és validator-kód alapján kell kiegészíteni; a specifikáció nem találhat ki új tartalmi szabályokat.
+### 6.3 Tesztlefedettség – ismert korlátok
+
+Erősebb közvetlen tesztlefedettség: Research Frontier, Art of the Day, Battlefield, The Thinker, Fundamentals, AGORA, Music of the Day és Unsolved.
+
+További célzott teszt szükséges:
+- Language of the Day: saját validátor pozitív és negatív ágai.
+- CISA Daily Challenge: válaszkulcs, négy egyedi válasz és tartalommegőrzés.
+- World Explorer: a helyszíncikk 900 karakteres minimumkapuja.
+- Closing: JokeAPI és az általános tartalékág; az XKCD közös handler-útvonala már tesztelt.
+- Monster Hunt: hibás tartalomtípus és módosított játékadat elutasítása.
+- WHAT IF / VS. / Kapitány a hídon: minden hibás metaadat-elutasítási ág.
+
+A test_every_non_agora_section_has_a_dedicated_registry_route nevű teszt csak a regiszterben való jelenlétet igazolja; nem bizonyít önálló handler-útvonalat. A section_processors.py jelenlegi kompatibilitási adaptere a legacy feldolgozót hívja. A teszt elnevezése és állítása ezt nem sugallhatja túl.
+
+A tesztek megléte önmagában nem bizonyítja, hogy egy adott CI-futás sikeres volt; futási állapotot kizárólag konkrét GitHub Actions run igazolhat.
 
 ## 7. WatchDog és napi működés
 
@@ -227,7 +274,7 @@ A rovatonkénti pontos elfogadási kritériumokat a jelenlegi handler- és valid
 - SMTP elfogadás nem bizonyítja önmagában a végfelhasználói inbox-kézbesítést.
 - A WatchDog nem alakítható át repo-független monitorrá; a felhasználó workflow-alapú jelzést kért.
 - A WatchDognak a kvótakimerülés okát is vizsgálnia kell: szolgáltató, modell, rovat/művelet, mért tokenek és hívásszám, sikertelen próbálkozások és a szolgáltató tényleges hibaüzenete alapján. Külön kell választania a napi kvótakimerülést, a perces rate limitet, a hálózati időtúllépést/503-as szolgáltatói kiesést, a hibás modellválaszt és az érvénytelen modellválaszt. A keretmaradék nem becsülhető, ha a szolgáltató nem teszi lekérdezhetővé.
-- A napi elszámolásnak minden, ugyanazon napi kvótát használó workflow-t figyelembe kell vennie. Az AGORA külön előnézeti workflow-ja nem generálhat új tartalmat és nem hívhat AI-szolgáltatót; a napi kiadás után, kizárólag olvasási jogosultsággal, a Supabase-ban tárolt két AGORA-rekordot kell determinisztikusan ellenőriznie. Ha az adatbázis-telemetria hiányzik, a WatchDog a workflow-naplókból állíthat vissza részleges adatot, de ezt kifejezetten részlegesként kell jelölnie.
+- A napi elszámolásnak minden, ugyanazon napi kvótát használó workflow-t figyelembe kell vennie. A provider retry-k mindegyike önálló telemetriaesemény; az ismeretlen tokenfogyasztás nem jelenhet meg mért nullaként. Az AGORA külön előnézeti workflow-ja nem generálhat új tartalmat és nem hívhat AI-szolgáltatót; a napi kiadás után, kizárólag olvasási jogosultsággal, a Supabase-ban tárolt két AGORA-rekordot kell determinisztikusan ellenőriznie. Ha az adatbázis-telemetria hiányzik, a WatchDog a workflow-naplókból állíthat vissza részleges adatot, de ezt kifejezetten részlegesként kell jelölnie.
 
 A végleges riasztási feltételeket, schedule-öket és triggerkombinációkat a workflow-k aktuális állapotával kell ellenőrizni.
 
@@ -237,8 +284,8 @@ A végleges riasztási feltételeket, schedule-öket és triggerkombinációkat 
 - Az AGORA két blokkja a kiadás elején, két hasábban jelenik meg.
 - A kézi rovat-helyreállítás a hibás rovatra korlátozódik; a kész rovatokat meg kell őrizni.
 - A felhasználó által elfogadott helyreállítási modellben legfeljebb 3 hibás rovat esetén a napi kiadás publikálható; 4 vagy több esetén nem.
-- A rovatok és az AGORA aktuális adatbázis-kódolása a tényleges Supabase-sémához kötött; sémaátalakítás csak külön audit és jóváhagyás után történhet.
-- A jelenlegi frontendből indítható kézi napi indítási és rovat-helyreállítási hozzáférési modell marad érvényben; a terméktulajdonos nem kér további hitelesítési réteget. A publikus Edge Function-végpontok adatbázis-módosítását vagy hozzáférési modelljének átállítását ez a specifikáció nem engedélyezi.
+- A rovatok és az AGORA aktuális adatbázis-kódolása a tényleges Supabase-sémához kötött; sémaátalakítás csak külön audit és jóváhagyás után történhet. Az új kiadások shard_editions.metadata.edition_manifest mezője az edition_schedule.py pontos dátumspecifikus pillanatképét őrzi; az Edge Functionök ezt olvassák, így nem tarthatnak fenn külön rovat- vagy elemszám-manifestet.
+- A jelenlegi frontendből indítható kézi napi indítási és rovat-helyreállítási hozzáférési modell marad érvényben; a terméktulajdonos nem kér további hitelesítési réteget. A manual-edition-dispatch, manual-section-recovery és manual-partial-publish Edge Functionök verify_jwt = false beállítással futnak; a szerveroldali GitHub- és Supabase-kulcsok kizárólag Edge Function secretként használhatók. A publikus Edge Function-végpontok adatbázis-módosítását vagy hozzáférési modelljének átállítását ez a specifikáció nem engedélyezi.
 
 ## 9. Bizonyítékforrások és végrehajtási hierarchia
 
