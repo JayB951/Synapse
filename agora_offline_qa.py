@@ -17,7 +17,7 @@ def _normalise(value):
 
 
 def _valid_urls(values):
-    return bool(values) and all(
+    return isinstance(values, list) and bool(values) and all(
         isinstance(value, str) and value.startswith(("https://", "http://"))
         for value in values
     )
@@ -25,7 +25,8 @@ def _valid_urls(values):
 
 def evaluate_export_records(records, edition_date=None, require_published=False):
     """Validate the exact two records that the adapter sends to WORLD SHARDS."""
-    records = list(records or [])
+    input_records = list(records or [])
+    records = [item for item in input_records if isinstance(item, dict)]
     checks = []
     errors = []
 
@@ -41,7 +42,16 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
         if not passed:
             errors.append(row)
 
-    actual_types = [((item.get("metadata") or {}).get("content_type")) for item in records]
+    check(
+        "export_records_are_objects",
+        len(records) == len(input_records),
+        "Minden exportrekordnak objektumként olvasható adatnak kell lennie.",
+    )
+    actual_types = [
+        ((item.get("metadata") or {}).get("content_type"))
+        if isinstance(item.get("metadata"), dict) else None
+        for item in records
+    ]
     check(
         "export_exactly_two_agora_records",
         len(records) == 2 and sorted(actual_types) == sorted(EXPECTED_TYPES),
@@ -67,7 +77,15 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
             check(f"{scope}_record_present", False, "Az AGORA-rekord hiányzik.", scope)
             continue
 
-        metadata = record.get("metadata") or {}
+        metadata = record.get("metadata")
+        check(
+            f"{scope}_metadata_object",
+            isinstance(metadata, dict),
+            "A rekord metaadatának JSON-objektumnak kell lennie.",
+            scope,
+        )
+        if not isinstance(metadata, dict):
+            metadata = {}
         check(f"{scope}_title_present", bool(str(record.get("title") or "").strip()), "A rekord címe nem lehet üres.", scope)
         check(f"{scope}_body_present", bool(str(record.get("body") or "").strip()), "A rekord törzse nem lehet üres.", scope)
 
@@ -86,10 +104,12 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
                 scope,
             )
 
-        sources = metadata.get("source_references") or []
+        source_values = metadata.get("source_references")
+        sources = [item for item in source_values if isinstance(item, dict)] if isinstance(source_values, list) else []
         check(
             f"{scope}_exactly_one_displayed_source",
-            len(sources) == 1 and _valid_urls([item.get("url") for item in sources]),
+            isinstance(source_values, list) and len(source_values) == 1
+            and len(sources) == 1 and _valid_urls([item.get("url") for item in sources]),
             "Pontosan egy érvényes forráshivatkozás jelenik meg a publikált AGORA-cikkben.",
             scope,
         )
@@ -101,10 +121,12 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
                 scope,
             )
 
-        news_items = metadata.get("news_items") or []
+        news_values = metadata.get("news_items")
+        news_items = [item for item in news_values if isinstance(item, dict)] if isinstance(news_values, list) else []
         check(
             f"{scope}_one_news_event",
-            len(news_items) == 1 and bool(news_items[0].get("event_id")),
+            isinstance(news_values, list) and len(news_values) == 1
+            and len(news_items) == 1 and bool(news_items[0].get("event_id")),
             "A rovat pontosan egy azonosítható híreseményt dolgoz fel.",
             scope,
         )
@@ -113,7 +135,11 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
             if event_id:
                 event_ids.add(event_id)
         if scope == "international":
-            translated_articles = (news_items[0].get("article_summaries") or []) if news_items else []
+            translated_values = news_items[0].get("article_summaries") if news_items else []
+            translated_articles = (
+                [item for item in translated_values if isinstance(item, dict)]
+                if isinstance(translated_values, list) else []
+            )
             translation_language = news_items[0].get("translation_language") if news_items else None
             summary_required = bool(news_items and news_items[0].get("source_summary_available"))
             check(
@@ -125,10 +151,12 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
                 scope,
             )
 
-        figures = metadata.get("historical_figures") or []
+        figure_values = metadata.get("historical_figures")
+        figures = [item for item in figure_values if isinstance(item, dict)] if isinstance(figure_values, list) else []
         check(
             f"{scope}_two_historical_figures",
-            len(figures) == 2 and len({
+            isinstance(figure_values, list) and len(figure_values) == 2
+            and len(figures) == 2 and len({
                 item.get("figure_id") for item in figures if item.get("figure_id")
             }) == 2,
             "A rovatban pontosan két különböző történelmi személy szerepel.",
