@@ -18,7 +18,9 @@ alter table public.shard_content_items
     'closing',
     'music_of_the_day',
     'what_if',
-    'monster_hunt'
+    'monster_hunt',
+    'language_of_the_day',
+    'cisa_daily_challenge'
   ]::text[]));
 
 alter table public.shard_edition_items
