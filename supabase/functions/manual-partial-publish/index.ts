@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
       !["requested", "processing", "published"].includes(requestRow?.status || "");
     return {
       date, providers, allProvidersExhausted: allExhausted,
-      completedCount, expectedCount: 16,
+      completedCount, expectedCount: 19,
       editionStatus: edition?.status || "missing",
       requestStatus: requestRow?.status || null,
       eligible,
@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
       .from("shard_partial_publish_requests")
       .insert({
         edition_date: date, status: "requested",
-        completed_count: state.completedCount, expected_count: 16,
+        completed_count: state.completedCount, expected_count: 19,
       });
     if (reserveError) {
       const { data: existing } = await supabase
@@ -148,7 +148,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "A GitHub Actions nem fogadta el a kézi vészpublikálást.", githubStatus: response.status }, 502);
     }
     return json({
-      ok: true, date, completedCount: state.completedCount, expectedCount: 16,
+      ok: true, date, completedCount: state.completedCount, expectedCount: 19,
       message: "A kézi részleges publikálási folyamat elindult. A már elkészült rovatokat nem generálja újra.",
     }, 202);
   } catch (error) {
