@@ -40,7 +40,7 @@ class WatchDogReportTests(unittest.TestCase):
         jobs = []
         log = "auxiliary generation retry for battlefield"
         state, _, body = watchdog_report.build(None, jobs, log, [], None, None, "2026-12-08")
-        self.assertIn("Másodlagos generálási", body)
+        self.assertIn("auxiliary generation retry", body)
         self.assertIn("minőségromlást nem állítunk", body)
 
 
