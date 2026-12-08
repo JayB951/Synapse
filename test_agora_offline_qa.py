@@ -128,6 +128,12 @@ class AgoraOfflineQualityTests(unittest.TestCase):
                     edition_date="2026-12-08",
                 )
 
+    def test_malformed_persisted_metadata_is_reported_not_crashed(self):
+        report = evaluate_export_records([None, {"metadata": ["not", "an", "object"]}])
+        self.assertFalse(report["approved"])
+        self.assertTrue(any(item["code"] == "export_records_are_objects" for item in report["checks"]))
+        self.assertTrue(any(item["code"] == "hungary_metadata_object" for item in report["checks"]))
+
     def test_same_event_cannot_fill_both_agora_columns(self):
         records = valid_records()
         records[1]["metadata"]["news_items"][0]["event_id"] = "hu-event"
