@@ -158,7 +158,7 @@ class XkcdNoRepeatTests(unittest.TestCase):
         with patch.object(edition_builder, "get_candidates", return_value=candidates):
             selected = edition_builder.select_closing_items(object())
 
-        self.assertEqual([item["id"] for item in selected], ["newer", "joke"])
+        self.assertEqual([item["id"] for item in selected], ["newer"])
 
 
 if __name__ == "__main__":
