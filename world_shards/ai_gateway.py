@@ -12,6 +12,7 @@ import time
 import requests
 
 from ai_usage_telemetry import record_usage
+from world_shards.provider_errors import is_cloudflare_daily_quota_exhausted
 
 LOGGER = logging.getLogger("world-shards-ai-gateway")
 CLOUDFLARE_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
@@ -99,13 +100,7 @@ def generate_cloudflare_text(
     if response.status_code >= 400:
         detail = (response.text or "")[:1200]
         record_usage("cloudflare", model_name, status="provider_error", error=detail)
-        lowered = detail.lower()
-        if response.status_code == 429 and any(
-            marker in lowered for marker in (
-                "daily free allocation", "daily quota", "daily limit",
-                "neurons", "quota exceeded",
-            )
-        ):
+        if is_cloudflare_daily_quota_exhausted(detail=detail):
             if quota_marker is not None:
                 quota_marker(detail)
             LOGGER.error(
@@ -118,11 +113,18 @@ def generate_cloudflare_text(
 
     payload = response.json()
     if payload.get("success") is False:
-        record_usage("cloudflare", model_name, status="provider_error", error=payload.get("errors") or payload)
-        raise RuntimeError(
-            "Cloudflare Workers AI fallback hiba: "
-            + json.dumps(payload.get("errors") or payload, ensure_ascii=False)[:1200]
-        )
+        error_payload = payload.get("errors") or payload
+        detail = json.dumps(error_payload, ensure_ascii=False)[:1200]
+        record_usage("cloudflare", model_name, status="provider_error", error=detail)
+        if is_cloudflare_daily_quota_exhausted(payload=payload, detail=detail):
+            if quota_marker is not None:
+                quota_marker(detail)
+            LOGGER.error(
+                "Cloudflare napi Workers AI keret kimerült (HTTP %s / success=false); "
+                "a mai futásban nem próbáljuk újra ezt a szolgáltatót.",
+                response.status_code,
+            )
+        raise RuntimeError("Cloudflare Workers AI fallback hiba: " + detail)
 
     result_data = payload.get("result") or {}
     generated_text = result_data.get("response") or ""
