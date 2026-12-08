@@ -234,7 +234,14 @@ class SectionHandlerTests(unittest.TestCase):
         with self.assertRaises(QualityGateError):
             world_explorer.validate(source, dict(generated, body="A Plitvicei-tavak rövid leírása."))
         with self.assertRaises(QualityGateError):
-            world_explorer.validate(source, dict(generated, title="Általános utazási napló"))
+            world_explorer.validate(
+                source,
+                dict(
+                    generated,
+                    title="Általános utazási napló",
+                    body=("Egy általános utazási napló részletes leírása. " * 25),
+                ),
+            )
 
     def test_closing_jokeapi_and_generic_fallback_paths_are_covered(self):
         calls = []
