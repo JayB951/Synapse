@@ -8,6 +8,7 @@ fact grounding, or debate responsiveness is not approved.
 import json
 
 from agora_editorial_qa import evaluate_quality
+from agora_offline_qa import evaluate_export_records
 from world_shards.quality_policy import record_quality_gate
 
 
@@ -148,4 +149,41 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, 
     result["summary"]["semantic_review_approved"] = semantic_review.get("approved") if semantic_review else None
     result["status"] = "approved"
     result["approved"] = True
+    return result
+
+
+
+def enforce_export_quality(records, qa_report, edition_date=None):
+    """Run the shared AI-free publication-record checks before any Supabase write."""
+    offline_report = evaluate_export_records(
+        records, edition_date=edition_date, require_published=False
+    )
+    checks = {
+        str(item.get("code") or "unknown"): item.get("passed") is True
+        for item in offline_report.get("checks", [])
+    }
+    details = {
+        str(item.get("code") or "unknown"): item.get("message")
+        for item in offline_report.get("checks", [])
+        if item.get("passed") is not True
+    }
+    record_quality_gate(
+        "agora", "AGORA – offline publikációs rekordellenőrzés",
+        checks, details=details,
+    )
+    if not offline_report.get("approved"):
+        errors = offline_report.get("errors") or ["ismeretlen offline export QA-hiba"]
+        raise RuntimeError(
+            "AGORA offline publikációs minőségkapu blokkolta a mentést:\n- "
+            + "\n- ".join(str(item) for item in errors)
+        )
+
+    result = dict(qa_report or {})
+    result["offline_export_qa"] = offline_report
+    result["offline_export_qa_engine"] = offline_report.get("qa_engine")
+    result["summary"] = dict(result.get("summary") or {})
+    result["summary"]["offline_export_check_count"] = offline_report["summary"]["check_count"]
+    result["summary"]["offline_export_error_count"] = offline_report["summary"]["error_count"]
+    result["summary"]["offline_export_qa_approved"] = True
+    result["qa_engine"] = "AGORA_STRICT_EDITORIAL_AND_OFFLINE_QA_M3"
     return result
