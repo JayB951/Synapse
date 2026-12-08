@@ -83,8 +83,9 @@ def generate_cloudflare_text(
                 timeout=timeout,
             )
             break
-        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as error:
             if attempt >= 3:
+                record_usage("cloudflare", model_name, status="provider_error", error=error)
                 raise
             delay = 5 * attempt
             LOGGER.warning(
@@ -228,6 +229,7 @@ def generate_gemini_text(
             timeout=timeout,
         )
     except requests.RequestException as error:
+        record_usage("gemini", model_name, status="provider_error", error=error)
         raise RuntimeError(f"Gemini hálózati hiba ({model_name}): {error}") from error
 
     if response.status_code >= 400:
