@@ -411,6 +411,8 @@ def make_life_record(edition_date, used_life):
         f"MIT TUDUNK BIZTOSAN?\n{editorial.get('known', '')}\n\n"
         f"AMIT MÉG NEM TUDUNK\n{editorial.get('uncertainty', '')}"
     )
+    if len(body) < 900:
+        raise RuntimeError("A GBIF World Explorer leírása túl rövid; a rovat QA-kapu elutasította.")
     media = candidate.get("media") or {}
     metadata = {
         "world_explorer_type": "life", "edition_date": edition_date,
@@ -454,6 +456,8 @@ def make_planet_record(edition_date, used_planets):
         f"HA ONNAN ÉRKEZNÉNEK IDEGENEK…\n{editorial.get('alien', '')}\n\n"
         f"MI BIZONYTALAN MÉG?\n{editorial.get('uncertainty', '')}"
     )
+    if len(body) < 1200:
+        raise RuntimeError("A NASA World Explorer leírása túl rövid; a rovat QA-kapu elutasította.")
     return {
         "section_code": "world_explorer", "title": name,
         "summary": editorial.get("intro", "")[:450], "body": body,
