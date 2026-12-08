@@ -11,6 +11,7 @@ import requests
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
+from edition_schedule import edition_manifest
 
 LOGGER = logging.getLogger("world-explorer-space")
 GBIF = "https://api.gbif.org/v1"
@@ -54,7 +55,7 @@ def existing_titles(client):
     return life, planets
 
 
-def gbif_species_candidate(used_life):
+def gbif_species_candidate(used_life, edition_date=None):
     """Prefer licensed GBIF photos, but never fail the whole edition for missing media."""
     candidates = {}
     species_without_media = {}
@@ -108,7 +109,7 @@ def gbif_species_candidate(used_life):
             bool((item.get("media") or {}).get("creator")),
             bool((item.get("media") or {}).get("title") or (item.get("media") or {}).get("description"))
         ), reverse=True)
-        return ranked[datetime.now(TIMEZONE).date().toordinal() % min(12, len(ranked))]
+        return ranked[datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % min(12, len(ranked)) if edition_date else datetime.now(TIMEZONE).date().toordinal() % min(12, len(ranked))]
 
     if species_without_media:
         LOGGER.warning(
@@ -170,7 +171,7 @@ def gbif_species_details(candidate):
     }
 
 
-def nasa_planet_candidate(used_planets):
+def nasa_planet_candidate(used_planets, edition_date=None):
     query = (
         "select top 400 pl_name,hostname,discoverymethod,disc_year,pl_rade,"
         "pl_bmasse,pl_orbper,pl_eqt,pl_insol,pl_orbsmax,pl_orbeccen,"
@@ -203,7 +204,7 @@ def nasa_planet_candidate(used_planets):
         return score
 
     candidates.sort(key=interest, reverse=True)
-    return candidates[datetime.now(TIMEZONE).date().toordinal() % min(20, len(candidates))]
+    return candidates[datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % min(20, len(candidates)) if edition_date else datetime.now(TIMEZONE).date().toordinal() % min(20, len(candidates))]
 
 
 def planet_image(name):
@@ -390,7 +391,7 @@ def generate_editorial(kind, facts):
 
 
 def make_life_record(edition_date, used_life):
-    candidate = gbif_species_candidate(used_life)
+    candidate = gbif_species_candidate(used_life, edition_date)
     details = gbif_species_details(candidate)
     facts = {
         "scientific_name": candidate["scientific_name"],
@@ -430,7 +431,7 @@ def make_life_record(edition_date, used_life):
 
 
 def make_planet_record(edition_date, used_planets):
-    planet = nasa_planet_candidate(used_planets)
+    planet = nasa_planet_candidate(used_planets, edition_date)
     name = planet["pl_name"]
     facts = {
         "planet": name, "host_star": planet.get("hostname"),
@@ -500,25 +501,25 @@ def save_daily_feature(client, record):
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     edition_date = os.getenv("EDITION_DATE") or datetime.now(TIMEZONE).date().isoformat()
+    manifest = edition_manifest(edition_date)
+    selected = manifest["world_explorer_type"]
     client = get_supabase()
     used_life, used_planets = existing_titles(client)
-
-    existing_life = existing_daily_feature(client, "life", edition_date)
-    if existing_life:
-        LOGGER.info("World Explorer life feature reused: %s", existing_life.get("title"))
+    if selected == "life":
+        existing = existing_daily_feature(client, "life", edition_date)
+        if existing:
+            LOGGER.info("World Explorer GBIF rekord újrafelhasználva: %s", existing.get("title"))
+        else:
+            save_daily_feature(client, make_life_record(edition_date, used_life))
+    elif selected == "exoplanet":
+        existing = existing_daily_feature(client, "exoplanet", edition_date)
+        if existing:
+            LOGGER.info("World Explorer NASA rekord újrafelhasználva: %s", existing.get("title"))
+        else:
+            save_daily_feature(client, make_planet_record(edition_date, used_planets))
     else:
-        life = make_life_record(edition_date, used_life)
-        save_daily_feature(client, life)
-
-    existing_planet = existing_daily_feature(client, "exoplanet", edition_date)
-    if existing_planet:
-        LOGGER.info("World Explorer exoplanet feature reused: %s", existing_planet.get("title"))
-    else:
-        planet = make_planet_record(edition_date, used_planets)
-        save_daily_feature(client, planet)
-
-    LOGGER.info("World Explorer daily extension complete for %s.", edition_date)
-
+        LOGGER.info("World Explorer mai forrása földi úti cél; a GBIF és NASA gyűjtés ma kimarad.")
+    LOGGER.info("World Explorer date-anchored rotation complete: %s (%s).", edition_date, selected)
 
 if __name__ == "__main__":
     main()
