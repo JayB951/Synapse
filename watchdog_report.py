@@ -109,6 +109,24 @@ def section_health(date, logtext):
             except (ValueError,SyntaxError): pass
     return sorted(missing)
 
+
+def parse_quality_gate_events(logtext):
+    """Read explicit per-gate telemetry; never infer a pass from missing log lines."""
+    events = []
+    for line in logtext.splitlines():
+        marker = "WATCHDOG_QUALITY_GATE "
+        if marker not in line:
+            continue
+        try:
+            event = json.loads(line.split(marker, 1)[1].strip())
+            if not isinstance(event, dict) or not event.get("section_code"):
+                continue
+            events.append(event)
+        except (ValueError, TypeError):
+            continue
+    return events
+
+
 def build(run,jobs,logtext,rows,quota,dberror,date):
     oksteps=[]; bad=[]; pending=[]
     for job in jobs:
@@ -121,6 +139,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     pub=any("publikáció" in x.lower() and ("ellenőrzés" in x.lower() or "publikacio" in x.lower()) for x in oksteps)
     mail=any("kiadás e-mailben" in x.lower() for x in oksteps)
     missing_sections=section_health(date,logtext)
+    quality_events=parse_quality_gate_events(logtext)
     state="SIKERES" if pub and mail and not missing_sections else ("RÉSZLEGES" if pub and mail and missing_sections else ("FOLYAMATBAN" if pending else "SIKERTELEN"))
     providers=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0,"errors":0})
     sections=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0})
