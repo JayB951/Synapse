@@ -610,6 +610,31 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertEqual(successful_attempt["request_id"], "cf-success")
 
 
+    def test_gemini_invalid_json_response_is_recorded_as_a_failed_attempt(self):
+        class InvalidJsonResponse:
+            status_code = 200
+            text = "not-json"
+            headers = {"x-request-id": "gemini-invalid-json"}
+            def json(self):
+                raise ValueError("invalid JSON")
+
+        with (
+            patch.object(ai_gateway.requests, "post", return_value=InvalidJsonResponse()),
+            patch.object(ai_gateway, "record_usage") as telemetry,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "érvénytelen JSON"):
+                ai_gateway.generate_gemini_text(
+                    "A test prompt", api_key="test-key", model_name="test-model"
+                )
+
+        telemetry.assert_called_once()
+        event = telemetry.call_args.kwargs
+        self.assertEqual(event["status"], "provider_error")
+        self.assertEqual(event["request_id"], "gemini-invalid-json")
+        self.assertTrue(event["metadata"]["response_json_invalid"])
+        self.assertEqual(event["metadata"]["token_usage"], "unknown")
+
+
 if __name__ == "__main__":
     unittest.main()
 
