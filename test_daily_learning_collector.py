@@ -63,6 +63,9 @@ class DailyLearningTests(unittest.TestCase):
             record = make_cisa_record(edition_manifest(date(2026, 12, 8)))
         self.assertIn("FÜGGETLEN SZAKMAI ELLENŐRZÉS", record["body"])
         self.assertIn(review["reason"], record["body"])
+        self.assertIn("AUDITHELYZET", record["body"])
+        self.assertNotIn(question["scenario"][:100], record["summary"])
+        self.assertTrue(record["title"].startswith("CISA Daily Challenge – "))
 
     def test_cisa_gate_requires_independent_review_and_matching_key(self):
         source = {
