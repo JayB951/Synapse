@@ -414,26 +414,18 @@ def translate_event_to_hungarian(event, client):
     original = articles[0]
     original_title = str(original.get("title") or event.get("representative_title") or "").strip()
     original_summary = str(original.get("summary") or "").strip()
-    try:
-        title = _translate_text_free(event.get("representative_title") or original_title)
-        translated_title = _translate_text_free(original_title)
-        translated_summary = _translate_text_free(original_summary) if original_summary else ""
-        if title and translated_title and (not original_summary or translated_summary):
-            return {
-                "event_title": title,
-                "articles": [{"title": translated_title, "summary": translated_summary}],
-                "language": "hu",
-                "translation_mode": "free_translation_service",
-            }
-    except Exception as exc:
-        LOGGER.warning("Az ingyenes fordító nem adott teljes magyar szöveget; AI-fordítás következik: %s", exc)
-
+    # Do not publish raw machine-translation output: the former free endpoint
+    # frequently produced literal, context-blind Hungarian. Every displayed
+    # international lead is now translated in context by the configured AI chain.
     system = (
         "Fordítóként dolgozol a WORLD SHARDS magyar nyelvű magazinjának. "
         "Fordítsd magyarra a nemzetközi esemény címét és az elsődleges cikk címét, összefoglalóját. "
         "Ne hagyj meg idegen nyelvű címet vagy összefoglalót. Ne adj hozzá új tényt, "
         "ne rövidíts lényeges információt, ne változtasd meg a neveket, számokat, dátumokat "
-        "vagy állítások jelentését. Természetes, pontos, szerkesztett magyar nyelvet használj. "
+        "vagy az állítások jelentését. Ne fordíts szó szerint angol mondatszerkezeteket: "
+        "a magyar mondat természetes szórendjét, idiomatikus szóhasználatát és pontos raghasználatát alkalmazd. "
+        "A politikai, jogi és intézményi fogalmakat a magyar olvasó számára egyértelműen add vissza; "
+        "a neveket, tisztségeket és szervezeteket ne mosd össze. A bizonytalanságot őrizd meg. "
         "Csak az elsődleges cikket fordítsd. Csak JSON-t adj."
     )
     payload = {
@@ -774,8 +766,14 @@ def simulate_historical_figure(event, profile, client):
         "TILOS a 'A hír szerint' fordulat, a kiadó vagy hírportál említése, a forrás szerkesztőségi "
         "működésének leírása, valamint a cikkfrissítésről/tudósításról szóló mondat. "
         "Ne találj ki tényt vagy motivációt; ha a hír nem bizonyít valamit, mondd ki röviden. "
-        "A vélemény pontosan 4–5 összetett, eseményspecifikus mondat legyen, legalább 60 szóban. A kérdés külön mezőbe kerüljön. "
-        "A position mezőbe kizárólag a kész véleményszöveg kerüljön. Csak JSON."
+        "A vélemény pontosan 4–5 összetett, eseményspecifikus mondat legyen, legalább 60 szóban. "
+        "Az érvelésnek legyen felismerhető lánca: konkrét állítás a döntésről; az állítást alátámasztó, "
+        "a személy dokumentált elvéből következő ok; ennek alkalmazása a hír egy konkrét tényére; "
+        "majd a következmény vagy a vállalt kockázat. Minden mondat ugyanazt az alapállítást vigye tovább. "
+        "Ne tulajdoníts a személynek olyan elvet, amely ellentétes a megadott dokumentált nézeteivel. "
+        "Ha a hír tényei nem támasztanak alá egy történelmi párhuzamot, hagyd el, ne erőltesd. "
+        "Ne váltogass egymásnak ellentmondó álláspontokat, és ne írj egymás mellé független bölcsességeket. "
+        "A kérdés külön mezőbe kerüljön. A position mezőbe kizárólag a kész véleményszöveg kerüljön. Csak JSON."
     )
     payload = {
         "news": _event_payload(event),
@@ -915,9 +913,15 @@ def build_inter_persona_debate(event, briefs, profiles, client):
     if not client:
         return fallback
     system = (
-        "Írj magyarul természetes, tartalmas vitazárást a két álláspont alapján. Ütköztesd az érveket, "
-        "nevezd meg az erősségeket, vakfoltokat és a valódi feloldatlan ellentétet. Ne találj ki tényt, "
-        "ne ismételd el a véleményeket. Egy vagy két természetes bekezdésben válaszolj. Csak JSON."
+        "Írj magyarul valódi VITÁT, ne általános összefoglalót. Először azonosítsd mindkét megszólaló "
+        "egy-egy konkrét fő állítását. A második megszólaló érve ténylegesen válaszoljon az első valamelyik "
+        "premisszájára vagy következményére; nevezd meg, pontosan miben vitatja azt. Ezután mutasd meg, "
+        "hogy az első álláspont milyen konkrét ellenérvet támaszt a másodikkal szemben. "
+        "A két személy dokumentált alapelveit és a saját véleményükben már kifejtett érveket tartsd meg; "
+        "ne adj nekik új, korábbi állításaikkal ellentétes nézetet. Ne békítsd össze mesterségesen az eltérést. "
+        "A lezárás nevezze meg a valódi, feloldatlan ellentétet és azt a tényt/bizonyítékot, amely eldöntené. "
+        "Tilos az olyan üres formula, mint 'mindkét oldalnak igaza van'. Ne találj ki tényt, "
+        "ne ismételd el változtatás nélkül a véleményeket. 2–3 természetes magyar mondatban, 25–70 szóban válaszolj. Csak JSON."
     )
     try:
         result = client.generate_json(system, {
@@ -926,6 +930,7 @@ def build_inter_persona_debate(event, briefs, profiles, client):
                 "figure_id": brief.get("figure_id"), "name": brief.get("figure_name"),
                 "core_ideas": (brief.get("historical_basis") or {}).get("core_ideas", []),
                 "opinion": brief.get("position"),
+                "historical_limits": (brief.get("historical_basis") or {}).get("profile_limitations"),
             } for brief in briefs],
         }, DEBATE_SCHEMA)
         verdict = str((result or {}).get("verdict") or "").strip()
