@@ -60,7 +60,8 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
 
     by_type = {}
     for record in records:
-        content_type = (record.get("metadata") or {}).get("content_type")
+        record_metadata = record.get("metadata")
+        content_type = record_metadata.get("content_type") if isinstance(record_metadata, dict) else None
         if content_type in EXPECTED_TYPES and content_type not in by_type:
             by_type[content_type] = record
 
