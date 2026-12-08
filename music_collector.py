@@ -281,28 +281,22 @@ def build_music_record(selection, edition_date):
         raise ValueError("A zenei rekordhoz hiányzik a cím, előadó vagy link.")
 
     title = f"{artist_name} – {track_name}"
-    summary_parts = [f"Előadó: {artist_name}"]
+    year = str(release_date or "")[:4] if release_date else ""
+    genre = str(track.get("primaryGenreName") or "nem ismert műfaj").strip()
+    summary_parts = []
+    if year:
+        summary_parts.append(f"Megjelenés: {year}")
+    summary_parts.append(f"Műfaj: {genre}")
     if album_name:
         summary_parts.append(f"Album: {album_name}")
-    if release_date:
-        summary_parts.append(f"Megjelenés: {str(release_date)[:10]}")
-    if selection.get("is_fallback"):
-        summary_parts.append("Napi zenei ajánló – ellenőrzött iTunes-katalógusból")
-    else:
-        summary_parts.append("Önálló zenei szerkesztőségi ajánló")
 
     body = (
-        f"Zeneszám: {track_name}\n"
-        f"Előadó: {artist_name}\n"
-        f"Album: {album_name or 'Nincs megadva'}\n"
-        f"Megjelenés: {release_date or 'Nincs megadva'}\n\n"
-        "Önálló szerkesztőségi zenei ajánló a WORLD SHARDS válogatásában. "
-        "A kiválasztásnál a zenei adatlap teljessége, a műfaji besorolás, "
-        "az albumadatok és a hallgathatóság számított; a napi hírekhez "
-        "nem szükséges tematikus kapcsolat.\n\n"
-        + f"Meghallgatási oldal: {source_url}\n"
-        "A link az Apple/iTunes adatlapjára vezet; a teljes dal elérhetősége "
-        "az adott szolgáltatástól és régiótól függ."
+        f"{track_name} – {artist_name}\n\n"
+        + (f"A felvétel {year}-ben jelent meg. " if year else "")
+        + f"Műfaja {genre.casefold()}. "
+        + (f"A dal a {album_name} című albumon szerepel. " if album_name else "")
+        + f"{artist_name} munkásságának ez a felvétele a dal és az előadó zenei világát mutatja be.\n\n"
+        + f"Meghallgatás: {source_url}"
     )
 
     return {
