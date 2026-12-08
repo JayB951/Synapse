@@ -66,6 +66,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Dátumfüggő napi rovatmanifest
+        id: roster
+        run: python edition_schedule.py --github-output "$GITHUB_OUTPUT"
+
       - name: Korabbi napi archívum es kezbesitesi allapot visszaallitasa
         id: restore
         env:
@@ -147,6 +151,18 @@ jobs:
           python -m unittest test_music_collector.py -v
           python -m unittest test_monster_hunt.py -v
 
+      - name: Language of the Day és CISA Daily Challenge
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.8-flash
+          GEMINI_FALLBACK_MODEL: gemini-3.5-flash-lite
+        run: python daily_learning_collector.py
       - name: Music of the Day gyujtese
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_music != 'true'
         continue-on-error: true
@@ -263,6 +279,10 @@ jobs:
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
         id: edition_builder
         env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python edition_builder.py
