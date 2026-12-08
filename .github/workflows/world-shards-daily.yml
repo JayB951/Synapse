@@ -345,7 +345,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python publish_edition.py
 
-       - name: Napi kiadás e-mailben (teljes vagy legfeljebb 3 hibás rovattal publikált kiadás)
+      - name: Napi kiadás e-mailben (teljes vagy legfeljebb 3 hibás rovattal publikált kiadás)
         id: email
         if: always() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
         env:
