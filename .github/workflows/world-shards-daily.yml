@@ -301,7 +301,7 @@ jobs:
 
       - name: Magyar tartalomfeldolgozas
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true'
-        # A feldolgozás újrapróbálható; a publikáló csak a teljes 20/20-as kiadást engedi át.
+        # A feldolgozás újrapróbálható; a publikáló a dátum-manifest szerinti rovatokat ellenőrzi.
         continue-on-error: true
         timeout-minutes: 20
         env:
