@@ -30,10 +30,10 @@ class PartialPublicationManifestTests(unittest.TestCase):
         builder = (root / "edition_builder.py").read_text(encoding="utf-8")
 
         self.assertIn('Number(edition?.metadata?.planned_item_count || 0)', partial)
-        self.assertNotRegex(partial, r"\\b19\\b")
+        self.assertNotRegex(partial, r"\b19\b")
         self.assertIn("edition.metadata?.edition_manifest", recovery)
         self.assertNotIn("expectedCountsForDate", recovery)
-        self.assertNotRegex(recovery, r"\\b19\\b")
+        self.assertNotRegex(recovery, r"\b19\b")
         self.assertIn('"edition_manifest": manifest', builder)
         self.assertNotIn("EXPECTED_ITEMS = 19", builder)
         self.assertNotIn("SECTION_LIMITS = {", builder)
