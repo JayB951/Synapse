@@ -21,6 +21,35 @@ def _position_ok(text):
     return 4 <= len(_sentences(text)) <= 5 and 60 <= words <= 150
 
 
+_HU_STOPWORDS = {
+    "hogy", "mint", "mert", "ezért", "azonban", "szerint", "lehet", "kell",
+    "ezzel", "annak", "ennek", "amely", "amelyet", "amelyik", "minden",
+    "ilyen", "olyan", "között", "miatt", "alapján", "továbbá", "valóban",
+    "döntés", "döntést", "döntése", "esetében", "számára", "valamint",
+}
+
+
+def _argument_terms(text):
+    return {
+        token.casefold()
+        for token in re.findall(r"[a-záéíóöőúüű0-9-]+", str(text or ""), flags=re.IGNORECASE)
+        if len(token) >= 5 and token.casefold() not in _HU_STOPWORDS
+    }
+
+
+def _debate_engages_both(verdict, briefs):
+    if len(briefs) != 2:
+        return False
+    verdict_terms = _argument_terms(verdict)
+    first_terms = _argument_terms(briefs[0].get("position"))
+    second_terms = _argument_terms(briefs[1].get("position"))
+    contrast = re.search(
+        r"\b(viszont|ugyanakkor|ezzel szemben|csakhogy|ám|noha|miközben|ellentét)\b",
+        str(verdict or ""), flags=re.IGNORECASE,
+    )
+    return bool(first_terms.intersection(verdict_terms)) and bool(second_terms.intersection(verdict_terms)) and bool(contrast)
+
+
 def evaluate_quality(pipeline, editorial, review=None, now=None):
     """No human-review dependency: approve only complete, source-grounded two-position packages."""
     now = now or datetime.now(timezone.utc)
@@ -71,6 +100,13 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
                   and bool(translated_articles[0].get("title"))
                   and (not articles[0].get("summary") or bool(translated_articles[0].get("summary"))),
                   "A nemzetközi főhír címe és kiemelt cikkösszefoglalója magyarul elérhető.", scope)
+            translation_review = translated.get("translation_review") or {}
+            check("international_translation_editorial_review",
+                  translation_review.get("approved") is True
+                  and translation_review.get("factual_fidelity") is True
+                  and translation_review.get("natural_hungarian") is True
+                  and translation_review.get("complete_translation") is True,
+                  "A fordítás független tényhűségi és magyar nyelvi ellenőrzése sikeres.", scope)
 
         figures = selection.get("figures") or []
         briefs = package.get("briefs") or []
@@ -89,7 +125,7 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
         for brief in briefs:
             name = brief.get("figure_name") or brief.get("figure_id") or "Ismeretlen"
             check(f"{scope}_{name}_position", _position_ok(brief.get("position")),
-                  f"{name}: 2–5 mondatos, konkrét álláspont szükséges.", scope)
+                  f"{name}: 4–5 mondatos, legalább 60 szavas, konkrét és összefüggő álláspont szükséges.", scope)
             question = str(brief.get("provocative_question") or "").strip()
             check(f"{scope}_{name}_question", question.endswith("?") and len(question.split()) >= 6,
                   f"{name}: személyre szabott, konkrét kérdés szükséges.", scope)
@@ -102,7 +138,10 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
         verdict_words = len(verdict.split())
         check(f"{scope}_verdict",
               2 <= len(verdict_sentences) <= 3 and 25 <= verdict_words <= 70,
-              "A VITA-zárás 2–3 mondatos és 25–70 szavas.", scope)
+              "A VITA 2–3 mondatos és 25–70 szavas.", scope)
+        check(f"{scope}_verdict_engages_both_positions",
+              _debate_engages_both(verdict, briefs),
+              "A VITA mindkét konkrét álláspontra reagál, és kimondja az érvek közötti ellentétet.", scope)
         check(f"{scope}_package_counts",
               package.get("figure_count") == 2 and package.get("commentary_count") == 2
               and package.get("debate_count") == 1,
