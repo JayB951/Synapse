@@ -131,6 +131,7 @@ A vélemény nem lehet általános, névhez rendelt bölcsesség vagy mai politi
 - A hírek legfeljebb 72 órásak lehetnek.
 - Egy hír elfogadásához **pontosan egy ellenőrzött forrás** szükséges: egy azonosítható kiadó és az adott hír egy érvényes, eredeti cikk-URL-je.
 - A publikált cikkben **pontosan egy hivatkozás** jelenik meg, amely ugyanarra az egy ellenőrzött forrásra mutat.
+- Ha egy RSS-eseményhez több cikkjelölt tartozik, a rendszer egyetlen, legfrissebb érvényes eredeti cikkforrást választ. A további RSS-jelöltek nem jelentenek további ellenőrzendő vagy publikálandó forrást, és nem növelik az esemény rangsorolási pontszámát.
 - Második forrás ellenőrzése, második URL megőrzése, többforrásos megerősítés vagy ilyen feltételhez kötött minőségkapu nem követelmény. A korábbi kétforrásos megfogalmazások érvénytelenek és törlendők.
 - Ez a terméktulajdonos által 2026-12-08-án jóváhagyott végleges szabály.
 - A World AGORA magyar fordításának tartalmaznia kell a magyar címet és a kiemelt cikkösszefoglalót; a külön fordítási bírálatnak tényhűséget, természetes magyar nyelvet és teljességet kell jóváhagynia.
