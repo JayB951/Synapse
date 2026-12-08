@@ -15,6 +15,15 @@ TZ = ZoneInfo("Europe/Budapest")
 LOGGER = logging.getLogger("world-shards-partial-publisher")
 
 
+def validate_ready_positions(ready, expected_total):
+    positions = [int(item["position"]) for item in ready]
+    if any(position < 1 or position > expected_total for position in positions):
+        raise RuntimeError(f"A részleges kiadás pozíciója kívül esik a napi manifesten (1–{expected_total}).")
+    if len(positions) != len(set(positions)):
+        raise RuntimeError("A részleges kiadásban ismétlődő kiadási pozíció szerepel.")
+    return positions
+
+
 def output(**values):
     path = os.getenv("GITHUB_OUTPUT")
     if path:
@@ -74,11 +83,7 @@ def main():
         raise RuntimeError("Nincs egyetlen teljesen feldolgozott rovat sem; vészpublikálás nem lehetséges.")
     if len(ready) >= expected_total:
         raise RuntimeError("A kiadás teljes; a normál automatikus publikációs útvonalat kell használni.")
-    valid_positions = [int(item["position"]) for item in ready]
-    if any(position < 1 or position > expected_total for position in valid_positions):
-        raise RuntimeError(f"A részleges kiadás pozíciója kívül esik a napi manifesten (1–{expected_total}).")
-    if len(valid_positions) != len(set(valid_positions)):
-        raise RuntimeError("A részleges kiadásban ismétlődő kiadási pozíció szerepel.")
+    valid_positions = validate_ready_positions(ready, expected_total)
     ids = [item["content_item_id"] for item in ready]
     if len(ids) != len(set(ids)):
         raise RuntimeError("A részleges kiadásban ismétlődő forrásrekord szerepel.")
