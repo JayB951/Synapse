@@ -1,4 +1,4 @@
-import json, os, smtplib, urllib.parse, urllib.request, urllib.error, html
+import ast, json, os, re, smtplib, urllib.parse, urllib.request, urllib.error, html
 from collections import defaultdict
 from datetime import datetime, timedelta
 from email.message import EmailMessage
@@ -77,6 +77,33 @@ def telemetry(run,date):
     except Exception as e: error=(error+"; " if error else "")+"kvóta: "+type(e).__name__
     return rows,quota,error
 
+def section_health(date, logtext):
+    missing=set()
+    try:
+        editions=db_rows("shard_editions",{"select":"id","edition_date":"eq."+date,"limit":"1"})
+        if editions:
+            items=db_rows("shard_edition_items",{"select":"section_code,editor_note,processing_status","edition_id":"eq."+editions[0]["id"]})
+            for item in items:
+                if item.get("processing_status")=="failed":
+                    code=item.get("section_code") or "ismeretlen"
+                    if item.get("editor_note") in ("MAGYAR AGORA","WORLD AGORA"): code="agora"
+                    missing.add(code)
+    except Exception:
+        pass
+    for line in logtext.splitlines():
+        match=re.search(r"rovateltérések\\s*=\\s*(\\{.*?\\})",line)
+        if match:
+            try:
+                for code,count in ast.literal_eval(match.group(1)).items():
+                    if int(count)>0: missing.add(str(code))
+            except (ValueError,SyntaxError,TypeError): pass
+        agora=re.search(r"AGORA-eltérések\\s*=\\s*(\\[[^]]*\\])",line)
+        if agora:
+            try:
+                if ast.literal_eval(agora.group(1)): missing.add("agora")
+            except (ValueError,SyntaxError): pass
+    return sorted(missing)
+
 def build(run,jobs,logtext,rows,quota,dberror,date):
     oksteps=[]; bad=[]; pending=[]
     for job in jobs:
@@ -88,7 +115,8 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
             elif state in ("queued","in_progress"): pending.append(name)
     pub=any("publikáció" in x.lower() and ("ellenőrzés" in x.lower() or "publikacio" in x.lower()) for x in oksteps)
     mail=any("kiadás e-mailben" in x.lower() for x in oksteps)
-    state="SIKERES" if pub and mail else ("FOLYAMATBAN" if pending else "SIKERTELEN / RÉSZLEGES")
+    missing_sections=section_health(date,logtext)
+    state="SIKERES" if pub and mail and not missing_sections else ("RÉSZLEGES" if pub and mail and missing_sections else ("FOLYAMATBAN" if pending else "SIKERTELEN"))
     providers=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0,"errors":0})
     sections=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0})
     for r in rows:
@@ -131,6 +159,11 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     out.append('</table><h2>Másodlagos generálás és minőség</h2>')
     out.append('<p>A két generálási kör összehasonlítható minőségi pontszáma nincs egységesen eltárolva, ezért minőségromlást nem állítunk mérés nélkül.</p>')
     out.append('<ul>'+("".join('<li>'+esc(x[-300:])+'</li>' for x in aux) if aux else '<li>Másodlagos generálás nem volt egyértelműen azonosítható a naplóban.</li>')+'</ul>')
+    out.append('<h2>Rovatok állapota</h2>')
+    if missing_sections:
+        out.append('<p><b>Nem elkészült / hiányos rovatok:</b> '+esc(", ".join(NAMES.get(x,x) for x in missing_sections))+'</p>')
+    else:
+        out.append('<p>A publikációs napló és az adatbázis alapján nem azonosítható hiányos rovat.</p>')
     out.append('<h2>Futási lépések</h2><p>Sikeres: '+str(len(oksteps))+' · Hibás: '+str(len(bad))+' · Folyamatban: '+str(len(pending))+'</p>')
     if bad: out.append('<ul>'+''.join('<li>'+esc(x)+'</li>' for x in bad[-12:])+'</ul>')
     if not run: out.append('<p>A mai napi kiadási workflow nem található.</p>')
