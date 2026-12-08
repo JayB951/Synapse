@@ -142,8 +142,7 @@ class EditionEmailTests(unittest.TestCase):
         validate_edition(draft, self.items, require_published=False)
 
     def test_loads_complete_local_archive_without_supabase(self):
-        from send_edition_email import TIMEZONE
-        today = datetime.now(TIMEZONE).date().isoformat()
+        today = "2026-11-26"  # Legacy archive must retain its original twenty-item contract.
         archive = {
             "schema_version": 1,
             "archive_type": "world_shards_edition",
@@ -155,7 +154,7 @@ class EditionEmailTests(unittest.TestCase):
             archive_path = os.path.join(directory, f"edition-{today}.json")
             with open(archive_path, "w", encoding="utf-8") as handle:
                 json.dump(archive, handle)
-            with patch.dict(os.environ, {"WORLD_SHARDS_ARCHIVE_DIR": directory}):
+            with patch.dict(os.environ, {"WORLD_SHARDS_ARCHIVE_DIR": directory, "EDITION_DATE": today}):
                 edition, items, sources = load_local_archive()
         self.assertEqual(edition["edition_date"], today)
         self.assertEqual(len(items), 20)
