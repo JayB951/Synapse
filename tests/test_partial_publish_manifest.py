@@ -28,7 +28,13 @@ class PartialPublicationManifestTests(unittest.TestCase):
         partial = (root / "supabase/functions/manual-partial-publish/index.ts").read_text(encoding="utf-8")
         recovery = (root / "supabase/functions/manual-section-recovery/index.ts").read_text(encoding="utf-8")
         builder = (root / "edition_builder.py").read_text(encoding="utf-8")
+        frontend = (root / "frontend/app.js").read_text(encoding="utf-8")
+        spec = (root / "WORLD_SHARDS_CURRENT_SPEC.md").read_text(encoding="utf-8")
 
+        self.assertIn('metadata.edition_manifest', spec)
+        self.assertIn("planned_item_count", spec)
+        self.assertIn("items.length", frontend)
+        self.assertNotIn("planned_item_count || 19", frontend)
         self.assertIn('Number(edition?.metadata?.planned_item_count || 0)', partial)
         self.assertNotRegex(partial, r"\b19\b")
         self.assertIn("edition.metadata?.edition_manifest", recovery)
