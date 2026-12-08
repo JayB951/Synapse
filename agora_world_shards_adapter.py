@@ -6,6 +6,8 @@ from pathlib import Path
 
 import requests
 
+from agora_event_clustering import primary_source_article
+
 ADAPTER_VERSION = "AGORA_WORLD_SHARDS_ADAPTER_M7.2"
 REQUIRED_SCOPES = ("hungary", "international")
 
@@ -163,11 +165,8 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         if len({item.get("figure_id") for item in briefs}) != 2:
             raise ValueError(f"{label}: duplicate historical figure.")
         articles = event.get("articles") or []
-        display_article_indices = [
-            index for index, article in enumerate(articles)
-            if (article.get("source_code") or article.get("source_name"))
-            and str(article.get("url") or "").startswith(("https://", "http://"))
-        ][:1]
+        primary_article = primary_source_article(event)
+        display_article_indices = [articles.index(primary_article)] if primary_article in articles else []
         display_articles = [articles[index] for index in display_article_indices]
         translation = event.get("hungarian_translation") if scope == "international" else None
         if scope == "international":
