@@ -615,6 +615,8 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             status_code = 200
             text = "not-json"
             headers = {"x-request-id": "gemini-invalid-json"}
+            def raise_for_status(self):
+                return None
             def json(self):
                 raise ValueError("invalid JSON")
 
