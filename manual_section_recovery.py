@@ -4,23 +4,24 @@ import os
 
 import edition_processor
 import publish_edition
+import edition_builder
+from edition_schedule import edition_manifest, expected_item_count
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("world-shards-manual-section-recovery")
 
-ALLOWED_SECTIONS = {
-    "research_frontier", "art_of_the_day", "the_thinker", "battlefield",
-    "fundamentals", "what_if", "world_explorer", "unsolved",
-    "music_of_the_day", "monster_hunt", "vs", "captain_bridge", "closing",
-    "agora",
-}
+
 
 
 def main():
     edition_date = (os.getenv("EDITION_DATE") or "").strip()
     section_code = (os.getenv("SECTION_CODE") or "").strip()
-    if not edition_date or section_code not in ALLOWED_SECTIONS:
-        raise RuntimeError("Érvénytelen kiadásdátum vagy rovatkód.")
+    if not edition_date:
+        raise RuntimeError("Hiányzik a kiadás dátuma.")
+    manifest = edition_manifest(edition_date)
+    allowed_sections = set(manifest["counts"]) | {"agora"}
+    if section_code not in allowed_sections:
+        raise RuntimeError("A kiválasztott rovat ezen a napon nem aktív.")
 
     supabase = edition_processor.get_supabase_client()
     edition_response = (
@@ -48,27 +49,95 @@ def main():
     all_rows = rows_response.data or []
 
     if section_code == "agora":
-        targets = [
-            row for row in all_rows
-            if row.get("section_code") == "research_frontier"
-            and row.get("editor_note") in {"MAGYAR AGORA", "WORLD AGORA"}
-        ]
-        if len(targets) != 2:
-            raise RuntimeError(
-                "Az AGORA kézi helyreállításához mindkét AGORA-rekordnak meg kell lennie "
-                "a kiadásban. A két rész egyetlen rovat."
-            )
+        edition_builder.add_agora_to_existing_edition(supabase, edition, edition_date)
+        rows_response = (
+            supabase.table("shard_edition_items")
+            .select("id,edition_id,content_item_id,section_code,position,editor_note,processing_status,display_title,display_summary,display_body")
+            .eq("edition_id", edition["id"]).order("position").execute()
+        )
+        all_rows = rows_response.data or []
+        targets = [row for row in all_rows if row.get("section_code") == "research_frontier"
+                   and row.get("editor_note") in {"MAGYAR AGORA", "WORLD AGORA"}
+                   and (row.get("processing_status") != "completed" or not row.get("display_title") or not row.get("display_summary") or not row.get("display_body"))]
     else:
         targets = [
             row for row in all_rows
             if row.get("section_code") == section_code
             and row.get("editor_note") not in {"MAGYAR AGORA", "WORLD AGORA"}
-            and not (
-                row.get("processing_status") == "completed"
-                and row.get("display_title") and row.get("display_summary") and row.get("display_body")
-            )
+            and not (row.get("processing_status") == "completed" and row.get("display_title") and row.get("display_summary") and row.get("display_body"))
         ]
+        if not targets:
+            # A missing section may have no edition-item row yet. Reuse an existing candidate;
+            # for the new learning sections and date-selected World Explorer, recollect first.
+            if section_code in {"language_of_the_day", "cisa_daily_challenge"}:
+                import daily_learning_collector
+                try:
+                    daily_learning_collector.main()
+                except Exception:
+                    logger.exception("A napi tanulási gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
+            elif section_code == "world_explorer":
+                if manifest["world_explorer_type"] == "destination":
+                    import shards_collector_m13
+                    try:
+                        shards_collector_m13.main()
+                    except Exception:
+                        logger.exception("Az M1.3 gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
+                else:
+                    import world_explorer_space_collector
+                    try:
+                        world_explorer_space_collector.main()
+                    except Exception:
+                        logger.exception("A World Explorer gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
+            elif section_code in {"the_thinker", "fundamentals", "battlefield"}:
+                import shards_collector_m13
+                try:
+                    shards_collector_m13.main()
+                except Exception:
+                    logger.exception("Az M1.3 gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
+            elif section_code in {"unsolved", "closing"}:
+                import shards_collector_m14
+                try:
+                    shards_collector_m14.main()
+                except Exception:
+                    logger.exception("Az M1.4 gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
 
+            if section_code == "closing":
+                candidates = edition_builder.select_closing_items(
+                    supabase, edition_date, manifest["closing_type"], recent_history=[]
+                )
+            elif section_code == "research_frontier":
+                existing_papers = [row for row in all_rows if row.get("section_code") == "research_frontier" and row.get("editor_note") not in {"MAGYAR AGORA", "WORLD AGORA"}]
+                needed = max(1, manifest["counts"]["research_frontier"] - len(existing_papers))
+                candidates = edition_builder.choose_research_candidates(
+                    edition_builder.get_candidates(supabase, section_code, limit=25, edition_date=None), limit=needed
+                )
+            else:
+                scoped_date = edition_date if section_code in {"music_of_the_day", "monster_hunt", "vs", "captain_bridge", "language_of_the_day", "cisa_daily_challenge"} else None
+                if section_code == "world_explorer" and manifest["world_explorer_type"] != "destination":
+                    scoped_date = edition_date
+                candidates = edition_builder.get_candidates(
+                    supabase, section_code, limit=20, edition_date=scoped_date,
+                    content_type="monster_hunt" if section_code == "monster_hunt" else None,
+                )
+                if section_code == "world_explorer":
+                    if manifest["world_explorer_type"] == "destination":
+                        candidates = [item for item in candidates if (item.get("metadata") or {}).get("world_explorer_type") not in {"life", "exoplanet"}]
+                    else:
+                        candidates = [item for item in candidates if (item.get("metadata") or {}).get("world_explorer_type") == manifest["world_explorer_type"]]
+            if not candidates:
+                raise RuntimeError("Nem található újra felhasználható forrástartalom a(z) %s rovat helyreállításához." % section_code)
+            selected_candidates = candidates if section_code == "research_frontier" else [candidates[0]]
+            position = max((int(row.get("position") or 0) for row in all_rows), default=0) + 1
+            links = [{
+                "edition_id": edition["id"], "content_item_id": candidate["id"],
+                "section_code": section_code, "position": position + offset,
+                "processing_status": "pending",
+            } for offset, candidate in enumerate(selected_candidates)]
+            inserted = supabase.table("shard_edition_items").insert(links).execute()
+            if len(inserted.data or []) != len(links):
+                raise RuntimeError("A helyreállított rovat nem kapcsolható a kiadáshoz.")
+            supabase.table("shard_content_items").update({"status": "selected"}).in_("id", [candidate["id"] for candidate in selected_candidates]).execute()
+            targets = inserted.data
     if not targets:
         raise RuntimeError(f"A(z) {section_code} rovatban nincs helyreállítható hibás tétel.")
 
@@ -116,11 +185,14 @@ def main():
         if row.get("processing_status") == "completed"
         and row.get("display_title") and row.get("display_summary") and row.get("display_body")
     ]
-    missing = publish_edition.missing_logical_sections(completed_rows)
+    missing = publish_edition.missing_logical_sections(completed_rows, edition_date)
     if edition.get("status") == "published":
         publish_edition.mark_linked_content_published(supabase, verified_targets)
     metadata = edition.get("metadata") if isinstance(edition.get("metadata"), dict) else {}
     metadata["missing_sections"] = missing
+    metadata["planned_item_count"] = expected_item_count(edition_date)
+    metadata["edition_manifest_version"] = 1
+    metadata["edition_parity"] = manifest["parity"]
     metadata["publication_mode"] = "partial" if missing else "full"
     metadata["manual_section_recovery"] = {
         "last_recovered_section": section_code,

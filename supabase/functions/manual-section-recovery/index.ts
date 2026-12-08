@@ -21,25 +21,27 @@ function budapestDate(): string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-const expectedCounts: Record<string, number> = {
-  research_frontier: 3,
-  art_of_the_day: 1,
-  the_thinker: 1,
-  battlefield: 1,
-  fundamentals: 1,
-  what_if: 1,
-  world_explorer: 3,
-  unsolved: 1,
-  music_of_the_day: 1,
-  monster_hunt: 1,
-  vs: 1,
-  captain_bridge: 1,
-  closing: 2,
-};
+function expectedCountsForDate(editionDate: string): Record<string, number> {
+  const day = Number(editionDate.slice(8, 10));
+  const counts: Record<string, number> = {
+    research_frontier: 6, art_of_the_day: 1, what_if: 1, vs: 1,
+    music_of_the_day: 1, world_explorer: 1, language_of_the_day: 1,
+    cisa_daily_challenge: 1, closing: 1,
+  };
+  if (day % 2 === 0) {
+    counts.the_thinker = 1; counts.unsolved = 1; counts.captain_bridge = 1;
+  } else {
+    counts.fundamentals = 1; counts.battlefield = 1; counts.monster_hunt = 1;
+  }
+  return counts;
+}
 
-const allowedSections = new Set([...Object.keys(expectedCounts), "agora"]);
+function allowedSectionsForDate(editionDate: string) {
+  return new Set([...Object.keys(expectedCountsForDate(editionDate)), "agora"]);
+}
 
-function missingLogicalSections(rows: Record<string, unknown>[]) {
+function missingLogicalSections(rows: Record<string, unknown>[], editionDate: string) {
+  const expectedCounts = expectedCountsForDate(editionDate);
   const completed = rows.filter(row =>
     row.processing_status === "completed" &&
     String(row.display_title || "").trim() &&
@@ -51,22 +53,17 @@ function missingLogicalSections(rows: Record<string, unknown>[]) {
   const count = (section: string) => completed.filter(row => row.section_code === section).length;
   for (const [section, expected] of Object.entries(expectedCounts)) {
     if (section === "research_frontier") {
-      const papers = completed.filter(row =>
-        row.section_code === "research_frontier" &&
-        !["MAGYAR AGORA", "WORLD AGORA"].includes(String(row.editor_note || ""))
-      ).length;
+      const papers = completed.filter(row => row.section_code === section &&
+        !["MAGYAR AGORA", "WORLD AGORA"].includes(String(row.editor_note || ""))).length;
       if (papers < expected) missing.research_frontier = expected - papers;
     } else if (count(section) < expected) {
       missing[section] = expected - count(section);
     }
   }
-  const agoraNotes = completed.filter(row =>
-    row.section_code === "research_frontier" &&
-    ["MAGYAR AGORA", "WORLD AGORA"].includes(String(row.editor_note || ""))
-  );
+  const agoraNotes = completed.filter(row => row.section_code === "research_frontier" &&
+    ["MAGYAR AGORA", "WORLD AGORA"].includes(String(row.editor_note || "")));
   const missingAgoraParts = ["MAGYAR AGORA", "WORLD AGORA"].filter(note =>
-    agoraNotes.filter(row => row.editor_note === note).length !== 1
-  );
+    agoraNotes.filter(row => row.editor_note === note).length !== 1);
   if (missingAgoraParts.length) missing.agora = missingAgoraParts.length;
   return missing;
 }
@@ -112,7 +109,7 @@ Deno.serve(async (req: Request) => {
         .select("content_item_id,section_code,editor_note,processing_status,display_title,display_summary,display_body")
         .eq("edition_id", edition.id);
       if (rowsResponse.error) throw rowsResponse.error;
-      const missingSections = missingLogicalSections(rowsResponse.data || []);
+      const missingSections = missingLogicalSections(rowsResponse.data || [], date);
       return json({
         editionDate: date,
         editionStatus: "draft",
@@ -135,7 +132,7 @@ Deno.serve(async (req: Request) => {
 
   const editionDate = String(payload.edition_date || "").trim();
   const sectionCode = String(payload.section_code || "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(editionDate) || !allowedSections.has(sectionCode)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(editionDate) || !allowedSectionsForDate(editionDate).has(sectionCode)) {
     return json({ error: "Érvénytelen kiadásdátum vagy rovat." }, 400);
   }
 
@@ -169,7 +166,7 @@ Deno.serve(async (req: Request) => {
       console.error("Manual section recovery item lookup failed:", rowsResponse.error);
       return json({ error: "A napi rovatok állapota nem olvasható." }, 500);
     }
-    missingSections = missingLogicalSections(rowsResponse.data || []);
+    missingSections = missingLogicalSections(rowsResponse.data || [], editionDate);
   }
   if (!Object.prototype.hasOwnProperty.call(missingSections, sectionCode)) {
     return json({ error: "Ez a rovat jelenleg nem szerepel a hibás vagy hiányzó rovatok között." }, 409);

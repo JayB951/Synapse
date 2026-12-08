@@ -280,3 +280,18 @@
   .draft-recovery-label{display:inline-block;margin-top:14px}
   .draft-recovery-list{grid-template-columns:1fr}
 }
+
+/* Language of the Day and interactive CISA challenge */
+.reader-language-image,.article-language-image{max-width:100%;height:auto;object-fit:contain}
+.cisa-domain-label{margin:0 0 14px;color:var(--gold);font:10px 'DM Mono',monospace;letter-spacing:1px;text-transform:uppercase}
+.cisa-scenario{padding:18px 20px;border-left:2px solid var(--gold);background:rgba(255,255,255,.035);color:var(--text);font:15px/1.75 'DM Sans',sans-serif}
+.cisa-question{margin:22px 0 14px;color:var(--text);font:700 19px/1.45 Manrope,sans-serif}
+.cisa-option{display:block;width:100%;margin:8px 0;padding:13px 16px;border:1px solid var(--line);background:rgba(255,255,255,.025);color:var(--text);text-align:left;font:14px/1.55 'DM Sans',sans-serif;cursor:pointer}
+.cisa-option:hover:not(:disabled){border-color:var(--gold);background:rgba(215,176,112,.08)}
+.cisa-option:disabled{opacity:.68;cursor:default}
+.cisa-answer-result{margin-top:20px;padding:18px 20px;border:1px solid rgba(121,184,198,.25);background:rgba(121,184,198,.045)}
+.cisa-answer-result:empty{display:none}
+.cisa-correct{color:#8fcaad;font:700 14px Manrope,sans-serif}
+.cisa-incorrect{color:#e6a188;font:700 14px Manrope,sans-serif}
+.cisa-correct-answer,.cisa-rationale,.cisa-review-note{color:var(--text);font:14px/1.7 'DM Sans',sans-serif}
+.cisa-review-note{color:#9eacbb;font-size:12px}

@@ -15,7 +15,7 @@ create table if not exists public.shard_partial_publish_requests (
   status text not null default 'requested'
     check (status in ('requested','processing','published','failed')),
   completed_count integer not null default 0 check (completed_count >= 0),
-  expected_count integer not null default 20 check (expected_count > 0),
+  expected_count integer not null default 19 check (expected_count > 0),
   requested_at timestamptz not null default now(),
   published_at timestamptz,
   github_run_id text,
@@ -23,3 +23,7 @@ create table if not exists public.shard_partial_publish_requests (
 );
 alter table public.shard_partial_publish_requests enable row level security;
 revoke all on public.shard_partial_publish_requests from anon, authenticated;
+
+
+-- Keep existing installations aligned with the new date-specific edition size.
+alter table public.shard_partial_publish_requests alter column expected_count set default 19;

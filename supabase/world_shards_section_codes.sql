@@ -18,7 +18,11 @@ alter table public.shard_content_items
     'closing',
     'music_of_the_day',
     'what_if',
-    'monster_hunt'
+    'monster_hunt',
+    'vs',
+    'captain_bridge',
+    'language_of_the_day',
+    'cisa_daily_challenge'
   ]::text[]));
 
 alter table public.shard_edition_items
@@ -37,7 +41,15 @@ alter table public.shard_edition_items
     'closing',
     'music_of_the_day',
     'what_if',
-    'monster_hunt'
+    'monster_hunt',
+    'vs',
+    'captain_bridge',
+    'language_of_the_day',
+    'cisa_daily_challenge'
   ]::text[]));
 
 commit;
+
+
+-- The manual partial-publish request default follows the date-specific edition size.
+alter table public.shard_partial_publish_requests alter column expected_count set default 19;

@@ -26,6 +26,7 @@ from urllib.parse import quote, urlparse
 
 import requests
 from resilient_storage import create_resilient_client
+from edition_schedule import edition_manifest
 VERSION = "0.3.0"
 
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
@@ -1013,11 +1014,15 @@ def main():
     results = []
     errors = []
 
-    collectors = [
-        ("unsolved", collect_unsolved_with_fallback),
-        ("xkcd", collect_xkcd),
-        ("JokeAPI", collect_jokes),
-    ]
+    edition_date = os.getenv("EDITION_DATE") or date.today().isoformat()
+    manifest = edition_manifest(edition_date)
+    collectors = []
+    if manifest["parity"] == "even":
+        collectors.append(("unsolved", collect_unsolved_with_fallback))
+    if manifest["closing_type"] == "comic":
+        collectors.append(("xkcd", collect_xkcd))
+    else:
+        collectors.append(("JokeAPI", collect_jokes))
 
     for collector_name, collector in collectors:
         try:

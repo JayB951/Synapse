@@ -66,6 +66,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Dátumfüggő napi rovatmanifest
+        id: roster
+        run: python edition_schedule.py --github-output "$GITHUB_OUTPUT"
+
       - name: Korabbi napi archívum es kezbesitesi allapot visszaallitasa
         id: restore
         env:
@@ -73,6 +77,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY: ${{ secrets.WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY }}
           WORLD_SHARDS_ARCHIVE_DIR: world-shards-archive
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
         run: python restore_edition_archive.py
 
       - name: Fuggosegek telepitese
@@ -92,13 +97,14 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          EDITION_DATE: "2026-12-02"
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
         run: python reset_edition_for_regeneration.py
 
       - name: Mai kiadas publikacios allapotanak ellenorzese
         id: published_check
         if: steps.restore.outputs.archive_found != 'true' && steps.restore.outputs.force_regenerate != 'true'
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python skip_published_edition.py
@@ -108,6 +114,7 @@ jobs:
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
         continue-on-error: true
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python edition_stage_checkpoint.py
@@ -124,16 +131,17 @@ jobs:
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_m13 != 'true'
         continue-on-error: true
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python shards_collector_m13.py
 
       - name: M1.4 Unsolved es Closing gyujtes
-        # Even a controlled edition regeneration needs fresh Unsolved/Joke candidates;
-        # the other collectors remain skipped to preserve the verified source set.
+        # The manifest activates Unsolved only on even days and exactly one closing source.
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_m14 != 'true'
         continue-on-error: true
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python shards_collector_m14.py
@@ -147,6 +155,23 @@ jobs:
           python -m unittest test_music_collector.py -v
           python -m unittest test_monster_hunt.py -v
 
+      - name: Language of the Day és CISA Daily Challenge
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_TEXT_MODEL: ${{ vars.CLOUDFLARE_TEXT_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }}
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL || 'openai/gpt-oss-120b' }}
+          GEMINI_MODEL: gemini-3.8-flash
+          GEMINI_FALLBACK_MODEL: gemini-3.5-flash-lite
+        run: python daily_learning_collector.py
       - name: Music of the Day gyujtese
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_music != 'true'
         continue-on-error: true
@@ -175,11 +200,12 @@ jobs:
           AGORA_FORCE_UPDATE_EXISTING: ${{ steps.restore.outputs.force_regenerate }}
         run: python agora_automation.py
 
-      - name: Világjáró – GBIF élőlény és NASA exobolygó
+      - name: World Explorer – a manifest által kijelölt egyetlen forrás
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_world_explorer_space != 'true'
         continue-on-error: true
         timeout-minutes: 8
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -263,6 +289,7 @@ jobs:
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
         id: edition_builder
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python edition_builder.py
@@ -277,10 +304,11 @@ jobs:
 
       - name: Magyar tartalomfeldolgozas
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true'
-        # A feldolgozás újrapróbálható; a publikáló csak a teljes 20/20-as kiadást engedi át.
+        # A feldolgozás újrapróbálható; a publikáló a dátum-manifest szerinti rovatokat ellenőrzi.
         continue-on-error: true
         timeout-minutes: 20
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -312,6 +340,7 @@ jobs:
         # Legfeljebb három hibás logikai rovat engedélyezett; az AGORA két része egy rovatnak számít.
         if: always() && steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true' && steps.edition_builder.outcome == 'success'
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python publish_edition.py
@@ -331,6 +360,7 @@ jobs:
         id: email
         if: always() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}

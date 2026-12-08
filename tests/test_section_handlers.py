@@ -15,7 +15,7 @@ class SectionHandlerTests(unittest.TestCase):
     def test_every_non_agora_section_has_a_dedicated_registry_route(self):
         expected = {"research_frontier", "art_of_the_day", "the_thinker", "battlefield",
                     "fundamentals", "world_explorer", "unsolved", "music_of_the_day",
-                    "closing", "what_if", "vs", "captain_bridge", "monster_hunt"}
+                    "closing", "what_if", "vs", "captain_bridge", "monster_hunt", "language_of_the_day", "cisa_daily_challenge"}
         self.assertTrue(expected.issubset(set(registered_sections())))
         self.assertEqual(SECTION_HANDLERS.get("agora"), "agora")
 
@@ -118,7 +118,7 @@ class SectionHandlerTests(unittest.TestCase):
             research_frontier.validate({"title": "Paper"}, dict(valid, novelty="Túl rövid."))
 
     def test_world_explorer_preserves_preedited_science_records(self):
-        source = {"title": "Kepler-186f", "summary": "Summary", "body": "Body",
+        source = {"title": "Kepler-186f", "summary": "A távoli bolygórendszer alapvető megfigyelési adatai.", "body": "A forrásolt exobolygó-leírás részletes tudományos ismertetést tartalmaz. " * 18,
                   "metadata": {"world_explorer_type": "exoplanet"}}
         self.assertTrue(world_explorer.validate(source, dict(source)))
 

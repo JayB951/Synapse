@@ -1,6 +1,6 @@
 """
-WORLD SHARDS – Automatic publication gate
-Publishes only a fully validated 20/20 Budapest-local edition.
+WORLD SHARDS – Date-specific publication gate
+Publishes the active Budapest-local edition, allowing at most three failed logical sections.
 """
 import json
 import logging
@@ -12,21 +12,8 @@ from zoneinfo import ZoneInfo
 
 from resilient_storage import create_resilient_client
 from content_deduplication import load_recently_published, is_duplicate
-EXPECTED_COUNTS = {
-    "research_frontier": 5,
-    "art_of_the_day": 1,
-    "the_thinker": 1,
-    "battlefield": 1,
-    "fundamentals": 1,
-    "what_if": 1,
-    "world_explorer": 3,
-    "unsolved": 1,
-    "music_of_the_day": 1,
-    "monster_hunt": 1,
-    "vs": 1,
-    "captain_bridge": 1,
-    "closing": 2,
-}
+from edition_schedule import edition_manifest, expected_counts as schedule_expected_counts
+EXPECTED_COUNTS = schedule_expected_counts()
 EXPECTED_TOTAL = sum(EXPECTED_COUNTS.values())
 
 logging.basicConfig(
@@ -56,78 +43,48 @@ def write_github_output(**values):
             output.write(f"{key}={str(value).lower() if isinstance(value, bool) else value}\n")
 
 
-def missing_logical_sections(items):
-    """Return missing logical sections; both AGORA columns count as one section."""
+def expected_counts_for_date(edition_date=None):
+    return schedule_expected_counts(edition_date)
+
+def missing_logical_sections(items, edition_date=None):
+    """Count missing logical sections; the two AGORA columns are one rovat."""
+    expected = edition_manifest(edition_date)["counts"]
     actual = Counter(item.get("section_code") for item in items)
     missing = {}
-
-    # Research Frontier contains three papers plus the two AGORA records.
     research_items = [
         item for item in items
         if item.get("section_code") == "research_frontier"
         and item.get("editor_note") not in {"MAGYAR AGORA", "WORLD AGORA"}
     ]
-    if len(research_items) < 3:
-        missing["research_frontier"] = 3 - len(research_items)
-
-    for section, expected in EXPECTED_COUNTS.items():
-        if section == "research_frontier":
-            continue
-        if actual.get(section, 0) < expected:
-            missing[section] = expected - actual.get(section, 0)
-
-    agora_notes = Counter(
-        item.get("editor_note") for item in items
-        if item.get("section_code") == "research_frontier"
-    )
+    if len(research_items) < expected.get("research_frontier", 0):
+        missing["research_frontier"] = expected.get("research_frontier", 0) - len(research_items)
+    for section, count in expected.items():
+        if section != "research_frontier" and actual.get(section, 0) < count:
+            missing[section] = count - actual.get(section, 0)
+    agora_notes = Counter(item.get("editor_note") for item in items if item.get("section_code") == "research_frontier")
     if any(agora_notes.get(note, 0) != 1 for note in ("MAGYAR AGORA", "WORLD AGORA")):
-        # One logical rovat even when both columns are absent.
-        missing["agora"] = sum(
-            1 for note in ("MAGYAR AGORA", "WORLD AGORA")
-            if agora_notes.get(note, 0) != 1
-        )
-
+        missing["agora"] = 1
     return missing
 
-
-def validate_full_edition(items):
-    """Allow publication with at most three failed logical sections."""
-    actual_counts = Counter(item.get("section_code") for item in items)
-    missing_sections = missing_logical_sections(items)
-    editor_notes = Counter(item.get("editor_note") for item in items)
-    unexpected = {
-        section: count for section, count in actual_counts.items()
-        if section not in EXPECTED_COUNTS or count > EXPECTED_COUNTS[section]
-    }
+def validate_full_edition(items, edition_date=None):
+    """Allow publication with at most three failed logical sections for this date."""
+    manifest = edition_manifest(edition_date)
+    expected = expected_counts_for_date(edition_date)
+    total = manifest["planned_item_count"]
+    actual = Counter(item.get("section_code") for item in items)
+    missing = missing_logical_sections(items, edition_date)
+    unexpected = {section: count for section, count in actual.items() if section not in expected or count > expected[section]}
     if unexpected:
-        raise RuntimeError(f"Ismeretlen vagy túl sok rovat-elem: {unexpected}.")
-
-    failed_count = len(missing_sections)
-    if failed_count > 3:
-        write_github_output(
-            missing_sections=";".join(missing_sections.keys()),
-            missing_section_names="; ".join(missing_sections.keys()),
-            edition_completion=f"{len(items)}/{EXPECTED_TOTAL}",
-            failed_section_count=failed_count,
-        )
-        raise RuntimeError(
-            "A publikálási kapu blokkolta a kiadást: "
-            f"{failed_count} hibás rovat (maximum 3 engedélyezett); "
-            f"hibák={missing_sections}."
-        )
-
-    logger.info(
-        "Publikálási kapu: %s/%s tétel; %s hibás logikai rovat; AGORA egy rovatként számolva.",
-        len(items), EXPECTED_TOTAL, failed_count,
-    )
-    write_github_output(
-        missing_sections=";".join(missing_sections.keys()),
-        missing_section_names="; ".join(missing_sections.keys()) or "Nincs hiányzó rovat",
-        edition_completion=f"{len(items)}/{EXPECTED_TOTAL}",
-        failed_section_count=failed_count,
-    )
-    return actual_counts
-
+        raise RuntimeError("Ismeretlen vagy túl sok rovat-elem: %s." % unexpected)
+    if len(missing) > 3:
+        write_github_output(missing_sections=";".join(missing), missing_section_names="; ".join(missing),
+                            edition_completion="%s/%s" % (len(items), total), failed_section_count=len(missing))
+        raise RuntimeError("A publikálási kapu blokkolta a kiadást: %s hibás rovat (maximum 3); hibák=%s." % (len(missing), missing))
+    logger.info("Publikálási kapu: %s/%s tétel; %s hibás logikai rovat.", len(items), total, len(missing))
+    write_github_output(missing_sections=";".join(missing),
+                        missing_section_names="; ".join(missing) or "Nincs hiányzó rovat",
+                        edition_completion="%s/%s" % (len(items), total), failed_section_count=len(missing))
+    return actual
 
 def save_local_archive(edition, items, supabase):
     """Persist the complete validated edition before attempting the DB status change."""
@@ -260,6 +217,8 @@ def main():
     supabase = get_client()
 
     target_date = get_target_edition_date()
+    daily_expected_counts = expected_counts_for_date(target_date)
+    daily_expected_total = edition_manifest(target_date)["planned_item_count"]
     logger.info("Publikálási cél dátuma (Europe/Budapest): %s", target_date)
 
     edition_response = (
@@ -300,7 +259,7 @@ def main():
     actual_counts = Counter(item.get("section_code") for item in items)
     unexpected = {
         section: count for section, count in actual_counts.items()
-        if section not in EXPECTED_COUNTS or count > EXPECTED_COUNTS[section]
+        if section not in daily_expected_counts or count > daily_expected_counts[section]
     }
     if unexpected:
         raise RuntimeError(f"Ismeretlen vagy túl sok rovat-elem: {unexpected}. A kiadás draft marad.")
@@ -313,23 +272,22 @@ def main():
     positions = [item.get("position") for item in items]
     if (
         len(positions) != len(set(positions))
-        or any(not isinstance(position, int) or position < 1 or position > EXPECTED_TOTAL for position in positions)
+        or any(not isinstance(position, int) or position < 1 or position > daily_expected_total for position in positions)
     ):
         raise RuntimeError("A pozíciók hibásak vagy ismétlődnek. A kiadás draft marad.")
 
     validate_global_deduplication(supabase, items)
 
-    missing_sections = missing_logical_sections(items)
-    # A 20/20 és a két külön AGORA-blokk kötelező. A részleges publikáció
-    # kizárólag a külön, kézi vészpublikáló workflow feladata.
-    validate_full_edition(items)
+    missing_sections = missing_logical_sections(items, target_date)
+    # The date manifest defines the expected roster; no inactive section is required.
+    validate_full_edition(items, target_date)
     metadata = edition.get("metadata") if isinstance(edition.get("metadata"), dict) else {}
     metadata["publication_mode"] = "partial" if missing_sections else "full"
     metadata["missing_sections"] = missing_sections
     edition["metadata"] = metadata
     logger.info("Kiadás: %s; tételek: %s/%s; hiányzó rovatok: %s",
                 "RÉSZLEGES" if missing_sections else "TELJES",
-                len(items), EXPECTED_TOTAL, missing_sections or "nincs")
+                len(items), daily_expected_total, missing_sections or "nincs")
 
     # A validált teljes vagy részleges kiadás előbb helyi archívumba kerül.
     # Így a DB-státuszváltás hibája nem semmisíti meg a kész magazint.
@@ -384,7 +342,7 @@ def main():
 
     logger.info(
         "AUTOMATIKUS PUBLIKÁLÁS SIKERES: %s – %s (%s/%s elem).",
-        edition["title"], edition["edition_date"], len(items), EXPECTED_TOTAL
+        edition["title"], edition["edition_date"], len(items), daily_expected_total
     )
     write_github_output(archive_ready=True, archive_path=archive_path, published=True)
 

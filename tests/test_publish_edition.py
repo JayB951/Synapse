@@ -9,20 +9,22 @@ import edition_builder
 
 
 class PublishEditionSafetyTests(unittest.TestCase):
-    def test_expected_edition_contains_twenty_items(self):
-        self.assertEqual(publish_edition.EXPECTED_TOTAL, 20)
-        self.assertEqual(sum(publish_edition.EXPECTED_COUNTS.values()), 20)
-        self.assertEqual(publish_edition.EXPECTED_COUNTS["research_frontier"], 5)
-        self.assertEqual(publish_edition.EXPECTED_COUNTS["world_explorer"], 3)
-        self.assertEqual(publish_edition.EXPECTED_COUNTS["what_if"], 1)
-        self.assertEqual(publish_edition.EXPECTED_COUNTS["monster_hunt"], 1)
-        self.assertEqual(publish_edition.EXPECTED_COUNTS["vs"], 1)
-        self.assertEqual(publish_edition.EXPECTED_COUNTS["captain_bridge"], 1)
-        self.assertNotIn("agora", publish_edition.EXPECTED_COUNTS)
+    def test_expected_edition_uses_nineteen_date_specific_items(self):
+        counts = publish_edition.expected_counts_for_date("2026-12-08")
+        self.assertEqual(sum(counts.values()), 19)
+        self.assertEqual(counts["research_frontier"], 8)
+        self.assertEqual(counts["world_explorer"], 1)
+        self.assertEqual(counts["what_if"], 1)
+        self.assertEqual(counts["vs"], 1)
+        self.assertEqual(counts["captain_bridge"], 1)
+        self.assertIn("language_of_the_day", counts)
+        self.assertIn("cisa_daily_challenge", counts)
+        self.assertNotIn("agora", counts)
 
-    def _full_edition_items(self):
+    def _full_edition_items(self, edition_date="2026-12-08"):
         items = []
-        for section, count in publish_edition.EXPECTED_COUNTS.items():
+        counts = publish_edition.expected_counts_for_date(edition_date)
+        for section, count in counts.items():
             for index in range(count):
                 note = "Automatikusan kiválasztva."
                 if section == "research_frontier" and index == 0:
@@ -32,45 +34,45 @@ class PublishEditionSafetyTests(unittest.TestCase):
                 items.append({"section_code": section, "editor_note": note})
         return items
 
-    def test_full_publication_gate_accepts_exact_twenty_items_and_both_agora_blocks(self):
+    def test_full_publication_gate_accepts_exact_nineteen_items_and_both_agora_blocks(self):
         items = self._full_edition_items()
-        self.assertEqual(len(items), 20)
-        publish_edition.validate_full_edition(items)
+        self.assertEqual(len(items), 19)
+        publish_edition.validate_full_edition(items, "2026-12-08")
 
     def test_publication_gate_allows_one_failed_section(self):
         items = [
-            item for item in self._full_edition_items()
+            item for item in self._full_edition_items("2026-12-09")
             if item["section_code"] != "battlefield"
         ]
-        self.assertIn("battlefield", publish_edition.missing_logical_sections(items))
-        publish_edition.validate_full_edition(items)
+        self.assertIn("battlefield", publish_edition.missing_logical_sections(items, "2026-12-09"))
+        publish_edition.validate_full_edition(items, "2026-12-09")
 
     def test_publication_gate_allows_exactly_three_failed_sections(self):
-        failed = {"battlefield", "art_of_the_day", "music_of_the_day"}
+        failed = {"unsolved", "art_of_the_day", "music_of_the_day"}
         items = [
             item for item in self._full_edition_items()
             if item["section_code"] not in failed
         ]
-        self.assertEqual(len(publish_edition.missing_logical_sections(items)), 3)
-        publish_edition.validate_full_edition(items)
+        self.assertEqual(len(publish_edition.missing_logical_sections(items, "2026-12-08")), 3)
+        publish_edition.validate_full_edition(items, "2026-12-08")
 
     def test_multiple_missing_items_in_one_section_count_as_one_failure(self):
         items = [
             item for item in self._full_edition_items()
             if item["section_code"] != "world_explorer"
         ]
-        missing = publish_edition.missing_logical_sections(items)
-        self.assertEqual(missing, {"world_explorer": 3})
-        publish_edition.validate_full_edition(items)
+        missing = publish_edition.missing_logical_sections(items, "2026-12-08")
+        self.assertEqual(missing, {"world_explorer": 1})
+        publish_edition.validate_full_edition(items, "2026-12-08")
 
     def test_publication_gate_blocks_four_failed_sections(self):
-        failed = {"battlefield", "art_of_the_day", "music_of_the_day", "unsolved"}
+        failed = {"unsolved", "art_of_the_day", "music_of_the_day", "the_thinker"}
         items = [
             item for item in self._full_edition_items()
             if item["section_code"] not in failed
         ]
         with self.assertRaisesRegex(RuntimeError, "4 hibás rovat"):
-            publish_edition.validate_full_edition(items)
+            publish_edition.validate_full_edition(items, "2026-12-08")
 
     def test_missing_agora_column_counts_as_one_failed_section(self):
         items = self._full_edition_items()
@@ -79,9 +81,9 @@ class PublishEditionSafetyTests(unittest.TestCase):
             if item["editor_note"] == "WORLD AGORA" else item
             for item in items
         ]
-        missing = publish_edition.missing_logical_sections(items)
+        missing = publish_edition.missing_logical_sections(items, "2026-12-08")
         self.assertEqual(missing, {"agora": 1})
-        publish_edition.validate_full_edition(items)
+        publish_edition.validate_full_edition(items, "2026-12-08")
 
     def test_both_missing_agora_columns_still_count_as_one_failed_section(self):
         items = [
@@ -89,12 +91,12 @@ class PublishEditionSafetyTests(unittest.TestCase):
             if item["editor_note"] not in {"MAGYAR AGORA", "WORLD AGORA"}
         ]
         missing = publish_edition.missing_logical_sections(items)
-        self.assertEqual(missing, {"agora": 2})
-        publish_edition.validate_full_edition(items)
+        self.assertEqual(missing, {"agora": 1})
+        publish_edition.validate_full_edition(items, "2026-12-08")
 
-    def test_builder_requires_exact_twenty_item_composition(self):
+    def test_builder_accepts_manifest_defined_nineteen_item_composition(self):
         items = []
-        for section, count in edition_builder.expected_edition_section_counts().items():
+        for section, count in edition_builder.expected_edition_section_counts("2026-12-08").items():
             for index in range(count):
                 metadata = {}
                 note = "Automatikusan kiválasztva."
@@ -105,15 +107,15 @@ class PublishEditionSafetyTests(unittest.TestCase):
                     metadata["content_type"] = "agora_world"
                     note = "WORLD AGORA"
                 items.append({"section_code": section, "editor_note": note, "metadata": metadata})
-        edition_builder.validate_edition_selection(items)
+        edition_builder.validate_edition_selection(items, "2026-12-08")
 
-    def test_builder_rejects_missing_battlefield_before_creating_draft(self):
+    def test_builder_rejects_more_than_three_missing_sections(self):
         items = [
-            item for item in self._full_edition_items()
-            if item["section_code"] != "battlefield"
+            item for item in self._full_edition_items("2026-12-09")
+            if item["section_code"] not in {"fundamentals", "battlefield", "monster_hunt", "closing"}
         ]
-        with self.assertRaisesRegex(RuntimeError, "Hiányos draft nem jöhet létre"):
-            edition_builder.validate_edition_selection(items)
+        with self.assertRaisesRegex(RuntimeError, "legfeljebb 3"):
+            edition_builder.validate_edition_selection(items, "2026-12-09")
 
     def test_target_date_uses_budapest_timezone(self):
         value = publish_edition.get_target_edition_date()
@@ -217,7 +219,7 @@ class PublishEditionSafetyTests(unittest.TestCase):
         supabase.table.return_value.update.return_value.in_.assert_called_once_with("id", content_ids)
 
     def test_linked_source_status_sync_rejects_missing_content_ids(self):
-        with self.assertRaisesRegex(RuntimeError, "20"):
+        with self.assertRaisesRegex(RuntimeError, "19"):
             publish_edition.mark_linked_content_published(
                 MagicMock(), [{"content_item_id": "only-one"}]
             )
