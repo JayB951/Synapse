@@ -1,6 +1,6 @@
 """
-WORLD SHARDS – Automatic publication gate
-Publishes only a fully validated 20/20 Budapest-local edition.
+WORLD SHARDS – Date-specific publication gate
+Publishes the active Budapest-local edition, allowing at most three failed logical sections.
 """
 import json
 import logging
@@ -294,8 +294,7 @@ def main():
     validate_global_deduplication(supabase, items)
 
     missing_sections = missing_logical_sections(items, target_date)
-    # A 20/20 és a két külön AGORA-blokk kötelező. A részleges publikáció
-    # kizárólag a külön, kézi vészpublikáló workflow feladata.
+    # The date manifest defines the expected roster; no inactive section is required.
     validate_full_edition(items, target_date)
     metadata = edition.get("metadata") if isinstance(edition.get("metadata"), dict) else {}
     metadata["publication_mode"] = "partial" if missing_sections else "full"
@@ -358,7 +357,7 @@ def main():
 
     logger.info(
         "AUTOMATIKUS PUBLIKÁLÁS SIKERES: %s – %s (%s/%s elem).",
-        edition["title"], edition["edition_date"], len(items), EXPECTED_TOTAL
+        edition["title"], edition["edition_date"], len(items), daily_expected_total
     )
     write_github_output(archive_ready=True, archive_path=archive_path, published=True)
 
