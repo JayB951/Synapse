@@ -70,9 +70,10 @@ def generate_cloudflare_text(
         "response_format": {"type": "json_object"},
     }
 
-    started_at = time.monotonic()
     response = None
+    request_started_at = None
     for attempt in range(1, 4):
+        request_started_at = time.monotonic()
         try:
             response = requests.post(
                 url,
@@ -85,8 +86,12 @@ def generate_cloudflare_text(
             )
             break
         except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as error:
+            record_usage(
+                "cloudflare", model_name, status="provider_error", error=error,
+                duration_ms=int((time.monotonic() - request_started_at) * 1000),
+                metadata={"attempt": attempt, "token_usage": "unknown", "retrying": attempt < 3},
+            )
             if attempt >= 3:
-                record_usage("cloudflare", model_name, status="provider_error", error=error)
                 raise
             delay = 5 * attempt
             LOGGER.warning(
@@ -104,7 +109,11 @@ def generate_cloudflare_text(
             error_payload = response.json()
         except (ValueError, TypeError, AttributeError):
             error_payload = None
-        record_usage("cloudflare", model_name, status="provider_error", error=detail)
+        record_usage(
+            "cloudflare", model_name, status="provider_error", error=detail,
+            prompt=prompt, duration_ms=int((time.monotonic() - request_started_at) * 1000),
+            request_id=(getattr(response, "headers", {}) or {}).get("cf-ray"),
+        )
         if is_cloudflare_daily_quota_exhausted(payload=error_payload, detail=detail):
             if quota_marker is not None:
                 quota_marker(detail)
@@ -116,11 +125,27 @@ def generate_cloudflare_text(
             f"Cloudflare Workers AI fallback HTTP {response.status_code}: {detail}"
         )
 
-    payload = response.json()
+    try:
+        payload = response.json()
+    except (ValueError, TypeError) as error:
+        detail = (response.text or str(error))[:1200]
+        record_usage(
+            "cloudflare", model_name, status="provider_error", error=detail,
+            duration_ms=int((time.monotonic() - request_started_at) * 1000),
+            request_id=(getattr(response, "headers", {}) or {}).get("cf-ray"),
+            metadata={"token_usage": "unknown", "response_json_invalid": True},
+        )
+        raise RuntimeError("Cloudflare Workers AI érvénytelen JSON-választ adott: " + detail) from error
+
     if payload.get("success") is False:
         error_payload = payload.get("errors") or payload
         detail = json.dumps(error_payload, ensure_ascii=False)[:1200]
-        record_usage("cloudflare", model_name, status="provider_error", error=detail)
+        record_usage(
+            "cloudflare", model_name, status="provider_error", error=detail,
+            duration_ms=int((time.monotonic() - request_started_at) * 1000),
+            request_id=(getattr(response, "headers", {}) or {}).get("cf-ray"),
+            metadata={"token_usage": "unknown", "provider_success": False},
+        )
         if is_cloudflare_daily_quota_exhausted(payload=payload, detail=detail):
             if quota_marker is not None:
                 quota_marker(detail)
@@ -177,15 +202,22 @@ def generate_cloudflare_text(
             "content_type": type(first_message.get("content")).__name__ if isinstance(first_message, dict) else None,
             "model": model_name,
         }
+        detail = json.dumps(response_shape, ensure_ascii=False)
+        record_usage(
+            "cloudflare", model_name, usage=result_data.get("usage") or payload.get("usage") or {},
+            prompt=prompt, output="", status="provider_error", error=detail,
+            duration_ms=int((time.monotonic() - request_started_at) * 1000),
+            request_id=(getattr(response, "headers", {}) or {}).get("cf-ray"),
+        )
         raise RuntimeError(
             "A Cloudflare Workers AI fallback nem tartalmazott kinyerhető szöveget: "
-            + json.dumps(response_shape, ensure_ascii=False)
+            + detail
         )
 
     usage = result_data.get("usage") or payload.get("usage") or {}
     record_usage(
         "cloudflare", model_name, usage=usage, prompt=prompt, output=generated_text,
-        duration_ms=int((time.monotonic() - started_at) * 1000),
+        duration_ms=int((time.monotonic() - request_started_at) * 1000),
         request_id=getattr(response, "headers", {}).get("cf-ray"),
     )
     LOGGER.warning(
