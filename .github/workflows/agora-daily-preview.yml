@@ -1,22 +1,29 @@
-name: AGORA – Daily Editorial Preview
+name: AGORA – Offline Post-Publication Audit
 
 on:
-  schedule:
-    # 23:00 UTC = 00:00 Budapest winter time / 01:00 summer time
-    - cron: "0 23 * * *"
+  workflow_run:
+    workflows: ["WORLD SHARDS - Daily Automatic Edition"]
+    types: [completed]
   workflow_dispatch:
+    inputs:
+      edition_date:
+        description: "Az ellenőrizendő kiadás dátuma (YYYY-MM-DD); üresen a mai budapesti dátum"
+        required: false
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: agora-daily-editorial-preview
+  group: agora-offline-post-publication-audit
   cancel-in-progress: false
 
 jobs:
-  preview:
+  audit:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - name: Repository checkout
         uses: actions/checkout@v4
@@ -24,29 +31,20 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install runtime dependency
+      - name: Install audit dependency
         run: python -m pip install --no-cache-dir requests
-      - name: Collect and rank current RSS candidates
-        run: python agora_pipeline.py --output agora_candidates.json
-      - name: Select two historical figures and generate two event-specific positions with Gemini
+      - name: Offline audit of the published AGORA records
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: gemini-3.5-flash-lite
-        run: python agora_daily_editorial.py --input agora_candidates.json --output agora_editorial.json --use-gemini
-      - name: Run automatic two-position editorial QA
-        run: >-
-          python agora_editorial_qa.py
-          --input agora_candidates.json
-          --editorial agora_editorial.json
-          --output agora_qa_report.json
-          --allow-pending
-      - name: Upload non-publishing editorial preview
+          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: \${{ secrets.SUPABASE_SECRET_KEY }}
+          EDITION_DATE: \${{ inputs.edition_date || '' }}
+          EDITION_RUN_STARTED_AT: \${{ github.event.workflow_run.run_started_at || '' }}
+        run: python agora_offline_audit.py --output agora_offline_qa_report.json
+      - name: Upload offline audit report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: agora-editorial-preview
-          path: |
-            agora_candidates.json
-            agora_editorial.json
-            agora_qa_report.json
-          if-no-files-found: error
-          retention-days: 7
+          name: agora-offline-audit-\${{ github.run_id }}
+          path: agora_offline_qa_report.json
+          if-no-files-found: warn
+          retention-days: 14
