@@ -29,6 +29,50 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertIn("nem lekérdezhető", body)
         self.assertIn("nem bizonyít postaládába érkezést", body)
 
+    def test_legacy_ai_usage_log_is_used_when_database_telemetry_is_empty(self):
+        log = "\n".join([
+            "AI_USAGE provider=gemini model=gemini-3.5-flash-lite section=research_frontier input_tokens=100 output_tokens=50 total_tokens=150 estimated=False status=response_received",
+            "AI_USAGE provider=groq model=openai/gpt-oss-120b prompt_tokens=200 output_tokens=80 total_tokens=280",
+        ])
+        recovered = watchdog_report.parse_ai_usage_log(log)
+        self.assertEqual(len(recovered), 2)
+        self.assertEqual(recovered[0]["total_tokens"], 150)
+        self.assertEqual(recovered[1]["section_code"], "unclassified")
+        _, _, body = watchdog_report.build(None, [], log, [], None, None, "2026-12-08")
+        self.assertIn("430 token", body)
+        self.assertIn("workflow-napló AI_USAGE sorai", body)
+
+    def test_provider_failure_classification_separates_quota_from_outage_and_bad_json(self):
+        log = "\n".join([
+            "WARNING Gemini HTTP 429 quota exceeded: free_tier_requests daily limit",
+            "WARNING World Explorer Gemini HTTP 503 Service Unavailable",
+            "WARNING Cloudflare fallback sikertelen: érvénytelen JSON response",
+            "WARNING Groq tokens per minute limit 429",
+        ])
+        failures = watchdog_report.parse_provider_failure_signals(log)
+        self.assertEqual(failures["gemini"]["categories"]["daily_quota_exhausted"], 1)
+        self.assertEqual(failures["gemini"]["categories"]["temporary_service_unavailable"], 1)
+        self.assertEqual(failures["cloudflare"]["categories"]["invalid_json_response"], 1)
+        self.assertEqual(failures["groq"]["categories"]["rate_limited"], 1)
+
+    def test_related_offline_audit_is_named_in_report(self):
+        log = "RELATED_DIAGNOSTIC_WORKFLOW name=AGORA Offline Post-Publication Audit run_id=12345 conclusion=success"
+        parsed = watchdog_report.parse_related_diagnostic_workflows(log)
+        self.assertEqual(parsed[0]["run_id"], "12345")
+        _, _, body = watchdog_report.build(None, [], log, [], None, None, "2026-12-08")
+        self.assertIn("Azonos napi kiegészítő diagnosztikai workflow", body)
+        self.assertIn("AGORA Offline Post-Publication Audit", body)
+        self.assertIn("publikálás utáni offline", body)
+
+    def test_quota_detail_is_rendered_in_watchdog(self):
+        quota = {
+            "gemini_exhausted": True, "cloudflare_exhausted": False, "groq_exhausted": False,
+            "details": {"gemini": "429 free_tier_requests limit 20 per day"}
+        }
+        _, _, body = watchdog_report.build(None, [], "", [], quota, None, "2026-12-08")
+        self.assertIn("Szolgáltatói kvótakimerülés", body)
+        self.assertIn("limit 20 per day", body)
+
     def test_failure_is_not_reported_as_success(self):
         jobs = [{"steps":[{"name":"Napi kiadás e-mailben","conclusion":"failure"}]}]
         state, _, body = watchdog_report.build(None, jobs, "", [], None, "Supabase error", "2026-12-08")

@@ -139,16 +139,42 @@ def logs_for(jobs):
         except Exception as e: result.append("LOG_READ_ERROR "+type(e).__name__)
     return "\n".join(result)
 
+def related_diagnostic_workflow_logs(date):
+    """Include the same-day post-publication offline AGORA audit for diagnostic context."""
+    try:
+        runs = get(API + "/actions/workflows/agora-daily-preview.yml/runs?branch=main&per_page=100").get("workflow_runs", [])
+    except Exception as error:
+        return "\nRELATED_DIAGNOSTIC_WORKFLOW_LOG_READ_ERROR " + type(error).__name__
+    blocks = []
+    for item in runs:
+        stamp = item.get("run_started_at") or item.get("created_at")
+        if not stamp:
+            continue
+        try:
+            local_date = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(TZ).date().isoformat()
+        except ValueError:
+            continue
+        if local_date != date:
+            continue
+        jobs = run_jobs(item)
+        if not jobs:
+            continue
+        detail = logs_for(jobs)
+        header = "RELATED_DIAGNOSTIC_WORKFLOW name=AGORA Offline Post-Publication Audit run_id=" + str(item.get("id")) + " conclusion=" + str(item.get("conclusion") or item.get("status"))
+        blocks.append(header + "\n" + detail)
+    return "\n".join(blocks)
+
+
 def telemetry(run,date):
     rows=[]; error=None
     try:
-        p={"select":"section_code,provider,total_tokens,tokens_estimated,status,operation,created_at","edition_date":"eq."+date,"order":"created_at.asc"}
+        p={"select":"section_code,section_detail,provider,model,input_tokens,output_tokens,total_tokens,tokens_estimated,status,operation,error_message,workflow_run_id,created_at","edition_date":"eq."+date,"order":"created_at.asc"}
         # A napi riport minden aznapi próbálkozás fogyasztását összesíti, nem csak az utolsó workflow-futásét.
         rows=db_rows("shard_ai_usage_events",p)
     except Exception as e: error="AI-mérés: "+type(e).__name__
     quota=None
     try:
-        q=db_rows("shard_ai_quota_status",{"select":"gemini_exhausted,cloudflare_exhausted,groq_exhausted,updated_at","edition_date":"eq."+date,"limit":"1"})
+        q=db_rows("shard_ai_quota_status",{"select":"gemini_exhausted,cloudflare_exhausted,groq_exhausted,details,updated_at","edition_date":"eq."+date,"limit":"1"})
         quota=q[0] if q else None
     except Exception as e: error=(error+"; " if error else "")+"kvóta: "+type(e).__name__
     return rows,quota,error
@@ -198,6 +224,105 @@ def parse_quality_gate_events(logtext):
     return events
 
 
+def parse_related_diagnostic_workflows(logtext):
+    workflows = []
+    for line in logtext.splitlines():
+        if not line.startswith("RELATED_DIAGNOSTIC_WORKFLOW "):
+            continue
+        fields = dict(re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=([^\s]+)", line))
+        name_match = re.search(r"name=(.*?)\s+run_id=", line)
+        workflows.append({
+            "name": name_match.group(1).strip() if name_match else fields.get("name", "Ismeretlen diagnosztikai workflow"),
+            "run_id": fields.get("run_id", "unknown"),
+            "conclusion": fields.get("conclusion", "unknown"),
+        })
+    return workflows
+
+
+def parse_ai_usage_log(logtext):
+    """Recover legacy per-request usage lines when DB telemetry is not available."""
+    recovered = []
+    for line in logtext.splitlines():
+        if "AI_USAGE " not in line:
+            continue
+        fields = dict(re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=([^\s]+)", line.split("AI_USAGE ", 1)[1]))
+        provider = fields.get("provider")
+        if not provider:
+            continue
+        prompt = fields.get("input_tokens", fields.get("prompt_tokens"))
+        output = fields.get("output_tokens")
+        total = fields.get("total_tokens")
+        try: prompt_n = int(prompt) if prompt not in (None, "unknown", "None") else None
+        except (TypeError, ValueError): prompt_n = None
+        try: output_n = int(output) if output not in (None, "unknown", "None") else None
+        except (TypeError, ValueError): output_n = None
+        try: total_n = int(total) if total not in (None, "unknown", "None") else None
+        except (TypeError, ValueError): total_n = None
+        if total_n is None and (prompt_n is not None or output_n is not None):
+            total_n = (prompt_n or 0) + (output_n or 0)
+        recovered.append({
+            "section_code": fields.get("section") or fields.get("section_code") or "unclassified",
+            "provider": provider.lower(), "model": fields.get("model") or "unknown",
+            "input_tokens": prompt_n, "output_tokens": output_n, "total_tokens": total_n,
+            "tokens_estimated": fields.get("estimated", "false").lower() == "true",
+            "status": fields.get("status") or "response_received",
+            "operation": fields.get("operation") or "legacy_workflow_log", "error_message": None,
+        })
+    return recovered
+
+
+def classify_provider_error(value):
+    lower = str(value or "").lower()
+    if any(term in lower for term in ("daily free allocation", "daily quota", "daily limit", "quota exceeded", "free_tier_requests", "neurons", "napi kvóta", "kvóta kimerült", "per day limit")):
+        return "daily_quota_exhausted"
+    if "429" in lower or "tokens per minute" in lower or "tokens_per_minute" in lower:
+        return "rate_limited"
+    if any(term in lower for term in ("timed out", "timeout", "read timeout", "időtúllép")):
+        return "timeout"
+    if any(term in lower for term in ("503", "502", "504", "service unavailable", "temporarily unavailable", "unavailable")):
+        return "temporary_service_unavailable"
+    if "json" in lower and any(term in lower for term in ("invalid", "érvénytelen", "parse", "parser")):
+        return "invalid_json_response"
+    if any(term in lower for term in ("not configured", "nincs konfigurálva", "missing", "hiányzik")):
+        return "provider_not_configured"
+    return "provider_error"
+
+
+def parse_provider_failure_signals(logtext, rows=None):
+    """Classify visible provider failures without mistaking outages or bad JSON for quota exhaustion."""
+    grouped = defaultdict(lambda: {"count": 0, "categories": defaultdict(int), "samples": []})
+    for row in rows or []:
+        if row.get("status") != "provider_error":
+            continue
+        provider = (row.get("provider") or "unknown").lower()
+        detail = str(row.get("error_message") or "Provider error recorded in telemetry")
+        item = grouped[provider]
+        item["count"] += 1
+        item["categories"][classify_provider_error(detail)] += 1
+        if len(item["samples"]) < 2: item["samples"].append(detail[:350])
+    for line in logtext.splitlines():
+        lower = line.lower()
+        if not any(term in lower for term in ("warning", "error", "exception", "timeout", "timed out", "429", "503", "502", "504", "quota", "kvóta", "sikertelen", "unavailable")):
+            continue
+        if "ai_usage " in lower: continue
+        if "gemini" in lower or "generativelanguage.googleapis.com" in lower: provider = "gemini"
+        elif "cloudflare" in lower or "workers ai" in lower: provider = "cloudflare"
+        elif "groq" in lower: provider = "groq"
+        else: continue
+        item = grouped[provider]
+        item["count"] += 1
+        item["categories"][classify_provider_error(line)] += 1
+        if len(item["samples"]) < 2: item["samples"].append(line.strip()[-350:])
+    return {p: {"count": d["count"], "categories": dict(d["categories"]), "samples": d["samples"]} for p,d in grouped.items()}
+
+
+def quota_detail(quota, provider):
+    details = (quota or {}).get("details") or {}
+    value = details.get(provider) if isinstance(details, dict) else None
+    if isinstance(value, dict): return json.dumps(value, ensure_ascii=False)[:700]
+    return str(value or "").strip()[:700]
+
+
 def build(run,jobs,logtext,rows,quota,dberror,date):
     oksteps=[]; bad=[]; pending=[]
     for job in jobs:
@@ -212,9 +337,13 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     missing_sections=section_health(date,logtext)
     quality_events=parse_quality_gate_events(logtext)
     state="SIKERES" if pub and mail and not missing_sections else ("RÉSZLEGES" if pub and mail and missing_sections else ("FOLYAMATBAN" if pending else "SIKERTELEN"))
+    usage_rows = rows if rows else parse_ai_usage_log(logtext)
+    usage_source = "adatbázis-telemetria" if rows else ("workflow-napló AI_USAGE sorai (részleges visszaállítás)" if usage_rows else "nem áll rendelkezésre")
+    provider_failures = parse_provider_failure_signals(logtext, rows)
+    related_workflows = parse_related_diagnostic_workflows(logtext)
     providers=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0,"errors":0})
     sections=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0})
-    for r in rows:
+    for r in usage_rows:
         p=providers[r.get("provider") or "ismeretlen"]; s=sections[r.get("section_code") or "ismeretlen"]
         for bucket in (p,s):
             bucket["calls"]+=1
@@ -224,11 +353,11 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
                 if r.get("tokens_estimated"): bucket["estimated"]+=1
         if r.get("status")=="provider_error": p["errors"]+=1
     total=sum(x["tokens"] for x in providers.values())
-    estimated_total=sum(int(r.get("total_tokens") or 0) for r in rows if r.get("tokens_estimated"))
+    estimated_total=sum(int(r.get("total_tokens") or 0) for r in usage_rows if r.get("tokens_estimated"))
     aux_from_events=[
         NAMES.get(r.get("section_code"),r.get("section_code") or "Ismeretlen rovat")
         + " – " + str(r.get("operation"))
-        for r in rows
+        for r in usage_rows
         if any(k in (r.get("operation") or "").lower() for k in ("auxiliary","retry","second","repair","regener"))
     ]
     aux_from_logs=[x.strip() for x in logtext.splitlines() if any(k in x.lower() for k in ("auxiliary","második generál","másodlagos generál","second generation","retry generation"))]
@@ -240,7 +369,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
         for r in hist:
             if r.get("edition_date")==date or r.get("total_tokens") is None or r.get("tokens_estimated"): continue
             p=r.get("provider") or "?"; base[p][r["edition_date"]]+=int(r["total_tokens"]); days[p].add(r["edition_date"])
-        for r in rows:
+        for r in usage_rows:
             if r.get("total_tokens") is not None and not r.get("tokens_estimated"): current[r.get("provider") or "?"]+=int(r["total_tokens"])
         for p,n in current.items():
             samples=[base[p][d] for d in days[p]]
@@ -250,15 +379,37 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     def esc(x): return html.escape(str(x))
     out=['<h2>Futás</h2><p><b>'+state+'</b> · '+date+'</p><p>Publikáció: '+("sikeres" if pub else "nem igazolt")+' · Kiadás e-mailje: '+("SMTP-lépés sikeres" if mail else "nem igazolt")+'</p>']
     if run: out.append('<p>Workflow: '+esc(run.get("conclusion") or run.get("status"))+' · Kezdés: '+esc(run.get("run_started_at","—"))+'</p>')
-    out.append('<h2>AI-fogyasztás</h2><p>Összesen: <b>'+format(total,",")+' token</b> · ebből becsült: '+format(estimated_total,",")+' token · '+str(sum(x["calls"] for x in providers.values()))+' hívás.</p><table><tr><th>Szolgáltató</th><th>Token</th><th>Hívás</th><th>Hiba</th><th>Kimerült?</th><th>Hátralévő keret</th></tr>')
+    out.append(
+        f'<h2>AI-fogyasztás</h2><p>Összesen: <b>{format(total, ",")} token</b> · ebből becsült: {format(estimated_total, ",")} token · {sum(x["calls"] for x in providers.values())} mért hívás.</p>'
+        f'<p>Adatforrás: {esc(usage_source)}. A naplóból visszaállított érték csak a naplózott válaszokat tartalmazhatja; nem bizonyítja az összes API-próbálkozás teljes fogyasztását.</p>'
+        '<table><tr><th>Szolgáltató</th><th>Token</th><th>Hívás</th><th>Hiba</th><th>Kimerült?</th><th>Hátralévő keret</th></tr>'
+    )
     for p in ("gemini","cloudflare","groq"):
         x=providers[p]; exhausted=quota.get(p+"_exhausted") if quota else None
         out.append('<tr><td>'+p.title()+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["errors"])+'</td><td>'+("igen" if exhausted else "nem jelzett" if exhausted is not None else "ismeretlen")+'</td><td>nem lekérdezhető</td></tr>')
     out.append('</table><p>A szolgáltatói API-k jelenleg nem adnak megbízhatóan lekérdezhető hátralévő napi tokenkeretet; a WatchDog ezért nem becsül maradékot.</p>')
+    if related_workflows:
+        out.append('<h2>Azonos napi kiegészítő diagnosztikai workflow</h2><p>Ez a publikálás utáni offline AGORA-audit nem hív AI-szolgáltatót és nem fogyaszt AI-kvótát.</p>')
+        for item in related_workflows:
+            out.append("<p>"+esc(item["name"])+" · run "+esc(item["run_id"])+" · "+esc(item["conclusion"])+"</p>")
+    out.append('<h2>Szolgáltatói kvótakimerülés – okfeltárás</h2>')
+    for provider in ("gemini","cloudflare","groq"):
+        detail = quota_detail(quota, provider)
+        failure = provider_failures.get(provider)
+        if detail or failure:
+            out.append("<p><b>"+esc(provider.title())+"</b>")
+            if detail: out.append("<br>Rögzített kvótahiba: "+esc(detail))
+            if failure:
+                categories = ", ".join(esc(k.replace("_"," "))+": "+str(v) for k,v in failure["categories"].items())
+                out.append("<br>Naplózott/telemetria-hibajelzések: "+str(failure["count"])+" ("+categories+")")
+                for sample in failure["samples"]: out.append("<br><small>"+esc(sample)+"</small>")
+            out.append("</p>")
+    if not any(quota_detail(quota,p) or provider_failures.get(p) for p in ("gemini","cloudflare","groq")):
+        out.append("<p>Nem áll rendelkezésre olyan részletes szolgáltatói hiba, amelyből a keretkimerülés oka bizonyítható lenne.</p>")
     out.append('<h2>Rovatonként</h2><table><tr><th>Rovat</th><th>Token</th><th>Hívás</th><th>Becsült</th><th>Ismeretlen</th></tr>')
     for code,x in sorted(sections.items()):
         out.append('<tr><td>'+esc(NAMES.get(code,code))+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["estimated"])+'</td><td>'+str(x["unknown"])+'</td></tr>')
-    if not rows: out.append('<tr><td colspan="5">Ehhez a kiadáshoz nem érkezett AI-token mérési adat.</td></tr>')
+    if not usage_rows: out.append('<tr><td colspan="5">Ehhez a kiadáshoz nem érkezett AI-token mérési adat.</td></tr>')
     out.append('</table><h2>Minőségi kapuk – rovatonként, ellenőrzésenként</h2>')
     if quality_events:
         out.append('<p>Minden sor a ténylegesen lefutott ellenőrzés eredménye. A „nem mérhető” jelölés nem számít sikeresnek.</p>')
@@ -340,6 +491,8 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
             print("A mai kiadás már korábban kézbesítve volt; ez az ismételt idempotens futás nem küld új diagnosztikai levelet.")
             return
     logtext=logs_for(jobs) if jobs else ""
+    related_logs=related_diagnostic_workflow_logs(date)
+    if related_logs: logtext += "\n" + related_logs
     rows,quota,error=telemetry(run,date)
     state,plain,body=build(run,jobs,logtext,rows,quota,error,date)
     subject="WORLD SHARDS – WatchDog – "+date+" – "+state
