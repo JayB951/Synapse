@@ -474,6 +474,14 @@ def run(edition_date=None):
 
     qa_report = automated_quality_gate(pipeline, editorial, client=client)
     records = build_content_items(pipeline, editorial, qa_report, edition_date)
+    from agora_quality_gate import enforce_export_quality
+    qa_report = enforce_export_quality(records, qa_report, edition_date=edition_date)
+    for record in records:
+        metadata = record.setdefault("metadata", {})
+        metadata["qa_status"] = qa_report.get("status")
+        metadata["qa_engine"] = qa_report.get("qa_engine")
+        metadata["qa_summary"] = qa_report.get("summary")
+        metadata["qa_offline_export"] = qa_report.get("offline_export_qa")
 
     saved = [save_content_item(supabase, record) for record in records]
     LOGGER.info("AGORA sikeresen integrálva: %s", ", ".join(record["metadata"]["content_type"] for record in records))
