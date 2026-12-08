@@ -2,7 +2,7 @@
 
 **Dokumentum státusza:** aktuális kanonikus specifikáció, audit alapján frissítve 2026-12-08  
 **Alapág:** `main`  
-**Ellenőrzött main commit:** `ef089a105bb35295c118ca9c5df477384e724e26`  
+**Ellenőrzött main commit:** `c72884cb39c1475726d9b7d70181f7f2786c7287`  
 **Spec-verzió:** 1.6  
 **Időzóna:** Europe/Budapest
 
@@ -464,4 +464,4 @@ A fenti korlát a korábbi audit- és javítási PR scope-jára vonatkozott: pro
 - A WatchDog riport minden nap szükséges, sikeres kiadás esetén is. A kiadás e-mailjének sikeressége nem helyettesíti a WatchDog-jelentést.
 - Az AGORA hírenként pontosan egy ellenőrzött eredeti cikk-URL-t használ; a belső forrásrekord és a cikkben megjelenő egyetlen hivatkozás ugyanarra a kiadóra és URL-re mutat.
 
-A PR #57 és a ráépülő PR #58 a WatchDog-javítás mellett tévesen visszahozta az AGORA korábban felülírt kétforrásos követelményét. Ez dokumentációs és kódregresszió volt, nem új termékdöntés. A helyreállító PR #59 `ef089a105bb35295c118ca9c5df477384e724e26` commitként merge-ölve lett; minden AGORA-kapu, exportmetaadat, rangsorolási szabály, befagyasztott hírek kezelése és teszt visszaállt a hírenként pontosan egy ellenőrzött forrás + ugyanennek az egy hivatkozásnak a publikálása szerződésre. A PR #59 CI-je: WatchDog és teljes Reliability Regression Tests sikeres. A WatchDog PR #57-ben bevezetett változtatásai változatlanul megmaradtak. A helyreállítás nem módosított production adatbázist vagy Edge Functiont; a korábban külön jóváhagyott három Edge Function deployment változatlanul ACTIVE.
+A PR #57 és a ráépülő PR #58 a WatchDog-javítás mellett tévesen visszahozta az AGORA korábban felülírt kétforrásos követelményét. Ez dokumentációs és kódregresszió volt, nem új termékdöntés. A helyreállító PR #59 `ef089a105bb35295c118ca9c5df477384e724e26` commitként merge-ölve lett; minden AGORA-kapu, exportmetaadat, rangsorolási szabály, befagyasztott hírek kezelése és teszt visszaállt a hírenként pontosan egy ellenőrzött forrás + ugyanennek az egy hivatkozásnak a publikálása szerződésre. A PR #59 merge utáni külön AGORA-workflow egy régi M5/M6 tesztfixture-ben elavult forrásválasztási elvárást talált; a PR #60 `c72884cb39c1475726d9b7d70181f7f2786c7287` commitként a fixture-t az egyforrásos szabályhoz igazította. A PR #60 utáni mainen a dedikált AGORA RSS/pipeline tesztworkflow és a teljes Reliability Regression Tests is sikeres. A WatchDog PR #57-ben bevezetett változtatásai változatlanul megmaradtak. A PR #59/#60 nem módosított production adatbázist vagy Edge Functiont; a korábban külön jóváhagyott három Edge Function deployment változatlanul ACTIVE.
