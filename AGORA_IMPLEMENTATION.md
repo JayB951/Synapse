@@ -25,6 +25,7 @@ A nemzetközi hír magyar nyelvű változata kötelező. Angol forrásszöveg ne
 
 - Hírenként pontosan egy ellenőrzött forrás szükséges: egy azonosítható kiadó és az adott hír eredeti cikkének egy érvényes URL-je.
 - A publikált cikkben pontosan egy hivatkozás jelenik meg, és ez ugyanarra az egy ellenőrzött forrásra mutat.
+- Ha az RSS-eseménycsoportban több jelölt cikk szerepel, a rendszer a legfrissebb, érvényes kiadóval és eredeti URL-lel rendelkező cikket választja ki. A többi RSS-jelölt nem válik további forrássá, nem kerül a cikkbe, és nem ad rangsorolási előnyt.
 - Második forrás ellenőrzése, második URL tárolása, többforrásos megerősítés vagy ilyen feltételhez kötött minőségkapu nem követelmény.
 - A megjelenített hivatkozás az eredeti cikkre mutat, nem RSS- vagy API-végpontra.
 - Ha a korábban elfogadott hír újrageneráláskor felhasználásra kerül, a tárolt egyetlen elfogadott forrást változatlanul meg kell őrizni; nem kell új forrásokat keresni, és nem szabad másik hírt választani.
