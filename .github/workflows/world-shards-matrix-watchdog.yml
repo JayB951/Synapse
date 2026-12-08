@@ -67,23 +67,6 @@ jobs:
           python -m py_compile watchdog_report.py
           python -m unittest test_watchdog_report.py -v
 
-      - name: Jelentési dátum meghatározása
-        id: report_date
-        if: github.event_name != 'pull_request'
-        run: |
-          python - <<'PY'
-          import json, os
-          from datetime import datetime
-          from zoneinfo import ZoneInfo
-          event = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))
-          run = event.get("workflow_run") or {}
-          stamp = run.get("run_started_at") or run.get("created_at")
-          date = (datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Budapest")).date()
-                  if stamp else datetime.now(ZoneInfo("Europe/Budapest")).date())
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("date=" + date.isoformat() + "\\n")
-          PY
-
       - name: WatchDog napi jelentés
         id: report
         if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || steps.gate.outputs.run == 'true'
@@ -104,10 +87,10 @@ jobs:
           python watchdog_report.py
 
       - name: Napi WatchDog-kézbesítési nyugta megőrzése
-        if: steps.report.outcome == 'success' && steps.report_date.outputs.date != ''
+        if: steps.report.outcome == 'success' && steps.report.outputs.sent == 'true' && steps.report.outputs.date != ''
         uses: actions/upload-artifact@v4
         with:
-          name: world-shards-watchdog-sent-${{ steps.report_date.outputs.date }}
+          name: world-shards-watchdog-sent-${{ steps.report.outputs.date }}
           path: watchdog-report-receipt.txt
           if-no-files-found: error
           retention-days: 90
