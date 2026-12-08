@@ -188,7 +188,26 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     for code,x in sorted(sections.items()):
         out.append('<tr><td>'+esc(NAMES.get(code,code))+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["estimated"])+'</td><td>'+str(x["unknown"])+'</td></tr>')
     if not rows: out.append('<tr><td colspan="5">Ehhez a kiadáshoz nem érkezett AI-token mérési adat.</td></tr>')
-    out.append('</table><h2>Másodlagos generálás és minőség</h2>')
+    out.append('</table><h2>Minőségi kapuk – rovatonként, ellenőrzésenként</h2>')
+    if quality_events:
+        out.append('<p>Minden sor a ténylegesen lefutott ellenőrzés eredménye. A „nem mérhető” jelölés nem számít sikeresnek.</p>')
+        for event in quality_events:
+            section=NAMES.get(event.get("section_code"),event.get("section_code") or "Ismeretlen rovat")
+            gate=esc(event.get("gate_name") or "Névtelen minőségkapu")
+            attempt=event.get("attempt",1)
+            status=event.get("status")
+            badge={"passed":"<b style='color:#16803c'>ÁTMENETT</b>","failed":"<b style='color:#b42318'>ELBUKOTT</b>","unknown":"<b style='color:#9a6700'>NEM MÉRHETŐ</b>"}.get(status,"<b>NEM MÉRHETŐ</b>")
+            out.append('<p><b>'+esc(section)+'</b> · '+gate+' · '+str(attempt)+'. ellenőrzés · '+badge+'</p><ul>')
+            for key,value in (event.get("checks") or {}).items():
+                label=esc(str(key).replace("_"," "))
+                mark="✓ Átment" if value is True else ("✗ Elbukott" if value is False else "— Nem mérhető")
+                out.append('<li>'+label+': '+mark+'</li>')
+            reason=event.get("reason")
+            if reason: out.append('<li><b>Indok:</b> '+esc(reason)+'</li>')
+            out.append('</ul>')
+    else:
+        out.append('<p>A futás naplójában nem található strukturált minőségkapu-eredmény. Ez nem jelenti azt, hogy a rovatok átmentek; az eredmény nem áll rendelkezésre.</p>')
+    out.append('<h2>Másodlagos generálás és minőség</h2>')
     out.append('<p>A két generálási kör összehasonlítható minőségi pontszáma nincs egységesen eltárolva, ezért minőségromlást nem állítunk mérés nélkül.</p>')
     out.append('<ul>'+("".join('<li>'+esc(x[-300:])+'</li>' for x in aux) if aux else '<li>Másodlagos generálás nem volt egyértelműen azonosítható a naplóban.</li>')+'</ul>')
     out.append('<h2>Rovatok állapota</h2>')
