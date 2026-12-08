@@ -46,19 +46,18 @@ Deno.serve(async (req: Request) => {
 
     const { data: edition, error: editionError } = await supabase
       .from("shard_editions")
-      .select("id,status,title")
+      .select("id,status,title,metadata")
       .eq("edition_date", date).maybeSingle();
     if (editionError) throw editionError;
 
     let completedCount = 0;
-    let expectedCount = 0;
+    const expectedCount = Number(edition?.metadata?.planned_item_count || 0);
     if (edition?.status === "draft") {
       const { data: rows, error: itemsError } = await supabase
         .from("shard_edition_items")
         .select("id,section_code,editor_note,position,processing_status,display_title,display_summary,display_body,content_item_id")
         .eq("edition_id", edition.id);
       if (itemsError) throw itemsError;
-      expectedCount = (rows || []).length;
       completedCount = (rows || []).filter(row =>
         row.processing_status === "completed" &&
         !!String(row.display_title || "").trim() &&
@@ -81,7 +80,7 @@ Deno.serve(async (req: Request) => {
     if (requestError) throw requestError;
 
     const eligible = allExhausted && edition?.status === "draft" &&
-      completedCount > 0 && completedCount < expectedCount &&
+      expectedCount > 0 && completedCount > 0 && completedCount < expectedCount &&
       !["requested", "processing", "published"].includes(requestRow?.status || "");
     return {
       date, providers, allProvidersExhausted: allExhausted,
