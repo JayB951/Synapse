@@ -180,7 +180,8 @@ class RestoreEditionArchiveTests(unittest.TestCase):
             with open(output_path, encoding="utf-8") as handle:
                 outputs = handle.read()
             api_get.assert_not_called()
-            self.assertFalse(os.path.exists(os.path.join(directory, "edition-2026-12-02.json")))
+            today = datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
+            self.assertFalse(os.path.exists(os.path.join(directory, f"edition-{today}.json")))
             self.assertFalse(os.path.isfile(sqlite_path))
             self.assertIn("archive_found=false", outputs)
             self.assertIn("delivery_sent=false", outputs)
