@@ -208,7 +208,7 @@ class MusicCollectorTests(unittest.TestCase):
         self.assertEqual(record["source_url"], self.track["trackViewUrl"])
         self.assertEqual(record["metadata"]["edition_date"], "2026-11-25")
         self.assertFalse(record["metadata"]["full_track_downloaded"])
-        self.assertIn("Műfaja pop", record["body"].casefold())
+        self.assertIn("műfaja pop", record["body"].casefold())
         self.assertNotIn("szerkesztőségi ajánló", record["body"].casefold())
         self.assertNotIn("válogatás alapján", record["body"].casefold())
         contextual = build_music_record(selection, "2026-11-25", artist_context="Az előadó brit rockegyüttes, amely az 1970-es években vált ismertté.")
