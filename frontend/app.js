@@ -1269,7 +1269,7 @@ async function loadEdition(edition) {
     if (dateNode) dateNode.textContent = formatted.toLocaleUpperCase("hu-HU");
     if (headerDate) headerDate.textContent = formatted.toLocaleUpperCase("hu-HU");
     const isPartial = edition.metadata?.publication_mode === "partial";
-    const expectedCount = Number(edition.metadata?.expected_count || edition.metadata?.planned_item_count || 16);
+    const expectedCount = Number(edition.metadata?.expected_count || edition.metadata?.planned_item_count || 19);
     if (countNode) countNode.textContent = isPartial
       ? `${items.length}/${expectedCount} TARTALOM · RÉSZLEGES KIADÁS`
       : `${items.length} TARTALOM · 13 ROVAT`;
@@ -1526,7 +1526,7 @@ async function startManualPartialPublish() {
     manualPartialPublishButton.textContent = "A KÉZI PUBLIKÁLÁS ELINDULT";
     showStatus(
       "Részleges kiadás publikálása folyamatban",
-      `${result.completedCount || "Az elkészült"} / ${result.expectedCount || 16} rovat publikálása indul. A hiányzó tartalmak nem kerülnek újragenerálásra.`,
+      `${result.completedCount || "Az elkészült"} / ${result.expectedCount || 19} rovat publikálása indul. A hiányzó tartalmak nem kerülnek újragenerálásra.`,
       "MANUAL PARTIAL PUBLISH · DISPATCHED"
     );
   } catch (error) {
