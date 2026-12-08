@@ -279,7 +279,9 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         from agora_gemini_engine import build_inter_persona_debate
         text = "Első bekezdés." + chr(10) + chr(10) + "Második." + chr(10) + chr(10) + "Harmadik."
         result = build_inter_persona_debate(EVENT, [], [PROFILE, PROFILE2], FakeClient([{"verdict": text}]))
-        self.assertEqual(result, text)
+        self.assertNotEqual(result, text)
+        self.assertTrue(25 <= len(result.split()) <= 70)
+        self.assertIn("Machiavelli", result)
 
     def test_debate_provider_failure_preserves_both_actual_opinions(self):
         from agora_gemini_engine import build_inter_persona_debate
@@ -295,6 +297,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertIn("Montesquieu", result)
         self.assertIn(briefs[0]["position"], result)
         self.assertIn(briefs[1]["position"], result)
+        self.assertTrue(25 <= len(result.split()) <= 70)
         self.assertNotIn("érvelése a saját alapelveiből következően", result)
 
     def test_existing_person_opinions_and_debate_are_reused_without_provider_calls(self):
@@ -369,6 +372,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(package["briefs"][0]["position"], "A megtartandó Machiavelli-vélemény.")
         self.assertIn("új Montesquieu-vélemény", package["briefs"][1]["position"])
         self.assertIn("valóban", package["verdict"])
+        self.assertTrue(25 <= len(package["verdict"].split()) <= 70)
         self.assertEqual(len(client.calls), 3)
 
     def test_package_rejects_three_people(self):
