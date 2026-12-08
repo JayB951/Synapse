@@ -76,7 +76,7 @@ class EditionEmailTests(unittest.TestCase):
         }
         plain, rendered, _ = build_email_bodies(edition, [item], sources)
         self.assertIn("SEMATIKUS ILLUSZTRÁCIÓ", plain)
-        self.assertIn("Nem tényleges bolygófelvétel", plain)
+        self.assertIn("nem tényleges bolygófelvétel", plain)
         self.assertIn("SEMATIKUS ILLUSZTRÁCIÓ", rendered)
         self.assertIn("border-radius:50%", rendered)
         self.assertIn("background-color:#0b1423", rendered)
