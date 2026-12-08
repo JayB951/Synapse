@@ -103,8 +103,11 @@ A kézi részleges publikáció nem helyettesíti a normál automatikus publiká
 - Két tartalmi blokk van: Magyar AGORA és World AGORA.
 - A két blokk együtt egy logikai rovat.
 - A kiválasztásnak eseményhez/hírhez kötöttnek és relevanciaalapúnak kell lennie.
-- A Magyar AGORÁBAN két történelmi személy vitázik a magyar hírről; a World AGORÁBAN két történelmi személy vitázik a nemzetközi hírről. Ez napi összesen négy történelmi személyt és két, egymással vitázó párost jelent. Nem négy különálló kommentár készül: mindkét hírhez egy két szereplős vita tartozik.
-- A két személy kiválasztása és a kommentár tartalmi minősége szigorú AGORA-specifikus minőségkapu alá tartozik.
+- A Magyar AGORÁBAN két történelmi személy dolgozza fel a magyar hírt; a World AGORÁBAN két történelmi személy a nemzetközi hírt. Ez napi összesen négy történelmi személyt jelent.
+- Mind a négy személynek külön, önálló és karakterhű véleményt kell megfogalmaznia a saját híréről. Ezek az egyéni vélemények önmagukban is kötelező tartalmi elemek.
+- Az egyéni vélemények után mindkét AGORA-blokkban a két szereplőnek egymással is vitába kell szállnia: reagálniuk kell egymás konkrét állításaira és érveire. A vita nem helyettesíti és nem olvaszthatja össze a két egyéni véleményt.
+- A napi eredmény tehát két hír, négy önálló történelmi álláspont és két, két-két szereplős, egymás érveire épülő vita.
+- A két személy kiválasztása és a tartalmi minőség szigorú AGORA-specifikus minőségkapu alá tartozik. A kapunak külön ellenőriznie kell (1) mindkét személy önálló, karakterhű véleményének meglétét és érdemi tartalmát, valamint (2) a köztük zajló, egymás konkrét érveire reagáló vita meglétét és koherenciáját. Bármelyik rész hiánya minőségi hibának számít; egy általános, egymásra nem reagáló kétkommentáros blokk nem teljesíti a vitakövetelményt.
 - A World AGORA magyar fordítása kötelező; hiányos fordítás nem jelenhet meg az angol eredeti helyett.
 - A két blokk a frontend/kiadás elején, egymás mellett jelenjen meg a jóváhagyott elrendezés szerint.
 - A személyek ismétlődésének kizárására vonatkozó pontos időablakot és a kivételszabályokat a tényleges kód és korábbi döntések összevetése után kell véglegesíteni, ha azok nem egyértelműek.
@@ -172,7 +175,7 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. H
 | Azonosító | Ütközés vagy hiányzó bizonyíték | Állapot |
 |---|---|---|
 | DEC-001 | A régi `WORLD_SHARDS_2_0_ARCHITECTURE.md` 20/20-as célt és alapértelmezésben részleges publikáció nélküli modellt ír, miközben az aktuális manifest 19 elemes, és a későbbi működési döntések legfeljebb 3 hibás logikai rovatot engednek. | A 19-es elemszám a felhasználó által megerősítve. A részleges publikációs elv és a régi tervdokumentum státusza külön egyeztetendő; a dokumentumot egyelőre nem töröljük. |
-| DEC-002 | Az AGORA szereplőszámának értelmezése: két személy hírenként vagy két személy összesen. | **Lezárva:** két személy a Magyar AGORÁBAN és két személy a World AGORÁBAN; összesen négy történelmi személy, két különálló, két-két szereplős vita. |
+| DEC-002 | Az AGORA szereplőszámának értelmezése: két személy hírenként vagy két személy összesen. | **Lezárva:** két személy a Magyar AGORÁBAN és két személy a World AGORÁBAN; mind a négyen önálló véleményt adnak, majd mindkét pár külön vitát folytat egymással. |
 | DEC-003 | A régi architektúra-leírás és a jelenlegi main közötti egyéb eltérések (adatbázis, workflow, rovatfeldolgozás, minőségkapuk). | Teljes audit szükséges; addig nincs automatikus törlés vagy éles módosítás. |
 
 ## 11. Karbantartási szabály
