@@ -160,7 +160,7 @@ def related_ai_workflow_logs(date):
         if not jobs:
             continue
         detail = logs_for(jobs)
-        header = "RELATED_AI_WORKFLOW name=AGORA Daily Editorial Preview run_id=" + str(item.get("id")) + " conclusion=" + str(item.get("conclusion") or item.get("status"))
+        header = "RELATED_AI_WORKFLOW name=AGORA Offline Post-Publication Audit run_id=" + str(item.get("id")) + " conclusion=" + str(item.get("conclusion") or item.get("status"))
         blocks.append(header + "\n" + detail)
     return "\n".join(blocks)
 
