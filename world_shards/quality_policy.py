@@ -61,7 +61,7 @@ def validate_manual_recovery_content(section_code, generated_content):
     return True
 
 
-def record_quality_gate(section_code, gate_name, checks, attempt=1, reason=None):
+def record_quality_gate(section_code, gate_name, checks, attempt=1, reason=None, details=None):
     """Emit a machine-readable, truthful quality-gate result for WatchDog."""
     import json
     normalized = {}
@@ -75,6 +75,7 @@ def record_quality_gate(section_code, gate_name, checks, attempt=1, reason=None)
         "attempt": int(attempt), "status": status, "checks": normalized,
         "failed_checks": failed, "unknown_checks": unknown,
         "reason": str(reason)[:600] if reason else None,
+        "details": {str(key): str(value)[:400] for key, value in (details or {}).items() if value},
     }
     print("WATCHDOG_QUALITY_GATE " + json.dumps(event, ensure_ascii=False, sort_keys=True), flush=True)
     return event
