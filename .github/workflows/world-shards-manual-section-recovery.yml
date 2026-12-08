@@ -1,6 +1,9 @@
 name: WORLD SHARDS - Manual Single Section Recovery
 
 on:
+  push:
+    paths:
+      - ".world-shards-section-recovery"
   workflow_dispatch:
     inputs:
       edition_date:
@@ -16,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: world-shards-section-recovery-${{ inputs.edition_date }}-${{ inputs.section_code }}
+  group: world-shards-section-recovery-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -26,6 +29,26 @@ jobs:
     steps:
       - name: Repository letoltese
         uses: actions/checkout@v4
+
+      - name: Helyreállítási kérés feloldása
+        id: request
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DATE: ${{ inputs.edition_date }}
+          INPUT_SECTIONS: ${{ inputs.section_code }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            read -r edition_date section_codes < .world-shards-section-recovery
+          else
+            edition_date="$INPUT_DATE"
+            section_codes="$INPUT_SECTIONS"
+          fi
+          [[ "$edition_date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          [[ "$section_codes" =~ ^[a-z_,]+$ ]]
+          echo "edition_date=$edition_date" >> "$GITHUB_OUTPUT"
+          echo "section_codes=$section_codes" >> "$GITHUB_OUTPUT"
 
       - name: Python beallitasa
         uses: actions/setup-python@v5
@@ -47,9 +70,16 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_TEXT_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-          EDITION_DATE: ${{ inputs.edition_date }}
-          SECTION_CODE: ${{ inputs.section_code }}
-        run: python manual_section_recovery.py
+          EDITION_DATE: ${{ steps.request.outputs.edition_date }}
+          RECOVERY_SECTIONS: ${{ steps.request.outputs.section_codes }}
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra sections <<< "$RECOVERY_SECTIONS"
+          for section in "${sections[@]}"; do
+            echo "SECTION_CODE=$section" >> "$GITHUB_ENV"
+            echo "=== Helyreállítás: $section ==="
+            python manual_section_recovery.py
+          done
 
       - name: Draft kiadás publikálása, ha a javítás után legfeljebb 3 hibás rovat maradt
         id: publish
@@ -57,7 +87,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          EDITION_DATE: ${{ inputs.edition_date }}
+          EDITION_DATE: ${{ steps.request.outputs.edition_date }}
           WORLD_SHARDS_ARCHIVE_DIR: world-shards-archive
         run: python publish_edition.py
 
