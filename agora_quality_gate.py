@@ -7,6 +7,8 @@ fact grounding, or debate responsiveness is not approved.
 """
 import json
 
+import requests
+
 from agora_editorial_qa import evaluate_quality
 from agora_offline_qa import evaluate_export_records
 from world_shards.quality_policy import record_quality_gate
@@ -114,7 +116,7 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, 
                 _semantic_review_payload(pipeline, editorial),
                 SEMANTIC_REVIEW_SCHEMA,
             )
-        except Exception as error:
+        except (RuntimeError, ValueError, TimeoutError, ConnectionError, OSError, requests.RequestException) as error:
             semantic_review_error = f"{type(error).__name__}: {str(error)[:350]}"
 
     if semantic_review is not None:
