@@ -293,6 +293,17 @@ jobs:
       - name: Frontend JavaScript syntax check
         run: node --check frontend/app.js
 
+      - name: Deno setup for Supabase Edge Functions
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Supabase Edge Function type checks
+        run: |
+          deno check --no-lock supabase/functions/manual-edition-dispatch/index.ts
+          deno check --no-lock supabase/functions/manual-section-recovery/index.ts
+          deno check --no-lock supabase/functions/manual-partial-publish/index.ts
+
       - name: Structured quality gate telemetry tests
         run: python -m unittest discover -s tests -p "test_quality_gate_telemetry.py" -v
 
