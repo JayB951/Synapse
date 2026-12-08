@@ -267,7 +267,33 @@ def choose_best_track(tracks, topics, excluded_track_ids=None):
     candidates.sort(key=lambda item: (item["score"], int(item["track"].get("trackCount") or 0), int(item["track"].get("trackTimeMillis") or 0), str(item["track"].get("trackName") or "").casefold()), reverse=True)
     return candidates[0]
 
-def build_music_record(selection, edition_date):
+def fetch_artist_context(artist_name, http_get=requests.get):
+    """Fetch a short factual artist background; omit it rather than inventing details."""
+    try:
+        response = http_get(
+            "https://en.wikipedia.org/w/api.php",
+            params={
+                "action": "query", "format": "json", "prop": "extracts",
+                "exintro": 1, "explaintext": 1, "redirects": 1,
+                "titles": artist_name,
+            },
+            headers=HEADERS,
+            timeout=12,
+        )
+        response.raise_for_status()
+        pages = response.json().get("query", {}).get("pages", {})
+        page = next(iter(pages.values()), {}) if isinstance(pages, dict) else {}
+        extract = re.sub(r"\\s+", " ", str(page.get("extract") or "")).strip()
+        if not extract or page.get("missing") is not None:
+            return ""
+        sentences = re.split(r"(?<=[.!?])\\s+", extract)
+        return " ".join(sentences[:3]).strip()[:650]
+    except Exception as exc:
+        logger.warning("Az előadó rövid életrajzi háttere nem érhető el (%s): %s", artist_name, exc)
+        return ""
+
+
+def build_music_record(selection, edition_date, artist_context=""):
     track = selection["track"]
     topic = selection["topic"]
 
@@ -321,6 +347,8 @@ def build_music_record(selection, edition_date):
             "preview_url": track.get("previewUrl"),
             "artwork_url": track.get("artworkUrl100"),
             "genre": track.get("primaryGenreName"),
+            "artist_context": artist_context or None,
+            "artist_context_source": ("https://en.wikipedia.org/wiki/" + quote(artist_name.replace(" ", "_"))) if artist_context else None,
             "country": ITUNES_COUNTRY,
             "editorial_basis": "independent_music_selection",
             "genre_focus": topic.get("genre_focus"),
@@ -537,7 +565,8 @@ def collect_music(supabase, http_get=requests.get, edition_date=None):
     # Internal query routing is not part of the published metadata.
     selection["track"].pop("_world_shards_query", None)
     selection["track"].pop("_world_shards_genre_focus", None)
-    record = build_music_record(selection, edition_date)
+    artist_context = fetch_artist_context(selection["track"].get("artistName") or "")
+    record = build_music_record(selection, edition_date, artist_context=artist_context)
     result = save_music_record(supabase, record, edition_date)
 
     logger.info(
