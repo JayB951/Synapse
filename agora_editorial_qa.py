@@ -1,4 +1,5 @@
 """Automatic AGORA QA for the two-person historical debate format."""
+from agora_event_clustering import primary_source_article
 import argparse
 import json
 import re
@@ -98,7 +99,7 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
             if (article.get("source_code") or article.get("source_name"))
             and str(article.get("url") or "").startswith(("https://", "http://"))
         ]
-        primary_source = valid_source_articles[0] if valid_source_articles else None
+        primary_source = primary_source_article(event)
         primary_source_index = articles.index(primary_source) if primary_source in articles else None
         check(
             f"{scope}_one_verified_source",
