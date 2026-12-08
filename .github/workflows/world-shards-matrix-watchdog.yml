@@ -35,7 +35,7 @@ jobs:
         env:
           SCHEDULE_CRON: ${{ github.event.schedule }}
         run: |
-          python - <<'PY' >> "$GITHUB_OUTPUT"
+          RUN=$(python - <<'PY'
           from datetime import datetime
           from zoneinfo import ZoneInfo
           import os
@@ -43,8 +43,10 @@ jobs:
           hour = int(now.utcoffset().total_seconds() // 3600)
           expected = 6 - hour
           actual = int(os.environ.get("SCHEDULE_CRON", "0 0 * * *").split()[1])
-          print("run=" + ("true" if actual == expected else "false"))
+          print("true" if actual == expected else "false")
           PY
+          )
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
 
       - name: Python beállítása
         uses: actions/setup-python@v5
