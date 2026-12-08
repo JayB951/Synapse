@@ -106,8 +106,10 @@ def main():
                     supabase, edition_date, manifest["closing_type"], recent_history=[]
                 )
             elif section_code == "research_frontier":
+                existing_papers = [row for row in all_rows if row.get("section_code") == "research_frontier" and row.get("editor_note") not in {"MAGYAR AGORA", "WORLD AGORA"}]
+                needed = max(1, manifest["counts"]["research_frontier"] - len(existing_papers))
                 candidates = edition_builder.choose_research_candidates(
-                    edition_builder.get_candidates(supabase, section_code, limit=20, edition_date=None), limit=1
+                    edition_builder.get_candidates(supabase, section_code, limit=25, edition_date=None), limit=needed
                 )
             else:
                 scoped_date = edition_date if section_code in {"music_of_the_day", "monster_hunt", "vs", "captain_bridge", "language_of_the_day", "cisa_daily_challenge"} else None
@@ -124,16 +126,17 @@ def main():
                         candidates = [item for item in candidates if (item.get("metadata") or {}).get("world_explorer_type") == manifest["world_explorer_type"]]
             if not candidates:
                 raise RuntimeError("Nem található újra felhasználható forrástartalom a(z) %s rovat helyreállításához." % section_code)
-            candidate = candidates[0]
+            selected_candidates = candidates if section_code == "research_frontier" else [candidates[0]]
             position = max((int(row.get("position") or 0) for row in all_rows), default=0) + 1
-            inserted = supabase.table("shard_edition_items").insert({
+            links = [{
                 "edition_id": edition["id"], "content_item_id": candidate["id"],
-                "section_code": section_code, "position": position,
+                "section_code": section_code, "position": position + offset,
                 "processing_status": "pending",
-            }).execute()
-            if not inserted.data:
+            } for offset, candidate in enumerate(selected_candidates)]
+            inserted = supabase.table("shard_edition_items").insert(links).execute()
+            if len(inserted.data or []) != len(links):
                 raise RuntimeError("A helyreállított rovat nem kapcsolható a kiadáshoz.")
-            supabase.table("shard_content_items").update({"status": "selected"}).eq("id", candidate["id"]).execute()
+            supabase.table("shard_content_items").update({"status": "selected"}).in_("id", [candidate["id"] for candidate in selected_candidates]).execute()
             targets = inserted.data
     if not targets:
         raise RuntimeError(f"A(z) {section_code} rovatban nincs helyreállítható hibás tétel.")
