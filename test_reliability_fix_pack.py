@@ -45,6 +45,16 @@ class CloudflareQuotaClassificationTests(unittest.TestCase):
                 generate_cloudflare_text("prompt", quota_marker=marker)
         marker.assert_called_once()
 
+    @patch.dict(os.environ, {"CLOUDFLARE_ACCOUNT_ID": "account", "CLOUDFLARE_API_TOKEN": "token"})
+    def test_shared_gateway_reads_4006_from_http_error_json(self):
+        response = FakeResponse({"success": False, "errors": [{"code": 4006, "message": "allocation unavailable"}]})
+        response.status_code = 400
+        marker = Mock()
+        with patch("world_shards.ai_gateway.requests.post", return_value=response), patch("world_shards.ai_gateway.record_usage"):
+            with self.assertRaisesRegex(RuntimeError, "HTTP 400"):
+                generate_cloudflare_text("prompt", quota_marker=marker)
+        marker.assert_called_once()
+
     @patch.dict(os.environ, {
         "GEMINI_API_KEY": "gemini-test",
         "GROQ_API_KEY": "groq-test",
