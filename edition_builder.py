@@ -1407,7 +1407,7 @@ def main():
             logger.info("A publikált archív kiadást változatlanul megőrzöm; nem egészítem ki és nem építem újra.")
             if github_output:
                 with open(github_output, "a", encoding="utf-8") as output:
-                    output.write("already_published=true\\n")
+                    output.write("already_published=true\n")
             return
         if status != "draft":
             raise RuntimeError("A mai kiadás nem kezelhető státuszú: %r." % status)

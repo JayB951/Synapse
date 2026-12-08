@@ -379,6 +379,7 @@ jobs:
           path: |
             world-shards-archive/*.gpg
             world-shards-fallback.sqlite3.gpg
+            world_shards_ai_usage_fallback.jsonl.gpg
             .world-shards-gemini-quota-exhausted
             .world-shards-groq-quota-exhausted
             .world-shards-cloudflare-quota-exhausted

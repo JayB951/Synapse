@@ -21,10 +21,15 @@ def main():
     sqlite_path = Path(os.getenv(
         "WORLD_SHARDS_SQLITE_PATH", "world-shards-fallback.sqlite3"
     ))
+    ai_usage_fallback_path = Path(os.getenv(
+        "WORLD_SHARDS_AI_USAGE_FALLBACK_PATH", "world_shards_ai_usage_fallback.jsonl"
+    ))
 
     sources = list(archive_dir.glob("*.json")) if archive_dir.exists() else []
     if sqlite_path.is_file():
         sources.append(sqlite_path)
+    if ai_usage_fallback_path.is_file():
+        sources.append(ai_usage_fallback_path)
 
     if not sources:
         LOGGER.info("Nincs titkosítandó napi archívum vagy SQLite állomány.")
