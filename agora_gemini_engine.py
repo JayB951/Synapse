@@ -22,6 +22,8 @@ from ai_usage_telemetry import record_usage, set_usage_context, mark_last_usage_
 from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from agora_historical_matching import match_figure
+from world_shards.ai_gateway import mark_cloudflare_quota_exhausted
+from world_shards.provider_errors import is_cloudflare_daily_quota_exhausted
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -175,14 +177,33 @@ class GeminiClient:
             response.raise_for_status()
             data = response.json()
         except requests.RequestException as exc:
-            record_usage("cloudflare", self.cloudflare_model, status="provider_error", error=exc)
-            raise GeminiError(f"Cloudflare Workers AI tartalékmodell hálózati/API-hibája: {exc}") from exc
+            error_response = getattr(exc, "response", None)
+            error_detail = (getattr(error_response, "text", "") or str(exc))[:1200]
+            error_payload = None
+            if error_response is not None:
+                try:
+                    error_payload = error_response.json()
+                except (ValueError, TypeError, AttributeError):
+                    error_payload = None
+            record_usage("cloudflare", self.cloudflare_model, status="provider_error", error=error_detail)
+            if is_cloudflare_daily_quota_exhausted(payload=error_payload, detail=error_detail):
+                mark_cloudflare_quota_exhausted(error_detail)
+                LOGGER.error(
+                    "AGORA: Cloudflare napi Workers AI keret kimerült; a szolgáltató "
+                    "a mai napon kihagyásra kerül."
+                )
+            raise GeminiError(f"Cloudflare Workers AI tartalékmodell hálózati/API-hibája: {error_detail}") from exc
         if data.get("success") is False:
-            record_usage("cloudflare", self.cloudflare_model, status="provider_error", error=data.get("errors") or data)
-            raise GeminiError(
-                "Cloudflare Workers AI tartalékmodell-hiba: "
-                + _safe_json(data.get("errors") or data)[:1200]
-            )
+            error_payload = data.get("errors") or data
+            error_detail = _safe_json(error_payload)[:1200]
+            record_usage("cloudflare", self.cloudflare_model, status="provider_error", error=error_detail)
+            if is_cloudflare_daily_quota_exhausted(payload=data, detail=error_detail):
+                mark_cloudflare_quota_exhausted(error_detail)
+                LOGGER.error(
+                    "AGORA: Cloudflare napi Workers AI keret kimerült (success=false); "
+                    "a szolgáltató a mai napon kihagyásra kerül."
+                )
+            raise GeminiError("Cloudflare Workers AI tartalékmodell-hiba: " + error_detail)
         result = data.get("result") or {}
         raw_usage = result.get("usage") or data.get("usage") or {}
         choices = result.get("choices") or data.get("choices") or []
