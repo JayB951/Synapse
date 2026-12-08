@@ -96,7 +96,7 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, 
     semantic_review_error = None
     if client is not None:
         try:
-                semantic_review = client.generate_json(
+            semantic_review = client.generate_json(
                 "Független, szigorú magyar magazinszerkesztő vagy. Ne írd át a szöveget, "
                 "hanem ellenőrizd a két AGORA-rovat teljes anyagát. Mind a négy megszólalásnál "
                 "vizsgáld meg, hogy a gondolatmenet belsőleg következetes-e, a konkrét hír tényeiből "
@@ -112,34 +112,33 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, 
                 "Bármely súlyos hiba esetén approved=false, és az issues mezőben nevezd meg a hibát. "
                 "Ne légy engedékeny, ne javítsd ki fejben a hibás szöveget. Csak JSON.",
                 _semantic_review_payload(pipeline, editorial),
-                SEMANTIC_REVIEW_SCHEMA,\n            )
-    
+                SEMANTIC_REVIEW_SCHEMA,
+            )
         except Exception as error:
             semantic_review_error = f"{type(error).__name__}: {str(error)[:350]}"
 
     if semantic_review is not None:
-            required = (
-                "approved", "opinions_coherent", "historical_persona_consistent",
-                "debate_responsive", "factually_grounded", "natural_hungarian",
-            )
-            semantic_checks = {
-                field: semantic_review.get(field) if isinstance(semantic_review.get(field), bool) else None
-                for field in required
-            }
-            semantic_issues = semantic_review.get("issues") or []
-            record_quality_gate(
-                "agora", "AGORA – független szemantikai bírálat",
-                semantic_checks, attempt=1,
-                reason=semantic_review.get("reason") if any(value is False for value in semantic_checks.values()) else None,
-                details={"review_issues": "; ".join(str(item) for item in semantic_issues)},
-            )
-            if any(semantic_review.get(field) is not True for field in required):
-                issues = semantic_review.get("issues") or []
-                reason = semantic_review.get("reason") or "az önálló szerkesztői ellenőrzés elutasította"
-                details = "; ".join(str(item) for item in issues) or str(reason)
-                raise RuntimeError("AGORA szemantikai minőségkapu blokkolta a mentést: " + details)
-    
-    
+        required = (
+            "approved", "opinions_coherent", "historical_persona_consistent",
+            "debate_responsive", "factually_grounded", "natural_hungarian",
+        )
+        semantic_checks = {
+            field: semantic_review.get(field) if isinstance(semantic_review.get(field), bool) else None
+            for field in required
+        }
+        semantic_issues = semantic_review.get("issues") or []
+        record_quality_gate(
+            "agora", "AGORA – független szemantikai bírálat",
+            semantic_checks, attempt=1,
+            reason=semantic_review.get("reason") if any(value is False for value in semantic_checks.values()) else None,
+            details={"review_issues": "; ".join(str(item) for item in semantic_issues)},
+        )
+        if any(semantic_review.get(field) is not True for field in required):
+            issues = semantic_review.get("issues") or []
+            reason = semantic_review.get("reason") or "az önálló szerkesztői ellenőrzés elutasította"
+            details = "; ".join(str(item) for item in issues) or str(reason)
+            raise RuntimeError("AGORA szemantikai minőségkapu blokkolta a mentést: " + details)
+
     if semantic_review is None:
         reason = "A külön szemantikai bíráló nem futott le."
         if semantic_review_error:
