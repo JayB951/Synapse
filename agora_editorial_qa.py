@@ -25,7 +25,8 @@ _HU_STOPWORDS = {
     "hogy", "mint", "mert", "ezért", "azonban", "szerint", "lehet", "kell",
     "ezzel", "annak", "ennek", "amely", "amelyet", "amelyik", "minden",
     "ilyen", "olyan", "között", "miatt", "alapján", "továbbá", "valóban",
-    "döntés", "döntést", "döntése", "esetében", "számára", "valamint",
+    "döntés", "döntést", "döntése", "döntések", "következmény", "következmények",
+    "politikai", "történelmi", "álláspont", "álláspontok", "esetében", "számára", "valamint",
 }
 
 
@@ -43,11 +44,20 @@ def _debate_engages_both(verdict, briefs):
     verdict_terms = _argument_terms(verdict)
     first_terms = _argument_terms(briefs[0].get("position"))
     second_terms = _argument_terms(briefs[1].get("position"))
+    def overlaps(position_terms):
+        return any(
+            left == right or (
+                len(left) >= 7 and len(right) >= 7 and left[:7] == right[:7]
+            )
+            for left in position_terms for right in verdict_terms
+        )
+    first_overlap = overlaps(first_terms)
+    second_overlap = overlaps(second_terms)
     contrast = re.search(
         r"\b(viszont|ugyanakkor|ezzel szemben|csakhogy|ám|noha|miközben|ellentét|ellenvetés|ellentmond|ütközik)\b",
         str(verdict or ""), flags=re.IGNORECASE,
     )
-    return bool(first_terms.intersection(verdict_terms)) and bool(second_terms.intersection(verdict_terms)) and bool(contrast)
+    return bool(first_overlap) and bool(second_overlap) and bool(contrast)
 
 
 def evaluate_quality(pipeline, editorial, review=None, now=None):
