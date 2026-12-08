@@ -139,12 +139,12 @@ def logs_for(jobs):
         except Exception as e: result.append("LOG_READ_ERROR "+type(e).__name__)
     return "\n".join(result)
 
-def related_ai_workflow_logs(date):
-    """Include same-day non-publishing AI workflows that share provider quotas."""
+def related_diagnostic_workflow_logs(date):
+    """Include the same-day post-publication offline AGORA audit for diagnostic context."""
     try:
         runs = get(API + "/actions/workflows/agora-daily-preview.yml/runs?branch=main&per_page=100").get("workflow_runs", [])
     except Exception as error:
-        return "\nRELATED_AI_WORKFLOW_LOG_READ_ERROR " + type(error).__name__
+        return "\nRELATED_DIAGNOSTIC_WORKFLOW_LOG_READ_ERROR " + type(error).__name__
     blocks = []
     for item in runs:
         stamp = item.get("run_started_at") or item.get("created_at")
@@ -160,7 +160,7 @@ def related_ai_workflow_logs(date):
         if not jobs:
             continue
         detail = logs_for(jobs)
-        header = "RELATED_AI_WORKFLOW name=AGORA Offline Post-Publication Audit run_id=" + str(item.get("id")) + " conclusion=" + str(item.get("conclusion") or item.get("status"))
+        header = "RELATED_DIAGNOSTIC_WORKFLOW name=AGORA Offline Post-Publication Audit run_id=" + str(item.get("id")) + " conclusion=" + str(item.get("conclusion") or item.get("status"))
         blocks.append(header + "\n" + detail)
     return "\n".join(blocks)
 
@@ -224,15 +224,15 @@ def parse_quality_gate_events(logtext):
     return events
 
 
-def parse_related_ai_workflows(logtext):
+def parse_related_diagnostic_workflows(logtext):
     workflows = []
     for line in logtext.splitlines():
-        if not line.startswith("RELATED_AI_WORKFLOW "):
+        if not line.startswith("RELATED_DIAGNOSTIC_WORKFLOW "):
             continue
         fields = dict(re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=([^\s]+)", line))
         name_match = re.search(r"name=(.*?)\s+run_id=", line)
         workflows.append({
-            "name": name_match.group(1).strip() if name_match else fields.get("name", "Ismeretlen AI-workflow"),
+            "name": name_match.group(1).strip() if name_match else fields.get("name", "Ismeretlen diagnosztikai workflow"),
             "run_id": fields.get("run_id", "unknown"),
             "conclusion": fields.get("conclusion", "unknown"),
         })
@@ -340,7 +340,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     usage_rows = rows if rows else parse_ai_usage_log(logtext)
     usage_source = "adatbázis-telemetria" if rows else ("workflow-napló AI_USAGE sorai (részleges visszaállítás)" if usage_rows else "nem áll rendelkezésre")
     provider_failures = parse_provider_failure_signals(logtext, rows)
-    related_workflows = parse_related_ai_workflows(logtext)
+    related_workflows = parse_related_diagnostic_workflows(logtext)
     providers=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0,"errors":0})
     sections=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0})
     for r in usage_rows:
@@ -389,7 +389,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
         out.append('<tr><td>'+p.title()+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["errors"])+'</td><td>'+("igen" if exhausted else "nem jelzett" if exhausted is not None else "ismeretlen")+'</td><td>nem lekérdezhető</td></tr>')
     out.append('</table><p>A szolgáltatói API-k jelenleg nem adnak megbízhatóan lekérdezhető hátralévő napi tokenkeretet; a WatchDog ezért nem becsül maradékot.</p>')
     if related_workflows:
-        out.append('<h2>További, azonos napi AI-workflow-k</h2><p>Ezek a nem publikáló vagy külön futó folyamatok is ugyanazokat a szolgáltatói kvótákat használhatják.</p>')
+        out.append('<h2>Azonos napi kiegészítő diagnosztikai workflow</h2><p>Ez a publikálás utáni offline AGORA-audit nem hív AI-szolgáltatót és nem fogyaszt AI-kvótát.</p>')
         for item in related_workflows:
             out.append("<p>"+esc(item["name"])+" · run "+esc(item["run_id"])+" · "+esc(item["conclusion"])+"</p>")
     out.append('<h2>Szolgáltatói kvótakimerülés – okfeltárás</h2>')
@@ -491,7 +491,7 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
             print("A mai kiadás már korábban kézbesítve volt; ez az ismételt idempotens futás nem küld új diagnosztikai levelet.")
             return
     logtext=logs_for(jobs) if jobs else ""
-    related_logs=related_ai_workflow_logs(date)
+    related_logs=related_diagnostic_workflow_logs(date)
     if related_logs: logtext += "\n" + related_logs
     rows,quota,error=telemetry(run,date)
     state,plain,body=build(run,jobs,logtext,rows,quota,error,date)
