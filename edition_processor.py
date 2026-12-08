@@ -113,7 +113,17 @@ def _record_review_quality(section_code, gate_name, verdict, fields, attempt=1):
         for field in fields
     }
     reason = verdict.get("reason") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat"
-    record_quality_gate(section_code, gate_name, checks, attempt=attempt, reason=reason if any(v is False for v in checks.values()) else None)
+    diagnostics = verdict.get("criterion_diagnostics") if isinstance(verdict, dict) else {}
+    details = {
+        field: diagnostics.get(field)
+        for field, value in checks.items()
+        if value is False and isinstance(diagnostics, dict) and diagnostics.get(field)
+    }
+    record_quality_gate(
+        section_code, gate_name, checks, attempt=attempt,
+        reason=reason if any(v is False for v in checks.values()) else None,
+        details=details,
+    )
 
 
 
