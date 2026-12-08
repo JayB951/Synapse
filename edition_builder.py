@@ -20,15 +20,15 @@ AGORA_EDITOR_NOTES = {
     "agora_hungary": "MAGYAR AGORA",
     "agora_world": "WORLD AGORA",
 }
-EXPECTED_ITEMS = 16
+EXPECTED_ITEMS = 19
 # Retained only for legacy draft-recovery helpers; new selections use the date manifest.
 SECTION_LIMITS = {
-    "research_frontier": 3, "art_of_the_day": 1, "the_thinker": 1,
+    "research_frontier": 6, "art_of_the_day": 1, "the_thinker": 1,
     "fundamentals": 1, "battlefield": 1, "what_if": 1,
-    "world_explorer": 3, "unsolved": 1, "music_of_the_day": 1,
+    "world_explorer": 1, "unsolved": 1, "music_of_the_day": 1,
     "monster_hunt": 1, "vs": 1, "captain_bridge": 1,
 }
-CLOSING_LIMIT = 2
+CLOSING_LIMIT = 1
 BASE_EXPECTED_ITEMS = 18
 
 
