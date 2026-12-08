@@ -4,7 +4,6 @@ from datetime import datetime, timedelta
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
-# Temporary smoke-test marker; removed after the manual SMTP verification.
 TZ = ZoneInfo("Europe/Budapest")
 REPO = os.environ["GITHUB_REPOSITORY"]
 TOKEN = os.environ["GH_TOKEN"]
