@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from collections import Counter
 
 from edition_schedule import edition_manifest
-from daily_learning_collector import LANGUAGE_ENTRIES, LANGUAGE_MEDIA, choose_domain
+from daily_learning_collector import LANGUAGE_ENTRIES, LANGUAGE_VARIANTS, LANGUAGE_MEDIA, choose_domain, make_language_record
 from world_shards.section_handlers import language_of_the_day, cisa_daily_challenge
 
 
@@ -15,6 +15,16 @@ class DailyLearningTests(unittest.TestCase):
         self.assertIn("fonogram", LANGUAGE_ENTRIES["egyptian"]["body"])
         self.assertIn("Tengwar", LANGUAGE_ENTRIES["quenya"]["body"])
         self.assertIn("pIqaD", LANGUAGE_ENTRIES["klingon"]["body"])
+
+    def test_each_language_has_three_date_rotated_words(self):
+        for language in ("egyptian", "quenya", "klingon"):
+            self.assertEqual(len(LANGUAGE_VARIANTS[language]), 3)
+            self.assertEqual(len({entry["title"] for entry in LANGUAGE_VARIANTS[language]}), 3)
+            self.assertTrue(all(len(entry["body"]) > 500 for entry in LANGUAGE_VARIANTS[language]))
+        records = [make_language_record(edition_manifest(date(2026, 12, day))) for day in range(8, 17)]
+        for language in ("egyptian", "quenya", "klingon"):
+            titles = [r["title"] for r in records if r["metadata"]["language_of_day"] == language]
+            self.assertEqual(len(set(titles)), 3)
 
     def test_cisa_domain_distribution_uses_official_five_domain_weights(self):
         start = date(2026, 1, 1)
