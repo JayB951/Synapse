@@ -6,6 +6,7 @@ on:
       - main
       - "critical-reliability-*"
     paths:
+      - "tests/test_partial_publish_manifest.py"
       - "publish_edition.py"
       - "skip_published_edition.py"
       - "tests/test_skip_published_edition.py"
@@ -129,6 +130,8 @@ on:
     branches:
       - main
     paths:
+      - "publish_partial_edition.py"
+      - "tests/test_partial_publish_manifest.py"
       - "publish_edition.py"
       - "skip_published_edition.py"
       - "tests/test_skip_published_edition.py"
@@ -248,6 +251,9 @@ jobs:
 
       - name: Publication safety tests
         run: python -m unittest discover -s tests -p "test_publish_edition.py" -v
+
+      - name: Manifest-driven manual partial publication tests
+        run: python -m unittest discover -s tests -p "test_partial_publish_manifest.py" -v
 
       - name: Date-based edition roster and daily learning tests
         run: python -m unittest test_edition_schedule.py test_daily_learning_collector.py -v

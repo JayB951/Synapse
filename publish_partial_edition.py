@@ -9,10 +9,19 @@ from zoneinfo import ZoneInfo
 
 from supabase import create_client
 from content_deduplication import load_recently_published, is_duplicate
+from edition_schedule import expected_item_count
 
 TZ = ZoneInfo("Europe/Budapest")
-EXPECTED_TOTAL = 20
 LOGGER = logging.getLogger("world-shards-partial-publisher")
+
+
+def validate_ready_positions(ready, expected_total):
+    positions = [int(item["position"]) for item in ready]
+    if any(position < 1 or position > expected_total for position in positions):
+        raise RuntimeError(f"A részleges kiadás pozíciója kívül esik a napi manifesten (1–{expected_total}).")
+    if len(positions) != len(set(positions)):
+        raise RuntimeError("A részleges kiadásban ismétlődő kiadási pozíció szerepel.")
+    return positions
 
 
 def output(**values):
@@ -28,6 +37,7 @@ def main():
     target_date = os.getenv("EDITION_DATE") or datetime.now(TZ).date().isoformat()
     if target_date != datetime.now(TZ).date().isoformat():
         raise RuntimeError("A kézi vészpublikálás kizárólag a mai budapesti kiadásra engedélyezett.")
+    expected_total = expected_item_count(target_date)
     db = create_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SECRET_KEY"))
 
     quota = (
@@ -71,8 +81,9 @@ def main():
     ]
     if not ready:
         raise RuntimeError("Nincs egyetlen teljesen feldolgozott rovat sem; vészpublikálás nem lehetséges.")
-    if len(ready) >= EXPECTED_TOTAL:
+    if len(ready) >= expected_total:
         raise RuntimeError("A kiadás teljes; a normál automatikus publikációs útvonalat kell használni.")
+    valid_positions = validate_ready_positions(ready, expected_total)
     ids = [item["content_item_id"] for item in ready]
     if len(ids) != len(set(ids)):
         raise RuntimeError("A részleges kiadásban ismétlődő forrásrekord szerepel.")
@@ -102,14 +113,14 @@ def main():
         raise RuntimeError("A részleges kiadás 365 napos duplikációs kapun fennakadt: " + "; ".join(duplicates[:8]))
 
     missing_positions = sorted(
-        set(range(1, EXPECTED_TOTAL + 1)) - {int(item["position"]) for item in ready}
+        set(range(1, expected_total + 1)) - {int(item["position"]) for item in ready}
     )
     metadata = dict(edition.get("metadata") or {})
     metadata.update({
         "publication_mode": "partial",
         "manual_force_publish": True,
         "completed_count": len(ready),
-        "expected_count": EXPECTED_TOTAL,
+        "expected_count": expected_total,
         "missing_positions": missing_positions,
         "ai_quota_exhausted": ["groq", "gemini", "cloudflare"],
         "partial_published_at": datetime.now(TZ).isoformat(),
@@ -133,7 +144,7 @@ def main():
     temporary.replace(archive_path)
 
     db.table("shard_partial_publish_requests").update({
-        "status": "processing", "completed_count": len(ready), "expected_count": EXPECTED_TOTAL
+        "status": "processing", "completed_count": len(ready), "expected_count": expected_total
     }).eq("edition_date", target_date).execute()
 
     updated = (
@@ -156,8 +167,8 @@ def main():
         "completed_count": len(ready)
     }).eq("edition_date", target_date).execute()
 
-    output(published=True, partial=True, completed_count=len(ready), expected_count=EXPECTED_TOTAL, archive_path=archive_path)
-    LOGGER.info("KÉZI RÉSZLEGES PUBLIKÁCIÓ: %s/%s elem – %s", len(ready), EXPECTED_TOTAL, target_date)
+    output(published=True, partial=True, completed_count=len(ready), expected_count=expected_total, archive_path=archive_path)
+    LOGGER.info("KÉZI RÉSZLEGES PUBLIKÁCIÓ: %s/%s elem – %s", len(ready), expected_total, target_date)
 
 
 if __name__ == "__main__":

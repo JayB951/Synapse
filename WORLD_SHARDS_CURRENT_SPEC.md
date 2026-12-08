@@ -1,0 +1,351 @@
+# WORLD SHARDS – CURRENT CANONICAL SPECIFICATION
+
+**Dokumentum státusza:** aktuális kanonikus specifikáció, első konszolidált kiadás  
+**Alapág:** `main`  
+**Alap commit:** `f7950772e923cca1a3713715b332e4deb6f0d6a9`  
+**Spec-verzió:** 1.0-draft  
+**Időzóna:** Europe/Budapest
+
+> Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
+
+## 1. Elsődleges szabályok
+
+1. A napi kiadás szerkezetének egyetlen gépi forrása az `edition_schedule.py` manifestje.
+2. A napi kiadás **19 tartalmi elemből és 13 logikai rovatból** áll.
+3. Az AGORA **két tartalmi blokk**: Magyar AGORA és World AGORA. Ezek együtt **egy logikai rovatnak** számítanak.
+4. A teljes publikáló, a kézi részleges publikáló, a frontend és a diagnosztika nem tarthat fenn egymástól független, kézzel beírt napi elemszámot. Ahol a napi elvárt elemszám szükséges, azt a dátumhoz tartozó manifestből kell meghatározni.
+5. Ha dokumentumok, korábbi döntések vagy implementációk ellentmondanak egymásnak, nem szabad önkényesen választani. Az eltérést fel kell venni a nyitott döntések közé, és a felhasználótól kell megkérdezni, melyik maradjon.
+6. Éles adatbázis- vagy Edge Function-változtatás nem része a specifikáció létrehozásának; ilyen módosítás külön jóváhagyást igényel.
+
+## 2. Napi kiadás manifestje
+
+### 2.1 Állandó rovatok
+
+| Logikai rovat / manifest-kulcs | Tartalmi elemek |
+|---|---:|
+| Research Frontier | 6 |
+| Art of the Day | 1 |
+| WHAT IF | 1 |
+| VS. | 1 |
+| Music of the Day | 1 |
+| World Explorer | 1 |
+| Language of the Day | 1 |
+| CISA Daily Challenge | 1 |
+| **Állandó összesen** | **13** |
+
+### 2.2 Nap szerinti rotáció
+
+Minden nap a dátum napjának párossága alapján az alábbi két négyes csoport egyik aktív:
+
+| Páros nap | Páratlan nap |
+|---|---|
+| The Thinker | Fundamentals |
+| Unsolved | Battlefield |
+| Kapitány a hídon / Captain Bridge | Monster Hunt |
+| Closing – comic | Closing – joke |
+
+A záró blokk adatbázis-kódja a jelenlegi implementációban `closing`; a manifest logikai kulcsként csak az adott naphoz tartozó comic vagy joke típust aktiválja.
+
+### 2.3 AGORA és számlálás
+
+- Magyar AGORA: 1 tartalmi blokk.
+- World AGORA: 1 tartalmi blokk.
+- Mindkettő a jelenlegi adatmodellben a `research_frontier` adatbázis-rovatkód alatt tárolódik, tartalomtípus-metaadattal megkülönböztetve.
+- A két AGORA-blokk a kiadás elején, egymás mellett jelenik meg.
+- Az AGORA 2 tartalmi elem, de 1 logikai rovat.
+- Összesítés: 13 állandó tartalmi elem + 4, nap szerint rotáló tartalmi elem + 2 AGORA-blokk = **19 tartalmi elem**. A logikai rovatok száma: 8 állandó rovat + 4 rotáló rovat + 1 AGORA-rovat = **13 logikai rovat**.
+
+A gépi manifest jelenlegi kulcsai:
+- `ALWAYS_COUNTS`
+- `AGORA_COUNTS`
+- `EVEN_COUNTS`
+- `ODD_COUNTS`
+- `edition_manifest()`
+- `expected_counts()`
+- `expected_item_count()`
+
+**Kanonikus számlálási invariáns:** `edition_manifest(date)["planned_item_count"] == 19`; `sum(expected_counts(date).values()) == 19`; az AGORA két adatbázissorát a logikai rovatellenőrzés egyetlen AGORA-rovatként kezeli.
+
+### 2.4 Dátumhoz kötött rotációk
+
+A jelenlegi manifest determinisztikusan, kiadási dátumból választ:
+- World Explorer típust: destination / life / exoplanet.
+- Language of the Day témát: egyptian / quenya / klingon.
+- A záró tartalom típusát a nap párossága határozza meg.
+
+Újrafuttatáskor ugyanahhoz a dátumhoz ugyanaz a rotáció tartozik.
+
+## 3. Publikációs és helyreállítási szabályok
+
+### 3.1 Normál publikáció
+
+- A teljes publikációt a dátumspecifikus manifesthez kell mérni.
+- A logikai rovatok hiányát kell számolni, nem pusztán a hiányzó adatbázissorokat.
+- A két AGORA-blokk hiánya együtt egy logikai rovat hibája; az egyik blokk hiánya szintén AGORA-rovat hibának számít.
+- A jelenlegi publikációs tesztek szerint legfeljebb 3 hiányzó logikai rovat mellett a kiadás publikálható; 4 hiányzó logikai rovat blokkolja.
+- Egy rovaton belüli több hiányzó tartalmi elem nem növeli a hibás logikai rovatok számát.
+
+### 3.2 Kézi részleges vészpublikáció
+
+A jelenlegi kód és korábbi felhasználói döntés alapján:
+- kizárólag kézi indítási kérésre;
+- kizárólag az aznapi budapesti kiadásra;
+- csak akkor, ha a Gemini, Cloudflare és Groq napi kvótakimerülése egyaránt igazolt;
+- csak teljesen feldolgozott, cím/összefoglaló/törzsszöveg mezőkkel rendelkező tételek kerülhetnek bele;
+- duplikált forrásrekord vagy duplikált kiadási pozíció nem fogadható el;
+- az elvárt pozíciótartomány 1–19, a napi manifest alapján;
+- az archívum mentése és a publikáció utóellenőrzése kötelező.
+
+A kézi részleges publikáció nem helyettesíti a normál automatikus publikációt. Ha mind a 19 elem kész, a normál publikációs útvonalat kell használni.
+
+## 4. AGORA – aktuális termékszabály
+
+### 4.1 Napi szerkezet
+
+- Két tartalmi blokk van: Magyar AGORA és World AGORA; együtt egy logikai rovat.
+- Magyar AGORA: egy magyar hír és pontosan két különböző történelmi személy.
+- World AGORA: egy nemzetközi hír és pontosan két, a magyartól is különböző történelmi személy.
+- Napi összesen két hír és négy különböző történelmi személy.
+- A két blokk a kiadás elején, egymás mellett jelenik meg.
+- A World AGORA teljes megjelenítendő szövege magyar; a fordítás külön tényhűségi és természetes magyar nyelvi ellenőrzést kap.
+
+### 4.2 Kötelező tartalom személyenként
+
+Mind a négy történelmi személyhez külön-külön szükséges:
+1. **Önálló, hírspecifikus vélemény:** a személy dokumentált gondolkodásából és történeti profiljából következő, a konkrét hírre reagáló álláspont. A jelenlegi determinisztikus kapu 4–5 mondatot és 60–150 szót vár el.
+2. **Provokatív visszakérdezés:** személyre szabott, konkrét, a hírhez kötött kérdés. A jelenlegi determinisztikus kapu legalább 6 szót és kérdőjelet követel meg.
+3. **Bizonyítékalap:** személyenként történeti bizonyítékjegyzetek és történeti forrás-URL-ek, továbbá a konkrét hírhez tartozó forrás-URL-ek szükségesek.
+
+A vélemény nem lehet általános, névhez rendelt bölcsesség vagy mai politikai kategóriákba kényszerített szerepjáték. A történeti nézeteket dokumentált művek, beszédek, levelek, döntések és megbízható történeti feldolgozások alapján kell rekonstruálni. Kitalált szó szerinti idézet nem használható; hipotetikus mai értelmezésként kell bemutatni a jelenkori hírre adott reakciót.
+
+### 4.3 A két szereplő vitája
+
+- Mindkét AGORA-blokk két személye között külön VITA-zárás szükséges.
+- A VITA 2–3 mondatból és 25–70 szóból áll a jelenlegi determinisztikus QA szerint.
+- A vita mindkét személy konkrét álláspontjára reagáljon, nevezze meg az érvek közötti ellentétet; ne pusztán két vélemény egymás mellé helyezése legyen.
+- Nem kötelező közös nevezőre jutni vagy mesterséges győztest hirdetni. A vita a valódi nézetkülönbséget és annak következményeit mutassa meg.
+
+### 4.4 Hír- és forráskövetelmények
+
+- Naponta pontosan egy magyar és egy nemzetközi esemény szerepelhet; a két eseménynek különböznie kell.
+- A hírek legfeljebb 72 órásak lehetnek.
+- Egy hír elfogadásához **legalább egy azonosítható, ellenőrizhető forrás és annak eredeti cikk-URL-je elegendő**. A publikált cikkben **pontosan egy forráshivatkozást** kell feltüntetni. Két független kiadó vagy két URL nem kötelező.
+- Ez a terméktulajdonos által 2026-12-08-án jóváhagyott módosítás felülírja az AGORA korábbi M5 dokumentációjának két független kiadót és két eredeti URL-t előíró szabályát. A régi dokumentumot a dokumentumtakarítás során ehhez kell igazítani vagy egyértelműen elavultként megjelölni.
+- A World AGORA magyar fordításának tartalmaznia kell a magyar címet és a kiemelt cikkösszefoglalót; a külön fordítási bírálatnak tényhűséget, természetes magyar nyelvet és teljességet kell jóváhagynia.
+- A történelmi személyek nem ismétlődhetnek a Magyar és World AGORA között ugyanabban a kiadásban. A korábbi kiadások közötti ismétlődés kizárásának időablakát a meglévő kód szerint kell auditálni.
+
+### 4.5 Az AGORA meglévő minőségkapuja – normatív ellenőrzési lista
+
+A specifikáció nem vezet be új, párhuzamos AGORA-kaput: a meglévő `agora_editorial_qa.py` és `agora_quality_gate.py` az irányadó implementációs alap. A minőségkapu az alábbiakat ellenőrzi:
+
+**Determinista szerkesztői QA (`AGORA_TWO_VOICE_QA_M2`):**
+- mindkét hír eseményazonosítója és a saját Magyar / nemzetközi scope helyes;
+- frissesség (72 óra), forrás és URL;
+- World AGORA magyar fordítása, valamint külön fordítási editorial review: approved, factual fidelity, natural Hungarian, complete translation;
+- blokkonként pontosan két különböző történelmi személy és két különálló álláspont;
+- a négy személy egyedisége a napi kiadáson belül;
+- személyenként 4–5 mondat, 60–150 szó;
+- személyenként konkrét provokatív kérdés, legalább 6 szóval és kérdőjellel;
+- személyenként történeti bizonyítékjegyzet, történeti forrás-URL és hírforrás-URL;
+- blokkonként 2–3 mondatos, 25–70 szavas VITA;
+- a VITA mindkét állásponttal érdemi szöveges kapcsolatot mutat és kifejezett ellentétet/ellenérvet jelez;
+- a csomag metaadatai szerint két személyes vélemény és egy VITA-zárás készült;
+- a magyar és nemzetközi hír nem lehet ugyanaz az esemény.
+
+**Közös offline export QA (`agora_offline_qa.py`):**
+- a minőségkapu az adapter által ténylegesen publikálásra előkészített két rekordot is ellenőrzi, még a Supabase-mentés előtt;
+- pontosan egy `agora_hungary` és egy `agora_world` rekord készülhet, azonos kiadási dátummal és külön eseményazonosítóval;
+- mindkét rekordban pontosan egy érvényes, a rekord fő forrás-URL-jével egyező megjelenített forráshivatkozás van;
+- mindkét rekordban két történelmi személy, a napi négy személy között nincs ismétlődés;
+- a négy vélemény, kérdés és VITA a publikációs törzsben is szerepel, megfelel a fenti terjedelmi és szerkezeti szabályoknak, és nem duplikált;
+- minden személy történeti bizonyítékjegyzete, történeti forrás-URL-je és hírforrás-URL-je megőrződik a rekord metaadataiban;
+- ugyanezt a validátort futtatja a publikálás utáni, read-only Supabase-audit is; ez a már tárolt rekordok publikált státuszát és tényleges tartalmát vizsgálja;
+- az offline QA nem generál, nem javít és nem ír át tartalmat, valamint nulla AI-hívást végez. Hibát jelent, nem indít automatikus újragenerálást.
+
+**Független AI-szemantikai bírálat (`agora_quality_gate.py`):**
+- a teljes magyar AGORA-anyag természetes, idiomatikus, közérthető nyelvezetű;
+- mind a négy vélemény belsőleg koherens és a konkrét hír tényeiből indul ki;
+- a történelmi álláspont valóban az adott személy dokumentált elveiből következik, nem pusztán névhez rendelt általános bölcsesség;
+- nincs önellentmondás, idegen elvnek tulajdonítás vagy forrás nélküli tényállítás;
+- a VITA ténylegesen reagál a másik konkrét érveire, megnevezi a nézetkülönbséget, nem pusztán összefoglal két álláspontot;
+- az összes szemantikai részfeltételnek teljesülnie kell mindkét AGORA-blokkban.
+
+**Blokkolási és diagnosztikai szabály:**
+- Bármely kötelező determinisztikus vagy szemantikai ellenőrzés hibája blokkolja az AGORA mentését.
+- Ha a Gemini, Cloudflare AI és Groq közül egyik sem tudja elvégezni a független szemantikai bírálatot, de a determinisztikus AGORA QA minden ellenőrzése sikeres, a kiadás publikálható. A szemantikai bírálat eredménye `unknown`/nem mérhető; ezt tilos sikeres szemantikai bírálatként feltüntetni.
+- A WatchDog számára a szerkezeti-szerkesztői és a független szemantikai ellenőrzés külön strukturált minőségkapu-eseményként naplózandó.
+- A szemantikai bírálat tényleges elutasítása (`approved=false`) továbbra is blokkolja az AGORA-t; kizárólag a bíráló szolgáltatás elérhetetlensége/kvótakimerülése kezelhető `unknown` állapotként, a sikeres determinisztikus QA feltételével.
+
+## 5. AI-szolgáltatók és tokenmérés
+
+A jelenlegi AI-szolgáltatói készlet:
+- Gemini
+- Cloudflare AI
+- Groq
+
+Elvárások:
+- közös AI gateway/router és szolgáltatói fallback;
+- kvóták figyelése és a kvótakimerülés naplózása;
+- tokenhasználat rovatonkénti és szolgáltatónkénti mérése;
+- az AGORA egy logikai rovatként jelenik meg a rovatonkénti elszámolásban;
+- a mért, becsült és ismeretlen tokenértékeket meg kell különböztetni;
+- a sikertelen AI-hívások is diagnosztikai események;
+- a tartalmi minőség elutasítása nem azonos szolgáltatói kieséssel, nem válthat ki automatikus provider-failovert.
+
+A pontos provider-prioritást, retry- és kvótaszabályokat az aktuális `world_shards/ai_gateway.py`, `ai_provider_fallback.py` és `gemini_budget.py` implementációval kell egyeztetni; eltérés esetén döntést kell kérni.
+
+## 6. Minőségkapuk
+
+- A rovatok minőségellenőrzése elkülönített, rovat-specifikus szabályokra épül.
+- Az AGORA külön, szigorú minőségkaput használ.
+- A minőségkapu eredménye géppel olvasható WatchDog-eseményként naplózandó.
+- A kapu eredményét és a próbálkozás sorszámát meg kell őrizni; hiányzó telemetria nem jelent automatikus sikeres ellenőrzést.
+- A minőségkapu hibája és az AI-provider technikai hibája külön kategória.
+- Egy rovat helyreállítása nem írhatja felül a többi, már elfogadott rovatot.
+
+A rovatonkénti pontos elfogadási kritériumokat a jelenlegi handler- és validator-kód alapján kell kiegészíteni; a specifikáció nem találhat ki új tartalmi szabályokat.
+
+## 7. WatchDog és napi működés
+
+- A WatchDog külön diagnosztikai workflow.
+- Feladata a napi futás, a publikációs állapot, a hiányzó rovatok, a minőségkapuk, a szolgáltatói/kvótaadatok és az e-mail folyamat diagnosztikája.
+- A tervezett reggeli jelzési cél 06:05 Budapest idő szerint.
+- Riasztás nem küldhető pusztán azért, mert egy futás még folyamatban van, ha a kiadás a határidőn belül sikeresen publikálódik.
+- SMTP elfogadás nem bizonyítja önmagában a végfelhasználói inbox-kézbesítést.
+- A WatchDog nem alakítható át repo-független monitorrá; a felhasználó workflow-alapú jelzést kért.
+- A WatchDognak a kvótakimerülés okát is vizsgálnia kell: szolgáltató, modell, rovat/művelet, mért tokenek és hívásszám, sikertelen próbálkozások és a szolgáltató tényleges hibaüzenete alapján. Külön kell választania a napi kvótakimerülést, a perces rate limitet, a hálózati időtúllépést/503-as szolgáltatói kiesést, a hibás modellválaszt és az érvénytelen modellválaszt. A keretmaradék nem becsülhető, ha a szolgáltató nem teszi lekérdezhetővé.
+- A napi elszámolásnak minden, ugyanazon napi kvótát használó workflow-t figyelembe kell vennie. Az AGORA külön előnézeti workflow-ja nem generálhat új tartalmat és nem hívhat AI-szolgáltatót; a napi kiadás után, kizárólag olvasási jogosultsággal, a Supabase-ban tárolt két AGORA-rekordot kell determinisztikusan ellenőriznie. Ha az adatbázis-telemetria hiányzik, a WatchDog a workflow-naplókból állíthat vissza részleges adatot, de ezt kifejezetten részlegesként kell jelölnie.
+
+A végleges riasztási feltételeket, schedule-öket és triggerkombinációkat a workflow-k aktuális állapotával kell ellenőrizni.
+
+## 8. Frontend és adatmodell
+
+- A frontend a publikált kiadásokat és azok tételeit jeleníti meg.
+- Az AGORA két blokkja a kiadás elején, két hasábban jelenik meg.
+- A kézi rovat-helyreállítás a hibás rovatra korlátozódik; a kész rovatokat meg kell őrizni.
+- A felhasználó által elfogadott helyreállítási modellben legfeljebb 3 hibás rovat esetén a napi kiadás publikálható; 4 vagy több esetén nem.
+- A rovatok és az AGORA aktuális adatbázis-kódolása a tényleges Supabase-sémához kötött; sémaátalakítás csak külön audit és jóváhagyás után történhet.
+
+## 9. Bizonyítékforrások és végrehajtási hierarchia
+
+A specifikáció fenntartása során minden lényeges állítást az alábbiakhoz kell kötni:
+1. Felhasználó által jóváhagyott aktuális termékszabály.
+2. Aktuális `main` implementáció (fájl, függvény, teszt).
+3. Aktuális workflow-definíció és futási bizonyíték.
+4. Éles Supabase-séma/Edge Function tényleges állapota.
+
+Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. A 2026-12-06-i World Shards 2.0 architekturális audit releváns, időtálló megállapításait és biztonsági elveit a 12–13. fejezet foglalja össze. A régi, párhuzamos tervfájl a tartalom átvezetése után eltávolításra kerül; a jelen specifikáció marad az egyetlen normatív dokumentum.
+
+## 10. Nyitott döntések / ütközések
+
+| Azonosító | Ütközés vagy hiányzó bizonyíték | Állapot |
+|---|---|---|
+| DEC-001 | A régi 2.0 terv 20/20-as célt és kizárólag teljes publikációt írt elő, szemben a jóváhagyott 19 elemes manifesttel és a legfeljebb 3 hibás logikai rovat melletti publikálhatósággal. | **Lezárva 2026-12-08:** a 19 elemű manifest és a legfeljebb 3 hibás logikai rovat melletti publikáció az irányadó. A régi terv releváns audit- és biztonsági tartalma átvezetve a 12–13. fejezetbe; a párhuzamos régi fájl eltávolítandó. |
+| DEC-002 | Az AGORA szereplőszámának értelmezése: két személy hírenként vagy két személy összesen. | **Lezárva:** két személy a Magyar AGORÁBAN és két személy a World AGORÁBAN; mind a négyen önálló véleményt adnak, majd mindkét pár külön vitát folytat egymással. |
+| DEC-003 | A 2026-12-06-i architekturális audit adatbázis-, workflow-, rovatfeldolgozási és minőségkapu-megállapításainak aktuális érvényessége. | **Lezárva a dokumentumkezelés szintjén 2026-12-08:** a történeti megállapítások és a biztonsági korlátok átvezetve a 12–13. fejezetbe. A megállapítások implementációs tényként csak friss main-/workflow-/Supabase-ellenőrzés után használhatók; ez a döntés nem engedélyez adatbázis-módosítást vagy teljes architekturális átépítést. |
+| DEC-004 | AGORA forráskövetelmény: korábbi M5 két független kiadót és két URL-t írt elő, a jelenlegi QA legalább egy forrást ellenőriz. | **Lezárva 2026-12-08:** egy ellenőrizhető forrás és egy eredeti cikk-URL elegendő; a publikált cikkben pontosan egy forráshivatkozás szerepel. A korábbi kétforrásos szabályt ez a döntés felülírja. |
+| DEC-005 | AGORA szemantikai bírálat hiánya szolgáltatói kvótakimerülés vagy elérhetetlenség miatt. | **Lezárva 2026-12-08 (B opció):** ha a determinisztikus QA sikeres, a kiadás publikálható; a szemantikai bírálat `unknown` állapotként naplózandó, és nem jelenhet meg sikeres bírálatként. Ha a bírálat lefut és elutasít (`approved=false`), az továbbra is blokkol. |
+
+## 11. Karbantartási szabály
+
+- Ezt a fájlt kell frissíteni minden jóváhagyott termékszabály-változáskor.
+- Új követelmény nem kerülhet külön, párhuzamos „current spec” dokumentumba.
+- A történeti auditból átvett megállapításokat dátummal és bizonyossági szinttel kell jelölni; nem írhatják felül a jóváhagyott termékszabályokat.
+- A teljes audit minden megállapítása hivatkozzon erre a specifikációra és az azt bizonyító konkrét implementációra.
+
+
+## 12. Korábbi architekturális audit – átvezetett, történeti megállapítások
+
+**Forrás:** a 2026-12-06-i World Shards 2.0 architekturális audit.  
+**Státusz:** történeti audit-pillanatkép, nem aktuális állapotigazolás. Az alábbi számszerű és implementációs tényeket minden fejlesztési döntés előtt a jelenlegi `main`, workflow-fájlok és élő Supabase-projekt alapján újra kell ellenőrizni.
+
+### 12.1 Rendszerszintű megállapítások
+
+Az audit a rendszer fő kockázatát nem egyetlen rovat algoritmusában, hanem a felelősségi határok összecsúszásában azonosította: a gyűjtés, kiválasztás, AI-generálás, minőségellenőrzés, állapotkezelés, kiadás-összeállítás és publikáció több nagy modul és workflow között oszlik meg.
+
+A 2026-12-06-i kódbázis-pillanatképben:
+- az `edition_processor.py` és az `edition_builder.py` nagy, több felelősséget hordozó központi modulok voltak;
+- a feldolgozó a provider-hívásokat, promptépítést, JSON-normalizálást, rovat-reviewereket, retry/timeout kezelést, adatbázis-állapotot és kiadásszintű vezérlést is kezelte;
+- a builder a jelöltgyűjtés, kiválasztás, rovatösszetétel, draft-helyreállítás és kiadási pozíciók kezelésében is részt vett;
+- a frontend több olvasói és szerkesztési folyamatot egy nagy `frontend/app.js` fájlban kezelt;
+- a workflow-k között napi, collector-, helyreállító, AGORA-, kézi publikációs és tesztcélú útvonalak éltek egymás mellett.
+
+Ezek történeti megállapítások: önmagukban nem bizonyítják, hogy a jelenlegi `main`-ben ugyanez az állapot áll fenn.
+
+### 12.2 Adatbázis- és biztonsági kockázatok
+
+A korábbi audit 18 publikus Supabase-táblát és mindegyiknél bekapcsolt RLS-t rögzített. Két adatdomén élt együtt: a régi SYNAPSE kutatási modell és a WORLD SHARDS `shard_*` táblái.
+
+Az audit migrációs forrásigazság-kockázatot jelzett: a repository migrációs története nem adott egyértelmű, teljesen reprodukálható leírást az élő adatbázis minden objektumáról. A jelentés emellett policy nélküli RLS-táblákat, anon szerepkörből elérhető SECURITY DEFINER RPC-ket, trigger search_path figyelmeztetést, index- és RLS-teljesítményjelzéseket említett. Ezek pontos darabszámai a 2026-12-06-i audit állapotát tükrözik, nem tekinthetők a jelenlegi adatbázis ellenőrzésének.
+
+**Biztonsági korlátok:**
+- Éles adatbázis-séma vagy adat módosítása előtt teljes séma- és adatleltár, mentés, visszaállítási terv és külön jóváhagyás szükséges.
+- RLS-, policy-, RPC- vagy SECURITY DEFINER-változtatás nem végezhető vakon; a frontend publikus funkcióinak hozzáférési szerződését meg kell őrizni vagy külön migrálni.
+- Új migrációs alapvonal csak az élő séma teljes auditja és staging-visszaállítási próba után készülhet.
+- Az adatbázis-optimalizálás nem keverhető össze a rovatminőségi vagy napi publikációs javításokkal.
+
+### 12.3 Tartósan érvényes modulhatárok – célként, nem jóváhagyott átépítésként
+
+A korábbi tervből az alábbi felelősségi határok maradnak hasznos architekturális irányelvek. Ezek nem jelentenek automatikus engedélyt új orchestrator, adatmodell, worker-rendszer vagy workflow bevezetésére:
+
+1. **Orchestrator:** napi futás azonosítása, határidő, stage-ek vezénylése és idempotencia; ne tartalmazzon rovat-specifikus tartalomgenerálást.
+2. **Collector adapters:** forrásadatok lekérése és normalizálása; ne publikáljanak és ne küldjenek e-mailt.
+3. **Edition planner:** a dátumspecifikus manifestből határozza meg a napi rovatokat, darabszámokat és pozíciókat.
+4. **Section workers:** rovat-specifikus feldolgozás, saját minőségkapu és célzott újrafuttathatóság; egy rovat újraindítása ne indítsa újra a többit.
+5. **AI gateway:** egységes provider-hozzáférés, kvóta-/hibakategóriák, timeout és tokenmérés; a tartalmi elutasítás nem provider-kiesés.
+6. **Quality engine:** közös infrastruktúra mellett rovatonként elkülönített kritériumok; az AGORA külön, szigorú szerződést tart meg.
+7. **Edition assembler és publisher:** a kész rovatokból, a manifest és a jóváhagyott publikációs szabályok szerint állítsák össze és publikálják a kiadást.
+8. **Delivery and archive:** publikációhoz kötött, idempotens kézbesítés és visszaállítható archívum.
+9. **Read API / frontend:** a publikált tartalom olvasási és interakciós felülete; titkos kulcs kizárólag szerveroldalon marad.
+10. **Observability:** rovat-, stage-, provider- és kiadásszintű korreláció, valamint mérhető minőségkapu- és hibakimenetek.
+
+A fenti felosztás architekturális irányelv, nem kötelező fájl-/táblanévlista. A jelenlegi kód és adatbázis auditja dönti el, hogy mely határok léteznek már, és melyek kialakítása indokolt.
+
+## 13. Biztonságos evolúció és elfogadási elvek
+
+A korábbi 2.0 tervből az alábbi, a jelenlegi termékszabályokkal összeegyeztethető elvek maradnak érvényben:
+
+### 13.1 Fokozatos átalakítás
+
+- Nem készülhet „big bang” csere vagy új, üres termék a működő napi kiadás helyett.
+- A működő tartalmi logika, AGORA, frontend, adatbázis-adatok, szavazatok, értékelések és kiadási archívum megőrzendő.
+- A jelenlegi éles útvonal marad az egyetlen publikációs forrás, amíg az alternatív útvonal nem bizonyította a kompatibilitást.
+- A refaktor elsődleges célja a felelősségek szétválasztása viselkedésváltozás nélkül.
+- A régi workflow-k vagy helyreállító ágak csak függőségi leltár és bizonyított kiváltás után vezethetők ki.
+- A watchdog működése nem romolhat, és nem válhat repo-független monitorrá.
+
+### 13.2 Viselkedés- és adatmegőrzés
+
+- A kész rovat újrapróbáláskor nem generálódhat újra pusztán azért, mert egy másik rovat hibázott.
+- Egy rovat helyreállítása nem írhatja felül a többi elfogadott rovatot.
+- A feldolgozásoknak lehetőség szerint idempotensnek és célzottan újrafuttathatónak kell lenniük.
+- A publikáció és e-mail-kézbesítés duplikációját meg kell akadályozni.
+- Az archívum, az adatbázis és az esetleges tartalék tárolás közötti hitelességi és visszaállítási szabályokat explicit módon kell kezelni.
+
+### 13.3 A jelenlegi kiadásra érvényes elfogadási alap
+
+A korábbi terv 20/20-as és kizárólag teljes publikációs feltételei **nem érvényesek**, azokat a jóváhagyott jelenlegi specifikáció váltja fel.
+
+Az irányadó feltételek:
+- a napi elvárt elemszámot és pozíciókat kizárólag a dátumspecifikus manifest határozza meg: jelenleg 19 tartalmi elem;
+- a hibákat logikai rovatonként kell számolni, az AGORA két blokkja egy logikai rovat;
+- legfeljebb 3 hibás logikai rovat esetén a jóváhagyott szabályok szerint a kiadás publikálható; 4 vagy több hibás rovat blokkol;
+- a kézi részleges vészpublikációra a 3.2. fejezet külön, szigorú feltételei vonatkoznak;
+- a minőségkapuk, a rovat-helyreállítás és a már elfogadott tartalmak megőrzése a 6. és 8. fejezet szerint működik;
+- AGORA-ra a 4. fejezet szigorúbb, külön szabályai érvényesek.
+
+### 13.4 Átépítési szakaszok – változtatási engedély nélkül
+
+Egy későbbi, külön jóváhagyott architekturális munkacsomag a következő sorrendet vizsgálhatja:
+1. aktuális repository-, workflow- és Supabase-biztonsági snapshot;
+2. workflow-triggerek, függőségek és egyszeri helyreállító folyamatok leltára;
+3. a központi processor/builder felelősségi és függőségi térképe;
+4. viselkedésváltozás nélküli modulhatárok és adapterek;
+5. rovatonkénti, idempotens feldolgozási szerződések;
+6. orchestrator- és workflow-egyszerűsítés, a watchdog megőrzésével;
+7. adatbázis-migráció csak staging-visszaállítási próba után;
+8. frontend-szolgáltatásréteg csak a publikus adat- és interakciós szerződések megőrzésével;
+9. párhuzamos próba, hibainjektálás, helyreállítási és e-mail-idempotencia ellenőrzés;
+10. éles átállás csak külön jóváhagyás és visszaállítási terv birtokában.
+
+Ez a lista nem jelenti azt, hogy az átépítés most automatikusan elindul. Minden szakasz külön, bizonyítékokra épülő döntést és szükség esetén külön felhasználói jóváhagyást igényel.
