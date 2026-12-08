@@ -283,9 +283,6 @@ jobs:
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'
         id: edition_builder
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-        env:
           EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
