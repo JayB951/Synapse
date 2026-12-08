@@ -76,9 +76,8 @@ jobs:
           set -euo pipefail
           IFS=',' read -ra sections <<< "$RECOVERY_SECTIONS"
           for section in "${sections[@]}"; do
-            echo "SECTION_CODE=$section" >> "$GITHUB_ENV"
             echo "=== Helyreállítás: $section ==="
-            python manual_section_recovery.py
+            SECTION_CODE="$section" python manual_section_recovery.py
           done
 
       - name: Draft kiadás publikálása, ha a javítás után legfeljebb 3 hibás rovat maradt
