@@ -61,6 +61,27 @@ def canonical_url(value):
         return ""
 
 
+def primary_source_article(event):
+    """Select one freshest attributable original article for an event."""
+    candidates = [
+        item for item in (event.get("articles") or [])
+        if isinstance(item, dict)
+        and (item.get("source_code") or item.get("source_name"))
+        and canonical_url(item.get("url"))
+    ]
+    if not candidates:
+        return None
+    oldest = datetime.min.replace(tzinfo=timezone.utc)
+    return max(
+        candidates,
+        key=lambda item: (
+            parse_date(item.get("published_at")) or oldest,
+            str(item.get("source_code") or item.get("source_name") or "").casefold(),
+            canonical_url(item.get("url")),
+        ),
+    )
+
+
 def within_time_window(left, right, hours):
     left_date = parse_date(left.get("published_at"))
     right_date = parse_date(right.get("published_at"))
@@ -167,16 +188,10 @@ def cluster_candidates(candidates, time_window_hours=DEFAULT_TIME_WINDOW_HOURS,
         digest = hashlib.sha256(
             (str(scope) + "|" + "|".join(identities)).encode("utf-8")
         ).hexdigest()[:20]
-        source_codes = sorted({
-            str(item.get("source_code"))
-            for item in members if item.get("source_code")
-        })
         groups.append({
             "event_id": "agora-event-" + digest,
             "scope": scope,
             "article_count": len(members),
-            "independent_source_count": len(source_codes),
-            "source_codes": source_codes,
             "representative_title": members[0].get("title", ""),
             "latest_published_at": max(
                 (str(item.get("published_at") or "") for item in members),
@@ -185,10 +200,7 @@ def cluster_candidates(candidates, time_window_hours=DEFAULT_TIME_WINDOW_HOURS,
             "articles": members,
         })
 
-    groups.sort(key=lambda group: (
-        group["scope"], -group["independent_source_count"],
-        -group["article_count"], group["event_id"],
-    ))
+    groups.sort(key=lambda group: (group["scope"], group["event_id"]))
     return {
         "clusterer": "AGORA_EVENT_CLUSTERING_M2.1",
         "group_count": len(groups),

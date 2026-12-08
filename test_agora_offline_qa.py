@@ -48,18 +48,11 @@ def _record(content_type, scope, event_id, figures, status="candidate"):
             "edition_date": "2026-12-08",
             "content_type": content_type,
             "source_references": [{"url": "https://news.example/article", "publisher": "Example"}],
-            "verified_sources": [
-                {"url": "https://news.example/article", "publisher": "Example", "source_code": "example"},
-                {"url": "https://second.example/article", "publisher": "Second Example", "source_code": "second_example"},
-            ],
             "news_items": [{
                 "event_id": event_id, "scope": scope,
+                "sources": [{"url": "https://news.example/article", "publisher": "Example", "source_code": "example"}],
                 "article_summaries": [{"title": "Magyarított hírcím", "summary": "A hír magyar összefoglalója."}],
                 "translation_language": "hu", "source_summary_available": True,
-                "verified_sources": [
-                    {"url": "https://news.example/article", "publisher": "Example", "source_code": "example"},
-                    {"url": "https://second.example/article", "publisher": "Second Example", "source_code": "second_example"},
-                ],
             }],
             "historical_figures": figures,
             "agora_verdict": verdict,

@@ -10,7 +10,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from agora_event_clustering import cluster_candidates
+from agora_event_clustering import cluster_candidates, primary_source_article
 from agora_rss_collector import collect_all
 
 
@@ -18,11 +18,9 @@ PIPELINE_VERSION = "AGORA_PIPELINE_M2.4"
 FRESHNESS_HOURS = 72
 MINIMUM_PROPOSAL_SCORE = 35
 
-# Maximum 100 points. Political orientation is deliberately not a feature.
+# Ranking uses freshness, one selected source's metadata, and the configured publisher preference.
 SCORE_WEIGHTS = {
     "freshness": 40,
-    "independent_sources": 30,
-    "coverage": 15,
     "metadata_completeness": 15,
     "publisher_editorial_bonus": 3,
 }
@@ -71,28 +69,25 @@ def freshness_points(latest_published_at, now):
 
 
 def score_event(event, now=None, source_weights=None):
-    """Score evidence/recency, plus a deliberately small source-registry bonus."""
+    """Score recency and the metadata of one selected source; never reward source volume."""
     now = now or datetime.now(timezone.utc)
     source_weights = source_weights or {}
-    articles = event.get("articles") or []
-    source_codes = set(event.get("source_codes") or [])
-    source_codes.update(str(article.get("source_code")) for article in articles if article.get("source_code"))
-    sources = int(event.get("independent_source_count") or len(source_codes))
+    primary_article = primary_source_article(event)
 
     freshness = freshness_points(event.get("latest_published_at"), now)
-    source_points = min(sources, 3) * 10
-    coverage_points = min(len(articles), 3) * 5
-    publisher_bonus = min(3, sum(max(0, int(source_weights.get(code, 0))) for code in source_codes))
-
-    has_date = any(parse_datetime(item.get("published_at")) for item in articles)
-    has_url = any(str(item.get("url") or "").startswith(("http://", "https://")) for item in articles)
-    has_summary = any(str(item.get("summary") or "").strip() for item in articles)
+    publisher_code = str(
+        (primary_article or {}).get("source_code")
+        or (primary_article or {}).get("source_name")
+        or ""
+    ).strip().casefold()
+    publisher_bonus = min(3, max(0, int(source_weights.get(publisher_code, 0))))
+    has_date = bool(primary_article and parse_datetime(primary_article.get("published_at")))
+    has_url = bool(primary_article and str(primary_article.get("url") or "").startswith(("http://", "https://")))
+    has_summary = bool(primary_article and str(primary_article.get("summary") or "").strip())
     metadata_points = 5 * sum((has_date, has_url, has_summary))
 
     components = {
         "freshness": freshness,
-        "independent_sources": source_points,
-        "coverage": coverage_points,
         "metadata_completeness": metadata_points,
         "publisher_editorial_bonus": publisher_bonus,
     }
@@ -106,10 +101,9 @@ def score_event(event, now=None, source_weights=None):
         "score": score,
         "score_components": components,
         "age_hours": age,
-        "independent_source_count": sources,
-        "article_count": len(articles),
+        "source_count": 1 if primary_article else 0,
         "evidence_flags": {
-            "multiple_independent_sources": sources >= 2,
+            "one_verified_source_available": primary_article is not None,
             "publication_date_available": has_date,
             "article_url_available": has_url,
             "summary_available": has_summary,
@@ -130,6 +124,7 @@ def rank_events(groups, now=None, shortlist_limit=10, source_weights=None):
             item.get("scope") in {"hungary", "international"}
             and item["score"] >= MINIMUM_PROPOSAL_SCORE
             and item["evidence_flags"]["fresh_within_72_hours"]
+            and item["evidence_flags"]["one_verified_source_available"]
         )
         ranked.append(item)
 

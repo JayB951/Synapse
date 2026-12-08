@@ -6,6 +6,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from agora_event_clustering import primary_source_article
+
 from agora_pipeline import parse_datetime
 
 QA_VERSION = "AGORA_TWO_VOICE_QA_M2"
@@ -93,22 +95,14 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
         check(f"{scope}_freshness", age is not None and -1 <= age <= 72,
               "A hír dátuma értelmezhető és legfeljebb 72 órás.", scope)
         articles = event.get("articles") or []
-        valid_source_articles = [
-            article for article in articles
-            if (article.get("source_code") or article.get("source_name"))
-            and str(article.get("url") or "").startswith(("https://", "http://"))
-        ]
-        sources = {
-            str(article.get("source_code") or article.get("source_name")).strip().casefold()
-            for article in valid_source_articles
-        }
-        source_urls = {
-            str(article.get("url") or "").strip()
-            for article in valid_source_articles
-        }
-        check(f"{scope}_two_independent_sources",
-              len(sources) >= 2 and len(source_urls) >= 2,
-              "A hírhez legalább két különböző kiadótól származó, külön eredeti cikk-URL-lel rendelkező forrás szükséges.", scope)
+        primary_source = primary_source_article(event)
+        primary_source_index = articles.index(primary_source) if primary_source in articles else None
+        check(
+            f"{scope}_one_verified_source",
+            bool(primary_source),
+            "A hírhez egy ellenőrizhető kiadó és egy érvényes eredeti cikk-URL szükséges.",
+            scope,
+        )
 
         if scope == "international":
             translated = event.get("hungarian_translation") or {}
@@ -116,9 +110,11 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
             check("international_hungarian_translation",
                   translated.get("language") == "hu"
                   and bool(translated.get("event_title"))
-                  and bool(articles and translated_articles)
-                  and bool(translated_articles[0].get("title"))
-                  and (not articles[0].get("summary") or bool(translated_articles[0].get("summary"))),
+                  and primary_source_index is not None
+                  and len(translated_articles) > primary_source_index
+                  and bool(translated_articles[primary_source_index].get("title"))
+                  and (not primary_source.get("summary")
+                       or bool(translated_articles[primary_source_index].get("summary"))),
                   "A nemzetközi főhír címe és kiemelt cikkösszefoglalója magyarul elérhető.", scope)
             translation_review = translated.get("translation_review") or {}
             check("international_translation_editorial_review",
@@ -167,7 +163,7 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
               and package.get("debate_count") == 1,
               "A csomag két álláspontot és egy VITA-zárást tartalmaz.", scope)
         summaries[scope] = {"event_id": event_id, "title": event.get("representative_title"),
-                            "source_count": len(sources), "figure_count": len(figures),
+                            "source_count": 1 if primary_source else 0, "figure_count": len(figures),
                             "position_count": len(briefs)}
 
     hu_id = (editorial.get("daily_editorial", {}).get("hungary", {}).get("historical_selection") or {}).get("event_id")

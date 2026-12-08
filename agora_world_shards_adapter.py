@@ -6,6 +6,8 @@ from pathlib import Path
 
 import requests
 
+from agora_event_clustering import primary_source_article
+
 ADAPTER_VERSION = "AGORA_WORLD_SHARDS_ADAPTER_M7.2"
 REQUIRED_SCOPES = ("hungary", "international")
 
@@ -163,33 +165,8 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         if len({item.get("figure_id") for item in briefs}) != 2:
             raise ValueError(f"{label}: duplicate historical figure.")
         articles = event.get("articles") or []
-        verified_sources = []
-        seen_verified_publishers = set()
-        seen_verified_urls = set()
-        for article in articles:
-            url = str(article.get("url") or "").strip()
-            publisher = str(article.get("source_code") or article.get("source_name") or "").strip()
-            publisher_key = publisher.casefold()
-            if not publisher or not url.startswith(("https://", "http://")):
-                continue
-            if publisher_key in seen_verified_publishers or url in seen_verified_urls:
-                continue
-            seen_verified_publishers.add(publisher_key)
-            seen_verified_urls.add(url)
-            verified_sources.append({
-                "publisher": article.get("source_name") or article.get("source_code"),
-                "source_code": article.get("source_code") or article.get("source_name"),
-                "title": article.get("title") or "",
-                "url": url,
-                "published_at": article.get("published_at"),
-            })
-        if len(verified_sources) < 2:
-            raise ValueError(f"{label}: at least two independently published, verifiable source URLs are required.")
-        display_article_indices = [
-            index for index, article in enumerate(articles)
-            if str(article.get("url") or "").startswith(("https://", "http://"))
-            and (article.get("source_code") or article.get("source_name"))
-        ][:1]
+        primary_article = primary_source_article(event)
+        display_article_indices = [articles.index(primary_article)] if primary_article in articles else []
         display_articles = [articles[index] for index in display_article_indices]
         translation = event.get("hungarian_translation") if scope == "international" else None
         if scope == "international":
@@ -289,8 +266,8 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
 
         event_record = {
             "scope": scope, "event_id": event_id, "title": title,
-            "score": event.get("score"), "source_count": len(verified_sources),
-            "sources": sources, "verified_sources": verified_sources,
+            "score": event.get("score"), "source_count": len(sources),
+            "sources": sources,
             "article_summaries": article_summaries,
             "translation_language": (translation or {}).get("language") if scope == "international" else "hu",
             "source_summary_available": bool(display_articles and display_articles[0].get("summary")),
@@ -310,7 +287,7 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
                 "adapter": ADAPTER_VERSION, "edition_date": edition_date,
                 "content_type": section_code, "news_items": [event_record],
                 "historical_figures": historical_figures, "source_references": sources,
-                "verified_sources": verified_sources, "agora_verdict": verdict,
+                "agora_verdict": verdict,
                 "qa_status": "approved", "qa_engine": qa_report.get("qa_engine"),
                 "qa_summary": qa_report.get("summary"),
                 "qa_editorial_engine": qa_report.get("editorial_qa_engine"),

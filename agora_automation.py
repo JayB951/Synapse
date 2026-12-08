@@ -14,6 +14,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 
+from agora_event_clustering import primary_source_article
 from agora_daily_editorial import build_editorial_output
 from agora_gemini_engine import GeminiClient, translate_event_to_hungarian, review_hungarian_translation
 from agora_pipeline import build_pipeline_result, parse_datetime
@@ -51,31 +52,21 @@ def automated_quality_gate(pipeline, editorial, now=None, client=None):
         if decision.get("selected_event_id") != event_id:
             errors.append(f"{scope}: a determinisztikus hírválasztás és a kiválasztott esemény eltér.")
         articles = event.get("articles") or []
-        valid_source_articles = [
-            article for article in articles
-            if (article.get("source_code") or article.get("source_name"))
-            and str(article.get("url") or "").startswith(("http://", "https://"))
-        ]
-        publishers = {
-            str(article.get("source_code") or article.get("source_name")).strip().casefold()
-            for article in valid_source_articles
-        }
-        source_urls = {
-            str(article.get("url") or "").strip()
-            for article in valid_source_articles
-        }
-        if len(publishers) < 2 or len(source_urls) < 2:
+        primary_source = primary_source_article(event)
+        primary_source_index = articles.index(primary_source) if primary_source in articles else None
+        if not primary_source:
             errors.append(
-                f"{scope}: legalább két külön kiadótól származó, külön eredeti cikk-URL-lel rendelkező forrás szükséges."
+                f"{scope}: legalább egy ellenőrizhető kiadóhoz tartozó, eredeti cikk-URL szükséges."
             )
         if scope == "international":
             translation = event.get("hungarian_translation") or {}
             translated = translation.get("articles") or []
             if (translation.get("language") != "hu" or not translation.get("event_title")
-                    or not translated
+                    or primary_source_index is None
+                    or len(translated) <= primary_source_index
                     or translation.get("translation_mode") == "source_preserving_fallback"
-                    or any(not str(row.get("title") or "").strip()
-                           or not str(row.get("summary") or "").strip() for row in translated[:1])):
+                    or not str(translated[primary_source_index].get("title") or "").strip()
+                    or not str(translated[primary_source_index].get("summary") or "").strip()):
                 errors.append("international: hiányzik a teljes, valódi magyar nyelvű fordítás.")
         figures = selection.get("figures") or []
         briefs = package.get("briefs") or []
@@ -96,7 +87,7 @@ def automated_quality_gate(pipeline, editorial, now=None, client=None):
         event_ids.add(event_id)
         summary[scope] = {"event_id": event_id,
             "title": event.get("representative_title") or event.get("title"),
-            "source_count": len(publishers), "historical_figure_count": len(figures),
+            "source_count": 1 if primary_source else 0, "historical_figure_count": len(figures),
             "commentary_count": len(briefs)}
     if len(event_ids) != 2:
         errors.append("A magyar és a nemzetközi AGORA két külön eseményt igényel.")
@@ -262,7 +253,7 @@ def get_recent_agora_events(
                 "article_summaries": event.get("article_summaries") or [],
                 "sources": [
                     {"publisher": source.get("publisher"), "title": source.get("title")}
-                    for source in (event.get("sources") or [])[:5]
+                    for source in (event.get("sources") or [])[:1]
                 ],
             })
     return recent
@@ -338,7 +329,7 @@ def _load_frozen_agora_events(supabase, edition_date):
         if len(news_items) != 1:
             continue
         news = news_items[0]
-        sources = news.get("verified_sources") or news.get("sources") or []
+        sources = (metadata.get("source_references") or news.get("sources") or [])[:1]
         summaries = news.get("article_summaries") or []
         if not news.get("event_id") or not news.get("title") or not sources:
             continue
@@ -398,57 +389,6 @@ def _load_frozen_agora_events(supabase, edition_date):
     return list(by_scope.values())
 
 
-def enrich_frozen_agora_sources(frozen_events):
-    """Refresh evidence for the already accepted event IDs without selecting replacement news."""
-    collection = retry_stage("AGORA elfogadott hírek forráskiegészítése", collect_all)
-    refreshed = retry_stage(
-        "AGORA forrásesemények csoportosítása",
-        lambda: build_pipeline_result(collection, shortlist_limit=30),
-    )
-    by_id = {item.get("event_id"): item for item in refreshed.get("groups", [])}
-    enriched = []
-    for frozen in frozen_events:
-        event_id = frozen.get("event_id")
-        current = by_id.get(event_id)
-        if not current:
-            raise RuntimeError(
-                f"AGORA: a már elfogadott {event_id} esemény nem található a friss RSS-adatokban; "
-                "a hírt nem cseréljük le automatikusan."
-            )
-        articles = current.get("articles") or []
-        publishers = {
-            str(item.get("source_code") or item.get("source_name") or "").strip().casefold()
-            for item in articles
-            if (item.get("source_code") or item.get("source_name"))
-            and str(item.get("url") or "").startswith(("https://", "http://"))
-        }
-        urls = {
-            str(item.get("url") or "").strip()
-            for item in articles
-            if str(item.get("url") or "").startswith(("https://", "http://"))
-        }
-        if len(publishers) < 2 or len(urls) < 2:
-            raise RuntimeError(
-                f"AGORA: a már elfogadott {event_id} eseményhez nem sikerült két független "
-                "kiadótól származó eredeti cikk-URL-t igazolni; a hírválasztás változatlan marad."
-            )
-        merged = dict(current)
-        for key in (
-            "event_id", "scope", "representative_title", "title",
-            "frozen_from_accepted_edition", "frozen_figure_ids",
-            "frozen_positions", "frozen_verdict", "hungarian_translation",
-        ):
-            if key in frozen:
-                merged[key] = frozen[key]
-        merged["articles"] = articles
-        enriched.append(merged)
-    return {
-        "generated_at": refreshed.get("generated_at"),
-        "pipeline": "FROZEN_ACCEPTED_NEWS_WITH_REFRESHED_SOURCE_EVIDENCE",
-        "groups": enriched,
-    }
-
-
 def run(edition_date=None):
     edition_date = edition_date or datetime.now(TIMEZONE).date().isoformat()
     LOGGER.info("AGORA automatizálás indul: %s", edition_date)
@@ -457,10 +397,12 @@ def run(edition_date=None):
     regenerate_mode = os.getenv("AGORA_REGENERATE_MODE", "").strip().lower() == "true"
     frozen_events = None if regenerate_mode else _load_frozen_agora_events(supabase, edition_date)
     if frozen_events:
-        pipeline = enrich_frozen_agora_sources(frozen_events)
-        LOGGER.info(
-            "A két elfogadott AGORA-hír változatlan; csak a két független forrás bizonyítékát frissítettük RSS-ből."
-        )
+        pipeline = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "pipeline": "FROZEN_ACCEPTED_NEWS",
+            "groups": frozen_events,
+        }
+        LOGGER.info("A két elfogadott AGORA-hír és az egy-egy kiválasztott forrás változatlan; RSS-újraválasztás kihagyva.")
     else:
         collection = retry_stage('AGORA RSS-gyűjtés', collect_all)
         if not collection.get("candidates"):

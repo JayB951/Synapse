@@ -3,6 +3,7 @@ import unittest
 from agora_event_clustering import (
     cluster_candidates,
     normalize_title,
+    primary_source_article,
     same_event_candidate,
     title_similarity,
 )
@@ -23,7 +24,7 @@ def article(source, title, url, scope="hungary", language="hu",
 
 class AgoraEventClusteringTests(unittest.TestCase):
 
-    def test_similar_titles_from_independent_publishers_are_grouped(self):
+    def test_similar_rss_candidates_are_grouped_as_one_event(self):
         items = [
             article("telex", "Súlyos árvíz fenyegeti a Duna menti településeket",
                     "https://telex.hu/a/1"),
@@ -32,7 +33,19 @@ class AgoraEventClusteringTests(unittest.TestCase):
         ]
         result = cluster_candidates(items, similarity_threshold=0.45)
         self.assertEqual(result["group_count"], 1)
-        self.assertEqual(result["groups"][0]["independent_source_count"], 2)
+
+    def test_primary_source_selector_chooses_one_freshest_original_article(self):
+        item = {
+            "articles": [
+                article("telex", "Régebbi cikk", "https://telex.hu/a/1",
+                        published_at="2026-12-08T04:00:00+00:00"),
+                article("hvg", "Frissebb cikk", "https://hvg.hu/a/2",
+                        published_at="2026-12-08T05:00:00+00:00"),
+            ]
+        }
+        selected = primary_source_article(item)
+        self.assertEqual(selected["source_code"], "hvg")
+        self.assertEqual(selected["url"], "https://hvg.hu/a/2")
 
     def test_unrelated_titles_are_not_grouped(self):
         items = [
@@ -52,7 +65,7 @@ class AgoraEventClusteringTests(unittest.TestCase):
         ]
         self.assertEqual(cluster_candidates(items)["group_count"], 2)
 
-    def test_same_url_from_two_sources_preserves_both_sources(self):
+    def test_duplicate_rss_candidates_are_grouped_without_source_threshold(self):
         items = [
             article("telex", "Azonos hír", "https://example.hu/story"),
             article("hvg", "Másik cím", "https://example.hu/story"),
@@ -60,7 +73,6 @@ class AgoraEventClusteringTests(unittest.TestCase):
         result = cluster_candidates(items)
         self.assertEqual(result["group_count"], 1)
         self.assertEqual(result["groups"][0]["article_count"], 2)
-        self.assertEqual(result["groups"][0]["independent_source_count"], 2)
 
     def test_distant_dates_do_not_fuzzy_merge(self):
         items = [
