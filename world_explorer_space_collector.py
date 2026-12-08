@@ -298,7 +298,7 @@ def generate_editorial(kind, facts):
             "Írj magyar, magazinszínvonalú fajbemutatót, ne találj ki biológiai tényt. "
             "A GBIF/Wikipedia forrásanyagból dolgozz. A különlegesség legyen konkrét. "
             "JSON mezők: intro (3-4 mondat), special (4-5 mondat), known (3-4 mondat), "
-            "uncertainty (1 mondat)."
+            "uncertainty (2-3 mondat). A teljes szöveg legalább 900 karakter legyen."
         )
     else:
         instructions = (
