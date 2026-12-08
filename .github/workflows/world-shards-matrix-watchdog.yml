@@ -1,6 +1,9 @@
 name: WORLD SHARDS - WatchDog
 
 on:
+  push:
+    branches:
+      - feature/watchdog-daily-diagnostics
   workflow_run:
     workflows:
       - "WORLD SHARDS - Daily Automatic Edition"
@@ -15,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: world-shards-watchdog-\${{ github.event.workflow_run.id || github.run_id }}
+  group: world-shards-watchdog-${{ github.event.workflow_run.id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -30,7 +33,7 @@ jobs:
         if: github.event_name == 'schedule'
         id: gate
         env:
-          SCHEDULE_CRON: \${{ github.event.schedule }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
           from datetime import datetime
@@ -48,17 +51,23 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: WatchDog kódellenőrzés
+        if: github.event_name == 'push'
+        run: |
+          python -m py_compile watchdog_report.py
+          python -m unittest test_watchdog_report.py -v
+
       - name: WatchDog napi jelentés
         if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || steps.gate.outputs.run == 'true'
         env:
-          GH_TOKEN: \${{ github.token }}
-          GITHUB_REPOSITORY: \${{ github.repository }}
-          GITHUB_EVENT_PATH: \${{ github.event_path }}
-          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: \${{ secrets.SUPABASE_SECRET_KEY }}
-          MAIL_USERNAME: \${{ secrets.MAIL_USERNAME }}
-          MAIL_PASSWORD: \${{ secrets.MAIL_PASSWORD }}
-          NOTIFY_EMAIL: \${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
         run: |
           python -m py_compile watchdog_report.py
           python -m unittest test_watchdog_report.py -v
