@@ -141,6 +141,13 @@ def main():
                         candidates = [item for item in candidates if (item.get("metadata") or {}).get("world_explorer_type") not in {"life", "exoplanet"}]
                     else:
                         candidates = [item for item in candidates if (item.get("metadata") or {}).get("world_explorer_type") == manifest["world_explorer_type"]]
+                if section_code == "art_of_the_day":
+                    candidates = [
+                        item for item in candidates
+                        if item.get("image_url")
+                        and (item.get("metadata") or {}).get("artist")
+                        and (item.get("metadata") or {}).get("medium")
+                    ]
             if not candidates:
                 raise RuntimeError("Nem található újra felhasználható forrástartalom a(z) %s rovat helyreállításához." % section_code)
             selected_candidates = candidates if section_code == "research_frontier" else [candidates[0]]
