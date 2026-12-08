@@ -1,9 +1,10 @@
 import unittest
+from unittest.mock import patch
 from datetime import date, timedelta
 from collections import Counter
 
 from edition_schedule import edition_manifest
-from daily_learning_collector import LANGUAGE_ENTRIES, LANGUAGE_VARIANTS, LANGUAGE_MEDIA, choose_domain, make_language_record
+from daily_learning_collector import LANGUAGE_ENTRIES, LANGUAGE_VARIANTS, LANGUAGE_MEDIA, choose_domain, make_language_record, make_cisa_record
 from world_shards.section_handlers import language_of_the_day, cisa_daily_challenge
 
 
@@ -39,6 +40,29 @@ class DailyLearningTests(unittest.TestCase):
         self.assertTrue(language_of_the_day.validate(source, dict(source)))
         with self.assertRaises(Exception):
             language_of_the_day.validate(source, dict(source, body="changed"))
+
+    def test_cisa_record_includes_reviewer_reason_without_formatting_error(self):
+        question = {
+            "topic": "Access management",
+            "title": "Jogosultságkezelési kivétel",
+            "scenario": "Egy audit során a belső auditor azt tapasztalja, hogy a kiemelt hozzáférések felülvizsgálata nem dokumentált. " * 7,
+            "question": "Mi legyen az auditor legmegfelelőbb első lépése?",
+            "options": {
+                "A": "Bizonyítékot kérni a felülvizsgálat végrehajtásáról",
+                "B": "Azonnal letiltani minden kiemelt fiókot",
+                "C": "A rendszertanúsítványt visszavonni",
+                "D": "A felülvizsgálatot saját maga elvégezni",
+            },
+            "answer": "A",
+            "rationale": "A dokumentált bizonyíték igazolja a kontroll végrehajtását és lehetővé teszi a kivétel kockázatalapú értékelését. " * 8,
+        }
+        review = {"approved": True, "best_answer": "A", "reason": "A válasz a kontroll működését bizonyító auditnyomra épül."}
+        with patch("daily_learning_collector.generate_cisa_question", return_value=question), patch(
+            "daily_learning_collector.independently_review_question", return_value=review
+        ):
+            record = make_cisa_record(edition_manifest(date(2026, 12, 8)))
+        self.assertIn("FÜGGETLEN SZAKMAI ELLENŐRZÉS", record["body"])
+        self.assertIn(review["reason"], record["body"])
 
     def test_cisa_gate_requires_independent_review_and_matching_key(self):
         source = {
