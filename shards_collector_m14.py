@@ -623,7 +623,7 @@ def collect_unsolved(supabase, scope_level=0):
             saved += 1
             logging.info("UNSOLVED: saved '%s'", record["title"])
 
-    if successful_queries == 0:
+    if successful_queries == 0 and saved == 0:
         raise RuntimeError(
             "Unsolved discovery failed: all %s Wikipedia queries failed."
             % len(queries)
@@ -647,6 +647,37 @@ def collect_unsolved(supabase, scope_level=0):
         "queries_checked": successful_queries,
         "queries_failed": len(failed_queries),
     }
+
+
+def collect_unsolved_with_fallback(supabase):
+    """Expand named-case discovery until a useful reserve exists or all scopes are exhausted."""
+    aggregate = {
+        "section": "unsolved", "saved": 0, "skipped": 0, "fetched": 0,
+        "queries_checked": 0, "queries_failed": 0, "scopes_attempted": [],
+    }
+    errors = []
+    for scope_level in range(4):
+        try:
+            result = collect_unsolved(supabase, scope_level=scope_level)
+            aggregate["scopes_attempted"].append(scope_level)
+            for key in ("saved", "skipped", "fetched", "queries_checked", "queries_failed"):
+                aggregate[key] += int(result.get(key) or 0)
+            logging.info(
+                "UNSOLVED fallback scope %s: %s új jelölt; összesen %s/%s.",
+                scope_level, result.get("saved", 0), aggregate["saved"], UNSOLVED_LIMIT,
+            )
+        except Exception as error:
+            errors.append(f"scope {scope_level}: {type(error).__name__}: {error}")
+            logging.warning("UNSOLVED discovery scope %s failed; broader scope follows: %s", scope_level, error)
+        if aggregate["saved"] >= UNSOLVED_LIMIT:
+            break
+    if aggregate["saved"] == 0 and errors:
+        raise RuntimeError("Unsolved discovery failed in every scope: " + " | ".join(errors[-4:]))
+    logging.info(
+        "UNSOLVED discovery reserve complete: %s new candidates from scopes %s.",
+        aggregate["saved"], aggregate["scopes_attempted"],
+    )
+    return aggregate
 
 
 # --------------------------------------------------
@@ -983,7 +1014,7 @@ def main():
     errors = []
 
     collectors = [
-        ("unsolved", collect_unsolved),
+        ("unsolved", collect_unsolved_with_fallback),
         ("xkcd", collect_xkcd),
         ("JokeAPI", collect_jokes),
     ]
