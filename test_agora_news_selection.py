@@ -7,7 +7,9 @@ from agora_news_selection import select_hungarian_news_event, select_internation
 class FakeClient:
     def __init__(self, result):
         self.result = result
+        self.last_payload = None
     def generate_json(self, system, payload, schema):
+        self.last_payload = payload
         return self.result
 
 
@@ -26,6 +28,25 @@ INTERNATIONAL = {
 
 
 class AgoraNewsSelectionRecoveryTests(unittest.TestCase):
+    def test_selector_receives_only_one_verified_source_article(self):
+        result = {
+            "selected_event_id": "hu-event-1",
+            "internal_rationale": "A hír közérdekű és egy eredeti cikkforrással ellenőrizhető.",
+            "excluded_candidates": [],
+        }
+        candidate = dict(HUNGARIAN)
+        candidate["articles"] = [
+            {"source_name": "Publisher A", "source_code": "publisher_a",
+             "url": "https://publisher-a.example/story", "title": "Elsődleges hír"},
+            {"source_name": "Publisher B", "source_code": "publisher_b",
+             "url": "https://publisher-b.example/story", "title": "Második hír"},
+        ]
+        client = FakeClient(result)
+        select_hungarian_news_event([candidate], client)
+        articles = client.last_payload["candidates"][0]["articles"]
+        self.assertEqual(len(articles), 1)
+        self.assertEqual(articles[0]["url"], "https://publisher-a.example/story")
+
     def test_hungarian_selection_survives_non_list_exclusions(self):
         result = {
             "selected_event_id": "hu-event-1",
