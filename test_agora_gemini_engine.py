@@ -218,7 +218,11 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(package["commentary_count"], 2)
         self.assertEqual(package["debate_count"], 1)
         self.assertEqual(len(package["briefs"]), 2)
-        self.assertEqual(package["verdict"], "A két álláspont valódi ellentétet mutat.")
+        self.assertNotEqual(package["verdict"], "A két álláspont valódi ellentétet mutat.")
+        self.assertIn("Machiavelli", package["verdict"])
+        verdict_sentences = [part for part in package["verdict"].split(". ") if len(part.split()) >= 4]
+        self.assertTrue(2 <= len(verdict_sentences) <= 3)
+        self.assertTrue(25 <= len(package["verdict"].split()) <= 70)
 
     def test_question_pair_has_distinct_substantive_dimensions(self):
         from agora_gemini_engine import _assign_distinct_provocative_questions, _question_similarity
