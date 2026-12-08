@@ -254,7 +254,7 @@ def get_recent_agora_events(
                 "article_summaries": event.get("article_summaries") or [],
                 "sources": [
                     {"publisher": source.get("publisher"), "title": source.get("title")}
-                    for source in (event.get("sources") or [])[:5]
+                    for source in (event.get("sources") or [])[:1]
                 ],
             })
     return recent
@@ -330,7 +330,7 @@ def _load_frozen_agora_events(supabase, edition_date):
         if len(news_items) != 1:
             continue
         news = news_items[0]
-        sources = metadata.get("source_references") or news.get("sources") or []
+        sources = (metadata.get("source_references") or news.get("sources") or [])[:1]
         summaries = news.get("article_summaries") or []
         if not news.get("event_id") or not news.get("title") or not sources:
             continue
