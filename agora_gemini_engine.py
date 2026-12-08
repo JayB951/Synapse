@@ -178,6 +178,7 @@ class GeminiClient:
             record_usage("cloudflare", self.cloudflare_model, status="provider_error", error=exc)
             raise GeminiError(f"Cloudflare Workers AI tartalékmodell hálózati/API-hibája: {exc}") from exc
         if data.get("success") is False:
+            record_usage("cloudflare", self.cloudflare_model, status="provider_error", error=data.get("errors") or data)
             raise GeminiError(
                 "Cloudflare Workers AI tartalékmodell-hiba: "
                 + _safe_json(data.get("errors") or data)[:1200]
@@ -315,6 +316,7 @@ class GeminiClient:
                         LOGGER.warning("Gemini fallback model used successfully: %s", model)
                     return parsed
                 except (GeminiError, ValueError) as exc:
+                    mark_last_usage_outcome("rejected_by_provider_parser", exc)
                     last_error = f"Gemini válasz-/JSON-hiba ({model}): {exc}"
                     LOGGER.warning("AGORA Gemini-válaszhiba; következő modell vagy failover: %s", last_error)
                     break
