@@ -233,7 +233,6 @@ def select_hungarian_news_event(candidates, client, recent_events=None):
             "event_id": event_id,
             "title": event.get("representative_title") or event.get("title"),
             "latest_published_at": event.get("latest_published_at"),
-            "independent_source_count": event.get("independent_source_count"),
             "articles": [
                 {
                     "publisher": article.get("source_name") or article.get("source_code"),
