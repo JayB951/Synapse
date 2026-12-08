@@ -67,7 +67,12 @@ def generate_story(s):
  prompt=f"""A WORLD SHARDS „Kapitány a hídon” rovatának eredeti sci-fi írója vagy.
 Világ: {s['universe']}; hajó/állomás: {s['vessel']}; olvasói szerep: {s['role']}.
 Kiinduló helyzet: {s['seed']}
-Írj magyarul 160–240 szavas, önálló, filmszerű történetet. Tartsd tiszteletben a világ alapvető szabályait, de ne másolj ismert epizódot. A helyzet legyen nehéz, de megoldható. Kötelező ív: alaphelyzet; első döntési pont legalább két hihető lehetőséggel; váratlan fejlemény, amely élezi az emberi/morális/stratégiai dilemmát; még nehezebb második döntési pont. Ne oldd meg a helyzetet, ne válassz a kapitány helyett, ne értékeld a parancsot. Ne legyen kvíz vagy rajongói tudáspróba. A zárókérdés pontosan: „Ön a kapitány. Mi a parancsa?”
+Írj magyarul 160–240 szavas, önálló, filmszerű történetet. Tartsd tiszteletben a világ alapvető szabályait, de ne másolj ismert epizódot. A helyzet legyen nehéz, de megoldható. Kötelező, szigorú sorrend:
+1. ALAPHELYZET: ismertesd a veszélyt, a korlátokat és az ismert tényeket.
+2. ELSŐ DÖNTÉSI PONT: legalább két, egymással versengő, hihető lehetőséget mutass be. A kapitány egyik mellett SEM dönthet; mindkettő maradjon nyitva. Ne írj megtörtént parancsról, végrehajtásról vagy már bekövetkezett következményről.
+3. VÁRATLAN FEJLEMÉNY: csak ezután következhet. Új, addig nem ismert tény bonyolítsa a dilemmát; ne feltételezd, hogy az olvasó már meghozta az első döntést, és ne építs egyik lehetőség végrehajtására sem.
+4. MÁSODIK DÖNTÉSI PONT: az új információ fényében mutass be újabb, nehezebb választást. Ez is maradjon teljesen nyitott.
+Ne oldd meg a helyzetet, ne válassz a kapitány helyett, ne értékeld a parancsot. Ne legyen kvíz vagy rajongói tudáspróba. A zárókérdés pontosan: „Ön a kapitány. Mi a parancsa?”
 Csak JSON: {{"title":"rövid cím","situation":"alaphelyzet","first_decision":"első döntési pont","twist":"váratlan fejlemény","second_decision":"második döntési pont","closing_question":"Ön a kapitány. Mi a parancsa?"}}"""
  models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])) if os.getenv("GEMINI_API_KEY","").strip() and not quota_exhausted() else []; errors=[]
  for model in models:
