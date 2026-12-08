@@ -363,25 +363,15 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     def esc(x): return html.escape(str(x))
     out=['<h2>Futás</h2><p><b>'+state+'</b> · '+date+'</p><p>Publikáció: '+("sikeres" if pub else "nem igazolt")+' · Kiadás e-mailje: '+("SMTP-lépés sikeres" if mail else "nem igazolt")+'</p>']
     if run: out.append('<p>Workflow: '+esc(run.get("conclusion") or run.get("status"))+' · Kezdés: '+esc(run.get("run_started_at","—"))+'</p>')
-    out.append('<h2>AI-fogyasztás</h2><p>Összesen: <b>'+format(total,",")+" token</b> · ebből becsült: "+format(estimated_total,",")+" token · "+str(sum(x["calls"] for x in providers.values()))+" mért hívás.</p><p>Adatforrás: "+esc(usage_source)+". A naplóból visszaállított érték csak a naplózott válaszokat tartalmazhatja; nem bizonyítja az összes API-próbálkozás teljes fogyasztását.</p><table><tr><th>Szolgáltató</th><th>Token</th><th>Hívás</th><th>Hiba</th><th>Kimerült?</th><th>Hátralévő keret</th></tr>')
+    out.append(
+        f'<h2>AI-fogyasztás</h2><p>Összesen: <b>{format(total, ",")} token</b> · ebből becsült: {format(estimated_total, ",")} token · {sum(x["calls"] for x in providers.values())} mért hívás.</p>'
+        f'<p>Adatforrás: {esc(usage_source)}. A naplóból visszaállított érték csak a naplózott válaszokat tartalmazhatja; nem bizonyítja az összes API-próbálkozás teljes fogyasztását.</p>'
+        '<table><tr><th>Szolgáltató</th><th>Token</th><th>Hívás</th><th>Hiba</th><th>Kimerült?</th><th>Hátralévő keret</th></tr>'
+    )
     for p in ("gemini","cloudflare","groq"):
         x=providers[p]; exhausted=quota.get(p+"_exhausted") if quota else None
         out.append('<tr><td>'+p.title()+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["errors"])+'</td><td>'+("igen" if exhausted else "nem jelzett" if exhausted is not None else "ismeretlen")+'</td><td>nem lekérdezhető</td></tr>')
     out.append('</table><p>A szolgáltatói API-k jelenleg nem adnak megbízhatóan lekérdezhető hátralévő napi tokenkeretet; a WatchDog ezért nem becsül maradékot.</p>')
-    out.append('<h2>Szolgáltatói kvótakimerülés – okfeltárás</h2>')
-    for provider in ("gemini","cloudflare","groq"):
-        detail = quota_detail(quota, provider)
-        failure = provider_failures.get(provider)
-        if detail or failure:
-            out.append("<p><b>"+esc(provider.title())+"</b>")
-            if detail: out.append("<br>Rögzített kvótahiba: "+esc(detail))
-            if failure:
-                categories = ", ".join(esc(k.replace("_"," "))+": "+str(v) for k,v in failure["categories"].items())
-                out.append("<br>Naplózott/telemetria-hibák: "+str(failure["count"])+" ("+categories+")")
-                for sample in failure["samples"]: out.append("<br><small>"+esc(sample)+"</small>")
-            out.append("</p>")
-    if not any(quota_detail(quota,p) or provider_failures.get(p) for p in ("gemini","cloudflare","groq")):
-        out.append("<p>Nem áll rendelkezésre olyan részletes szolgáltatói hiba, amelyből a keretkimerülés oka bizonyítható lenne.</p>")
     out.append('<h2>Szolgáltatói kvótakimerülés – okfeltárás</h2>')
     for provider in ("gemini","cloudflare","groq"):
         detail = quota_detail(quota, provider)
