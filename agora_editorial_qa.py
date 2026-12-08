@@ -70,7 +70,7 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
                   and bool(articles and translated_articles)
                   and bool(translated_articles[0].get("title"))
                   and (not articles[0].get("summary") or bool(translated_articles[0].get("summary"))),
-                  "A nemzetközi hír címe és minden cikkösszefoglalója magyarul elérhető.", scope)
+                  "A nemzetközi főhír címe és kiemelt cikkösszefoglalója magyarul elérhető.", scope)
 
         figures = selection.get("figures") or []
         briefs = package.get("briefs") or []
