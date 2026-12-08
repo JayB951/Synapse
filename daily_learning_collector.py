@@ -553,8 +553,9 @@ def make_cisa_record(manifest, recent_fingerprints=None):
     )
     return {
         "section_code": "cisa_daily_challenge",
-        "title": question["title"],
-        "summary": question["scenario"][:420],
+        "title": "CISA Daily Challenge – " + CISA_DOMAIN_NAMES[domain],
+        "summary": "Témakör: " + question["topic"] + ". A feladat egy eredeti, gyakorlati audithelyzet megoldása.",
+
         "body": body,
         "source_name": "WORLD SHARDS – eredeti CISA gyakorlókérdés",
         "source_url": "https://www.isaca.org/credentialing/cisa/cisa-exam-content-outline",
