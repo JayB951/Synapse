@@ -172,11 +172,13 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         translation = event.get("hungarian_translation") if scope == "international" else None
         if scope == "international":
             translated_articles = (translation or {}).get("articles") or []
-            if (not translation or translation.get("language") != "hu"
-                    or not translated_articles
-                    or any(not item.get("title") or (event["articles"][index].get("summary") and not item.get("summary"))
-                           for index, item in enumerate(translated_articles[:1]))):
+            if not translation or translation.get("language") != "hu":
                 raise ValueError("WORLD AGORA: complete Hungarian translation is mandatory; English fallback is forbidden.")
+            for source_index in display_article_indices:
+                translated = translated_articles[source_index] if source_index < len(translated_articles) else {}
+                original = articles[source_index]
+                if not translated.get("title") or (original.get("summary") and not translated.get("summary")):
+                    raise ValueError("WORLD AGORA: the displayed source article is missing its Hungarian title or summary.")
         else:
             translated_articles = []
         sources = []
