@@ -361,6 +361,53 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
             }
         return {"groups": groups}, {"daily_editorial": daily}, now
 
+    def test_blocks_news_with_only_one_independent_publisher(self):
+        from agora_automation import automated_quality_gate
+        pipeline, editorial, now = self._fixture()
+        pipeline["groups"][0]["articles"] = pipeline["groups"][0]["articles"][:1]
+        with self.assertRaisesRegex(RuntimeError, "két független"):
+            automated_quality_gate(pipeline, editorial, now=now)
+
+    def test_offline_export_requires_two_internal_sources_but_one_displayed_link(self):
+        from agora_offline_qa import evaluate_export_records
+        record = {
+            "title": "AGORA",
+            "body": "Cikk",
+            "source_url": "https://publisher-a.example/story",
+            "metadata": {
+                "content_type": "agora_hungary",
+                "source_references": [{"publisher": "Publisher A", "url": "https://publisher-a.example/story"}],
+                "verified_sources": [
+                    {"publisher": "Publisher A", "source_code": "publisher_a", "url": "https://publisher-a.example/story"},
+                    {"publisher": "Publisher B", "source_code": "publisher_b", "url": "https://publisher-b.example/story"},
+                ],
+            },
+        }
+        report = evaluate_export_records([record])
+        checks = {item["code"]: item["passed"] for item in report["checks"]}
+        self.assertTrue(checks["hungary_exactly_one_displayed_source"])
+        self.assertTrue(checks["hungary_two_independent_verified_sources"])
+        self.assertTrue(checks["hungary_displayed_source_is_verified"])
+
+    def test_offline_export_rejects_two_urls_from_the_same_publisher(self):
+        from agora_offline_qa import evaluate_export_records
+        record = {
+            "title": "AGORA",
+            "body": "Cikk",
+            "source_url": "https://publisher-a.example/story",
+            "metadata": {
+                "content_type": "agora_hungary",
+                "source_references": [{"publisher": "Publisher A", "url": "https://publisher-a.example/story"}],
+                "verified_sources": [
+                    {"publisher": "Publisher A", "source_code": "publisher_a", "url": "https://publisher-a.example/story"},
+                    {"publisher": "Publisher A", "source_code": "publisher_a", "url": "https://publisher-a.example/another-story"},
+                ],
+            },
+        }
+        report = evaluate_export_records([record])
+        checks = {item["code"]: item["passed"] for item in report["checks"]}
+        self.assertFalse(checks["hungary_two_independent_verified_sources"])
+
     def test_approves_complete_editorial_quality_package(self):
         from agora_automation import automated_quality_gate
         pipeline, editorial, now = self._fixture()
