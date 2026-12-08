@@ -5,6 +5,7 @@ from shards_collector_m14 import (
     UNSOLVED_DIRECT_CASE_TITLES,
     UNSOLVED_QUERIES,
     is_unsolved_candidate,
+    collect_unsolved_with_fallback,
 )
 
 
@@ -60,6 +61,25 @@ class UnsolvedCollectorTests(unittest.TestCase):
                 "specific unresolved case. " * 4
             ),
         }))
+
+    def test_discovery_expands_scopes_until_candidate_reserve_is_filled(self):
+        from unittest.mock import patch
+        calls = []
+
+        def fake_collect(_supabase, scope_level=0):
+            calls.append(scope_level)
+            return {
+                "section": "unsolved",
+                "saved": 2 if scope_level == 0 else 3,
+                "skipped": 0, "fetched": 2, "queries_checked": 8, "queries_failed": 0,
+            }
+
+        with patch("shards_collector_m14.collect_unsolved", side_effect=fake_collect):
+            result = collect_unsolved_with_fallback(object())
+
+        self.assertEqual(calls, [0, 1])
+        self.assertEqual(result["saved"], 5)
+        self.assertEqual(result["scopes_attempted"], [0, 1])
 
     def test_generic_unsolved_media_titles_are_rejected(self):
         self.assertFalse(is_unsolved_candidate({
