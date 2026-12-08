@@ -9,10 +9,10 @@ import edition_builder
 
 
 class PublishEditionSafetyTests(unittest.TestCase):
-    def test_expected_edition_uses_sixteen_date_specific_items(self):
+    def test_expected_edition_uses_nineteen_date_specific_items(self):
         counts = publish_edition.expected_counts_for_date("2026-12-08")
-        self.assertEqual(sum(counts.values()), 16)
-        self.assertEqual(counts["research_frontier"], 5)
+        self.assertEqual(sum(counts.values()), 19)
+        self.assertEqual(counts["research_frontier"], 8)
         self.assertEqual(counts["world_explorer"], 1)
         self.assertEqual(counts["what_if"], 1)
         self.assertEqual(counts["vs"], 1)
@@ -34,9 +34,9 @@ class PublishEditionSafetyTests(unittest.TestCase):
                 items.append({"section_code": section, "editor_note": note})
         return items
 
-    def test_full_publication_gate_accepts_exact_sixteen_items_and_both_agora_blocks(self):
+    def test_full_publication_gate_accepts_exact_nineteen_items_and_both_agora_blocks(self):
         items = self._full_edition_items()
-        self.assertEqual(len(items), 16)
+        self.assertEqual(len(items), 19)
         publish_edition.validate_full_edition(items, "2026-12-08")
 
     def test_publication_gate_allows_one_failed_section(self):
@@ -94,7 +94,7 @@ class PublishEditionSafetyTests(unittest.TestCase):
         self.assertEqual(missing, {"agora": 1})
         publish_edition.validate_full_edition(items, "2026-12-08")
 
-    def test_builder_accepts_manifest_defined_sixteen_item_composition(self):
+    def test_builder_accepts_manifest_defined_nineteen_item_composition(self):
         items = []
         for section, count in edition_builder.expected_edition_section_counts("2026-12-08").items():
             for index in range(count):
@@ -219,7 +219,7 @@ class PublishEditionSafetyTests(unittest.TestCase):
         supabase.table.return_value.update.return_value.in_.assert_called_once_with("id", content_ids)
 
     def test_linked_source_status_sync_rejects_missing_content_ids(self):
-        with self.assertRaisesRegex(RuntimeError, "16"):
+        with self.assertRaisesRegex(RuntimeError, "19"):
             publish_edition.mark_linked_content_published(
                 MagicMock(), [{"content_item_id": "only-one"}]
             )
