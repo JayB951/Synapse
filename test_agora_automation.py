@@ -410,7 +410,7 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
 
         reviewer = ApprovedReviewer()
         result = automated_quality_gate(pipeline, editorial, now=now, client=reviewer)
-        self.assertFalse(result["semantic_review_required"])
+        self.assertTrue(result["semantic_review_required"])
         self.assertTrue(result["semantic_review_expected"])
         self.assertTrue(result["semantic_review_available"])
         self.assertEqual(result["semantic_review_status"], "approved")
