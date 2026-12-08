@@ -223,6 +223,15 @@ def generate_cisa_question(domain, edition_date, variation=0):
         raise RuntimeError("A CISA válaszkulcs nem A-D betű.")
     if len({str(value).strip().casefold() for value in options.values()}) != 4:
         raise RuntimeError("A CISA válaszlehetőségek nem egyediek.")
+    scenario_words = len(str(result["scenario"]).split())
+    rationale_words = len(str(result["rationale"]).split())
+    question_words = len(str(result["question"]).split())
+    if not 90 <= scenario_words <= 150:
+        raise RuntimeError("A CISA audithelyzet terjedelme nem megfelelő: %s szó." % scenario_words)
+    if not 100 <= rationale_words <= 160:
+        raise RuntimeError("A CISA indoklás terjedelme nem megfelelő: %s szó." % rationale_words)
+    if not 10 <= question_words <= 50:
+        raise RuntimeError("A CISA kérdés megfogalmazása túl rövid vagy túl hosszú.")
     return result
 
 
@@ -236,8 +245,8 @@ def independently_review_question(question, domain):
         "best_answer (A-D), reason (rövid magyar indoklás). Domain: %s. Kérdésadatok: %s"
     ) % (domain, json.dumps(question, ensure_ascii=False))
     review, reviewer_provider = generate_json(prompt, temperature=0.0, exclude_provider=LAST_CISA_GENERATION_PROVIDER)
-    if review.get("approved") is not True:
-        raise RuntimeError("A független CISA ellenőrzés elutasította: %s" % review.get("reason", "nincs indok"))
+    if review.get("approved") is not True or not str(review.get("reason") or "").strip():
+        raise RuntimeError("A független CISA ellenőrzés elutasította vagy nem indokolta: %s" % review.get("reason", "nincs indok"))
     if str(review.get("best_answer", "")).strip().upper() != str(question["answer"]).strip().upper():
         raise RuntimeError("A független ellenőr eltérő helyes választ jelölt meg.")
     review["reviewer_provider"] = reviewer_provider
@@ -301,12 +310,15 @@ def make_cisa_record(manifest, recent_fingerprints=None):
     question = None
     fingerprint = None
     for variation in range(3):
-        candidate = generate_cisa_question(domain, manifest["edition_date"], variation)
-        candidate_fingerprint = question_fingerprint(candidate["scenario"] + candidate["question"])
-        if candidate_fingerprint not in recent_fingerprints:
-            question, fingerprint = candidate, candidate_fingerprint
-            break
-        LOG.warning("CISA challenge duplicate detected; generating variation %s.", variation + 1)
+        try:
+            candidate = generate_cisa_question(domain, manifest["edition_date"], variation)
+            candidate_fingerprint = question_fingerprint(candidate["scenario"] + candidate["question"])
+            if candidate_fingerprint not in recent_fingerprints:
+                question, fingerprint = candidate, candidate_fingerprint
+                break
+            LOG.warning("CISA challenge duplicate detected; generating variation %s.", variation + 1)
+        except Exception as exc:
+            LOG.warning("CISA question attempt %s rejected: %s", variation + 1, exc)
     if question is None:
         raise RuntimeError("Három próbálkozás után is ismétlődő CISA kérdés született; publikálás helyett elutasítva.")
     review = independently_review_question(question, domain)
