@@ -261,6 +261,7 @@ class GeminiClient:
                     status = response.status_code
                     if status in (429, 500, 502, 503, 504):
                         detail = (response.text or "")[:1200]
+                        record_usage("gemini", model, status="provider_error", error=detail)
                         last_error = f"Gemini átmeneti HTTP-hiba: {status}: {detail}"
                         quota_exhausted = status == 429 and any(
                             marker in detail.lower()
@@ -315,6 +316,7 @@ class GeminiClient:
                     LOGGER.warning("AGORA Gemini-válaszhiba; következő modell vagy failover: %s", last_error)
                     break
                 except requests.HTTPError as exc:
+                    record_usage("gemini", model, status="provider_error", error=exc)
                     status = exc.response.status_code if exc.response is not None else "unknown"
                     detail = (exc.response.text[:500] if exc.response is not None else str(exc))
                     last_error = f"Gemini HTTP-hiba ({status}): {detail}"
@@ -327,6 +329,7 @@ class GeminiClient:
                         LOGGER.warning("AGORA Gemini HTTP-hiba; Cloudflare/Groq failover következik: %s", last_error)
                     break
                 except requests.RequestException as exc:
+                    record_usage("gemini", model, status="provider_error", error=exc)
                     last_error = f"Gemini hálózati/API-hiba: {exc}"
                     LOGGER.warning("AGORA Gemini hálózati hiba; következő modell vagy failover: %s", last_error)
                     break
