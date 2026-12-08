@@ -1,4 +1,6 @@
 import unittest
+import tempfile
+from pathlib import Path
 from datetime import date, timedelta
 
 from edition_schedule import (
@@ -36,6 +38,15 @@ class EditionScheduleTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["world_explorer_type"], WORLD_EXPLORER_ROTATION[day.toordinal() % 3])
         self.assertEqual(first["language"], LANGUAGE_ROTATION[day.toordinal() % 3])
+
+    def test_github_output_uses_one_key_per_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "outputs.txt"
+            from edition_schedule import write_github_outputs
+            write_github_outputs(str(path))
+            lines = path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 6)
+            self.assertTrue(all("=" in line and "\\\\n" not in line for line in lines))
 
     def test_rotation_advances_one_step_per_calendar_day(self):
         day = date(2026, 12, 8)
