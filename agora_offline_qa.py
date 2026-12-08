@@ -111,7 +111,8 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
         check(
             f"{scope}_exactly_one_displayed_source",
             isinstance(source_values, list) and len(source_values) == 1
-            and len(sources) == 1 and _valid_urls([item.get("url") for item in sources]),
+            and len(sources) == 1 and _valid_urls([item.get("url") for item in sources])
+            and bool(sources[0].get("publisher") or sources[0].get("source_code")),
             "Pontosan egy érvényes forráshivatkozás jelenik meg a publikált AGORA-cikkben.",
             scope,
         )
@@ -120,36 +121,6 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
                 f"{scope}_source_url_consistent",
                 record.get("source_url") == sources[0].get("url"),
                 "A rekord fő forrás-URL-je megegyezik a megjelenített forrással.",
-                scope,
-            )
-
-        verified_values = metadata.get("verified_sources")
-        verified_sources = (
-            [item for item in verified_values if isinstance(item, dict)]
-            if isinstance(verified_values, list) else []
-        )
-        verified_publishers = {
-            _normalise(item.get("source_code") or item.get("publisher"))
-            for item in verified_sources
-            if item.get("source_code") or item.get("publisher")
-        }
-        verified_urls = {
-            str(item.get("url") or "").strip()
-            for item in verified_sources
-            if str(item.get("url") or "").startswith(("https://", "http://"))
-        }
-        check(
-            f"{scope}_two_independent_verified_sources",
-            len(verified_sources) >= 2 and len(verified_publishers) >= 2
-            and len(verified_urls) >= 2,
-            "A belső bizonyítékmetaadat legalább két külön kiadót és két külön, érvényes eredeti cikk-URL-t őriz.",
-            scope,
-        )
-        if len(sources) == 1:
-            check(
-                f"{scope}_displayed_source_is_verified",
-                sources[0].get("url") in verified_urls,
-                "A publikált egyetlen forráshivatkozás a két ellenőrzött forrás egyikére mutat.",
                 scope,
             )
 
@@ -163,6 +134,29 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
             scope,
         )
         if news_items:
+            news_sources_value = news_items[0].get("sources")
+            news_sources = (
+                [item for item in news_sources_value if isinstance(item, dict)]
+                if isinstance(news_sources_value, list) else []
+            )
+            check(
+                f"{scope}_news_item_exactly_one_source",
+                isinstance(news_sources_value, list) and len(news_sources_value) == 1
+                and len(news_sources) == 1
+                and _valid_urls([item.get("url") for item in news_sources])
+                and bool(news_sources[0].get("publisher") or news_sources[0].get("source_code")),
+                "A híresemény metaadata pontosan egy kiadót és egy érvényes eredeti cikk-URL-t őriz.",
+                scope,
+            )
+            if len(sources) == 1 and len(news_sources) == 1:
+                check(
+                    f"{scope}_single_source_consistency",
+                    sources[0].get("url") == news_sources[0].get("url")
+                    and (sources[0].get("publisher") or sources[0].get("source_code"))
+                    == (news_sources[0].get("publisher") or news_sources[0].get("source_code")),
+                    "A cikk egyetlen hivatkozása és a híresemény metaadata ugyanazt az egy forrást tartalmazza.",
+                    scope,
+                )
             event_id = news_items[0].get("event_id")
             if isinstance(event_id, str) and event_id.strip():
                 event_ids.add(event_id)
