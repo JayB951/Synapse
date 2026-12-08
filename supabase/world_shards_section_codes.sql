@@ -49,3 +49,7 @@ alter table public.shard_edition_items
   ]::text[]));
 
 commit;
+
+
+-- The manual partial-publish request default follows the date-specific edition size.
+alter table public.shard_partial_publish_requests alter column expected_count set default 16;
