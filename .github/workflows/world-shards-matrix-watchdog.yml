@@ -64,7 +64,7 @@ jobs:
           python -m unittest test_watchdog_report.py -v
 
       - name: WatchDog napi jelentés
-        if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || steps.gate.outputs.run == 'true'
+        if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
