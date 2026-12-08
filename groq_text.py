@@ -14,6 +14,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from ai_usage_telemetry import record_usage
+
 LOGGER = logging.getLogger("world-shards-groq")
 API_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
@@ -200,12 +202,11 @@ def generate_text(
                 f"message_keys={','.join(sorted(message.keys()))})."
             )
 
-        LOGGER.info(
-            "AI_USAGE provider=groq model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s",
-            model_name,
-            usage.get("prompt_tokens", 0),
-            usage.get("completion_tokens", 0),
-            usage.get("total_tokens", 0),
+        record_usage(
+            "groq", model_name, usage=usage,
+            prompt=str(system_prompt) + "\n" + str(prompt), output=content,
+            duration_ms=None,
+            request_id=data.get("id"),
         )
         return content
 
