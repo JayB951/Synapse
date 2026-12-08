@@ -418,6 +418,43 @@ def _translate_text_free(text):
     return translated
 
 
+def review_hungarian_translation(event, translation, client):
+    """Independently review a newly generated or previously accepted Hungarian translation."""
+    articles = (event.get("articles") or [])[:1]
+    translated_articles = (translation.get("articles") or [])[:1]
+    if not articles or not translated_articles:
+        raise GeminiError("A fordítás ellenőrzéséhez hiányzik az eredeti vagy a magyar cikk.")
+    original = articles[0]
+    translated = translated_articles[0]
+    review = client.generate_json(
+        "Független magyar nyelvi és tényhűségi szerkesztő vagy. "
+        "Hasonlítsd össze az eredeti angol címet és összefoglalót a magyar fordítással. "
+        "Ellenőrizd, hogy minden tény, szereplő, tisztség, szám, dátum és bizonytalanság megmaradt-e; "
+        "nem került-e bele új állítás; a magyar szöveg természetes, idiomatikus, magyaros-e, "
+        "nem angol mondatszerkezet szó szerinti átvétele-e; és nem maradt-e benne lefordítatlan rész. "
+        "Csak akkor approved=true, ha mindhárom részfeltétel igaz. Hibás vagy nehézkes fordítás esetén "
+        "approved=false. Röviden indokold. Csak JSON.",
+        {
+            "original": {
+                "event_title": event.get("representative_title") or event.get("title"),
+                "title": original.get("title"), "summary": original.get("summary"),
+            },
+            "translation": {
+                "event_title": translation.get("event_title"),
+                "title": translated.get("title"), "summary": translated.get("summary"),
+            },
+        },
+        TRANSLATION_QA_SCHEMA,
+    )
+    required = ("approved", "factual_fidelity", "natural_hungarian", "complete_translation")
+    if any(review.get(field) is not True for field in required):
+        raise GeminiError(
+            "A nemzetközi AGORA magyar fordítása nem ment át a független nyelvi/tényhűségi kapun: "
+            + str(review.get("reason") or "az ellenőrzés elutasította")
+        )
+    return review
+
+
 def translate_event_to_hungarian(event, client):
     """Translate only the displayed lead story; try free translation before spending AI tokens."""
     articles = (event.get("articles") or [])[:1]
