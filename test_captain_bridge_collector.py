@@ -15,6 +15,6 @@ class CaptainBridgeTests(unittest.TestCase):
   with self.assertRaisesRegex(RuntimeError,"fordulat"):
    captain_bridge_collector.validate_story(x)
  def test_record_keeps_decisions_separate(self):
-  s=captain_bridge_collector.SCENARIOS[0]; g={"title":"Jeladó","situation":"Helyzet. "*20,"first_decision":"Első döntés. "*20,"twist":"Fordulat. "*20,"second_decision":"Második döntés. "*20,"closing_question":"Ön a kapitány. Mi a parancsa?"}; r=captain_bridge_collector.build_record("2026-12-03",s,g,{"provider":"offline"})
+  s=captain_bridge_collector.SCENARIOS[0]; g={"title":"Jeladó","situation":"Helyzet. "*20,"first_decision":"A kapitány két lehetőség között mérlegel: azonnal beavatkozik, vagy további adatokat gyűjt. "*8,"twist":"Új szenzoradat érkezik, amely mindkét lehetőség kockázatát növeli. "*8,"second_decision":"Második döntés. "*20,"closing_question":"Ön a kapitány. Mi a parancsa?"}; r=captain_bridge_collector.build_record("2026-12-03",s,g,{"provider":"offline"})
   self.assertEqual(r["section_code"],"captain_bridge"); self.assertEqual(r["metadata"]["first_decision"],g["first_decision"]); self.assertEqual(r["metadata"]["second_decision"],g["second_decision"]); self.assertIn("MÁSODIK DÖNTÉSI PONT",r["body"])
 if __name__=="__main__": unittest.main()
