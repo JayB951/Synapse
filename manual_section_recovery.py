@@ -49,7 +49,10 @@ def main():
     all_rows = rows_response.data or []
 
     if section_code == "agora":
-        edition_builder.add_agora_to_existing_edition(supabase, edition, edition_date)
+        os.environ["AGORA_REGENERATE_MODE"] = "true"
+        os.environ["AGORA_FORCE_UPDATE_EXISTING"] = "true"
+        import agora_automation
+        agora_automation.run(edition_date)
         rows_response = (
             supabase.table("shard_edition_items")
             .select("id,edition_id,content_item_id,section_code,position,editor_note,processing_status,display_title,display_summary,display_body")
@@ -57,8 +60,13 @@ def main():
         )
         all_rows = rows_response.data or []
         targets = [row for row in all_rows if row.get("section_code") == "research_frontier"
-                   and row.get("editor_note") in {"MAGYAR AGORA", "WORLD AGORA"}
-                   and (row.get("processing_status") != "completed" or not row.get("display_title") or not row.get("display_summary") or not row.get("display_body"))]
+                   and row.get("editor_note") in {"MAGYAR AGORA", "WORLD AGORA"}]
+        for target in targets:
+            supabase.table("shard_edition_items").update({
+                "processing_status": "pending", "display_title": None,
+                "display_summary": None, "display_body": None,
+            }).eq("id", target["id"]).execute()
+            target["processing_status"] = "pending"
     else:
         targets = [
             row for row in all_rows
