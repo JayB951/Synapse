@@ -19,6 +19,8 @@ alter table public.shard_content_items
     'music_of_the_day',
     'what_if',
     'monster_hunt',
+    'vs',
+    'captain_bridge',
     'language_of_the_day',
     'cisa_daily_challenge'
   ]::text[]));
@@ -39,7 +41,11 @@ alter table public.shard_edition_items
     'closing',
     'music_of_the_day',
     'what_if',
-    'monster_hunt'
+    'monster_hunt',
+    'vs',
+    'captain_bridge',
+    'language_of_the_day',
+    'cisa_daily_challenge'
   ]::text[]));
 
 commit;
