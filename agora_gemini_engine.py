@@ -22,7 +22,7 @@ from ai_usage_telemetry import record_usage, set_usage_context, mark_last_usage_
 from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from agora_historical_matching import match_figure
-from world_shards.ai_gateway import mark_cloudflare_quota_exhausted
+from world_shards.ai_gateway import cloudflare_quota_exhausted, mark_cloudflare_quota_exhausted
 from world_shards.provider_errors import is_cloudflare_daily_quota_exhausted
 
 DEFAULT_MODEL = "gemini-3.8-flash"
@@ -252,11 +252,13 @@ class GeminiClient:
     def generate_json(self, system_instruction, payload, response_schema):
         if not self.api_key or gemini_quota_exhausted():
             LOGGER.warning("AGORA: Gemini nem használható; Cloudflare Workers AI tartalékmodell indul.")
-            if self.cloudflare_account_id and self.cloudflare_api_token:
+            if self.cloudflare_account_id and self.cloudflare_api_token and not cloudflare_quota_exhausted():
                 try:
                     return self._generate_cloudflare_json(system_instruction, payload)
                 except Exception as cloudflare_error:
                     LOGGER.warning("AGORA Cloudflare fallback hiba; Groq következik: %s", cloudflare_error)
+            elif cloudflare_quota_exhausted():
+                LOGGER.warning("AGORA: Cloudflare napi kvótája már kimerült; közvetlen Groq failover indul.")
             return self._generate_groq_json(system_instruction, payload)
         models = [self.model]
         if self.fallback_model and self.fallback_model not in models:
@@ -296,11 +298,14 @@ class GeminiClient:
                             LOGGER.warning(
                                 "AGORA: Gemini napi kvóta kimerült; Cloudflare Workers AI tartalékmodell indul."
                             )
-                            try:
-                                return self._generate_cloudflare_json(system_instruction, payload)
-                            except Exception as cloudflare_error:
-                                LOGGER.warning("AGORA Cloudflare quota-fallback hiba; Groq következik: %s", cloudflare_error)
-                                return self._generate_groq_json(system_instruction, payload)
+                            if self.cloudflare_account_id and self.cloudflare_api_token and not cloudflare_quota_exhausted():
+                                try:
+                                    return self._generate_cloudflare_json(system_instruction, payload)
+                                except Exception as cloudflare_error:
+                                    LOGGER.warning("AGORA Cloudflare quota-fallback hiba; Groq következik: %s", cloudflare_error)
+                            else:
+                                LOGGER.warning("AGORA: Cloudflare napi kvótája már kimerült vagy nincs konfigurálva; Groq következik.")
+                            return self._generate_groq_json(system_instruction, payload)
                         if model_index == 0 and len(models) > 1 and status in (429, 503, 504):
                             LOGGER.warning(
                                 "Gemini primary model %s unavailable (HTTP %s); switching to %s.",
@@ -359,7 +364,7 @@ class GeminiClient:
                     last_error = f"Gemini hálózati/API-hiba: {exc}"
                     LOGGER.warning("AGORA Gemini hálózati hiba; következő modell vagy failover: %s", last_error)
                     break
-        if self.cloudflare_account_id and self.cloudflare_api_token:
+        if self.cloudflare_account_id and self.cloudflare_api_token and not cloudflare_quota_exhausted():
             LOGGER.warning(
                 "AGORA: a Gemini-modellek átmenetileg nem elérhetők; Cloudflare Workers AI tartalékmodell indul. Utolsó hiba: %s",
                 last_error or "ismeretlen Gemini-hiba",
@@ -368,6 +373,8 @@ class GeminiClient:
                 return self._generate_cloudflare_json(system_instruction, payload)
             except Exception as cloudflare_error:
                 LOGGER.warning("AGORA Cloudflare fallback sikertelen; Groq következik: %s", cloudflare_error)
+        elif cloudflare_quota_exhausted():
+            LOGGER.warning("AGORA: Cloudflare napi kvótája már kimerült; közvetlen Groq failover indul.")
         return self._generate_groq_json(system_instruction, payload)
 
 
