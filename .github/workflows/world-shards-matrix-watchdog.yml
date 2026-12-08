@@ -1,6 +1,9 @@
 name: WatchDog
 
 on:
+  pull_request:
+    branches:
+      - main
   workflow_run:
     workflows:
       - "WORLD SHARDS - Daily Automatic Edition"
@@ -47,6 +50,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: WatchDog kódellenőrzés
+        if: github.event_name == 'pull_request'
+        run: |
+          python -m py_compile watchdog_report.py
+          python -m unittest test_watchdog_report.py -v
 
       - name: WatchDog napi jelentés
         if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || steps.gate.outputs.run == 'true'
