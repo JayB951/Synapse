@@ -270,7 +270,7 @@ A tesztek ezen az ágon hozzáadott forráskódja még nem tekinthető sikeres f
 
 - A WatchDog külön diagnosztikai workflow.
 - Feladata a napi futás, a publikációs állapot, a hiányzó rovatok, a minőségkapuk, a szolgáltatói/kvótaadatok és az e-mail folyamat diagnosztikája.
-- A tervezett reggeli jelzési cél 06:05 Budapest idő szerint.
+- A napi WatchDog-jelentés célidőpontja 06:05 Budapest idő szerint; ha a kiadás még fut, a 06:15-ös időzített egyeztetés pótolja az elmaradt ellenőrzést, a befejezési `workflow_run` esemény pedig ettől függetlenül jelentést küld.
 - Riasztás nem küldhető pusztán azért, mert egy futás még folyamatban van, ha a kiadás a határidőn belül sikeresen publikálódik.
 - SMTP elfogadás nem bizonyítja önmagában a végfelhasználói inbox-kézbesítést.
 - A WatchDog nem alakítható át repo-független monitorrá; a felhasználó workflow-alapú jelzést kért.
@@ -279,8 +279,10 @@ A tesztek ezen az ágon hozzáadott forráskódja még nem tekinthető sikeres f
 
 **Aktuális időzítési szerződés a workflow-kód alapján:**
 - A napi kiadás óránként induló cronpróbálkozásai UTC szerint 22:00–23:00 és 00:00–05:00 között futnak; a budapesti dátumkapu a korábbi nap 23:00-s eseményét kiszűri, a késve induló futást pedig nem dobja el.
-- A WatchDog UTC szerint 04:05-kor és 05:05-kor indul; a budapesti időzóna-kapu ezek közül csak a helyi 06:05-ös futást engedi át.
-- A napi workflow befejeződése `workflow_run` triggerrel külön WatchDog-diagnosztikát indít.
+- A WatchDog UTC szerint 04:05/04:15 és 05:05/05:15 időpontokban indul; a budapesti időzóna-kapu a téli/nyári időszámítás szerint naponta 06:05-kor és 06:15-kor enged át egy-egy egyeztetést.
+- A 06:05-ös egyeztetés a normál napi jelentés és a 06:15-ös egyeztetés a késleltetett kiadás pótló ellenőrzése. Ha a napi workflow még fut, az időzített ellenőrzés nem küld félkész végleges riportot; a befejeződő `workflow_run` trigger küldi el a kész jelentést.
+- A `workflow_run` és az időzített ellenőrzések közös concurrency-csoportban sorosítva futnak, és a sikeresen elküldött napi riport GitHub Actions artifact-nyugtáját ellenőrzik. A napi nyugta megléte mindkét trigger további levélküldését megakadályozza.
+- A napi kiadás e-mailjének sikeressége nem ok a WatchDog-jelentés kihagyására; a két levél külön feladat.
 - A tényleges riasztás továbbra is a publikációs és kézbesítési állapottól függ; a pusztán folyamatban lévő kiadás nem minősül automatikusan hibának.
 
 ## 8. Frontend és adatmodell
