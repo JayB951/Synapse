@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
     if (requestError) throw requestError;
 
     const eligible = allExhausted && edition?.status === "draft" &&
-      completedCount > 0 && completedCount < 16 &&
+      completedCount > 0 && completedCount < 19 &&
       !["requested", "processing", "published"].includes(requestRow?.status || "");
     return {
       date, providers, allProvidersExhausted: allExhausted,
