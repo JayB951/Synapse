@@ -1,11 +1,12 @@
 """Automatic AGORA QA for the two-person historical debate format."""
-from agora_event_clustering import primary_source_article
 import argparse
 import json
 import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+from agora_event_clustering import primary_source_article
 
 from agora_pipeline import parse_datetime
 
@@ -94,11 +95,6 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
         check(f"{scope}_freshness", age is not None and -1 <= age <= 72,
               "A hír dátuma értelmezhető és legfeljebb 72 órás.", scope)
         articles = event.get("articles") or []
-        valid_source_articles = [
-            article for article in articles
-            if (article.get("source_code") or article.get("source_name"))
-            and str(article.get("url") or "").startswith(("https://", "http://"))
-        ]
         primary_source = primary_source_article(event)
         primary_source_index = articles.index(primary_source) if primary_source in articles else None
         check(
