@@ -139,7 +139,7 @@ def main():
     temporary.replace(archive_path)
 
     db.table("shard_partial_publish_requests").update({
-        "status": "processing", "completed_count": len(ready), "expected_count": EXPECTED_TOTAL
+        "status": "processing", "completed_count": len(ready), "expected_count": expected_total
     }).eq("edition_date", target_date).execute()
 
     updated = (
