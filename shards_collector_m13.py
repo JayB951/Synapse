@@ -26,6 +26,7 @@ from urllib.parse import quote
 
 import requests
 from resilient_storage import create_resilient_client
+from edition_schedule import edition_manifest
 VERSION = "0.3.0"
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 REQUEST_TIMEOUT = 30
@@ -1026,13 +1027,18 @@ def main():
     logging.info("Version: %s", VERSION)
 
     supabase = get_supabase_client()
+    edition_date = os.getenv("EDITION_DATE") or date.today().isoformat()
+    manifest = edition_manifest(edition_date)
+    active_sections = set(manifest["counts"])
 
     # Backfills are optional maintenance. A Wikimedia denial must not abort
     # independent workflow stages, and must suppress every later Wikimedia call.
-    for backfill_name, backfill in (
-        ("World Explorer", backfill_world_explorer_images),
-        ("Battlefield", backfill_battlefield_images),
-    ):
+    backfills = []
+    if manifest["world_explorer_type"] == "destination":
+        backfills.append(("World Explorer", backfill_world_explorer_images))
+    if "battlefield" in active_sections:
+        backfills.append(("Battlefield", backfill_battlefield_images))
+    for backfill_name, backfill in backfills:
         if WIKIMEDIA_BLOCKED:
             logging.warning("%s image backfill skipped: Wikimedia access is blocked.", backfill_name)
             continue
@@ -1047,6 +1053,12 @@ def main():
     errors = []
 
     for section_code in SECTION_CONFIG:
+        if section_code not in active_sections:
+            logging.info("%s skipped by %s edition manifest.", section_code, manifest["parity"])
+            continue
+        if section_code == "world_explorer" and manifest["world_explorer_type"] != "destination":
+            logging.info("World Explorer destination collector skipped; selected source is %s.", manifest["world_explorer_type"])
+            continue
         if WIKIMEDIA_BLOCKED:
             logging.warning(
                 "%s collection skipped: Wikimedia access was denied earlier in this run.",
