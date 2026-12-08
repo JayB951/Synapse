@@ -195,7 +195,7 @@ class SectionHandlerTests(unittest.TestCase):
         source = {
             "title": "CISA kérdés",
             "summary": "Egy audithelyzet elemzése.",
-            "body": "A kérdés és a négy válaszlehetőség.",
+            "body": "HELYES VÁLASZ: Második. A kérdés és a négy válaszlehetőség.",
             "metadata": {
                 "preedited_record": True,
                 "cisa_answer": "B",
@@ -205,7 +205,7 @@ class SectionHandlerTests(unittest.TestCase):
                 "cisa_independent_review": {"approved": True, "best_answer": "B"},
             },
         }
-        generated = dict(source, body="HELYES VÁLASZ: Második")
+        generated = dict(source)
         self.assertTrue(cisa_daily_challenge.validate(source, generated))
 
         wrong_review = dict(source, metadata=dict(
