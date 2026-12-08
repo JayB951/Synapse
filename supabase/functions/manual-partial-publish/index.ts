@@ -46,15 +46,16 @@ Deno.serve(async (req: Request) => {
 
     const { data: edition, error: editionError } = await supabase
       .from("shard_editions")
-      .select("id,status,title")
+      .select("id,status,title,metadata")
       .eq("edition_date", date).maybeSingle();
     if (editionError) throw editionError;
 
     let completedCount = 0;
+    const expectedCount = Number(edition?.metadata?.planned_item_count || 0);
     if (edition?.status === "draft") {
       const { data: rows, error: itemsError } = await supabase
         .from("shard_edition_items")
-        .select("id,processing_status,display_title,display_summary,display_body,content_item_id")
+        .select("id,section_code,editor_note,position,processing_status,display_title,display_summary,display_body,content_item_id")
         .eq("edition_id", edition.id);
       if (itemsError) throw itemsError;
       completedCount = (rows || []).filter(row =>
@@ -79,11 +80,11 @@ Deno.serve(async (req: Request) => {
     if (requestError) throw requestError;
 
     const eligible = allExhausted && edition?.status === "draft" &&
-      completedCount > 0 && completedCount < 19 &&
+      expectedCount > 0 && completedCount > 0 && completedCount < expectedCount &&
       !["requested", "processing", "published"].includes(requestRow?.status || "");
     return {
       date, providers, allProvidersExhausted: allExhausted,
-      completedCount, expectedCount: 19,
+      completedCount, expectedCount,
       editionStatus: edition?.status || "missing",
       requestStatus: requestRow?.status || null,
       eligible,
@@ -108,7 +109,7 @@ Deno.serve(async (req: Request) => {
       .from("shard_partial_publish_requests")
       .insert({
         edition_date: date, status: "requested",
-        completed_count: state.completedCount, expected_count: 19,
+        completed_count: state.completedCount, expected_count: state.expectedCount,
       });
     if (reserveError) {
       const { data: existing } = await supabase
@@ -120,7 +121,7 @@ Deno.serve(async (req: Request) => {
       }
       if (existing?.status === "failed") {
         await supabase.from("shard_partial_publish_requests").update({
-          status: "requested", completed_count: state.completedCount,
+          status: "requested", completed_count: state.completedCount, expected_count: state.expectedCount,
           error_message: null, requested_at: new Date().toISOString(),
         }).eq("edition_date", date);
       } else {
@@ -148,7 +149,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "A GitHub Actions nem fogadta el a kézi vészpublikálást.", githubStatus: response.status }, 502);
     }
     return json({
-      ok: true, date, completedCount: state.completedCount, expectedCount: 19,
+      ok: true, date, completedCount: state.completedCount, expectedCount: state.expectedCount,
       message: "A kézi részleges publikálási folyamat elindult. A már elkészült rovatokat nem generálja újra.",
     }, 202);
   } catch (error) {

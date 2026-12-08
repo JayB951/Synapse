@@ -244,6 +244,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
                     first if len(snapshots) == 1 else second,
                 )[1],
             ),
+            patch.object(groq_text, "record_usage") as telemetry,
         ):
             snapshots = []
             result = groq_text.generate_text("Return a JSON object", max_tokens=100)
@@ -251,6 +252,11 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertEqual(len(snapshots), 2)
         self.assertIn("response_format", snapshots[0])
         self.assertNotIn("response_format", snapshots[1])
+        self.assertEqual(telemetry.call_count, 2)
+        retry_event = telemetry.call_args_list[0].kwargs
+        self.assertEqual(retry_event["status"], "provider_error")
+        self.assertEqual(retry_event["metadata"]["retry_reason"], "json_validate_failed")
+        self.assertEqual(retry_event["metadata"]["token_usage"], "unknown")
 
 
     def test_section_uses_cloudflare_before_groq_after_gemini(self):
@@ -565,6 +571,70 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Gemini API hiba"):
                 edition_processor.call_gemini("Return JSON")
         mark_quota.assert_called_once()
+
+
+    def test_cloudflare_records_each_network_attempt_separately(self):
+        class FakeResponse:
+            status_code = 200
+            headers = {"cf-ray": "cf-success"}
+            text = '{"success":true}'
+            def json(self):
+                return {
+                    "success": True,
+                    "result": {
+                        "response": '{"title":"ok"}',
+                        "usage": {"prompt_tokens": 12, "completion_tokens": 4, "total_tokens": 16},
+                    },
+                }
+
+        timeout_error = ai_gateway.requests.exceptions.Timeout("first request timed out")
+        with (
+            patch.dict(os.environ, {
+                "CLOUDFLARE_ACCOUNT_ID": "test-account",
+                "CLOUDFLARE_API_TOKEN": "test-token",
+                "CLOUDFLARE_TEXT_MODEL": "@cf/meta/test-model",
+            }),
+            patch.object(ai_gateway.requests, "post", side_effect=[timeout_error, FakeResponse()]),
+            patch.object(ai_gateway.time, "sleep"),
+            patch.object(ai_gateway, "record_usage") as telemetry,
+        ):
+            result = ai_gateway.generate_cloudflare_text("A test prompt")
+
+        self.assertEqual(result, '{"title":"ok"}')
+        self.assertEqual(telemetry.call_count, 2)
+        failed_attempt = telemetry.call_args_list[0].kwargs
+        self.assertEqual(failed_attempt["status"], "provider_error")
+        self.assertEqual(failed_attempt["metadata"]["attempt"], 1)
+        self.assertEqual(failed_attempt["metadata"]["token_usage"], "unknown")
+        successful_attempt = telemetry.call_args_list[1].kwargs
+        self.assertEqual(successful_attempt["request_id"], "cf-success")
+
+
+    def test_gemini_invalid_json_response_is_recorded_as_a_failed_attempt(self):
+        class InvalidJsonResponse:
+            status_code = 200
+            text = "not-json"
+            headers = {"x-request-id": "gemini-invalid-json"}
+            def raise_for_status(self):
+                return None
+            def json(self):
+                raise ValueError("invalid JSON")
+
+        with (
+            patch.object(ai_gateway.requests, "post", return_value=InvalidJsonResponse()),
+            patch.object(ai_gateway, "record_usage") as telemetry,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "érvénytelen JSON"):
+                ai_gateway.generate_gemini_text(
+                    "A test prompt", api_key="test-key", model_name="test-model"
+                )
+
+        telemetry.assert_called_once()
+        event = telemetry.call_args.kwargs
+        self.assertEqual(event["status"], "provider_error")
+        self.assertEqual(event["request_id"], "gemini-invalid-json")
+        self.assertTrue(event["metadata"]["response_json_invalid"])
+        self.assertEqual(event["metadata"]["token_usage"], "unknown")
 
 
 if __name__ == "__main__":

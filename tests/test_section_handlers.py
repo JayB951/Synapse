@@ -5,6 +5,7 @@ from world_shards.section_handlers import (
     art_of_the_day, battlefield, fundamentals, the_thinker, unsolved,
     research_frontier, world_explorer, music_of_the_day, closing,
     what_if, vs, captain_bridge, monster_hunt, agora,
+    language_of_the_day, cisa_daily_challenge,
 )
 from world_shards.quality_policy import QualityGateError
 from world_shards.content_generation import generate_content_with_retries
@@ -12,7 +13,7 @@ from world_shards.section_processors import registered_sections, SECTION_HANDLER
 
 
 class SectionHandlerTests(unittest.TestCase):
-    def test_every_non_agora_section_has_a_dedicated_registry_route(self):
+    def test_every_non_agora_section_is_present_in_handler_registry(self):
         expected = {"research_frontier", "art_of_the_day", "the_thinker", "battlefield",
                     "fundamentals", "world_explorer", "unsolved", "music_of_the_day",
                     "closing", "what_if", "vs", "captain_bridge", "monster_hunt", "language_of_the_day", "cisa_daily_challenge"}
@@ -170,6 +171,115 @@ class SectionHandlerTests(unittest.TestCase):
         rejected = dict(source, metadata=dict(source["metadata"], qa_status="pending"))
         with self.assertRaises(QualityGateError):
             agora.preserve_approved_content(rejected)
+
+
+    def test_language_of_the_day_requires_verified_immutable_record_and_image(self):
+        source = {
+            "title": "Óegyiptomi írás",
+            "summary": "A nyelv és az írásrendszer bemutatása.",
+            "body": "Ellenőrzött, előreszerkesztett nyelvi tartalom.",
+            "image_url": "https://example.test/hieroglyphs.png",
+            "metadata": {"preedited_record": True, "language_of_day": "egyptian"},
+        }
+        self.assertTrue(language_of_the_day.validate(source, dict(source)))
+        with self.assertRaises(QualityGateError):
+            language_of_the_day.validate(source, dict(source, body="Módosított tartalom"))
+        missing_image = dict(source, image_url=None)
+        with self.assertRaises(QualityGateError):
+            language_of_the_day.validate(missing_image, missing_image)
+        unverified = dict(source, metadata={"language_of_day": "egyptian"})
+        with self.assertRaises(QualityGateError):
+            language_of_the_day.validate(unverified, unverified)
+
+    def test_cisa_daily_challenge_rejects_bad_answer_key_duplicates_and_mutation(self):
+        source = {
+            "title": "CISA kérdés",
+            "summary": "Egy audithelyzet elemzése.",
+            "body": "HELYES VÁLASZ: Második. A kérdés és a négy válaszlehetőség.",
+            "metadata": {
+                "preedited_record": True,
+                "cisa_answer": "B",
+                "cisa_options": {"A": "Első", "B": "Második", "C": "Harmadik", "D": "Negyedik"},
+                "cisa_domain": "4",
+                "cisa_topic": "Operations",
+                "cisa_independent_review": {"approved": True, "best_answer": "B"},
+            },
+        }
+        generated = dict(source)
+        self.assertTrue(cisa_daily_challenge.validate(source, generated))
+
+        wrong_review = dict(source, metadata=dict(
+            source["metadata"],
+            cisa_independent_review={"approved": True, "best_answer": "A"},
+        ))
+        with self.assertRaises(QualityGateError):
+            cisa_daily_challenge.validate(wrong_review, generated)
+
+        duplicate_options = dict(source, metadata=dict(
+            source["metadata"],
+            cisa_options={"A": "Azonos", "B": "Azonos", "C": "Harmadik", "D": "Negyedik"},
+        ))
+        with self.assertRaises(QualityGateError):
+            cisa_daily_challenge.validate(duplicate_options, generated)
+
+        with self.assertRaises(QualityGateError):
+            cisa_daily_challenge.validate(source, dict(generated, title="Módosított kérdés"))
+
+    def test_world_explorer_place_article_requires_grounded_long_description(self):
+        source = {"title": "Plitvicei-tavak", "summary": "A nemzeti park fő természeti értékei.",
+                  "body": "Forrásanyag."}
+        generated = {"title": "Plitvicei-tavak nemzeti park", "summary": source["summary"],
+                     "body": ("A Plitvicei-tavak vízesései és mészkőképződményei különleges tájat alkotnak. " * 15)}
+        self.assertTrue(world_explorer.validate(source, generated))
+        with self.assertRaises(QualityGateError):
+            world_explorer.validate(source, dict(generated, body="A Plitvicei-tavak rövid leírása."))
+        with self.assertRaises(QualityGateError):
+            world_explorer.validate(
+                source,
+                dict(
+                    generated,
+                    title="Általános utazási napló",
+                    body=("Egy általános utazási napló részletes leírása. " * 25),
+                ),
+            )
+
+    def test_closing_jokeapi_and_generic_fallback_paths_are_covered(self):
+        calls = []
+        source = {"title": "Vicc", "body": "Eredeti vicc"}
+        generated = {"title": "Vicc", "summary": "Rövid bevezetés", "body": "Lefordított, teljes vicc."}
+        self.assertTrue(closing.validate(
+            source, generated,
+            is_xkcd=lambda _: False, validate_xkcd=lambda *_: calls.append("xkcd"),
+            is_jokeapi=lambda _: True, validate_jokeapi=lambda *_: calls.append("jokeapi"),
+        ))
+        self.assertEqual(calls, ["jokeapi"])
+        self.assertTrue(closing.validate(
+            source, generated,
+            is_xkcd=lambda _: False, validate_xkcd=lambda *_: None,
+            is_jokeapi=lambda _: False, validate_jokeapi=lambda *_: None,
+        ))
+        with self.assertRaises(QualityGateError):
+            closing.validate(
+                source, dict(generated, body="rövid"),
+                is_xkcd=lambda _: False, validate_xkcd=lambda *_: None,
+                is_jokeapi=lambda _: False, validate_jokeapi=lambda *_: None,
+            )
+
+    def test_preedited_game_and_scenario_handlers_reject_invalid_metadata_or_mutation(self):
+        base = {"title": "Title", "summary": "Summary", "body": "Body"}
+        with self.assertRaises(QualityGateError):
+            monster_hunt.validate(dict(base, metadata={"content_type": "wrong"}), base)
+        with self.assertRaises(QualityGateError):
+            monster_hunt.validate(dict(base, metadata={"content_type": "monster_hunt"}),
+                                  dict(base, body="Changed"))
+
+        with self.assertRaises(QualityGateError):
+            what_if.validate(dict(base, metadata={"what_if_film_title": "Film"}),
+                             base)
+        with self.assertRaises(QualityGateError):
+            vs.validate(dict(base, metadata={"fighter_a": "A", "fighter_b": "B"}), base)
+        with self.assertRaises(QualityGateError):
+            captain_bridge.validate(dict(base, metadata={"scenario_key": "x"}), base)
 
 if __name__ == "__main__":
     unittest.main()

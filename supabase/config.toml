@@ -5,3 +5,9 @@ verify_jwt = false
 
 [functions.manual-partial-publish]
 verify_jwt = false
+
+[functions.manual-edition-dispatch]
+verify_jwt = false
+
+[functions.manual-section-recovery]
+verify_jwt = false

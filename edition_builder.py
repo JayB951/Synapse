@@ -9,28 +9,18 @@ from zoneinfo import ZoneInfo
 
 from resilient_storage import create_resilient_client
 from content_deduplication import load_recently_published, filter_recent_duplicates
-from edition_schedule import edition_manifest, expected_counts, expected_item_count
+from edition_schedule import AGORA_COUNTS, edition_manifest, expected_counts, expected_item_count
 VERSION = "0.1.0"
 TIMEZONE = ZoneInfo("Europe/Budapest")
 
-# The date-dependent roster is defined in edition_schedule.py.
-AGORA_SECTION_LIMITS = {"agora_hungary": 1, "agora_world": 1}
+# The date-dependent roster and all section counts come from edition_schedule.py.
+AGORA_SECTION_LIMITS = AGORA_COUNTS
 AGORA_DB_SECTION_CODE = "research_frontier"
 AGORA_EDITOR_NOTES = {
     "agora_hungary": "MAGYAR AGORA",
     "agora_world": "WORLD AGORA",
 }
-EXPECTED_ITEMS = 19
-# Retained only for legacy draft-recovery helpers; new selections use the date manifest.
-SECTION_LIMITS = {
-    "research_frontier": 6, "art_of_the_day": 1, "the_thinker": 1,
-    "fundamentals": 1, "battlefield": 1, "what_if": 1,
-    "world_explorer": 1, "unsolved": 1, "music_of_the_day": 1,
-    "monster_hunt": 1, "vs": 1, "captain_bridge": 1,
-}
-CLOSING_LIMIT = 1
-BASE_EXPECTED_ITEMS = 18
-
+MAX_SAFE_MUSIC_BACKFILL_GAP = 3
 
 def expected_edition_section_counts(edition_date=None):
     return expected_counts(edition_date)
@@ -569,7 +559,7 @@ def select_edition_items(supabase, edition_date):
 def get_existing_edition(supabase, edition_date):
     response = (
         supabase.table("shard_editions")
-        .select("id,status,metadata")
+        .select("id,status,metadata,edition_date")
         .eq("edition_date", edition_date)
         .limit(1)
         .execute()
@@ -611,24 +601,21 @@ def add_music_to_existing_edition(supabase, edition, edition_date):
             "A mai kiadvány nem draft státuszú; automatikus módosítás leállítva."
         )
 
-    allowed_existing_counts = {
-        BASE_EXPECTED_ITEMS - 2,
-        BASE_EXPECTED_ITEMS - 1,
-        BASE_EXPECTED_ITEMS,
-        EXPECTED_ITEMS - 1,
-    }
-    if len(existing_items) not in allowed_existing_counts:
+    manifest = edition_manifest(edition_date)
+    expected_total = manifest["planned_item_count"]
+    minimum_safe_count = max(0, expected_total - MAX_SAFE_MUSIC_BACKFILL_GAP)
+    if not minimum_safe_count <= len(existing_items) < expected_total:
         raise RuntimeError(
             f"A meglévő kiadvány {len(existing_items)} elemet tartalmaz; "
-            f"a biztonságos visszatöltéshez {sorted(allowed_existing_counts)} "
-            "egyikének kell teljesülnie."
+            f"a manifest szerinti biztonságos zenei visszatöltéshez "
+            f"{minimum_safe_count}–{expected_total - 1} elem szükséges."
         )
 
     closing_items = [
         item for item in existing_items
         if item.get("section_code") == "closing"
     ]
-    if len(closing_items) != CLOSING_LIMIT:
+    if len(closing_items) != manifest["counts"].get("closing", 0):
         raise RuntimeError(
             "A két záróelem nem azonosítható egyértelműen; "
             "a kiadványt nem módosítottam."
@@ -712,7 +699,8 @@ def add_music_to_existing_edition(supabase, edition, edition_date):
     if not isinstance(metadata, dict):
         metadata = {}
     metadata.update({
-        "planned_item_count": len(existing_items) + 1,
+        "planned_item_count": expected_total,
+        "edition_manifest": manifest,
         "music_backfill": True,
     })
     (
@@ -741,6 +729,8 @@ def add_agora_to_existing_edition(supabase, edition, edition_date):
     )
     existing_items = existing_response.data or []
 
+    manifest = edition_manifest(edition_date)
+    expected_total = manifest["planned_item_count"]
     present_types = {item.get("editor_note") for item in existing_items}
     missing = []
     for content_type in AGORA_SECTION_LIMITS:
@@ -839,7 +829,8 @@ def add_agora_to_existing_edition(supabase, edition, edition_date):
     if not isinstance(metadata, dict):
         metadata = {}
     metadata.update({
-        "planned_item_count": len(existing_items) + len(missing),
+        "planned_item_count": expected_total,
+        "edition_manifest": manifest,
         "agora_backfilled": True,
     })
     supabase.table("shard_editions").update(
@@ -869,7 +860,10 @@ def add_research_to_existing_edition(supabase, edition):
         if item.get("section_code") == "research_frontier"
         and item.get("editor_note") not in AGORA_EDITOR_NOTES.values()
     ]
-    research_limit = SECTION_LIMITS["research_frontier"]
+    manifest = (edition.get("metadata") or {}).get("edition_manifest")
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("counts"), dict):
+        raise RuntimeError("A draftból hiányzik a kanonikus manifest-pillanatkép; Research Frontier nem módosítható.")
+    research_limit = int(manifest["counts"].get("research_frontier", 0))
     if len(existing_research) > research_limit:
         existing_ids = [
             item.get("content_item_id")
@@ -926,7 +920,8 @@ def add_research_to_existing_edition(supabase, edition):
         metadata = edition.get("metadata") or {}
         if not isinstance(metadata, dict):
             metadata = {}
-        metadata["planned_item_count"] = len(existing_items)
+        metadata["planned_item_count"] = int(manifest.get("planned_item_count") or len(existing_items))
+        metadata["edition_manifest"] = manifest
         supabase.table("shard_editions").update(
             {"metadata": metadata}
         ).eq("id", edition["id"]).execute()
@@ -1009,7 +1004,8 @@ def add_research_to_existing_edition(supabase, edition):
     if not isinstance(metadata, dict):
         metadata = {}
     metadata.update({
-        "planned_item_count": len(existing_items) + len(chosen),
+        "planned_item_count": int(manifest.get("planned_item_count") or len(existing_items) + len(chosen)),
+        "edition_manifest": manifest,
         "research_frontier_backfill": True,
     })
     supabase.table("shard_editions").update(
@@ -1022,6 +1018,8 @@ def add_research_to_existing_edition(supabase, edition):
 def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
     """Idempotently add VS. and Captain on the Bridge to an existing draft."""
     edition_id = edition["id"]
+    manifest = edition_manifest(edition_date)
+    expected_total = manifest["planned_item_count"]
     rows = (supabase.table("shard_edition_items").select("id,section_code,position,content_item_id")
         .eq("edition_id", edition_id).order("position").execute().data or [])
     present = {row.get("section_code") for row in rows}
@@ -1063,7 +1061,7 @@ def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
     supabase.table("shard_content_items").update({"status":"selected"}).in_("id",ids).execute()
     metadata = edition.get("metadata") or {}
     if not isinstance(metadata,dict): metadata = {}
-    metadata.update({"planned_item_count":len(rows)+len(missing),"fiction_sections_backfilled":True})
+    metadata.update({"planned_item_count":expected_total,"edition_manifest":manifest,"fiction_sections_backfilled":True})
     supabase.table("shard_editions").update({"metadata":metadata}).eq("id",edition_id).execute()
     logger.info("VS. és Kapitány a hídon hozzáadva a meglévő draft kiadáshoz.")
 
@@ -1106,8 +1104,13 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
         for row in rows
     ]
 
-    if len(rows) == EXPECTED_ITEMS:
-        validate_edition_selection(normalized_existing)
+    manifest = edition_manifest(edition_date)
+    expected_total = manifest["planned_item_count"]
+    section_limits = manifest["counts"]
+    agora_limits = manifest["agora_counts"]
+
+    if len(rows) == expected_total:
+        validate_edition_selection(normalized_existing, edition_date)
         return
 
     candidates = select_edition_items(supabase, edition_date)
@@ -1141,11 +1144,11 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
 
         if section == AGORA_DB_SECTION_CODE and content_type in AGORA_SECTION_LIMITS:
             note = AGORA_EDITOR_NOTES[content_type]
-            if notes.get(note, 0) >= 1:
+            if notes.get(note, 0) >= int(agora_limits.get(content_type, 0)):
                 continue
             notes[note] += 1
         elif section == "research_frontier":
-            if regular_research_count >= SECTION_LIMITS["research_frontier"]:
+            if regular_research_count >= int(section_limits.get("research_frontier", 0)):
                 continue
             regular_research_count += 1
         elif section == "world_explorer":
@@ -1159,19 +1162,19 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
                 continue
             if metadata.get("joke_id") is not None and closing_has_joke:
                 continue
-            if counts.get(section, 0) >= CLOSING_LIMIT:
+            if counts.get(section, 0) >= int(section_limits.get("closing", 0)):
                 continue
             closing_has_comic = closing_has_comic or metadata.get("comic_number") is not None
             closing_has_joke = closing_has_joke or metadata.get("joke_id") is not None
         else:
-            limit = SECTION_LIMITS.get(section, 0)
+            limit = int(section_limits.get(section, 0))
             if not limit or counts.get(section, 0) >= limit:
                 continue
 
         additions.append(item)
         counts[section] += 1
         existing_ids.add(item_id)
-        if len(rows) + len(additions) == EXPECTED_ITEMS:
+        if len(rows) + len(additions) == expected_total:
             break
 
     normalized_additions = [
@@ -1249,7 +1252,8 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
     if not isinstance(metadata, dict):
         metadata = {}
     metadata.update({
-        "planned_item_count": len(rows) + len(additions),
+        "planned_item_count": expected_total,
+        "edition_manifest": manifest,
         "missing_sections_backfilled": True,
     })
     supabase.table("shard_editions").update(
@@ -1257,7 +1261,7 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
     ).eq("id", edition["id"]).execute()
     logger.info(
         "A hiányzó rovatok visszatöltése sikeres: %s új elem; draft=%s/%s.",
-        len(additions), len(rows) + len(additions), EXPECTED_ITEMS,
+        len(additions), len(rows) + len(additions), expected_total,
     )
 
 
@@ -1297,7 +1301,10 @@ def discard_empty_draft(supabase, edition):
     return None
 
 
-def create_edition(supabase, edition_date, planned_item_count=EXPECTED_ITEMS):
+def create_edition(supabase, edition_date, planned_item_count=None):
+    manifest = edition_manifest(edition_date)
+    if planned_item_count is None:
+        planned_item_count = manifest["planned_item_count"]
     date_object = datetime.strptime(edition_date, "%Y-%m-%d").date()
     formatted_date = date_object.strftime("%Y. %m. %d.")
 
@@ -1312,6 +1319,7 @@ def create_edition(supabase, edition_date, planned_item_count=EXPECTED_ITEMS):
         "metadata": {
             "builder_version": VERSION,
             "edition_manifest_version": 1,
+            "edition_manifest": manifest,
             "edition_parity": edition_manifest(edition_date)["parity"],
             "world_explorer_type": edition_manifest(edition_date)["world_explorer_type"],
             "language_of_day": edition_manifest(edition_date)["language"],
@@ -1413,6 +1421,21 @@ def main():
             raise RuntimeError("A mai kiadás nem kezelhető státuszú: %r." % status)
         metadata = existing.get("metadata") or {}
         if metadata.get("edition_manifest_version") == 1:
+            manifest = edition_manifest(edition_date)
+            if metadata.get("edition_manifest") is None:
+                if (
+                    metadata.get("edition_parity") != manifest["parity"]
+                    or int(metadata.get("planned_item_count") or 0) != manifest["planned_item_count"]
+                ):
+                    raise RuntimeError(
+                        "A meglévő draft manifest-metaadata nem egyezik a mai kanonikus manifesttel; "
+                        "automatikus átírás helyett kézi audit szükséges."
+                    )
+                metadata["edition_manifest"] = manifest
+                supabase.table("shard_editions").update(
+                    {"metadata": metadata}
+                ).eq("id", existing["id"]).execute()
+                logger.info("A meglévő dátum-manifestes draft megkapta a kanonikus manifest-pillanatképet.")
             logger.info("A dátum-manifest alapján már létrehozott napi draft idempotensen megőrizve.")
             return
         raise RuntimeError(

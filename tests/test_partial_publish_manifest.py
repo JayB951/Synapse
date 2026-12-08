@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from edition_schedule import expected_item_count
 from publish_partial_edition import validate_ready_positions
@@ -20,6 +21,40 @@ class PartialPublicationManifestTests(unittest.TestCase):
     def test_rejects_duplicate_positions(self):
         with self.assertRaisesRegex(RuntimeError, "ismétlődő kiadási pozíció"):
             validate_ready_positions([{"position": 4}, {"position": 4}], 19)
+
+
+    def test_edge_functions_consume_manifest_snapshot_not_hardcoded_daily_counts(self):
+        root = Path(__file__).resolve().parents[1]
+        partial = (root / "supabase/functions/manual-partial-publish/index.ts").read_text(encoding="utf-8")
+        recovery = (root / "supabase/functions/manual-section-recovery/index.ts").read_text(encoding="utf-8")
+        builder = (root / "edition_builder.py").read_text(encoding="utf-8")
+        frontend = (root / "frontend/app.js").read_text(encoding="utf-8")
+        spec = (root / "WORLD_SHARDS_CURRENT_SPEC.md").read_text(encoding="utf-8")
+
+        self.assertIn('metadata.edition_manifest', spec)
+        self.assertIn("planned_item_count", spec)
+        self.assertIn("items.length", frontend)
+        self.assertNotIn("planned_item_count || 19", frontend)
+        self.assertIn('Number(edition?.metadata?.planned_item_count || 0)', partial)
+        self.assertNotRegex(partial, r"\b19\b")
+        self.assertIn("edition.metadata?.edition_manifest", recovery)
+        self.assertNotIn("expectedCountsForDate", recovery)
+        self.assertNotRegex(recovery, r"\b19\b")
+        self.assertIn('"edition_manifest": manifest', builder)
+        self.assertNotIn("EXPECTED_ITEMS = 19", builder)
+        self.assertNotIn("SECTION_LIMITS = {", builder)
+
+    def test_manual_dispatch_edge_function_is_versioned_in_repository_config(self):
+        root = Path(__file__).resolve().parents[1]
+        dispatch = root / "supabase/functions/manual-edition-dispatch/index.ts"
+        config = (root / "supabase/config.toml").read_text(encoding="utf-8")
+
+        self.assertTrue(dispatch.is_file())
+        self.assertIn("[functions.manual-edition-dispatch]", config)
+        self.assertIn("[functions.manual-section-recovery]", config)
+        self.assertIn("[functions.manual-partial-publish]", config)
+        self.assertIn('verify_jwt = false', config)
+        self.assertIn("shard_manual_dispatches", dispatch.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

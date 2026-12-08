@@ -21,50 +21,65 @@ function budapestDate(): string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-function expectedCountsForDate(editionDate: string): Record<string, number> {
-  const day = Number(editionDate.slice(8, 10));
-  const counts: Record<string, number> = {
-    research_frontier: 6, art_of_the_day: 1, what_if: 1, vs: 1,
-    music_of_the_day: 1, world_explorer: 1, language_of_the_day: 1,
-    cisa_daily_challenge: 1, closing: 1,
-  };
-  if (day % 2 === 0) {
-    counts.the_thinker = 1; counts.unsolved = 1; counts.captain_bridge = 1;
-  } else {
-    counts.fundamentals = 1; counts.battlefield = 1; counts.monster_hunt = 1;
-  }
-  return counts;
-}
+const AGORA_NOTES_BY_KEY: Record<string, string> = {
+  agora_hungary: "MAGYAR AGORA",
+  agora_world: "WORLD AGORA",
+};
 
-function allowedSectionsForDate(editionDate: string) {
-  return new Set([...Object.keys(expectedCountsForDate(editionDate)), "agora"]);
-}
-
-function missingLogicalSections(rows: Record<string, unknown>[], editionDate: string) {
-  const expectedCounts = expectedCountsForDate(editionDate);
-  const completed = rows.filter(row =>
-    row.processing_status === "completed" &&
+function isCompleted(row: Record<string, unknown>) {
+  return row.processing_status === "completed" &&
     String(row.display_title || "").trim() &&
     String(row.display_summary || "").trim() &&
     String(row.display_body || "").trim() &&
-    !!row.content_item_id
-  );
-  const missing: Record<string, number> = {};
-  const count = (section: string) => completed.filter(row => row.section_code === section).length;
-  for (const [section, expected] of Object.entries(expectedCounts)) {
-    if (section === "research_frontier") {
-      const papers = completed.filter(row => row.section_code === section &&
-        !["MAGYAR AGORA", "WORLD AGORA"].includes(String(row.editor_note || ""))).length;
-      if (papers < expected) missing.research_frontier = expected - papers;
-    } else if (count(section) < expected) {
-      missing[section] = expected - count(section);
-    }
+    !!row.content_item_id;
+}
+
+/**
+ * The edition builder persists the exact edition_schedule.py manifest in
+ * shard_editions.metadata.edition_manifest. Edge Functions consume that
+ * snapshot; they do not carry a second parity/count implementation.
+ */
+function missingLogicalSections(
+  rows: Record<string, unknown>[],
+  manifest: Record<string, unknown> | null,
+) {
+  const expectedCounts = manifest?.counts;
+  const agoraCounts = manifest?.agora_counts;
+  if (!expectedCounts || typeof expectedCounts !== "object" ||
+      !agoraCounts || typeof agoraCounts !== "object") {
+    throw new Error("A kiadásból hiányzik a kanonikus manifest-pillanatkép.");
   }
-  const agoraNotes = completed.filter(row => row.section_code === "research_frontier" &&
-    ["MAGYAR AGORA", "WORLD AGORA"].includes(String(row.editor_note || "")));
-  const missingAgoraParts = ["MAGYAR AGORA", "WORLD AGORA"].filter(note =>
-    agoraNotes.filter(row => row.editor_note === note).length !== 1);
-  if (missingAgoraParts.length) missing.agora = missingAgoraParts.length;
+
+  const completed = rows.filter(isCompleted);
+  const missing: Record<string, number> = {};
+  for (const [section, rawExpected] of Object.entries(expectedCounts as Record<string, unknown>)) {
+    const expected = Number(rawExpected);
+    if (!Number.isInteger(expected) || expected < 0) {
+      throw new Error("Érvénytelen rovatdarabszám a manifest-pillanatképben: " + section);
+    }
+    const actual = completed.filter(row =>
+      row.section_code === section &&
+      !(section === "research_frontier" &&
+        Object.values(AGORA_NOTES_BY_KEY).includes(String(row.editor_note || "")))
+    ).length;
+    if (actual < expected) missing[section] = expected - actual;
+  }
+
+  const missingAgoraParts = Object.entries(agoraCounts as Record<string, unknown>)
+    .filter(([key, rawExpected]) => {
+      const expected = Number(rawExpected);
+      const note = AGORA_NOTES_BY_KEY[key];
+      if (!note || !Number.isInteger(expected) || expected < 0) {
+        throw new Error("Érvénytelen AGORA-darabszám a manifest-pillanatképben: " + key);
+      }
+      const actual = completed.filter(row =>
+        row.section_code === "research_frontier" && row.editor_note === note
+      ).length;
+      return actual < expected;
+    });
+  if (missingAgoraParts.length) {
+    missing.agora = missingAgoraParts.reduce((total, [, count]) => total + Number(count), 0);
+  }
   return missing;
 }
 
@@ -109,7 +124,7 @@ Deno.serve(async (req: Request) => {
         .select("content_item_id,section_code,editor_note,processing_status,display_title,display_summary,display_body")
         .eq("edition_id", edition.id);
       if (rowsResponse.error) throw rowsResponse.error;
-      const missingSections = missingLogicalSections(rowsResponse.data || [], date);
+      const missingSections = missingLogicalSections(rowsResponse.data || [], edition.metadata?.edition_manifest || null);
       return json({
         editionDate: date,
         editionStatus: "draft",
@@ -132,7 +147,7 @@ Deno.serve(async (req: Request) => {
 
   const editionDate = String(payload.edition_date || "").trim();
   const sectionCode = String(payload.section_code || "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(editionDate) || !allowedSectionsForDate(editionDate).has(sectionCode)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(editionDate) || !sectionCode) {
     return json({ error: "Érvénytelen kiadásdátum vagy rovat." }, 400);
   }
 
@@ -166,7 +181,7 @@ Deno.serve(async (req: Request) => {
       console.error("Manual section recovery item lookup failed:", rowsResponse.error);
       return json({ error: "A napi rovatok állapota nem olvasható." }, 500);
     }
-    missingSections = missingLogicalSections(rowsResponse.data || [], editionDate);
+    missingSections = missingLogicalSections(rowsResponse.data || [], edition.metadata?.edition_manifest || null);
   }
   if (!Object.prototype.hasOwnProperty.call(missingSections, sectionCode)) {
     return json({ error: "Ez a rovat jelenleg nem szerepel a hibás vagy hiányzó rovatok között." }, 409);
