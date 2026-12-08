@@ -184,7 +184,7 @@ def readiness_from_rows(rows, edition_date):
         "m14": unsolved_ready and closing_ready,
         "music": music_ready,
         "agora": bool(agora_hu and agora_world),
-        "world_explorer_space": world_type != "destination" and _count(rows, "world_explorer", lambda row, meta: (
+        "world_explorer_space": world_type == "destination" or _count(rows, "world_explorer", lambda row, meta: (
             meta.get("edition_date") == edition_date and meta.get("world_explorer_type") == world_type
         )) >= 1,
         "what_if": "what_if" not in active or any(row.get("section_code") == "what_if" and (row.get("metadata") or {}).get("edition_date") == edition_date for row in rows),
