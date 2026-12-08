@@ -459,8 +459,11 @@ def get_recent_joke_categories(supabase, limit=30):
         return []
 
 
-def select_closing_items(supabase, edition_date, closing_type, recent_history=None):
+def select_closing_items(supabase, edition_date=None, closing_type=None, recent_history=None):
     """Select exactly one date-specific comic or joke, never both."""
+    manifest = edition_manifest(edition_date)
+    edition_date = manifest["edition_date"]
+    closing_type = closing_type or manifest["closing_type"]
     candidates = get_candidates(supabase, "closing", limit=100)
     if recent_history is not None:
         candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
