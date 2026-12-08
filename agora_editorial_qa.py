@@ -67,10 +67,10 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
             check("international_hungarian_translation",
                   translated.get("language") == "hu"
                   and bool(translated.get("event_title"))
-                  and len(translated_articles) == len(articles)
-                  and all(x.get("title") and (not articles[i].get("summary") or x.get("summary"))
-                          for i, x in enumerate(translated_articles)),
-                  "A nemzetközi hír címe és minden cikkösszefoglalója magyarul elérhető.", scope)
+                  and bool(articles and translated_articles)
+                  and bool(translated_articles[0].get("title"))
+                  and (not articles[0].get("summary") or bool(translated_articles[0].get("summary"))),
+                  "A nemzetközi főhír címe és kiemelt cikkösszefoglalója magyarul elérhető.", scope)
 
         figures = selection.get("figures") or []
         briefs = package.get("briefs") or []

@@ -218,7 +218,11 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(package["commentary_count"], 2)
         self.assertEqual(package["debate_count"], 1)
         self.assertEqual(len(package["briefs"]), 2)
-        self.assertEqual(package["verdict"], "A két álláspont valódi ellentétet mutat.")
+        self.assertNotEqual(package["verdict"], "A két álláspont valódi ellentétet mutat.")
+        self.assertIn("Machiavelli", package["verdict"])
+        verdict_sentences = [part for part in package["verdict"].split(". ") if len(part.split()) >= 4]
+        self.assertTrue(2 <= len(verdict_sentences) <= 3)
+        self.assertTrue(25 <= len(package["verdict"].split()) <= 70)
 
     def test_question_pair_has_distinct_substantive_dimensions(self):
         from agora_gemini_engine import _assign_distinct_provocative_questions, _question_similarity
@@ -275,7 +279,9 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         from agora_gemini_engine import build_inter_persona_debate
         text = "Első bekezdés." + chr(10) + chr(10) + "Második." + chr(10) + chr(10) + "Harmadik."
         result = build_inter_persona_debate(EVENT, [], [PROFILE, PROFILE2], FakeClient([{"verdict": text}]))
-        self.assertEqual(result, text)
+        self.assertNotEqual(result, text)
+        self.assertTrue(25 <= len(result.split()) <= 70)
+        self.assertIn("konkrét", result)
 
     def test_debate_provider_failure_preserves_both_actual_opinions(self):
         from agora_gemini_engine import build_inter_persona_debate
@@ -291,6 +297,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertIn("Montesquieu", result)
         self.assertIn(briefs[0]["position"], result)
         self.assertIn(briefs[1]["position"], result)
+        self.assertTrue(25 <= len(result.split()) <= 70)
         self.assertNotIn("érvelése a saját alapelveiből következően", result)
 
     def test_existing_person_opinions_and_debate_are_reused_without_provider_calls(self):
@@ -364,7 +371,8 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             )
         self.assertEqual(package["briefs"][0]["position"], "A megtartandó Machiavelli-vélemény.")
         self.assertIn("új Montesquieu-vélemény", package["briefs"][1]["position"])
-        self.assertIn("valóban", package["verdict"])
+        self.assertIn("intézményi korlátait", package["verdict"])
+        self.assertTrue(25 <= len(package["verdict"].split()) <= 70)
         self.assertEqual(len(client.calls), 3)
 
     def test_package_rejects_three_people(self):

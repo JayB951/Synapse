@@ -871,29 +871,47 @@ def build_inter_persona_debate(event, briefs, profiles, client):
     title = str(event.get("representative_title") or event.get("title") or "a közölt ügy")
     if first and second:
         def opening_claim(text):
-            parts = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", text) if part.strip()]
-            return parts[0] if parts else text[:260]
+            parts = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
+            return (parts[0] if parts else text[:180]).strip()
+
         first_claim = opening_claim(first)
         second_claim = opening_claim(second)
-        core_ideas = [
-            str(((profile.get("core_ideas") or [""])[0])).strip()
-            for profile in profiles[:2]
-        ]
+        short_title = re.sub(r"\s+", " ", title).strip()[:100] or "a közölt ügy"
         fallback = (
-            f"{names[0]} abból indul ki, hogy {first_claim} "
-            f"{names[1]} ezzel szemben azt hangsúlyozza, hogy {second_claim} "
-            f"A két álláspont valódi konfliktusa nem pusztán hangsúlykülönbség: az első megközelítés "
-            f"azt kockáztatja, hogy {names[1]} által képviselt intézményi vagy erkölcsi korlát háttérbe szorul, "
-            f"a második viszont akkor válik elégtelenné, ha nem tud választ adni arra, hogyan kezelhető "
-            f"{names[0]} által felvetett konkrét következmény. A „{title}” ügyében ezért azt kell eldönteni, "
-            f"hogy melyik álláspont ad jobb magyarázatot a döntés tényleges hatására, és milyen bizonyíték "
-            f"fordíthatná meg a másik fél következtetését."
+            f"{names[0]} álláspontja: {first_claim} "
+            f"{names[1]} ellenvetése: {second_claim} "
+            f"A „{short_title}” ügyében a döntő kérdés az, milyen bizonyíték igazolja a döntés eredményét, "
+            "és ki viseli a következményeit."
         )
+        if len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b", fallback)) > 70:
+            # Preserve the actual opening claims when they fit; otherwise compress
+            # each to its first 12 words without changing the debate's direction.
+            def compact_claim(value):
+                words = value.rstrip(".!?").split()
+                return " ".join(words[:12]).rstrip(",;:") + "."
+            first_claim = compact_claim(first_claim)
+            second_claim = compact_claim(second_claim)
+            fallback = (
+                f"{names[0]} álláspontja: {first_claim} "
+                f"{names[1]} ellenvetése: {second_claim} "
+                f"A „{short_title}” ügyében a döntő kérdés az, milyen bizonyíték igazolja a döntés eredményét, "
+                "és ki viseli a következményeit."
+            )
     else:
         fallback = (
-            f"A „{title}” ügyében a vita csak akkor érdemi, ha mindkét fél konkrét állítást tesz a döntés "
-            "következményeiről; a hiányzó álláspontot nem szabad általános bölcsességgel pótolni."
+            "A vita csak akkor érdemi, ha mindkét álláspont konkrét, ellenőrizhető következményeket nevez meg. "
+            "A hiányzó érvet nem szabad általános bölcsességgel pótolni; a kérdést a tények, "
+            "nem a szereplők feltételezett szándékai alapján kell eldönteni."
         )
+
+    def verdict_is_valid(text):
+        sentences = [
+            part.strip() for part in re.split(r"(?<=[.!?])\s+", str(text or "").strip())
+            if len(part.strip().split()) >= 4
+        ]
+        words = len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b", str(text or "")))
+        return 2 <= len(sentences) <= 3 and 25 <= words <= 70
+
     if not client:
         return fallback
     system = (
@@ -910,7 +928,11 @@ def build_inter_persona_debate(event, briefs, profiles, client):
                 "opinion": brief.get("position"),
             } for brief in briefs],
         }, DEBATE_SCHEMA)
-        return str((result or {}).get("verdict") or "").strip() or fallback
+        verdict = str((result or {}).get("verdict") or "").strip()
+        if verdict_is_valid(verdict):
+            return verdict
+        LOGGER.warning("AGORA vitaösszegzés nem teljesíti a 2–3 mondatos / 25–70 szavas kaput; ellenőrzött tartalék készül.")
+        return fallback
     except Exception as exc:
         LOGGER.warning("AGORA vitaösszegzés nem érhető el; helyi tartalék készül: %s", exc)
         return fallback
