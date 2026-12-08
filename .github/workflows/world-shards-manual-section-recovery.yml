@@ -107,7 +107,7 @@ jobs:
           python send_edition_email.py
 
       - name: Csak a helyreállított rovat e-mailben
-        if: always() && github.event_name == 'workflow_dispatch' && steps.recovery.outputs.recovered == 'true' && steps.publish.outputs.archive_ready != 'true'
+        if: always() && steps.recovery.outputs.recovered == 'true' && steps.publish.outputs.archive_ready != 'true' && !contains(steps.request.outputs.section_codes, ',')
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -117,5 +117,5 @@ jobs:
           EMAIL_RATING_SECRET: ${{ secrets.EMAIL_RATING_SECRET }}
           EMAIL_RATING_VOTER_TOKEN: ${{ secrets.EMAIL_RATING_VOTER_TOKEN }}
           EDITION_DATE: ${{ steps.request.outputs.edition_date }}
-          EMAIL_SECTION_CODE: ${{ inputs.section_code }}
+          EMAIL_SECTION_CODE: ${{ steps.request.outputs.section_codes }}
         run: python send_edition_email.py
