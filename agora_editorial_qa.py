@@ -99,11 +99,16 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
             and str(article.get("url") or "").startswith(("https://", "http://"))
         ]
         sources = {
-            str(article.get("source_code") or article.get("source_name"))
+            str(article.get("source_code") or article.get("source_name")).strip().casefold()
             for article in valid_source_articles
         }
-        check(f"{scope}_source", bool(valid_source_articles),
-              "Legalább egy cikkhez egyidejűleg azonosítható forrás és érvényes URL szükséges.", scope)
+        source_urls = {
+            str(article.get("url") or "").strip()
+            for article in valid_source_articles
+        }
+        check(f"{scope}_two_independent_sources",
+              len(sources) >= 2 and len(source_urls) >= 2,
+              "A hírhez legalább két különböző kiadótól származó, külön eredeti cikk-URL-lel rendelkező forrás szükséges.", scope)
 
         if scope == "international":
             translated = event.get("hungarian_translation") or {}
