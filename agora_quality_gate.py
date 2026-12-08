@@ -76,7 +76,14 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, 
         str(item.get("code") or "ismeretlen"): item.get("passed") is True
         for item in editorial_report.get("checks", [])
     }
-    record_quality_gate("agora", "AGORA – szerkezeti és szerkesztői ellenőrzés", editorial_checks)
+    editorial_details = {
+        str(item.get("code") or "ismeretlen"): item.get("message")
+        for item in editorial_report.get("checks", []) if item.get("passed") is not True
+    }
+    record_quality_gate(
+        "agora", "AGORA – szerkezeti és szerkesztői ellenőrzés",
+        editorial_checks, details=editorial_details,
+    )
     if not editorial_report.get("approved"):
         errors = editorial_report.get("errors") or ["ismeretlen szerkesztői QA-hiba"]
         raise RuntimeError(
@@ -112,7 +119,13 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, 
             field: semantic_review.get(field) if isinstance(semantic_review.get(field), bool) else None
             for field in required
         }
-        record_quality_gate("agora", "AGORA – független szemantikai bírálat", semantic_checks, attempt=1)
+        semantic_issues = semantic_review.get("issues") or []
+        record_quality_gate(
+            "agora", "AGORA – független szemantikai bírálat",
+            semantic_checks, attempt=1,
+            reason=semantic_review.get("reason") if any(value is False for value in semantic_checks.values()) else None,
+            details={"review_issues": "; ".join(str(item) for item in semantic_issues)},
+        )
         if any(semantic_review.get(field) is not True for field in required):
             issues = semantic_review.get("issues") or []
             reason = semantic_review.get("reason") or "az önálló szerkesztői ellenőrzés elutasította"
