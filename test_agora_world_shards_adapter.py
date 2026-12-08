@@ -64,6 +64,7 @@ def _event(scope, event_id):
 
 class AgoraSingleSourceAdapterTests(unittest.TestCase):
     def test_only_one_source_is_exported_even_when_event_has_multiple_rss_candidates(self):
+        """RSS clustering may collect many candidates; publication must use one."""
         groups = [_event("hungary", "hu-event"), _event("international", "world-event")]
         daily = {}
         for scope, event_id in (("hungary", "hu-event"), ("international", "world-event")):
