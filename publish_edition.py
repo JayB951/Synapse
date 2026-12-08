@@ -16,21 +16,6 @@ from edition_schedule import edition_manifest, expected_counts as schedule_expec
 EXPECTED_COUNTS = schedule_expected_counts()
 EXPECTED_TOTAL = sum(EXPECTED_COUNTS.values())
 
-LEGACY_EXPECTED_COUNTS = {
-    "research_frontier": 5,
-    "art_of_the_day": 1,
-    "the_thinker": 1,
-    "battlefield": 1,
-    "fundamentals": 1,
-    "what_if": 1,
-    "world_explorer": 3,
-    "unsolved": 1,
-    "music_of_the_day": 1,
-    "monster_hunt": 1,
-    "vs": 1,
-    "captain_bridge": 1,
-    "closing": 2,
-}
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
