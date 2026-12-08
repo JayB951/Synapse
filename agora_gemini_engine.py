@@ -382,6 +382,18 @@ TRANSLATION_SCHEMA = {
     "required": ["event_title_hu", "articles"],
 }
 
+TRANSLATION_QA_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "approved": {"type": "BOOLEAN"},
+        "factual_fidelity": {"type": "BOOLEAN"},
+        "natural_hungarian": {"type": "BOOLEAN"},
+        "complete_translation": {"type": "BOOLEAN"},
+        "reason": {"type": "STRING"},
+    },
+    "required": ["approved", "factual_fidelity", "natural_hungarian", "complete_translation", "reason"],
+}
+
 
 def _translate_text_free(text):
     """Translate public news text to Hungarian without consuming an LLM quota."""
@@ -406,6 +418,43 @@ def _translate_text_free(text):
     return translated
 
 
+def review_hungarian_translation(event, translation, client):
+    """Independently review a newly generated or previously accepted Hungarian translation."""
+    articles = (event.get("articles") or [])[:1]
+    translated_articles = (translation.get("articles") or [])[:1]
+    if not articles or not translated_articles:
+        raise GeminiError("A fordítás ellenőrzéséhez hiányzik az eredeti vagy a magyar cikk.")
+    original = articles[0]
+    translated = translated_articles[0]
+    review = client.generate_json(
+        "Független magyar nyelvi és tényhűségi szerkesztő vagy. "
+        "Hasonlítsd össze az eredeti angol címet és összefoglalót a magyar fordítással. "
+        "Ellenőrizd, hogy minden tény, szereplő, tisztség, szám, dátum és bizonytalanság megmaradt-e; "
+        "nem került-e bele új állítás; a magyar szöveg természetes, idiomatikus, magyaros-e, "
+        "nem angol mondatszerkezet szó szerinti átvétele-e; és nem maradt-e benne lefordítatlan rész. "
+        "Csak akkor approved=true, ha mindhárom részfeltétel igaz. Hibás vagy nehézkes fordítás esetén "
+        "approved=false. Röviden indokold. Csak JSON.",
+        {
+            "original": {
+                "event_title": event.get("representative_title") or event.get("title"),
+                "title": original.get("title"), "summary": original.get("summary"),
+            },
+            "translation": {
+                "event_title": translation.get("event_title"),
+                "title": translated.get("title"), "summary": translated.get("summary"),
+            },
+        },
+        TRANSLATION_QA_SCHEMA,
+    )
+    required = ("approved", "factual_fidelity", "natural_hungarian", "complete_translation")
+    if any(review.get(field) is not True for field in required):
+        raise GeminiError(
+            "A nemzetközi AGORA magyar fordítása nem ment át a független nyelvi/tényhűségi kapun: "
+            + str(review.get("reason") or "az ellenőrzés elutasította")
+        )
+    return review
+
+
 def translate_event_to_hungarian(event, client):
     """Translate only the displayed lead story; try free translation before spending AI tokens."""
     articles = (event.get("articles") or [])[:1]
@@ -414,26 +463,18 @@ def translate_event_to_hungarian(event, client):
     original = articles[0]
     original_title = str(original.get("title") or event.get("representative_title") or "").strip()
     original_summary = str(original.get("summary") or "").strip()
-    try:
-        title = _translate_text_free(event.get("representative_title") or original_title)
-        translated_title = _translate_text_free(original_title)
-        translated_summary = _translate_text_free(original_summary) if original_summary else ""
-        if title and translated_title and (not original_summary or translated_summary):
-            return {
-                "event_title": title,
-                "articles": [{"title": translated_title, "summary": translated_summary}],
-                "language": "hu",
-                "translation_mode": "free_translation_service",
-            }
-    except Exception as exc:
-        LOGGER.warning("Az ingyenes fordító nem adott teljes magyar szöveget; AI-fordítás következik: %s", exc)
-
+    # Do not publish raw machine-translation output: the former free endpoint
+    # frequently produced literal, context-blind Hungarian. Every displayed
+    # international lead is now translated in context by the configured AI chain.
     system = (
         "Fordítóként dolgozol a WORLD SHARDS magyar nyelvű magazinjának. "
         "Fordítsd magyarra a nemzetközi esemény címét és az elsődleges cikk címét, összefoglalóját. "
         "Ne hagyj meg idegen nyelvű címet vagy összefoglalót. Ne adj hozzá új tényt, "
         "ne rövidíts lényeges információt, ne változtasd meg a neveket, számokat, dátumokat "
-        "vagy állítások jelentését. Természetes, pontos, szerkesztett magyar nyelvet használj. "
+        "vagy az állítások jelentését. Ne fordíts szó szerint angol mondatszerkezeteket: "
+        "a magyar mondat természetes szórendjét, idiomatikus szóhasználatát és pontos raghasználatát alkalmazd. "
+        "A politikai, jogi és intézményi fogalmakat a magyar olvasó számára egyértelműen add vissza; "
+        "a neveket, tisztségeket és szervezeteket ne mosd össze. A bizonytalanságot őrizd meg. "
         "Csak az elsődleges cikket fordítsd. Csak JSON-t adj."
     )
     payload = {
@@ -450,11 +491,36 @@ def translate_event_to_hungarian(event, client):
     if not translated_title or (original_summary and not translated_summary):
         raise GeminiError("A nemzetközi hír valamelyik címe vagy összefoglalója nem lett lefordítva.")
     title = str(result.get("event_title_hu") or translated_title).strip()
+    translation_review = client.generate_json(
+        "Független magyar nyelvi és tényhűségi szerkesztő vagy. "
+        "Hasonlítsd össze az eredeti angol címet és összefoglalót a magyar fordítással. "
+        "Ellenőrizd, hogy minden tény, szereplő, tisztség, szám, dátum és bizonytalanság megmaradt-e; "
+        "nem került-e bele új állítás; a magyar szöveg természetes, idiomatikus, magyaros-e, "
+        "nem angol mondatszerkezet szó szerinti átvétele-e; és nem maradt-e benne lefordítatlan rész. "
+        "Csak akkor approved=true, ha mindhárom részfeltétel igaz. Hibás vagy nehézkes fordítás esetén "
+        "approved=false. Röviden indokold. Csak JSON.",
+        {
+            "original": {"title": original_title, "summary": original_summary},
+            "translation": {"event_title": title, "title": translated_title, "summary": translated_summary},
+        },
+        TRANSLATION_QA_SCHEMA,
+    )
+    if (
+        translation_review.get("approved") is not True
+        or translation_review.get("factual_fidelity") is not True
+        or translation_review.get("natural_hungarian") is not True
+        or translation_review.get("complete_translation") is not True
+    ):
+        raise GeminiError(
+            "A nemzetközi AGORA magyar fordítása nem ment át a független nyelvi/tényhűségi kapun: "
+            + str(translation_review.get("reason") or "az ellenőrzés elutasította")
+        )
     return {
         "event_title": title,
         "articles": [{"title": translated_title, "summary": translated_summary}],
         "language": "hu",
-        "translation_mode": "ai_translation_fallback",
+        "translation_mode": "ai_contextual_translation",
+        "translation_review": translation_review,
     }
 
 def _clean_news_title(value):
@@ -774,8 +840,14 @@ def simulate_historical_figure(event, profile, client):
         "TILOS a 'A hír szerint' fordulat, a kiadó vagy hírportál említése, a forrás szerkesztőségi "
         "működésének leírása, valamint a cikkfrissítésről/tudósításról szóló mondat. "
         "Ne találj ki tényt vagy motivációt; ha a hír nem bizonyít valamit, mondd ki röviden. "
-        "A vélemény pontosan 4–5 összetett, eseményspecifikus mondat legyen, legalább 60 szóban. A kérdés külön mezőbe kerüljön. "
-        "A position mezőbe kizárólag a kész véleményszöveg kerüljön. Csak JSON."
+        "A vélemény pontosan 4–5 összetett, eseményspecifikus mondat legyen, legalább 60 szóban. "
+        "Az érvelésnek legyen felismerhető lánca: konkrét állítás a döntésről; az állítást alátámasztó, "
+        "a személy dokumentált elvéből következő ok; ennek alkalmazása a hír egy konkrét tényére; "
+        "majd a következmény vagy a vállalt kockázat. Minden mondat ugyanazt az alapállítást vigye tovább. "
+        "Ne tulajdoníts a személynek olyan elvet, amely ellentétes a megadott dokumentált nézeteivel. "
+        "Ha a hír tényei nem támasztanak alá egy történelmi párhuzamot, hagyd el, ne erőltesd. "
+        "Ne váltogass egymásnak ellentmondó álláspontokat, és ne írj egymás mellé független bölcsességeket. "
+        "A kérdés külön mezőbe kerüljön. A position mezőbe kizárólag a kész véleményszöveg kerüljön. Csak JSON."
     )
     payload = {
         "news": _event_payload(event),
@@ -915,9 +987,15 @@ def build_inter_persona_debate(event, briefs, profiles, client):
     if not client:
         return fallback
     system = (
-        "Írj magyarul természetes, tartalmas vitazárást a két álláspont alapján. Ütköztesd az érveket, "
-        "nevezd meg az erősségeket, vakfoltokat és a valódi feloldatlan ellentétet. Ne találj ki tényt, "
-        "ne ismételd el a véleményeket. Egy vagy két természetes bekezdésben válaszolj. Csak JSON."
+        "Írj magyarul valódi VITÁT, ne általános összefoglalót. Először azonosítsd mindkét megszólaló "
+        "egy-egy konkrét fő állítását. A második megszólaló érve ténylegesen válaszoljon az első valamelyik "
+        "premisszájára vagy következményére; nevezd meg, pontosan miben vitatja azt. Ezután mutasd meg, "
+        "hogy az első álláspont milyen konkrét ellenérvet támaszt a másodikkal szemben. "
+        "A két személy dokumentált alapelveit és a saját véleményükben már kifejtett érveket tartsd meg; "
+        "ne adj nekik új, korábbi állításaikkal ellentétes nézetet. Ne békítsd össze mesterségesen az eltérést. "
+        "A lezárás nevezze meg a valódi, feloldatlan ellentétet és azt a tényt/bizonyítékot, amely eldöntené. "
+        "Tilos az olyan üres formula, mint 'mindkét oldalnak igaza van'. Ne találj ki tényt, "
+        "ne ismételd el változtatás nélkül a véleményeket. 2–3 természetes magyar mondatban, 25–70 szóban válaszolj. Csak JSON."
     )
     try:
         result = client.generate_json(system, {
@@ -926,6 +1004,7 @@ def build_inter_persona_debate(event, briefs, profiles, client):
                 "figure_id": brief.get("figure_id"), "name": brief.get("figure_name"),
                 "core_ideas": (brief.get("historical_basis") or {}).get("core_ideas", []),
                 "opinion": brief.get("position"),
+                "historical_limits": (brief.get("historical_basis") or {}).get("profile_limitations"),
             } for brief in briefs],
         }, DEBATE_SCHEMA)
         verdict = str((result or {}).get("verdict") or "").strip()

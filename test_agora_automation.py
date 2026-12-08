@@ -319,7 +319,10 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
             if scope == "international":
                 event["hungarian_translation"] = {"language": "hu", "event_title": "Magyar cím",
                     "articles": [{"title": "Cím A", "summary": "Összefoglaló A"},
-                                 {"title": "Cím B", "summary": "Összefoglaló B"}]}
+                                 {"title": "Cím B", "summary": "Összefoglaló B"}],
+                    "translation_review": {"approved": True, "factual_fidelity": True,
+                        "natural_hungarian": True, "complete_translation": True,
+                        "reason": "A fordítás ellenőrzött."}}
             groups.append(event)
             figures = [{"figure_id": prefix + "_one"}, {"figure_id": prefix + "_two"}]
             position = (
@@ -390,6 +393,43 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
         editorial["daily_editorial"]["hungary"]["historical_selection"]["figures"][1]["figure_id"] = "hu_one"
         with self.assertRaises(RuntimeError):
             automated_quality_gate(pipeline, editorial, now=now)
+
+    def test_requires_independent_semantic_review_in_daily_automation(self):
+        from agora_automation import automated_quality_gate
+        pipeline, editorial, now = self._fixture()
+
+        class ApprovedReviewer:
+            def generate_json(self, system, payload, schema):
+                self.payload = payload
+                return {
+                    "approved": True, "opinions_coherent": True,
+                    "historical_persona_consistent": True, "debate_responsive": True,
+                    "factually_grounded": True, "natural_hungarian": True,
+                    "issues": [], "reason": "Mindkét rovat következetes és tényalapú.",
+                }
+
+        reviewer = ApprovedReviewer()
+        result = automated_quality_gate(pipeline, editorial, now=now, client=reviewer)
+        self.assertTrue(result["semantic_review_required"])
+        self.assertTrue(result["semantic_review"]["approved"])
+        self.assertEqual(len(reviewer.payload["stories"]), 2)
+
+    def test_blocks_semantically_inconsistent_agora_package(self):
+        from agora_automation import automated_quality_gate
+        pipeline, editorial, now = self._fixture()
+
+        class RejectingReviewer:
+            def generate_json(self, system, payload, schema):
+                return {
+                    "approved": False, "opinions_coherent": False,
+                    "historical_persona_consistent": False, "debate_responsive": False,
+                    "factually_grounded": True, "natural_hungarian": False,
+                    "issues": ["Az egyik megszólaló érvelése ellentmond önmagának."],
+                    "reason": "A vita nem következetes.",
+                }
+
+        with self.assertRaisesRegex(RuntimeError, "ellentmond önmagának"):
+            automated_quality_gate(pipeline, editorial, now=now, client=RejectingReviewer())
 
 
 if __name__ == "__main__":

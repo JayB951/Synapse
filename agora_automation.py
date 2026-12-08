@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 
 from agora_daily_editorial import build_editorial_output
-from agora_gemini_engine import GeminiClient, translate_event_to_hungarian
+from agora_gemini_engine import GeminiClient, translate_event_to_hungarian, review_hungarian_translation
 from agora_pipeline import build_pipeline_result, parse_datetime
 from agora_rss_collector import collect_all
 from agora_world_shards_adapter import build_content_items
@@ -33,7 +33,7 @@ def _long_form_ok(text):
     return 4<=len(sentences)<=5 and 60<=words<=150
 
 
-def automated_quality_gate(pipeline, editorial, now=None):
+def automated_quality_gate(pipeline, editorial, now=None, client=None):
     """Structural safety checks; the dedicated strict editorial QA runs immediately afterward."""
     now = now or datetime.now(timezone.utc)
     groups = {item.get("event_id"): item for item in pipeline.get("groups", [])}
@@ -99,7 +99,7 @@ def automated_quality_gate(pipeline, editorial, now=None):
     if errors:
         raise RuntimeError("AGORA szerkezeti ellenőrzés blokkolta a mentést:\n- " + "\n- ".join(errors))
     from agora_quality_gate import enforce_editorial_quality
-    return enforce_editorial_quality(pipeline, editorial, report, now=now)
+    return enforce_editorial_quality(pipeline, editorial, report, now=now, client=client)
 
 
 
@@ -450,7 +450,12 @@ def run(edition_date=None):
     if international_event is None:
         raise RuntimeError("A nemzetközi hír magyar fordítása nem készíthető el: nincs kiválasztott esemény.")
     if international_event.get("hungarian_translation", {}).get("translation_mode") == "reused_accepted_translation":
-        LOGGER.info("A korábban elfogadott magyar hírfordítás változatlanul megőrizve.")
+        translation = international_event["hungarian_translation"]
+        if not translation.get("translation_review"):
+            translation["translation_review"] = review_hungarian_translation(
+                international_event, translation, client
+            )
+        LOGGER.info("A korábban elfogadott magyar hírfordítás változatlanul megőrizve és újraellenőrizve.")
     else:
         try:
             international_event["hungarian_translation"] = translate_event_to_hungarian(
@@ -467,7 +472,7 @@ def run(edition_date=None):
                 "eredeti szöveget megőrző tartalék-megjelenítés készül."
             )
 
-    qa_report = automated_quality_gate(pipeline, editorial)
+    qa_report = automated_quality_gate(pipeline, editorial, client=client)
     records = build_content_items(pipeline, editorial, qa_report, edition_date)
 
     saved = [save_content_item(supabase, record) for record in records]

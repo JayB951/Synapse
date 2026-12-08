@@ -33,6 +33,12 @@ def test_unsolved_builder_accepts_curated_external_isdal_case():
 
 def test_unsolved_builder_rejects_broad_overviews_and_requires_open_case_evidence():
     assert not builder.is_usable_unsolved_candidate({
+        "title": "The Zodiac Killer",
+        "summary": "The Zodiac Killer case has already been covered in an earlier edition.",
+        "body": "The identity remains unknown and the case is still unsolved.",
+        "metadata": {"search_query": "historical-mysteries"},
+    })
+    assert not builder.is_usable_unsolved_candidate({
         "title": "History of Israel",
         "summary": "The origin of ancient Israel remains unknown to some scholars.",
         "body": "A broad overview of the history, culture and politics of the region.",

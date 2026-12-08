@@ -6,6 +6,7 @@ from music_collector import (
     choose_best_track,
     deduplicate_tracks,
     fetch_itunes_tracks,
+    fetch_artist_context,
     music_record_exists_for_date,
     score_track,
     is_valid_music_record,
@@ -185,6 +186,16 @@ class MusicCollectorTests(unittest.TestCase):
         missing_link.pop("trackViewUrl")
         self.assertIsNone(choose_best_track([missing_link], [self.topic]))
 
+    def test_artist_context_is_fetched_as_a_short_factual_biography(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"query": {"pages": {"1": {
+            "extract": "Az Example Artist brit rockegyüttes. 1970-ben alakult. Nemzetközi sikert ért el."
+        }}}}
+        context = fetch_artist_context("Example Artist", http_get=Mock(return_value=response))
+        self.assertIn("brit rockegyüttes", context)
+        self.assertIn("1970", context)
+
     def test_record_keeps_original_listening_link_and_metadata(self):
         selection = {
             "track": self.track,
@@ -197,6 +208,12 @@ class MusicCollectorTests(unittest.TestCase):
         self.assertEqual(record["source_url"], self.track["trackViewUrl"])
         self.assertEqual(record["metadata"]["edition_date"], "2026-11-25")
         self.assertFalse(record["metadata"]["full_track_downloaded"])
+        self.assertIn("műfaja pop", record["body"].casefold())
+        self.assertNotIn("szerkesztőségi ajánló", record["body"].casefold())
+        self.assertNotIn("válogatás alapján", record["body"].casefold())
+        contextual = build_music_record(selection, "2026-11-25", artist_context="Az előadó brit rockegyüttes, amely az 1970-es években vált ismertté.")
+        self.assertIn("Az előadóról:", contextual["body"])
+        self.assertIn("brit rockegyüttes", contextual["body"])
 
     def test_flag_code_placeholder_is_rejected_as_music(self):
         bad_record = {

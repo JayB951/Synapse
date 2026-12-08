@@ -44,6 +44,14 @@ def validate_story(result):
  keys=("title","situation","first_decision","twist","second_decision","closing_question")
  if not all(str(result.get(k) or "").strip() for k in keys): raise RuntimeError("Hiányzó kapitányi történetrész.")
  if "?" not in result["closing_question"]: raise RuntimeError("A történetnek nyitott kérdéssel kell végződnie.")
+ first = str(result["first_decision"]).casefold()
+ if not re.search(r"\b(vagy|illetve|alternatív[áa]t|két lehetőség|két út)\b", first):
+  raise RuntimeError("Az első döntési pontnak legalább két nyitva hagyott lehetőséget kell bemutatnia.")
+ if re.search(r"\b(a kapitány|parancsnok)\s+(?:úgy döntött|azt választotta|elrendelte|utasítást adott|a mellett döntött)\b", first):
+  raise RuntimeError("Az első döntési pont nem dönthet a kapitány helyett.")
+ twist = str(result["twist"]).casefold()
+ if re.search(r"\b(miután a kapitány döntött|a választott megoldás után|a parancs végrehajtása után|az első döntés következtében)\b", twist):
+  raise RuntimeError("A fordulat nem épülhet egy még meg nem hozott első döntésre.")
  text=" ".join(str(result[k]) for k in keys).casefold()
  if re.search(r"\b(a kapitány úgy döntött|a helyzet megoldódott|végül sikerült megmenteni|a parancs végrehajtása után)\b",text): raise RuntimeError("A kapitányi történet nem oldhatja meg a dilemmát.")
  words=len(re.findall(r"\S+",text))
@@ -59,7 +67,12 @@ def generate_story(s):
  prompt=f"""A WORLD SHARDS „Kapitány a hídon” rovatának eredeti sci-fi írója vagy.
 Világ: {s['universe']}; hajó/állomás: {s['vessel']}; olvasói szerep: {s['role']}.
 Kiinduló helyzet: {s['seed']}
-Írj magyarul 160–240 szavas, önálló, filmszerű történetet. Tartsd tiszteletben a világ alapvető szabályait, de ne másolj ismert epizódot. A helyzet legyen nehéz, de megoldható. Kötelező ív: alaphelyzet; első döntési pont legalább két hihető lehetőséggel; váratlan fejlemény, amely élezi az emberi/morális/stratégiai dilemmát; még nehezebb második döntési pont. Ne oldd meg a helyzetet, ne válassz a kapitány helyett, ne értékeld a parancsot. Ne legyen kvíz vagy rajongói tudáspróba. A zárókérdés pontosan: „Ön a kapitány. Mi a parancsa?”
+Írj magyarul 160–240 szavas, önálló, filmszerű történetet. Tartsd tiszteletben a világ alapvető szabályait, de ne másolj ismert epizódot. A helyzet legyen nehéz, de megoldható. Kötelező, szigorú sorrend:
+1. ALAPHELYZET: ismertesd a veszélyt, a korlátokat és az ismert tényeket.
+2. ELSŐ DÖNTÉSI PONT: legalább két, egymással versengő, hihető lehetőséget mutass be. A kapitány egyik mellett SEM dönthet; mindkettő maradjon nyitva. Ne írj megtörtént parancsról, végrehajtásról vagy már bekövetkezett következményről.
+3. VÁRATLAN FEJLEMÉNY: csak ezután következhet. Új, addig nem ismert tény bonyolítsa a dilemmát; ne feltételezd, hogy az olvasó már meghozta az első döntést, és ne építs egyik lehetőség végrehajtására sem.
+4. MÁSODIK DÖNTÉSI PONT: az új információ fényében mutass be újabb, nehezebb választást. Ez is maradjon teljesen nyitott.
+Ne oldd meg a helyzetet, ne válassz a kapitány helyett, ne értékeld a parancsot. Ne legyen kvíz vagy rajongói tudáspróba. A zárókérdés pontosan: „Ön a kapitány. Mi a parancsa?”
 Csak JSON: {{"title":"rövid cím","situation":"alaphelyzet","first_decision":"első döntési pont","twist":"váratlan fejlemény","second_decision":"második döntési pont","closing_question":"Ön a kapitány. Mi a parancsa?"}}"""
  models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])) if os.getenv("GEMINI_API_KEY","").strip() and not quota_exhausted() else []; errors=[]
  for model in models:
