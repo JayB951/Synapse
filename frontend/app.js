@@ -597,8 +597,8 @@ function renderMonsterHunt(container, item, source) {
 function renderCisaChallenge(container, item, source) {
   const metadata = source?.metadata && typeof source.metadata === "object" ? source.metadata : {};
   const body = String(item.display_body || "");
-  const scenario = (body.match(/AUDITHELYZET\\s*([\\s\\S]*?)\\s*KÉRDÉS/i) || [null, ""])[1].trim();
-  const question = (body.match(/KÉRDÉS\\s*([\\s\\S]*?)\\s*VÁLASZLEHETŐSÉGEK/i) || [null, ""])[1].trim();
+  const scenario = (body.match(/AUDITHELYZET\s*([\s\S]*?)\s*KÉRDÉS/i) || [null, ""])[1].trim();
+  const question = (body.match(/KÉRDÉS\s*([\s\S]*?)\s*VÁLASZLEHETŐSÉGEK/i) || [null, ""])[1].trim();
   const options = metadata.cisa_options || {};
   container.replaceChildren();
   container.append(makeElement("p", "cisa-domain-label", "CISA DOMAIN " + (metadata.cisa_domain || "") + " · " + (metadata.cisa_domain_name || "")));
