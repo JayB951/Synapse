@@ -75,7 +75,14 @@ on:
       - "tests/test_content_quality_regressions.py"
       - "tests/test_research_frontier_selection.py"
       - "agora_automation.py"
+      - "agora_pipeline.py"
+      - "agora_event_clustering.py"
+      - "agora_news_selection.py"
       - "agora_editorial_qa.py"
+      - "test_agora_pipeline.py"
+      - "test_agora_event_clustering.py"
+      - "test_agora_news_selection.py"
+      - "test_agora_world_shards_adapter.py"
       - "agora_quality_gate.py"
       - "agora_world_shards_adapter.py"
       - "agora_daily_editorial.py"
@@ -157,7 +164,14 @@ on:
       - "tests/test_research_frontier.py"
       - "tests/test_content_quality_regressions.py"
       - "agora_automation.py"
+      - "agora_pipeline.py"
+      - "agora_event_clustering.py"
+      - "agora_news_selection.py"
       - "agora_editorial_qa.py"
+      - "test_agora_pipeline.py"
+      - "test_agora_event_clustering.py"
+      - "test_agora_news_selection.py"
+      - "test_agora_world_shards_adapter.py"
       - "agora_quality_gate.py"
       - "agora_world_shards_adapter.py"
       - "agora_daily_editorial.py"
@@ -354,6 +368,12 @@ jobs:
 
       - name: AGORA offline export and post-publication QA tests
         run: python -m unittest test_agora_offline_qa.py -v
+
+      - name: AGORA one-source selection, ranking and clustering tests
+        run: python -m unittest test_agora_news_selection.py test_agora_pipeline.py test_agora_event_clustering.py -v
+
+      - name: AGORA single-source export adapter tests
+        run: python -m unittest test_agora_world_shards_adapter.py -v
 
       - name: Resumable daily section checkpoint tests
         run: python -m unittest test_edition_stage_checkpoint.py -v
