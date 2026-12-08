@@ -50,6 +50,38 @@ class EditionEmailTests(unittest.TestCase):
                 })
                 position += 1
 
+    def test_world_explorer_exoplanet_email_renders_schematic_without_external_image(self):
+        edition = {
+            "edition_date": "2026-12-09",
+            "status": "published",
+            "introduction": "Napi bevezető",
+            "metadata": {"publication_mode": "full"},
+        }
+        item = {
+            "content_item_id": "planet-content",
+            "section_code": "world_explorer",
+            "position": 13,
+            "processing_status": "completed",
+            "display_title": "HD 8535 b",
+            "display_summary": "Egy távoli exobolygó bemutatása.",
+            "display_body": "A NASA adatai alapján készült részletes leírás.",
+        }
+        sources = {
+            "planet-content": {
+                "metadata": {
+                    "world_explorer_type": "exoplanet",
+                    "image_source": "WORLD SHARDS sematikus illusztráció; nem tényleges bolygófelvétel",
+                },
+            },
+        }
+        plain, rendered, _ = build_email_bodies(edition, [item], sources)
+        self.assertIn("SEMATIKUS ILLUSZTRÁCIÓ", plain)
+        self.assertIn("Nem tényleges bolygófelvétel", plain)
+        self.assertIn("SEMATIKUS ILLUSZTRÁCIÓ", rendered)
+        self.assertIn("border-radius:50%", rendered)
+        self.assertIn("background-color:#0b1423", rendered)
+        self.assertNotIn('<img src=', rendered)
+
     def test_validates_and_renders_the_new_nineteen_item_roster(self):
         sections = (
             ["research_frontier"] * 8
