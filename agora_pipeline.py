@@ -10,7 +10,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from agora_event_clustering import cluster_candidates
+from agora_event_clustering import cluster_candidates, primary_source_article
 from agora_rss_collector import collect_all
 
 
@@ -72,12 +72,7 @@ def score_event(event, now=None, source_weights=None):
     """Score recency and the metadata of one selected source; never reward source volume."""
     now = now or datetime.now(timezone.utc)
     source_weights = source_weights or {}
-    articles = event.get("articles") or []
-    primary_article = next((
-        article for article in articles
-        if (article.get("source_code") or article.get("source_name"))
-        and str(article.get("url") or "").startswith(("http://", "https://"))
-    ), None)
+    primary_article = primary_source_article(event)
 
     freshness = freshness_points(event.get("latest_published_at"), now)
     publisher_code = str(
