@@ -2,8 +2,8 @@
 
 **Dokumentum státusza:** aktuális kanonikus specifikáció, audit alapján frissítve 2026-12-08  
 **Alapág:** `main`  
-**Ellenőrzött main commit:** `33b433abc66b3503ea61f9e0d6ab92f1e04a276a`  
-**Spec-verzió:** 1.2  
+**Ellenőrzött main commit:** `e2c0fb4efd973114e52c5f8a1b3b312dd62a6853`  
+**Spec-verzió:** 1.3  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -129,8 +129,9 @@ A vélemény nem lehet általános, névhez rendelt bölcsesség vagy mai politi
 
 - Naponta pontosan egy magyar és egy nemzetközi esemény szerepelhet; a két eseménynek különböznie kell.
 - A hírek legfeljebb 72 órásak lehetnek.
-- Egy hír elfogadásához **legalább egy azonosítható, ellenőrizhető forrás és annak eredeti cikk-URL-je elegendő**. A publikált cikkben **pontosan egy forráshivatkozást** kell feltüntetni. Két független kiadó vagy két URL nem kötelező.
-- Ez a terméktulajdonos által 2026-12-08-án jóváhagyott módosítás felülírja az AGORA korábbi M5 dokumentációjának két független kiadót és két eredeti URL-t előíró szabályát. A régi dokumentumot a dokumentumtakarítás során ehhez kell igazítani vagy egyértelműen elavultként megjelölni.
+- Egy hír elfogadásához **legalább két egymástól független kiadótól származó, külön eredeti cikk-URL-lel rendelkező forrás** szükséges. A két forrásnak ugyanazt a konkrét eseményt kell alátámasztania; azonos kiadó két URL-je nem számít két független forrásnak.
+- A publikált cikkben **pontosan egy forráshivatkozást** kell feltüntetni. A második ellenőrzött forrás a belső bizonyítékmetaadatban marad, nem jelenik meg második linkként a cikkben.
+- Ez a terméktulajdonos által 2026-12-08-án pontosított követelmény: két független forrás szükséges, de csak egy látható hivatkozás.
 - A World AGORA magyar fordításának tartalmaznia kell a magyar címet és a kiemelt cikkösszefoglalót; a külön fordítási bírálatnak tényhűséget, természetes magyar nyelvet és teljességet kell jóváhagynia.
 - A történelmi személyek nem ismétlődhetnek a Magyar és World AGORA között ugyanabban a kiadásban. A korábbi kiadások közötti ismétlődés kizárásának időablakát a meglévő kód szerint kell auditálni.
 
@@ -308,7 +309,7 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. A
 | DEC-001 | A régi 2.0 terv 20/20-as célt és kizárólag teljes publikációt írt elő, szemben a jóváhagyott 19 elemes manifesttel és a legfeljebb 3 hibás logikai rovat melletti publikálhatósággal. | **Lezárva 2026-12-08:** a 19 elemű manifest és a legfeljebb 3 hibás logikai rovat melletti publikáció az irányadó. A régi terv releváns audit- és biztonsági tartalma átvezetve a 12–13. fejezetbe; a párhuzamos régi fájl eltávolítandó. |
 | DEC-002 | Az AGORA szereplőszámának értelmezése: két személy hírenként vagy két személy összesen. | **Lezárva:** két személy a Magyar AGORÁBAN és két személy a World AGORÁBAN; mind a négyen önálló véleményt adnak, majd mindkét pár külön vitát folytat egymással. |
 | DEC-003 | A 2026-12-06-i architekturális audit adatbázis-, workflow-, rovatfeldolgozási és minőségkapu-megállapításainak aktuális érvényessége. | **Lezárva a dokumentumkezelés szintjén 2026-12-08:** a történeti megállapítások és a biztonsági korlátok átvezetve a 12–13. fejezetbe. A megállapítások implementációs tényként csak friss main-/workflow-/Supabase-ellenőrzés után használhatók; ez a döntés nem engedélyez adatbázis-módosítást vagy teljes architekturális átépítést. |
-| DEC-004 | AGORA forráskövetelmény: korábbi M5 két független kiadót és két URL-t írt elő, a jelenlegi QA legalább egy forrást ellenőriz. | **Lezárva 2026-12-08:** egy ellenőrizhető forrás és egy eredeti cikk-URL elegendő; a publikált cikkben pontosan egy forráshivatkozás szerepel. A korábbi kétforrásos szabályt ez a döntés felülírja. |
+| DEC-004 | AGORA forráskövetelmény: a hírenkénti bizonyíték és a publikált hivatkozás darabszáma. | **Lezárva 2026-12-08:** hírenként legalább két független kiadó és két külön eredeti cikk-URL ellenőrzése kötelező; a publikált cikkben pontosan egy hivatkozás jelenik meg. A második forrás belső bizonyítékmetaadat. |
 | DEC-005 | AGORA szemantikai bírálat hiánya szolgáltatói kvótakimerülés vagy elérhetetlenség miatt. | **Lezárva 2026-12-08 (B opció):** ha a determinisztikus QA sikeres, a kiadás publikálható; a szemantikai bírálat `unknown` állapotként naplózandó, és nem jelenhet meg sikeres bírálatként. Ha a bírálat lefut és elutasít (`approved=false`), az továbbra is blokkol. |
 
 ## 11. Karbantartási szabály
@@ -444,6 +445,19 @@ Ez a lista nem jelenti azt, hogy az átépítés most automatikusan elindul. Min
 5. Rovatmodularizáció: a provider-orchestrator és AI gateway elkülönült, de a rovatfeldolgozók teljes szétválasztása még nem történt meg. Ez külön, fokozatos viselkedésmegőrző refaktor; a mostani javítás nem állíthatja késznek.
 6. Hozzáférési modell: a frontend kézi indítási/rovat-helyreállítási hozzáférése a jelenlegi formában marad; további hitelesítési réteg bevezetése nem része a jóváhagyott javításnak.
 
-### 14.3 Élesítési korlát
+### 14.3 Élesítési korlát – történeti auditkör
 
-A javítási PR nem módosíthat élő Supabase-adatot, táblát, RLS-policyt, RPC-t vagy Edge Functiont. A verziózott AI-telemetria SQL a repositoryban migrációként rögzíthető, de productionre nem futtatható automatikusan. A javítás elfogadásának feltétele a regressziós workflow zöld futása; a tokenmérés tényleges működését csak a következő teljes napi kiadás igazolhatja.
+A fenti korlát a korábbi audit- és javítási PR scope-jára vonatkozott: production DB migration továbbra sem történt, és a jelenlegi javítás sem módosít éles táblát, RLS-policyt vagy RPC-t. A 2026-12-08-i külön jóváhagyás alapján azonban a PR #56 merge után három, a repositoryban deklarált Edge Function forrását külön deployoltuk; ezért a történeti korlátozás nem értelmezhető úgy, hogy ezek ma is csak lokális források lennének.
+
+### 14.4 PR #55/#56 utáni igazolt állapot
+
+- A PR #55 merge utáni main commit: `33b433abc66b3503ea61f9e0d6ab92f1e04a276a`.
+- A PR #56 merge utáni és a jelen audit alapjául szolgáló main commit: `e2c0fb4efd973114e52c5f8a1b3b312dd62a6853`.
+- A PR #56 a manifest-snapshot alapú kiadásszámlálást, a kézi publikációs Edge Functionök repo-forrását és konfigurációját, valamint a részletes AI-hívás telemetriát és rovatregressziókat tartalmazza.
+- Külön jóváhagyás után élesített Edge Functionök: `manual-edition-dispatch` v4 ACTIVE; `manual-section-recovery` v4 ACTIVE; `manual-partial-publish` v3 ACTIVE.
+- A production DB-n nem futott migration. A három Edge Function státusza és verziója a Supabase Functions listájából igazolt; a HTTP runtime smoke végrehajtása nem igazolt.
+- A WatchDog schedule két DST-kompatibilis cronpárt használ (04:05/04:15 és 05:05/05:15 UTC); a timezone gate naponta a budapesti 06:05 és 06:15 helyi egyeztetést engedi át. A `workflow_run` befejezési esemény külön azonnali riportot indít. A két útvonal közös, tartós GitHub Actions artifact-nyugtával és sorosított concurrency csoporttal deduplikál.
+- A WatchDog riport minden nap szükséges, sikeres kiadás esetén is. A kiadás e-mailjének sikeressége nem helyettesíti a WatchDog-jelentést.
+- Az AGORA hírenként két független kiadótól származó eredeti URL-t ellenőriz; a cikkben csak az elsődleges, kiválasztott forráslink jelenik meg, a második forrás a belső bizonyítékmetaadatban marad.
+
+A jelenlegi PR-ben végrehajtott WatchDog- és AGORA-forráskapu-módosítások még nem tekinthetők mainbe merge-elt vagy productionben igazolt állapotnak; az elfogadási feltétel a PR CI-je és a merge utáni workflow-ellenőrzés.
