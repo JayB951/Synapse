@@ -92,7 +92,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python sync_fallback_store.py
 
-      - name: December 2-i korábbi kiadás biztonságos eltávolítása
+      - name: Kényszerített napi újragenerálás – korábbi kiadás biztonságos eltávolítása
         if: steps.restore.outputs.force_regenerate == 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
