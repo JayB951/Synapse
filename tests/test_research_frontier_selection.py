@@ -121,13 +121,13 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
         self.assertEqual(result["scanned"], 3)
         self.assertEqual(requested_ranges, [(0, 1), (2, 3)])
 
-    def test_daily_edition_reserves_three_papers_and_sixteen_date_specific_items(self):
-        self.assertEqual(builder.SECTION_LIMITS["research_frontier"], 3)
-        self.assertEqual(builder.SECTION_LIMITS["world_explorer"], 3)
+    def test_daily_edition_reserves_six_papers_and_nineteen_date_specific_items(self):
+        self.assertEqual(builder.SECTION_LIMITS["research_frontier"], 6)
+        self.assertEqual(builder.SECTION_LIMITS["world_explorer"], 1)
         self.assertEqual(builder.SECTION_LIMITS["what_if"], 1)
         self.assertEqual(builder.SECTION_LIMITS["monster_hunt"], 1)
         self.assertEqual(builder.BASE_EXPECTED_ITEMS, 18)
-        self.assertEqual(builder.EXPECTED_ITEMS, 16)
+        self.assertEqual(builder.EXPECTED_ITEMS, 19)
         self.assertEqual(builder.expected_edition_section_counts("2026-12-08")["world_explorer"], 1)
         self.assertEqual(builder.SECTION_LIMITS["vs"], 1)
         self.assertEqual(builder.SECTION_LIMITS["captain_bridge"], 1)
