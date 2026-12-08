@@ -129,7 +129,8 @@ A vélemény nem lehet általános, névhez rendelt bölcsesség vagy mai politi
 
 - Naponta pontosan egy magyar és egy nemzetközi esemény szerepelhet; a két eseménynek különböznie kell.
 - A hírek legfeljebb 72 órásak lehetnek.
-- A jelenlegi determinisztikus QA legalább egy azonosítható forrást és eredeti cikk-URL-t ellenőriz; a korábbi M5 specifikáció két független kiadót és két eredeti URL-t írt elő. A tényleges jelenlegi implementáció és a korábbi M5 elvárás közötti esetleges eltérést az auditban külön kell kezelni, nem szabad dokumentáció alapján kész tényként feltételezni.
+- Egy hír elfogadásához **legalább egy azonosítható, ellenőrizhető forrás és annak eredeti cikk-URL-je elegendő**. A publikált cikkben **pontosan egy forráshivatkozást** kell feltüntetni. Két független kiadó vagy két URL nem kötelező.
+- Ez a terméktulajdonos által 2026-12-08-án jóváhagyott módosítás felülírja az AGORA korábbi M5 dokumentációjának két független kiadót és két eredeti URL-t előíró szabályát. A régi dokumentumot a dokumentumtakarítás során ehhez kell igazítani vagy egyértelműen elavultként megjelölni.
 - A World AGORA magyar fordításának tartalmaznia kell a magyar címet és a kiemelt cikkösszefoglalót; a külön fordítási bírálatnak tényhűséget, természetes magyar nyelvet és teljességet kell jóváhagynia.
 - A történelmi személyek nem ismétlődhetnek a Magyar és World AGORA között ugyanabban a kiadásban. A korábbi kiadások közötti ismétlődés kizárásának időablakát a meglévő kód szerint kell auditálni.
 
@@ -230,6 +231,7 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. H
 | DEC-001 | A régi `WORLD_SHARDS_2_0_ARCHITECTURE.md` 20/20-as célt és alapértelmezésben részleges publikáció nélküli modellt ír, miközben az aktuális manifest 19 elemes, és a későbbi működési döntések legfeljebb 3 hibás logikai rovatot engednek. | A 19-es elemszám a felhasználó által megerősítve. A részleges publikációs elv és a régi tervdokumentum státusza külön egyeztetendő; a dokumentumot egyelőre nem töröljük. |
 | DEC-002 | Az AGORA szereplőszámának értelmezése: két személy hírenként vagy két személy összesen. | **Lezárva:** két személy a Magyar AGORÁBAN és két személy a World AGORÁBAN; mind a négyen önálló véleményt adnak, majd mindkét pár külön vitát folytat egymással. |
 | DEC-003 | A régi architektúra-leírás és a jelenlegi main közötti egyéb eltérések (adatbázis, workflow, rovatfeldolgozás, minőségkapuk). | Teljes audit szükséges; addig nincs automatikus törlés vagy éles módosítás. |
+| DEC-004 | AGORA forráskövetelmény: korábbi M5 két független kiadót és két URL-t írt elő, a jelenlegi QA legalább egy forrást ellenőriz. | **Lezárva 2026-12-08:** egy ellenőrizhető forrás és egy eredeti cikk-URL elegendő; a publikált cikkben pontosan egy forráshivatkozás szerepel. A korábbi kétforrásos szabályt ez a döntés felülírja. |
 
 ## 11. Karbantartási szabály
 
