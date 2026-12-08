@@ -281,7 +281,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         result = build_inter_persona_debate(EVENT, [], [PROFILE, PROFILE2], FakeClient([{"verdict": text}]))
         self.assertNotEqual(result, text)
         self.assertTrue(25 <= len(result.split()) <= 70)
-        self.assertIn("Machiavelli", result)
+        self.assertIn("konkrét", result)
 
     def test_debate_provider_failure_preserves_both_actual_opinions(self):
         from agora_gemini_engine import build_inter_persona_debate
