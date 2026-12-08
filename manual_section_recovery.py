@@ -68,8 +68,10 @@ def main():
         ]
         # A failed artwork candidate with missing catalog metadata should not be retried forever.
         # Reject that source and let recovery select a different verified artwork candidate.
+        replacement_position = None
         if section_code == "art_of_the_day" and targets:
             for failed in [row for row in targets if row.get("processing_status") == "failed"]:
+                replacement_position = min(replacement_position or int(failed.get("position") or 1), int(failed.get("position") or 1))
                 if failed.get("content_item_id"):
                     supabase.table("shard_content_items").update({"status": "rejected"}).eq("id", failed["content_item_id"]).execute()
                 supabase.table("shard_edition_items").delete().eq("id", failed["id"]).execute()
@@ -145,7 +147,7 @@ def main():
             position = max((int(row.get("position") or 0) for row in all_rows), default=0) + 1
             links = [{
                 "edition_id": edition["id"], "content_item_id": candidate["id"],
-                "section_code": section_code, "position": position + offset,
+                "section_code": section_code, "position": (replacement_position if replacement_position is not None else position) + offset,
                 "processing_status": "pending",
             } for offset, candidate in enumerate(selected_candidates)]
             inserted = supabase.table("shard_edition_items").insert(links).execute()
