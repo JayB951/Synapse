@@ -66,6 +66,21 @@ def main():
             and row.get("editor_note") not in {"MAGYAR AGORA", "WORLD AGORA"}
             and not (row.get("processing_status") == "completed" and row.get("display_title") and row.get("display_summary") and row.get("display_body"))
         ]
+        # A failed artwork candidate with missing catalog metadata should not be retried forever.
+        # Reject that source and let recovery select a different verified artwork candidate.
+        if section_code == "art_of_the_day" and targets:
+            for failed in [row for row in targets if row.get("processing_status") == "failed"]:
+                if failed.get("content_item_id"):
+                    supabase.table("shard_content_items").update({"status": "rejected"}).eq("id", failed["content_item_id"]).execute()
+                supabase.table("shard_edition_items").delete().eq("id", failed["id"]).execute()
+            targets = [row for row in targets if row.get("processing_status") != "failed"]
+            if not targets:
+                all_rows = [row for row in all_rows if row.get("processing_status") != "failed" or row.get("section_code") != "art_of_the_day"]
+        # The Language of the Day copy is authored in Hungarian; keep it out of the translation path.
+        if section_code == "language_of_the_day":
+            for language_row in targets:
+                if language_row.get("content_item_id"):
+                    supabase.table("shard_content_items").update({"source_language": "hu"}).eq("id", language_row["content_item_id"]).execute()
         if not targets:
             # A missing section may have no edition-item row yet. Reuse an existing candidate;
             # for the new learning sections and date-selected World Explorer, recollect first.
