@@ -1,4 +1,3 @@
-import copy
 import unittest
 from unittest.mock import patch
 
@@ -49,7 +48,7 @@ def _record(content_type, scope, event_id, figures, status="candidate"):
             "edition_date": "2026-12-08",
             "content_type": content_type,
             "source_references": [{"url": "https://news.example/article", "publisher": "Example"}],
-            "news_items": [{"event_id": event_id, "scope": scope}],
+            "news_items": [{"event_id": event_id, "scope": scope, "article_summaries": [{"title": "Magyarított hírcím", "summary": "A hír magyar összefoglalója."}]}],
             "historical_figures": figures,
             "agora_verdict": verdict,
         },
