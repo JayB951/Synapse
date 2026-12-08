@@ -192,7 +192,20 @@ Elvárások:
 - a sikertelen AI-hívások is diagnosztikai események;
 - a tartalmi minőség elutasítása nem azonos szolgáltatói kieséssel, nem válthat ki automatikus provider-failovert.
 
-A pontos provider-prioritást, retry- és kvótaszabályokat az aktuális `world_shards/ai_gateway.py`, `world_shards/processing_orchestrator.py`, `ai_provider_fallback.py` és `gemini_budget.py` implementációval kell egyeztetni; eltérés esetén döntést kell kérni.\n\n**Kvótadiagnosztikai szerződés:**\n- A Cloudflare napi Workers AI keretkimerülését nem kizárólag HTTP 429 alapján kell felismerni. A `success=false` HTTP 200 válaszban érkező `errors[].code=4006` is napi keretkimerülést jelent.\n- A napi neuronkeret kimerülését jelző szöveges hibaüzenetek szintén felismerendők.\n- Az átmeneti/perces rate limit, hálózati hiba, timeout, 5xx szolgáltatói kiesés és hibás JSON nem azonos a napi kvóta kimerülésével.\n- A napi kvótajelző Budapest helyi dátumához kötött és monoton: ugyanazon a napon egy korábban észlelt kimerülés nem törölhető egy későbbi sikeres próbálkozás miatt.\n\n**Tokenmérési szerződés:**\n- Minden tényleges Gemini, Cloudflare és Groq API-próbálkozás külön eseményt rögzít, beleértve a sikertelen szolgáltatói hívásokat is.\n- Az esemény legalább kiadási dátumot, logikai rovatot, szolgáltatót, modellt, műveletet, hívásállapotot, tokenadatot vagy annak ismeretlen/becsült jelölését, valamint hiba esetén diagnosztikai részletet tartalmaz.\n- Az AGORA a tokenelszámolásban egyetlen `agora` logikai rovat.\n- A prompt és a generált tartalom nem kerülhet a telemetria-adatbázisba.\n- Ha a Supabase-telemetria írása sikertelen, a JSONL helyi tartalék napló megőrzendő; a hiányos telemetriát nem szabad teljes mérésként jelenteni.
+A pontos provider-prioritást, retry- és kvótaszabályokat az aktuális `world_shards/ai_gateway.py`, `world_shards/processing_orchestrator.py`, `ai_provider_fallback.py` és `gemini_budget.py` implementációval kell egyeztetni; eltérés esetén döntést kell kérni.
+
+**Kvótadiagnosztikai szerződés:**
+- A Cloudflare napi Workers AI keretkimerülését nem kizárólag HTTP 429 alapján kell felismerni. A `success=false` HTTP 200 válaszban érkező `errors[].code=4006` is napi keretkimerülést jelent.
+- A napi neuronkeret kimerülését jelző szöveges hibaüzenetek szintén felismerendők.
+- Az átmeneti/perces rate limit, hálózati hiba, timeout, 5xx szolgáltatói kiesés és hibás JSON nem azonos a napi kvóta kimerülésével.
+- A napi kvótajelző Budapest helyi dátumához kötött és monoton: ugyanazon a napon egy korábban észlelt kimerülés nem törölhető egy későbbi sikeres próbálkozás miatt.
+
+**Tokenmérési szerződés:**
+- Minden tényleges Gemini, Cloudflare és Groq API-próbálkozás külön eseményt rögzít, beleértve a sikertelen szolgáltatói hívásokat is.
+- Az esemény legalább kiadási dátumot, logikai rovatot, szolgáltatót, modellt, műveletet, hívásállapotot, tokenadatot vagy annak ismeretlen/becsült jelölését, valamint hiba esetén diagnosztikai részletet tartalmaz.
+- Az AGORA a tokenelszámolásban egyetlen `agora` logikai rovat.
+- A prompt és a generált tartalom nem kerülhet a telemetria-adatbázisba.
+- Ha a Supabase-telemetria írása sikertelen, a JSONL helyi tartalék naplót a napi workflow-nak titkosítva, a többi privát kiadási artifacttal együtt meg kell őriznie; a hiányos telemetriát nem szabad teljes mérésként jelenteni.
 
 ## 6. Minőségkapuk
 
@@ -224,7 +237,8 @@ A végleges riasztási feltételeket, schedule-öket és triggerkombinációkat 
 - Az AGORA két blokkja a kiadás elején, két hasábban jelenik meg.
 - A kézi rovat-helyreállítás a hibás rovatra korlátozódik; a kész rovatokat meg kell őrizni.
 - A felhasználó által elfogadott helyreállítási modellben legfeljebb 3 hibás rovat esetén a napi kiadás publikálható; 4 vagy több esetén nem.
-- A rovatok és az AGORA aktuális adatbázis-kódolása a tényleges Supabase-sémához kötött; sémaátalakítás csak külön audit és jóváhagyás után történhet.\n- A jelenlegi frontendből indítható kézi napi indítási és rovat-helyreállítási hozzáférési modell marad érvényben; a terméktulajdonos nem kér további hitelesítési réteget. A publikus Edge Function-végpontok adatbázis-módosítását vagy hozzáférési modelljének átállítását ez a specifikáció nem engedélyezi.
+- A rovatok és az AGORA aktuális adatbázis-kódolása a tényleges Supabase-sémához kötött; sémaátalakítás csak külön audit és jóváhagyás után történhet.
+- A jelenlegi frontendből indítható kézi napi indítási és rovat-helyreállítási hozzáférési modell marad érvényben; a terméktulajdonos nem kér további hitelesítési réteget. A publikus Edge Function-végpontok adatbázis-módosítását vagy hozzáférési modelljének átállítását ez a specifikáció nem engedélyezi.
 
 ## 9. Bizonyítékforrások és végrehajtási hierarchia
 
