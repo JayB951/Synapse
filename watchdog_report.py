@@ -516,5 +516,6 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
     if output:
         with open(output, "a", encoding="utf-8") as handle:
             handle.write("sent=true\\n")
+            handle.write("date=" + date + "\\n")
 
 if __name__=="__main__": main()
