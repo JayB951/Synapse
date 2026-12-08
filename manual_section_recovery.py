@@ -112,11 +112,17 @@ def main():
                 except Exception:
                     logger.exception("Az M1.3 gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
             elif section_code in {"unsolved", "closing"}:
-                import shards_collector_m14
-                try:
-                    shards_collector_m14.main()
-                except Exception:
-                    logger.exception("Az M1.4 gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
+                existing_candidates = (
+                    edition_builder.get_candidates(supabase, "unsolved", limit=100)
+                    if section_code == "unsolved"
+                    else edition_builder.select_closing_items(supabase, edition_date, manifest["closing_type"], recent_history=[])
+                )
+                if not existing_candidates:
+                    import shards_collector_m14
+                    try:
+                        shards_collector_m14.main()
+                    except Exception:
+                        logger.exception("Az M1.4 gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
 
             if section_code == "closing":
                 candidates = edition_builder.select_closing_items(
