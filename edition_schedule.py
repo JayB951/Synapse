@@ -65,18 +65,18 @@ def edition_manifest(edition_date=None):
     day = normalize_edition_date(edition_date)
     parity = "even" if day.day % 2 == 0 else "odd"
     counts = dict(ALWAYS_COUNTS)
-    counts.update(AGORA_COUNTS)
     counts.update(EVEN_COUNTS if parity == "even" else ODD_COUNTS)
     counts["closing"] = 1
     # closing_comic and closing_joke are logical manifest keys backed by the
     # legacy closing database code; only the selected subtype is active.
     counts.pop("closing_comic", None)
     counts.pop("closing_joke", None)
-    total = sum(counts.values())
+    total = sum(counts.values()) + sum(AGORA_COUNTS.values())
     return {
         "edition_date": day.isoformat(),
         "parity": parity,
         "counts": counts,
+        "agora_counts": dict(AGORA_COUNTS),
         "planned_item_count": total,
         "world_explorer_type": WORLD_EXPLORER_ROTATION[day.toordinal() % 3],
         "language": LANGUAGE_ROTATION[day.toordinal() % 3],
