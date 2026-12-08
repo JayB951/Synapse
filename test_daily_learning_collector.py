@@ -65,7 +65,7 @@ class DailyLearningTests(unittest.TestCase):
         self.assertIn(review["reason"], record["body"])
         self.assertIn("AUDITHELYZET", record["body"])
         self.assertNotIn(question["scenario"][:100], record["summary"])
-        self.assertTrue(record["title"].startswith("CISA Daily Challenge – "))
+        self.assertEqual(record["title"], question["title"])
 
     def test_cisa_gate_requires_independent_review_and_matching_key(self):
         source = {
