@@ -464,7 +464,7 @@ def select_closing_items(supabase, edition_date=None, closing_type=None, recent_
     manifest = edition_manifest(edition_date)
     edition_date = manifest["edition_date"]
     closing_type = closing_type or manifest["closing_type"]
-    candidates = get_candidates(supabase, "closing", limit=100)
+    candidates = get_candidates(supabase, "closing", limit=500 if closing_type == "comic" else 100)
     if recent_history is not None:
         candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
         for item in duplicates:
