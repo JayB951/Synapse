@@ -241,7 +241,7 @@ def select_hungarian_news_event(candidates, client, recent_events=None):
                     "published_at": article.get("published_at"),
                     "summary": str(article.get("summary") or "")[:360],
                 }
-                for article in [_primary_source_article(event)] if article
+                for article in [primary_source_article(event)] if article
             ],
         })
 
