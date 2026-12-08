@@ -21,6 +21,15 @@ AGORA_EDITOR_NOTES = {
     "agora_world": "WORLD AGORA",
 }
 EXPECTED_ITEMS = 16
+# Retained only for legacy draft-recovery helpers; new selections use the date manifest.
+SECTION_LIMITS = {
+    "research_frontier": 3, "art_of_the_day": 1, "the_thinker": 1,
+    "fundamentals": 1, "battlefield": 1, "what_if": 1,
+    "world_explorer": 3, "unsolved": 1, "music_of_the_day": 1,
+    "monster_hunt": 1, "vs": 1, "captain_bridge": 1,
+}
+CLOSING_LIMIT = 2
+BASE_EXPECTED_ITEMS = 18
 
 
 def expected_edition_section_counts(edition_date=None):
@@ -463,7 +472,7 @@ def get_recent_joke_categories(supabase, limit=30):
 
 def select_closing_items(supabase, edition_date, closing_type, recent_history=None):
     """Select exactly one date-specific comic or joke, never both."""
-    candidates = get_candidates(supabase, "closing", limit=100, edition_date=edition_date)
+    candidates = get_candidates(supabase, "closing", limit=100)
     if recent_history is not None:
         candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
         for item in duplicates:
@@ -512,10 +521,16 @@ def select_edition_items(supabase, edition_date):
     for section_code, limit in limits.items():
         if section_code == "closing":
             continue
+        scoped_date = edition_date if section_code in {
+            "music_of_the_day", "monster_hunt", "vs", "captain_bridge",
+            "language_of_the_day", "cisa_daily_challenge",
+        } else None
+        if section_code == "world_explorer" and manifest["world_explorer_type"] != "destination":
+            scoped_date = edition_date
         candidates = get_candidates(
             supabase, section_code,
             limit=25 if section_code == "research_frontier" else limit,
-            edition_date=edition_date,
+            edition_date=scoped_date,
             content_type="monster_hunt" if section_code == "monster_hunt" else None,
         )
         candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
