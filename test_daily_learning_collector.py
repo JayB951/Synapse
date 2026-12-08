@@ -46,7 +46,7 @@ class DailyLearningTests(unittest.TestCase):
             "topic": "Access management",
             "title": "Jogosultságkezelési kivétel",
             "scenario": "Egy audit során a belső auditor azt tapasztalja, hogy a kiemelt hozzáférések felülvizsgálata nem dokumentált. " * 7,
-            "question": "Mi legyen az auditor legmegfelelőbb első lépése?",
+            "question": "Mi legyen az auditor legmegfelelőbb első intézkedése ebben a helyzetben?",
             "options": {
                 "A": "Bizonyítékot kérni a felülvizsgálat végrehajtásáról",
                 "B": "Azonnal letiltani minden kiemelt fiókot",
