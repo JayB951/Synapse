@@ -21,49 +21,52 @@ function budapestDate(): string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-function expectedCountsForDate(editionDate: string): Record<string, number> {
-  const day = Number(editionDate.slice(8, 10));
-  const counts: Record<string, number> = {
-    research_frontier: 6, art_of_the_day: 1, what_if: 1, vs: 1,
-    music_of_the_day: 1, world_explorer: 1, language_of_the_day: 1,
-    cisa_daily_challenge: 1, closing: 1,
-  };
-  if (day % 2 === 0) {
-    counts.the_thinker = 1; counts.unsolved = 1; counts.captain_bridge = 1;
-  } else {
-    counts.fundamentals = 1; counts.battlefield = 1; counts.monster_hunt = 1;
-  }
-  return counts;
-}
+const AGORA_NOTES = new Set(["MAGYAR AGORA", "WORLD AGORA"]);
 
-function allowedSectionsForDate(editionDate: string) {
-  return new Set([...Object.keys(expectedCountsForDate(editionDate)), "agora"]);
-}
-
-function missingLogicalSections(rows: Record<string, unknown>[], editionDate: string) {
-  const expectedCounts = expectedCountsForDate(editionDate);
-  const completed = rows.filter(row =>
-    row.processing_status === "completed" &&
+function isCompleted(row: Record<string, unknown>) {
+  return row.processing_status === "completed" &&
     String(row.display_title || "").trim() &&
     String(row.display_summary || "").trim() &&
     String(row.display_body || "").trim() &&
-    !!row.content_item_id
-  );
+    !!row.content_item_id;
+}
+
+/**
+ * The Python edition builder creates one planned shard_edition_items row for
+ * every item in edition_schedule.py. Use those persisted rows as the Edge
+ * Function's manifest view; never maintain a second date/parity/count table.
+ */
+function missingLogicalSections(rows: Record<string, unknown>[]) {
+  const completed = rows.filter(isCompleted);
   const missing: Record<string, number> = {};
-  const count = (section: string) => completed.filter(row => row.section_code === section).length;
-  for (const [section, expected] of Object.entries(expectedCounts)) {
-    if (section === "research_frontier") {
-      const papers = completed.filter(row => row.section_code === section &&
-        !["MAGYAR AGORA", "WORLD AGORA"].includes(String(row.editor_note || ""))).length;
-      if (papers < expected) missing.research_frontier = expected - papers;
-    } else if (count(section) < expected) {
-      missing[section] = expected - count(section);
-    }
+  const sectionCodes = new Set(rows.map(row => String(row.section_code || "")).filter(Boolean));
+
+  for (const section of sectionCodes) {
+    if (section === "research_frontier") continue;
+    const plannedCount = rows.filter(row => row.section_code === section).length;
+    const completedCount = completed.filter(row => row.section_code === section).length;
+    if (completedCount < plannedCount) missing[section] = plannedCount - completedCount;
   }
-  const agoraNotes = completed.filter(row => row.section_code === "research_frontier" &&
-    ["MAGYAR AGORA", "WORLD AGORA"].includes(String(row.editor_note || "")));
-  const missingAgoraParts = ["MAGYAR AGORA", "WORLD AGORA"].filter(note =>
-    agoraNotes.filter(row => row.editor_note === note).length !== 1);
+
+  const plannedResearch = rows.filter(row =>
+    row.section_code === "research_frontier" && !AGORA_NOTES.has(String(row.editor_note || ""))
+  );
+  const completedResearch = completed.filter(row =>
+    row.section_code === "research_frontier" && !AGORA_NOTES.has(String(row.editor_note || ""))
+  );
+  if (completedResearch.length < plannedResearch.length) {
+    missing.research_frontier = plannedResearch.length - completedResearch.length;
+  }
+
+  const missingAgoraParts = [...AGORA_NOTES].filter(note => {
+    const planned = rows.filter(row =>
+      row.section_code === "research_frontier" && row.editor_note === note
+    ).length;
+    const done = completed.filter(row =>
+      row.section_code === "research_frontier" && row.editor_note === note
+    ).length;
+    return planned > 0 && done < planned;
+  });
   if (missingAgoraParts.length) missing.agora = missingAgoraParts.length;
   return missing;
 }
@@ -109,7 +112,7 @@ Deno.serve(async (req: Request) => {
         .select("content_item_id,section_code,editor_note,processing_status,display_title,display_summary,display_body")
         .eq("edition_id", edition.id);
       if (rowsResponse.error) throw rowsResponse.error;
-      const missingSections = missingLogicalSections(rowsResponse.data || [], date);
+      const missingSections = missingLogicalSections(rowsResponse.data || []);
       return json({
         editionDate: date,
         editionStatus: "draft",
@@ -132,7 +135,7 @@ Deno.serve(async (req: Request) => {
 
   const editionDate = String(payload.edition_date || "").trim();
   const sectionCode = String(payload.section_code || "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(editionDate) || !allowedSectionsForDate(editionDate).has(sectionCode)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(editionDate) || !sectionCode) {
     return json({ error: "Érvénytelen kiadásdátum vagy rovat." }, 400);
   }
 
@@ -166,7 +169,7 @@ Deno.serve(async (req: Request) => {
       console.error("Manual section recovery item lookup failed:", rowsResponse.error);
       return json({ error: "A napi rovatok állapota nem olvasható." }, 500);
     }
-    missingSections = missingLogicalSections(rowsResponse.data || [], editionDate);
+    missingSections = missingLogicalSections(rowsResponse.data || []);
   }
   if (!Object.prototype.hasOwnProperty.call(missingSections, sectionCode)) {
     return json({ error: "Ez a rovat jelenleg nem szerepel a hibás vagy hiányzó rovatok között." }, 409);
