@@ -55,14 +55,14 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertEqual(failures["cloudflare"]["categories"]["invalid_json_response"], 1)
         self.assertEqual(failures["groq"]["categories"]["rate_limited"], 1)
 
-    def test_related_nonpublishing_ai_workflows_are_named_in_report(self):
-        log = "RELATED_AI_WORKFLOW name=AGORA Offline Post-Publication Audit run_id=12345 conclusion=success"
-        parsed = watchdog_report.parse_related_ai_workflows(log)
+    def test_related_offline_audit_is_named_in_report(self):
+        log = "RELATED_DIAGNOSTIC_WORKFLOW name=AGORA Offline Post-Publication Audit run_id=12345 conclusion=success"
+        parsed = watchdog_report.parse_related_diagnostic_workflows(log)
         self.assertEqual(parsed[0]["run_id"], "12345")
         _, _, body = watchdog_report.build(None, [], log, [], None, None, "2026-12-08")
-        self.assertIn("További, azonos napi AI-workflow-k", body)
+        self.assertIn("Azonos napi kiegészítő diagnosztikai workflow", body)
         self.assertIn("AGORA Offline Post-Publication Audit", body)
-        self.assertIn("nem publikáló", body)
+        self.assertIn("publikálás utáni offline", body)
 
     def test_quota_detail_is_rendered_in_watchdog(self):
         quota = {
