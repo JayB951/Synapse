@@ -2,7 +2,7 @@
 
 **Dokumentum státusza:** aktuális kanonikus specifikáció, audit alapján frissítve 2026-12-08  
 **Alapág:** `main`  
-**Ellenőrzött main commit:** `5e65dfd655812bbcdb42876002b382b3870db1dd`  
+**Ellenőrzött main commit:** `13546fcfa398896b148c5d1ddc91e1ce52ba8324`  
 **Spec-verzió:** 1.6  
 **Időzóna:** Europe/Budapest
 
