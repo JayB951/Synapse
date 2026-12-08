@@ -544,7 +544,7 @@ def make_cisa_record(manifest, recent_fingerprints=None):
     body = (
         "AUDITHELYZET\n%s\n\nKÉRDÉS\n%s\n\n"
         "VÁLASZLEHETŐSÉGEK\nA) %s\nB) %s\nC) %s\nD) %s\n\n"
-        "HELYES VÁLASZ ÉS INDOKLÁS\n%s) %s\n\n%s"
+        "HELYES VÁLASZ ÉS INDOKLÁS\n%s) %s\n\n%s\n\nFÜGGETLEN SZAKMAI ELLENŐRZÉS\n%s"
     ) % (
         question["scenario"], question["question"],
         options["A"], options["B"], options["C"], options["D"],
