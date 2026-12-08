@@ -79,11 +79,11 @@ Deno.serve(async (req: Request) => {
     if (requestError) throw requestError;
 
     const eligible = allExhausted && edition?.status === "draft" &&
-      completedCount > 0 && completedCount < 20 &&
+      completedCount > 0 && completedCount < 16 &&
       !["requested", "processing", "published"].includes(requestRow?.status || "");
     return {
       date, providers, allProvidersExhausted: allExhausted,
-      completedCount, expectedCount: 20,
+      completedCount, expectedCount: 16,
       editionStatus: edition?.status || "missing",
       requestStatus: requestRow?.status || null,
       eligible,
@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
       .from("shard_partial_publish_requests")
       .insert({
         edition_date: date, status: "requested",
-        completed_count: state.completedCount, expected_count: 20,
+        completed_count: state.completedCount, expected_count: 16,
       });
     if (reserveError) {
       const { data: existing } = await supabase
