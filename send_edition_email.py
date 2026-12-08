@@ -1,8 +1,7 @@
-"""Send the complete, verified WORLD SHARDS edition by email.
+"""Send a complete, verified WORLD SHARDS edition by email.
 
-This script is read-only with respect to Supabase. It sends only today's
-Budapest-local edition after confirming its published status and all 18
-processed content records, including both AGORA sections, the WHAT IF feature, and the daily monster hunt.
+The validator preserves legacy archive counts and uses the date-specific roster
+for editions created from 2026-12-08 onward.
 """
 import base64
 import hashlib
@@ -40,8 +39,6 @@ LEGACY_expected_counts = {
     "vs": 1,
     "captain_bridge": 1,
 }
-LEGACY_expected_total = sum(LEGACY_expected_counts.values())
-
 def expected_counts_for_edition(edition):
     edition_date = str((edition or {}).get("edition_date") or "")
     if edition_date >= ROSTER_START_DATE:
