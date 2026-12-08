@@ -103,7 +103,7 @@ A kézi részleges publikáció nem helyettesíti a normál automatikus publiká
 - Két tartalmi blokk van: Magyar AGORA és World AGORA.
 - A két blokk együtt egy logikai rovat.
 - A kiválasztásnak eseményhez/hírhez kötöttnek és relevanciaalapúnak kell lennie.
-- A kommentár két kiválasztott történelmi személy nézőpontját használja; nem szabad visszaállítani a korábbi háromszereplős modellt.
+- Az AGORA aktuális szereplőszámát külön döntés rögzíti; a háromszereplős korábbi modellt nem szabad visszaállítani. A jelenlegi AGORA-dokumentáció hírenként két személyt ír le, ami a két hír mellett napi négy személyt jelent.
 - A két személy kiválasztása és a kommentár tartalmi minősége szigorú AGORA-specifikus minőségkapu alá tartozik.
 - A World AGORA magyar fordítása kötelező; hiányos fordítás nem jelenhet meg az angol eredeti helyett.
 - A két blokk a frontend/kiadás elején, egymás mellett jelenjen meg a jóváhagyott elrendezés szerint.
@@ -172,7 +172,7 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. H
 | Azonosító | Ütközés vagy hiányzó bizonyíték | Állapot |
 |---|---|---|
 | DEC-001 | A régi `WORLD_SHARDS_2_0_ARCHITECTURE.md` 20/20-as célt és alapértelmezésben részleges publikáció nélküli modellt ír, miközben az aktuális manifest 19 elemes, és a későbbi működési döntések legfeljebb 3 hibás logikai rovatot engednek. | A 19-es elemszám a felhasználó által megerősítve. A részleges publikációs elv és a régi tervdokumentum státusza külön egyeztetendő; a dokumentumot egyelőre nem töröljük. |
-| DEC-002 | A két AGORA-személyre vonatkozó kiválasztási és ismétlődés-kizárási szabályok teljes időablaka, valamint a magyar/nemzetközi szereplők pontos elosztása. | Kóddal és korábbi döntésekkel még összevetendő; kérdés esetén felhasználói döntés szükséges. |
+| DEC-002 | A felhasználói korrekció szerint az AGORA két főre szűkült; az `AGORA_IMPLEMENTATION.md` viszont hírenként két személyt rögzít (két hír esetén napi négy személy). Nem egyértelmű, hogy két személy összesen vagy két személy hírenként maradjon. | Felhasználói döntés szükséges; addig egyik értelmezés sem tekinthető véglegesnek. |
 | DEC-003 | A régi architektúra-leírás és a jelenlegi main közötti egyéb eltérések (adatbázis, workflow, rovatfeldolgozás, minőségkapuk). | Teljes audit szükséges; addig nincs automatikus törlés vagy éles módosítás. |
 
 ## 11. Karbantartási szabály
