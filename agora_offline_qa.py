@@ -48,13 +48,14 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
         "Minden exportrekordnak objektumként olvasható adatnak kell lennie.",
     )
     actual_types = [
-        ((item.get("metadata") or {}).get("content_type"))
+        (item.get("metadata") or {}).get("content_type")
         if isinstance(item.get("metadata"), dict) else None
         for item in records
     ]
+    valid_types = all(isinstance(value, str) for value in actual_types)
     check(
         "export_exactly_two_agora_records",
-        len(records) == 2 and sorted(actual_types) == sorted(EXPECTED_TYPES),
+        len(records) == 2 and valid_types and set(actual_types) == set(EXPECTED_TYPES),
         "Pontosan egy magyar és egy nemzetközi AGORA-rekord készülhet.",
     )
 
@@ -133,7 +134,7 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
         )
         if news_items:
             event_id = news_items[0].get("event_id")
-            if event_id:
+            if isinstance(event_id, str) and event_id.strip():
                 event_ids.add(event_id)
             check(
                 f"{scope}_event_scope",
