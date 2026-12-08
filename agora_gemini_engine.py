@@ -382,6 +382,18 @@ TRANSLATION_SCHEMA = {
     "required": ["event_title_hu", "articles"],
 }
 
+TRANSLATION_QA_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "approved": {"type": "BOOLEAN"},
+        "factual_fidelity": {"type": "BOOLEAN"},
+        "natural_hungarian": {"type": "BOOLEAN"},
+        "complete_translation": {"type": "BOOLEAN"},
+        "reason": {"type": "STRING"},
+    },
+    "required": ["approved", "factual_fidelity", "natural_hungarian", "complete_translation", "reason"],
+}
+
 
 def _translate_text_free(text):
     """Translate public news text to Hungarian without consuming an LLM quota."""
@@ -442,11 +454,36 @@ def translate_event_to_hungarian(event, client):
     if not translated_title or (original_summary and not translated_summary):
         raise GeminiError("A nemzetközi hír valamelyik címe vagy összefoglalója nem lett lefordítva.")
     title = str(result.get("event_title_hu") or translated_title).strip()
+    translation_review = client.generate_json(
+        "Független magyar nyelvi és tényhűségi szerkesztő vagy. "
+        "Hasonlítsd össze az eredeti angol címet és összefoglalót a magyar fordítással. "
+        "Ellenőrizd, hogy minden tény, szereplő, tisztség, szám, dátum és bizonytalanság megmaradt-e; "
+        "nem került-e bele új állítás; a magyar szöveg természetes, idiomatikus, magyaros-e, "
+        "nem angol mondatszerkezet szó szerinti átvétele-e; és nem maradt-e benne lefordítatlan rész. "
+        "Csak akkor approved=true, ha mindhárom részfeltétel igaz. Hibás vagy nehézkes fordítás esetén "
+        "approved=false. Röviden indokold. Csak JSON.",
+        {
+            "original": {"title": original_title, "summary": original_summary},
+            "translation": {"event_title": title, "title": translated_title, "summary": translated_summary},
+        },
+        TRANSLATION_QA_SCHEMA,
+    )
+    if (
+        translation_review.get("approved") is not True
+        or translation_review.get("factual_fidelity") is not True
+        or translation_review.get("natural_hungarian") is not True
+        or translation_review.get("complete_translation") is not True
+    ):
+        raise GeminiError(
+            "A nemzetközi AGORA magyar fordítása nem ment át a független nyelvi/tényhűségi kapun: "
+            + str(translation_review.get("reason") or "az ellenőrzés elutasította")
+        )
     return {
         "event_title": title,
         "articles": [{"title": translated_title, "summary": translated_summary}],
         "language": "hu",
-        "translation_mode": "ai_translation_fallback",
+        "translation_mode": "ai_contextual_translation",
+        "translation_review": translation_review,
     }
 
 def _clean_news_title(value):
