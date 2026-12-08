@@ -82,8 +82,8 @@ JOKE_TWOPART_SCHEMA = {
 }
 
 
-# One-time controlled regeneration trigger for the 2026-12-02 edition; rebuild from the verified stored candidate set.
-EXPECTED_ITEMS = 20
+# Maximum active roster size for the date-specific edition manifest.
+EXPECTED_ITEMS = 16
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
@@ -2123,7 +2123,7 @@ def main():
         )
 
         logger.info(
-            f"Mind a {EXPECTED_ITEMS} tartalom sikeresen feldolgozva."
+            "A kiadásban szereplő összes tartalom sikeresen feldolgozva."
         )
 
         logger.info(
