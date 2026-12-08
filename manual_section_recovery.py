@@ -49,7 +49,7 @@ def main():
     all_rows = rows_response.data or []
 
     if section_code == "agora":
-        edition_builder.add_agora_to_existing_edition(supabase, edition)
+        edition_builder.add_agora_to_existing_edition(supabase, edition, edition_date)
         rows_response = (
             supabase.table("shard_edition_items")
             .select("id,edition_id,content_item_id,section_code,position,editor_note,processing_status,display_title,display_summary,display_body")
@@ -92,11 +92,14 @@ def main():
                 )
             elif section_code == "research_frontier":
                 candidates = edition_builder.choose_research_candidates(
-                    edition_builder.get_candidates(supabase, section_code, limit=20, edition_date=edition_date), limit=1
+                    edition_builder.get_candidates(supabase, section_code, limit=20, edition_date=None), limit=1
                 )
             else:
+                scoped_date = edition_date if section_code in {"music_of_the_day", "monster_hunt", "vs", "captain_bridge", "language_of_the_day", "cisa_daily_challenge"} else None
+                if section_code == "world_explorer" and manifest["world_explorer_type"] != "destination":
+                    scoped_date = edition_date
                 candidates = edition_builder.get_candidates(
-                    supabase, section_code, limit=20, edition_date=edition_date,
+                    supabase, section_code, limit=20, edition_date=scoped_date,
                     content_type="monster_hunt" if section_code == "monster_hunt" else None,
                 )
                 if section_code == "world_explorer":
