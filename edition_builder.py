@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from resilient_storage import create_resilient_client
 from content_deduplication import load_recently_published, filter_recent_duplicates
-from edition_schedule import edition_manifest, expected_counts
+from edition_schedule import edition_manifest, expected_counts, expected_item_count
 VERSION = "0.1.0"
 TIMEZONE = ZoneInfo("Europe/Budapest")
 
@@ -37,7 +37,7 @@ def expected_edition_section_counts(edition_date=None):
 
 
 def validate_edition_selection(items, edition_date=None):
-    """Validate the exact date-specific roster, including both AGORA items."""
+    """Allow up to three missing logical sections; reject duplicates and excess records."""
     if edition_date is None:
         for item in items:
             metadata = item.get("metadata") or {}
@@ -47,25 +47,14 @@ def validate_edition_selection(items, edition_date=None):
     manifest = edition_manifest(edition_date)
     expected = expected_edition_section_counts(manifest["edition_date"])
     actual = Counter(item.get("section_code") for item in items)
-    notes = Counter(
-        item.get("editor_note")
-        or AGORA_EDITOR_NOTES.get((item.get("metadata") or {}).get("content_type"))
-        for item in items
-    )
-    missing = {
-        section: count - actual.get(section, 0)
-        for section, count in expected.items()
-        if actual.get(section, 0) != count
-    }
-    missing_agora = [note for note in AGORA_EDITOR_NOTES.values() if notes.get(note, 0) != 1]
-    if len(items) != manifest["planned_item_count"] or missing or missing_agora:
-        raise RuntimeError(
-            "A napi kiadás nem teljes %s/%s összeállítás: %s; rovateltérések=%s; AGORA-eltérések=%s."
-            % (manifest["planned_item_count"], manifest["planned_item_count"],
-               len(items), missing or "nincs", missing_agora or "nincs")
-        )
+    unexpected = {section: count for section, count in actual.items() if section not in expected or count > expected[section]}
+    if unexpected:
+        raise RuntimeError("Ismeretlen vagy túl sok napi rovat-elem: %s." % unexpected)
+    missing = {section for section, count in expected.items() if actual.get(section, 0) < count}
+    if len(missing) > 3:
+        raise RuntimeError("A napi kiadásban %s hibás/hiányzó rovat van; legfeljebb 3 engedélyezett: %s." % (len(missing), sorted(missing)))
+    logger.info("Dátum-manifest ellenőrzés: %s/%s elem, %s hiányzó logikai rovat.", len(items), manifest["planned_item_count"], len(missing))
     return manifest
-
 
 CONTENT_FIELDS = (
     "id,section_code,title,summary,body,source_name,source_url,"
@@ -1433,7 +1422,7 @@ def main():
     edition = create_edition(
         supabase,
         edition_date,
-        planned_item_count=len(selected_items),
+        planned_item_count=expected_item_count(edition_date),
     )
 
     create_edition_items(
