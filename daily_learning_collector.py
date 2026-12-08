@@ -159,8 +159,8 @@ LANGUAGE_VARIANTS = {
             "source_url": "https://commons.wikimedia.org/wiki/File:Abydos-Bold-hieroglyph-O1.png",
             "source_name": "Wikimedia Commons – Abydos-Bold-hieroglyph-O1.png",
             "image_alt": "Gardiner O1: ház hieroglifa",
-            "image_attribution": "Wikimedia Commons – Abydos Bold hieroglyph set",
-            "image_license": "Wikimedia Commons fájllap",
+            "image_attribution": "George Douros (Abydos Bold font), public domain raster rendering",
+            "image_license": "Public domain",
         },
         {
             "title": "𓂋 – r: a száj és az r hang jele",
