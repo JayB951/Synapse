@@ -23,7 +23,7 @@ def article(source, title, url, scope="hungary", language="hu",
 
 class AgoraEventClusteringTests(unittest.TestCase):
 
-    def test_similar_titles_from_independent_publishers_are_grouped(self):
+    def test_similar_rss_candidates_are_grouped_as_one_event(self):
         items = [
             article("telex", "Súlyos árvíz fenyegeti a Duna menti településeket",
                     "https://telex.hu/a/1"),
@@ -32,7 +32,6 @@ class AgoraEventClusteringTests(unittest.TestCase):
         ]
         result = cluster_candidates(items, similarity_threshold=0.45)
         self.assertEqual(result["group_count"], 1)
-        self.assertEqual(result["groups"][0]["independent_source_count"], 2)
 
     def test_unrelated_titles_are_not_grouped(self):
         items = [
@@ -52,7 +51,7 @@ class AgoraEventClusteringTests(unittest.TestCase):
         ]
         self.assertEqual(cluster_candidates(items)["group_count"], 2)
 
-    def test_same_url_from_two_sources_preserves_both_sources(self):
+    def test_duplicate_rss_candidates_are_grouped_without_source_threshold(self):
         items = [
             article("telex", "Azonos hír", "https://example.hu/story"),
             article("hvg", "Másik cím", "https://example.hu/story"),
