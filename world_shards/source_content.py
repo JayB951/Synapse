@@ -48,7 +48,7 @@ def get_source_content(supabase, content_item_id):
         .table("shard_content_items")
         .select(
             "id,section_code,title,summary,body,"
-            "source_name,source_url,source_language,metadata"
+            "source_name,source_url,source_language,image_url,metadata"
         )
         .eq("id", content_item_id)
         .limit(1)
