@@ -58,11 +58,11 @@ def valid_records():
     return [
         _record("agora_hungary", "hungary", "hu-event", [
             _figure("Károlyi Mihály", "karolyi", "A központosítás", "az intézményi felelősség", "Ki vállalja a felelősséget, ha a központosított döntés kudarcot vall?"),
-            _figure("Széchenyi István", "szechenyi", "A gazdasági reform", "a nyilvános elszámoltathatóság", "Milyen biztosíték védi a közösséget a rosszul előkészített reformoktól?"),
+            _figure("Széchenyi István", "szechenyi", "A független ellenőrzés", "a nyilvános elszámoltathatóság", "Milyen biztosíték védi a közösséget a rosszul előkészített reformoktól?"),
         ]),
         _record("agora_world", "international", "world-event", [
-            _figure("Montesquieu", "montesquieu", "A független ellenőrzés", "a hatalmi ágak elválasztása", "Ki ellenőrzi a döntéshozót, amikor a rendkívüli jogkör állandósul?"),
-            _figure("Niccolò Machiavelli", "machiavelli", "A politikai stratégia", "a következmények vállalása", "Meddig igazolható a politikai cél, ha az eszközök rombolják az intézményeket?"),
+            _figure("Montesquieu", "montesquieu", "A központosítás", "a hatalmi ágak elválasztása", "Ki ellenőrzi a döntéshozót, amikor a rendkívüli jogkör állandósul?"),
+            _figure("Niccolò Machiavelli", "machiavelli", "A független ellenőrzés", "a következmények vállalása", "Meddig igazolható a politikai cél, ha az eszközök rombolják az intézményeket?"),
         ]),
     ]
 
