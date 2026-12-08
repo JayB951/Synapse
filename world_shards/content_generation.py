@@ -41,11 +41,13 @@ def generate_content_with_retries(section_code, source, *, build_prompt, call_ge
 
         try:
 
-            return parse_generated_content(
+            parsed = parse_generated_content(
                 generated_text,
                 section_code=section_code,
                 source=source,
             )
+            mark_last_usage_outcome("accepted_by_parser")
+            return parsed
 
         except RuntimeError as error:
 
