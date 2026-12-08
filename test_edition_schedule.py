@@ -24,11 +24,11 @@ class EditionScheduleTests(unittest.TestCase):
         self.assertEqual(even["closing_type"], "comic")
         self.assertEqual(odd["closing_type"], "joke")
 
-    def test_daily_item_count_is_sixteen_and_agora_is_two(self):
+    def test_daily_item_count_is_nineteen_and_agora_is_two(self):
         for day in (date(2026, 12, 8), date(2026, 12, 9)):
-            self.assertEqual(expected_item_count(day), 16)
+            self.assertEqual(expected_item_count(day), 19)
             counts = expected_counts(day)
-            self.assertEqual(counts["research_frontier"], 5)
+            self.assertEqual(counts["research_frontier"], 8)
             self.assertEqual(counts["closing"], 1)
 
     def test_rotations_are_date_anchored_and_repeat_on_rerun(self):
