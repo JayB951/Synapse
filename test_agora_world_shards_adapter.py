@@ -41,7 +41,7 @@ def _event(scope, event_id):
             "title": "Második hírforrás címe",
             "summary": "Második hírforrás külön összefoglalója.",
             "url": "https://publisher-b.example/story",
-            "published_at": "2026-12-08T05:01:00Z",
+            "published_at": "2026-12-08T04:59:00Z",
         },
     ]
     event = {
