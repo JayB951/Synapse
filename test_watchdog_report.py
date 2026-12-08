@@ -32,9 +32,18 @@ class WatchDogReportTests(unittest.TestCase):
     def test_failure_is_not_reported_as_success(self):
         jobs = [{"steps":[{"name":"Napi kiadás e-mailben","conclusion":"failure"}]}]
         state, _, body = watchdog_report.build(None, jobs, "", [], None, "Supabase error", "2026-12-08")
-        self.assertEqual(state, "SIKERTELEN / RÉSZLEGES")
+        self.assertEqual(state, "SIKERTELEN")
         self.assertIn("nem igazolt", body)
         self.assertIn("Supabase", body)
+
+    def test_partial_publication_names_missing_section(self):
+        jobs = [{"steps":[
+            {"name":"Rovat-szintu teljességi ellenőrzés és automatikus publikáció","conclusion":"success"},
+            {"name":"Napi kiadás e-mailben","conclusion":"success"},
+        ]}]
+        state, _, body = watchdog_report.build(None, jobs, "rovateltérések = {'battlefield': 1}", [], None, None, "2026-12-08")
+        self.assertEqual(state, "RÉSZLEGES")
+        self.assertIn("Battlefield", body)
 
     def test_auxiliary_retry_is_reported_without_claiming_quality_delta(self):
         jobs = []
