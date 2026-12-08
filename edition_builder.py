@@ -9,48 +9,34 @@ from zoneinfo import ZoneInfo
 
 from resilient_storage import create_resilient_client
 from content_deduplication import load_recently_published, filter_recent_duplicates
+from edition_schedule import edition_manifest, expected_counts
 VERSION = "0.1.0"
 TIMEZONE = ZoneInfo("Europe/Budapest")
 
-SECTION_LIMITS = {
-    "research_frontier": 3,
-    "art_of_the_day": 1,
-    "the_thinker": 1,
-    "fundamentals": 1,
-    "battlefield": 1,
-    "what_if": 1,
-    "world_explorer": 3,
-    "unsolved": 1,
-    "music_of_the_day": 1,
-    "monster_hunt": 1,
-    "vs": 1,
-    "captain_bridge": 1,
-}
-
-CLOSING_LIMIT = 2
-# Both AGORA sections are required for every new 20-item edition.
-AGORA_SECTION_LIMITS = {
-    "agora_hungary": 1,
-    "agora_world": 1,
-}
+# The date-dependent roster is defined in edition_schedule.py.
+AGORA_SECTION_LIMITS = {"agora_hungary": 1, "agora_world": 1}
 AGORA_DB_SECTION_CODE = "research_frontier"
 AGORA_EDITOR_NOTES = {
     "agora_hungary": "MAGYAR AGORA",
     "agora_world": "WORLD AGORA",
 }
-BASE_EXPECTED_ITEMS = sum(SECTION_LIMITS.values()) + CLOSING_LIMIT
-EXPECTED_ITEMS = BASE_EXPECTED_ITEMS + sum(AGORA_SECTION_LIMITS.values())
-
-def expected_edition_section_counts():
-    expected = dict(SECTION_LIMITS)
-    expected["research_frontier"] += sum(AGORA_SECTION_LIMITS.values())
-    expected["closing"] = CLOSING_LIMIT
-    return expected
+EXPECTED_ITEMS = 16
 
 
-def validate_edition_selection(items):
-    """Require the exact 20-item editorial composition before creating or repairing a draft."""
-    expected = expected_edition_section_counts()
+def expected_edition_section_counts(edition_date=None):
+    return expected_counts(edition_date)
+
+
+def validate_edition_selection(items, edition_date=None):
+    """Validate the exact date-specific roster, including both AGORA items."""
+    if edition_date is None:
+        for item in items:
+            metadata = item.get("metadata") or {}
+            if metadata.get("edition_date"):
+                edition_date = metadata["edition_date"]
+                break
+    manifest = edition_manifest(edition_date)
+    expected = expected_edition_section_counts(manifest["edition_date"])
     actual = Counter(item.get("section_code") for item in items)
     notes = Counter(
         item.get("editor_note")
@@ -62,17 +48,14 @@ def validate_edition_selection(items):
         for section, count in expected.items()
         if actual.get(section, 0) != count
     }
-    missing_agora = [
-        note for note in AGORA_EDITOR_NOTES.values()
-        if notes.get(note, 0) != 1
-    ]
-    if len(items) != EXPECTED_ITEMS or missing or missing_agora:
+    missing_agora = [note for note in AGORA_EDITOR_NOTES.values() if notes.get(note, 0) != 1]
+    if len(items) != manifest["planned_item_count"] or missing or missing_agora:
         raise RuntimeError(
-            "A napi kiadás nem teljes 20/20-as összeállítás: "
-            f"{len(items)}/{EXPECTED_ITEMS}; rovateltérések={missing or 'nincs'}; "
-            f"AGORA-eltérések={missing_agora or 'nincs'}. "
-            "Hiányos draft nem jöhet létre."
+            "A napi kiadás nem teljes %s/%s összeállítás: %s; rovateltérések=%s; AGORA-eltérések=%s."
+            % (manifest["planned_item_count"], manifest["planned_item_count"],
+               len(items), missing or "nincs", missing_agora or "nincs")
         )
+    return manifest
 
 
 CONTENT_FIELDS = (
@@ -478,93 +461,46 @@ def get_recent_joke_categories(supabase, limit=30):
         return []
 
 
-def select_closing_items(supabase, recent_history=None):
-    candidates = get_candidates(
-        supabase,
-        "closing",
-        limit=100,
-    )
-
+def select_closing_items(supabase, edition_date, closing_type, recent_history=None):
+    """Select exactly one date-specific comic or joke, never both."""
+    candidates = get_candidates(supabase, "closing", limit=100, edition_date=edition_date)
     if recent_history is not None:
         candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
         for item in duplicates:
             logger.info("365 napos globális duplikáció kizárva (closing): %s", item.get("title"))
-    recent_joke_categories = get_recent_joke_categories(supabase)
-    xkcd_candidates = []
-    joke_candidates = []
-
-    for item in candidates:
-        metadata = item.get("metadata") or {}
-
-        if not isinstance(metadata, dict):
-            continue
-
-        if metadata.get("comic_number") is not None:
-            try:
-                comic_number = int(metadata["comic_number"])
-            except (TypeError, ValueError):
-                continue
-            xkcd_candidates.append((comic_number, item))
-
-        if metadata.get("joke_id") is not None:
-            joke_candidates.append(item)
-
-    # Candidate rows can survive interrupted builds. Always prefer the newest
-    # unused comic number, independent of relevance score or collection time.
-    xkcd_item = (
-        max(xkcd_candidates, key=lambda pair: pair[0])[1]
-        if xkcd_candidates
-        else None
-    )
-
-    selected = []
-    if xkcd_item:
-        selected.append(xkcd_item)
-        logger.info("Closing: xkcd kiválasztva: %s", xkcd_item["title"])
-        joke_limit = 1
-    else:
-        # A same-day replacement can legitimately have no unused xkcd comic:
-        # the day's comic may already have been delivered in the superseded
-        # edition. Preserve the two-item Closing section with two distinct
-        # JokeAPI entries rather than repeating a comic from the 365-day window.
-        logger.warning(
-            "Closing: nincs elérhető új xkcd; két különböző JokeAPI-vicc lesz a tartalék."
-        )
-        joke_limit = 2
-
-    available_jokes = list(joke_candidates)
-    for _ in range(joke_limit):
-        joke_item = choose_joke_candidate(available_jokes, recent_joke_categories)
-        if not joke_item:
-            logger.warning("Closing: nincs több duplikációmentes JokeAPI-vicc jelölt.")
-            break
-        selected.append(joke_item)
-        logger.info("Closing: JokeAPI-vicc kiválasztva: %s", joke_item["title"])
-        metadata = joke_item.get("metadata") or {}
-        category = metadata.get("category") if isinstance(metadata, dict) else None
-        if category:
-            recent_joke_categories.append(category)
-        selected_id = joke_item.get("id")
-        available_jokes = [
-            item for item in available_jokes if item.get("id") != selected_id
+    if closing_type == "comic":
+        eligible = [
+            item for item in candidates
+            if (item.get("metadata") or {}).get("comic_number") is not None
+            or str(item.get("source_name") or "").casefold() == "xkcd"
         ]
-
-    return selected
+        if not eligible:
+            logger.warning("A páros napi kiadáshoz nem érhető el új xkcd képregény.")
+            return []
+        return [max(eligible, key=lambda item: int((item.get("metadata") or {}).get("comic_number") or 0))]
+    eligible = [
+        item for item in candidates
+        if (item.get("metadata") or {}).get("joke_id") is not None
+        or str(item.get("source_name") or "").casefold() == "jokeapi"
+    ]
+    chosen = choose_joke_candidate(eligible, get_recent_joke_categories(supabase))
+    return [chosen] if chosen else []
 
 
 def select_edition_items(supabase, edition_date):
+    manifest = edition_manifest(edition_date)
+    limits = manifest["counts"]
     selected_items = []
     recent_history = load_recently_published(supabase)
-    logger.info("Globális 365 napos előzménybetöltés: %s rekord.", len(recent_history))
+    logger.info(
+        "Dátumhoz kötött kiadási manifest: %s (%s nap, %s elem).",
+        manifest["edition_date"], manifest["parity"], manifest["planned_item_count"],
+    )
 
-    # AGORA opens every edition: Hungarian first, international second.
     for content_type, limit in AGORA_SECTION_LIMITS.items():
         candidates = get_candidates(
-            supabase,
-            AGORA_DB_SECTION_CODE,
-            limit=limit,
-            edition_date=edition_date,
-            content_type=content_type,
+            supabase, AGORA_DB_SECTION_CODE, limit=limit,
+            edition_date=edition_date, content_type=content_type,
         )
         candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
         for item in duplicates:
@@ -572,61 +508,36 @@ def select_edition_items(supabase, edition_date):
         chosen = candidates[:limit]
         selected_items.extend(chosen)
         recent_history.extend(chosen)
-        logger.info(
-            "%s: %s / %s tartalom kiválasztva.",
-            content_type,
-            len(chosen),
-            limit,
-        )
 
-    # The remaining editorial sections follow the two AGORA opening blocks.
-    for section_code, limit in SECTION_LIMITS.items():
+    for section_code, limit in limits.items():
+        if section_code == "closing":
+            continue
         candidates = get_candidates(
-            supabase,
-            section_code,
+            supabase, section_code,
             limit=25 if section_code == "research_frontier" else limit,
-            edition_date=(
-                edition_date
-                if section_code in {"music_of_the_day", "monster_hunt", "vs", "captain_bridge"}
-                else None
-            ),
+            edition_date=edition_date,
             content_type="monster_hunt" if section_code == "monster_hunt" else None,
         )
-
         candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
         for item in duplicates:
             logger.info("365 napos globális duplikáció kizárva (%s): %s", section_code, item.get("title"))
 
         if section_code == "world_explorer":
-            # Keep the existing Earth destination, then add today's GBIF species
-            # and NASA confirmed exoplanet. The two data-source items are date-scoped.
-            destination = [
-                item for item in candidates
-                if (item.get("metadata") or {}).get("world_explorer_type") not in ("life", "exoplanet")
-            ]
-            life = [
-                item for item in candidates
-                if (item.get("metadata") or {}).get("world_explorer_type") == "life"
-                and (item.get("metadata") or {}).get("edition_date") == edition_date
-            ]
-            exoplanets = [
-                item for item in candidates
-                if (item.get("metadata") or {}).get("world_explorer_type") == "exoplanet"
-                and (item.get("metadata") or {}).get("edition_date") == edition_date
-            ]
-            chosen = destination[:1] + life[:1] + exoplanets[:1]
-            if len(chosen) != limit:
-                logger.warning(
-                    "Világjáró részleges: földi úti cél=%s, GBIF élőlény=%s, NASA exobolygó=%s.",
-                    len(destination), len(life), len(exoplanets)
-                )
+            selected_type = manifest["world_explorer_type"]
+            if selected_type == "destination":
+                chosen = [
+                    item for item in candidates
+                    if (item.get("metadata") or {}).get("world_explorer_type") not in {"life", "exoplanet"}
+                ][:1]
+            else:
+                chosen = [
+                    item for item in candidates
+                    if (item.get("metadata") or {}).get("world_explorer_type") == selected_type
+                    and (item.get("metadata") or {}).get("edition_date") == edition_date
+                ][:1]
         elif section_code == "art_of_the_day":
             recent_styles, recent_artists = get_recent_art_history(supabase)
-            art_choice = choose_art_candidate(
-                candidates,
-                recent_styles=recent_styles,
-                recent_artists=recent_artists,
-            )
+            art_choice = choose_art_candidate(candidates, recent_styles, recent_artists)
             chosen = [art_choice] if art_choice else []
         elif section_code == "research_frontier":
             chosen = choose_research_candidates(candidates, limit=limit)
@@ -634,17 +545,13 @@ def select_edition_items(supabase, edition_date):
             chosen = candidates[:limit]
         selected_items.extend(chosen)
         recent_history.extend(chosen)
+        logger.info("%s: %s / %s tartalom kiválasztva.", section_code, len(chosen), limit)
 
-        logger.info(
-            "%s: %s / %s tartalom kiválasztva.",
-            section_code,
-            len(chosen),
-            limit,
-        )
-
-    closing_items = select_closing_items(supabase, recent_history=recent_history)
-    selected_items.extend(closing_items)
-
+    closing = select_closing_items(
+        supabase, edition_date, manifest["closing_type"], recent_history=recent_history
+    )
+    selected_items.extend(closing)
+    validate_edition_selection(selected_items, edition_date)
     return selected_items
 
 
@@ -1267,7 +1174,7 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
         }
         for item in additions
     ]
-    validate_edition_selection(normalized_existing + normalized_additions)
+    validate_edition_selection(normalized_existing + normalized_additions, edition_date)
 
     if not additions:
         return
@@ -1519,7 +1426,7 @@ def main():
 
     if not selected_items:
         raise RuntimeError("Egyetlen rovat tartalma sem áll rendelkezésre; a kiadás nem hozható létre.")
-    validate_edition_selection(selected_items)
+    validate_edition_selection(selected_items, edition_date)
 
     edition = create_edition(
         supabase,
