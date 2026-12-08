@@ -99,3 +99,40 @@ def expected_counts(edition_date=None):
 
 def expected_item_count(edition_date=None):
     return edition_manifest(edition_date)["planned_item_count"]
+
+
+def write_github_outputs(path):
+    manifest = edition_manifest()
+    values = {
+        "edition_date": manifest["edition_date"],
+        "edition_parity": manifest["parity"],
+        "edition_planned_items": str(manifest["planned_item_count"]),
+        "world_explorer_type": manifest["world_explorer_type"],
+        "language_of_day": manifest["language"],
+        "closing_type": manifest["closing_type"],
+    }
+    with open(path, "a", encoding="utf-8") as output:
+        for key, value in values.items():
+            output.write("%s=%s\\n" % (key, value))
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--github-output")
+    parser.add_argument("--date")
+    args = parser.parse_args()
+    manifest = edition_manifest(args.date)
+    if args.github_output:
+        values = {
+            "edition_date": manifest["edition_date"],
+            "edition_parity": manifest["parity"],
+            "edition_planned_items": str(manifest["planned_item_count"]),
+            "world_explorer_type": manifest["world_explorer_type"],
+            "language_of_day": manifest["language"],
+            "closing_type": manifest["closing_type"],
+        }
+        with open(args.github_output, "a", encoding="utf-8") as output:
+            for key, value in values.items():
+                output.write("%s=%s\\n" % (key, value))
+    print(manifest)
