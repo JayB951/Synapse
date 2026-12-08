@@ -10,12 +10,14 @@ from zoneinfo import ZoneInfo
 import requests
 from resilient_storage import create_resilient_client
 from edition_schedule import edition_manifest, CISA_DOMAIN_WEIGHTS, CISA_DOMAIN_NAMES
+from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 
 LOG = logging.getLogger("daily-learning")
 TZ = ZoneInfo("Europe/Budapest")
 HEADERS = {"User-Agent": "WORLD-SHARDS/1.0 (daily educational editorial)"}
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 GEMINI_FALLBACK = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
+LAST_CISA_GENERATION_PROVIDER = None
 LANGUAGE_MEDIA = {
     "egyptian": "https://commons.wikimedia.org/wiki/Special:FilePath/Ankh.svg",
     "quenya": "https://commons.wikimedia.org/wiki/Special:FilePath/Tengwar.svg",
@@ -155,6 +157,33 @@ def gemini_json(prompt, temperature=0.2):
     raise RuntimeError("Gemini JSON-generálás sikertelen: %s" % last)
 
 
+def groq_json(prompt, temperature=0.2):
+    return groq_generate_json(
+        prompt, system_prompt="You are a precise CISA exam-item author and reviewer. Return only valid JSON.",
+        max_tokens=2600, temperature=temperature, timeout=90,
+    )
+
+def generate_json(prompt, temperature=0.2, exclude_provider=None):
+    """Use a separate provider for the independent review whenever possible."""
+    global LAST_CISA_GENERATION_PROVIDER
+    providers = ("groq", "gemini") if exclude_provider == "gemini" else ("gemini", "groq")
+    errors = []
+    for provider in providers:
+        if provider == exclude_provider:
+            continue
+        try:
+            if provider == "groq":
+                if not groq_configured() or groq_quota_exhausted():
+                    continue
+                result = groq_json(prompt, temperature)
+            else:
+                result = gemini_json(prompt, temperature)
+            if exclude_provider is None:
+                LAST_CISA_GENERATION_PROVIDER = provider
+            return result, provider
+        except Exception as exc:
+            errors.append("%s: %s" % (provider, exc))
+    raise RuntimeError("Nem érhető el megfelelő AI-szolgáltató: " + "; ".join(errors))
 def choose_domain(edition_date):
     value = int(datetime.strptime(edition_date, "%Y-%m-%d").date().strftime("%j")) % 100
     cursor = 0
@@ -182,7 +211,7 @@ def generate_cisa_question(domain, edition_date):
         "A domain azonosítója: %s – %s. Kiadás dátuma: %s. "
         "A scenario legyen 90-150 szó, a rationale 100-160 szó."
     ) % (domain, CISA_DOMAIN_NAMES[domain], edition_date)
-    result = gemini_json(prompt, temperature=0.45)
+    result, _provider = generate_json(prompt, temperature=0.45)
     required = ("topic", "title", "scenario", "question", "options", "answer", "rationale")
     if any(not str(result.get(key) or "").strip() for key in required):
         raise RuntimeError("Hiányos CISA kérdéskimenet.")
@@ -206,11 +235,12 @@ def independently_review_question(question, domain):
         "vagy hiányzik a szükséges feltétel, reject. Csak JSON: approved (boolean), "
         "best_answer (A-D), reason (rövid magyar indoklás). Domain: %s. Kérdésadatok: %s"
     ) % (domain, json.dumps(question, ensure_ascii=False))
-    review = gemini_json(prompt, temperature=0.0)
+    review, reviewer_provider = generate_json(prompt, temperature=0.0, exclude_provider=LAST_CISA_GENERATION_PROVIDER)
     if review.get("approved") is not True:
         raise RuntimeError("A független CISA ellenőrzés elutasította: %s" % review.get("reason", "nincs indok"))
     if str(review.get("best_answer", "")).strip().upper() != str(question["answer"]).strip().upper():
         raise RuntimeError("A független ellenőr eltérő helyes választ jelölt meg.")
+    review["reviewer_provider"] = reviewer_provider
     return review
 
 
