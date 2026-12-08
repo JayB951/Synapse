@@ -211,7 +211,6 @@ def generate_text(
         record_usage(
             "groq", model_name, usage=usage,
             prompt=str(system_prompt) + "\n" + str(prompt), output=content,
-            duration_ms=None,
             duration_ms=int((time.monotonic() - request_started_at) * 1000),
             request_id=data.get("id"),
         )
