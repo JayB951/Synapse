@@ -103,8 +103,12 @@ Először azonosítsd a film valódi, ikonikus fordulópontját vagy kulcsdönt�
 amelynek megváltoztatása a legnagyobb, a film történetéből természetesen következő
 dominóhatást indítaná el. Te válaszd ki a filmből a legjobb, konkrét pillanatot,
 majd változtass meg egyetlen hihető döntést vagy eseményt.
-Írj magyarul eredeti, filmszerű alternatív történetet 300–360 szóban
-(420 szó abszolút felső határ). A történet legyen nagyjából kétszer olyan részletes,
+Írj természetes, gördülékeny, igényes MAGYAR nyelven eredeti, filmszerű alternatív történetet 300–360 szóban
+(420 szó abszolút felső határ). Úgy fogalmazz, mintha magyar anyanyelvű forgatókönyvíró írná:
+magyaros szórenddel, pontos vonzatokkal, természetes igeidőkkel és idiomatikus kifejezésekkel.
+Kerüld az angolból átvett mondatszerkezeteket, a szó szerinti fordulatokat, a modoros vagy homályos
+megfogalmazást, a fölösleges idegen szavakat és az egymásra halmozott jelzőket. Minden bekezdés
+egy világos gondolatot vigyen tovább. A történet legyen nagyjából kétszer olyan részletes,
 mint egy rövid filmes szinopszis. A következményeket bátran és izgalmasan vezesd le,
 de minden fordulatnak legyen világos oka és kapcsolata az eredeti történettel.
 Maradj hű a film szereplőihez, korszakához, világának szabályaihoz és műfajához.
