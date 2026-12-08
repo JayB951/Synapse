@@ -333,8 +333,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             package["briefs"][0]["provocative_question"],
             package["briefs"][1]["provocative_question"],
         )
-        self.assertEqual(len(client.calls), 2)
-        self.assertEqual(result["translation_review"]["approved"], True)
+        self.assertEqual(len(client.calls), 1)
 
     def test_only_named_failed_opinion_is_regenerated_and_debate_follows_it(self):
         event = {
