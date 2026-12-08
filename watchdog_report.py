@@ -110,11 +110,21 @@ def find_run():
             matches.append(r)
     matches.sort(key=lambda x:(x.get("run_number",0),x.get("run_attempt",1)),reverse=True)
     if matches and matches[0].get("status")!="completed": return matches[0]
-    # Completed executions are reported by workflow_run; scheduled reconciliation must not resend.
+    # Both workflow_run and scheduled reconciliation use the same durable receipt.
+    # Returning the completed run lets the scheduled trigger recover a missed event.
     if matches and matches[0].get("status")=="completed":
-        if os.environ.get("WATCHDOG_TEST_MODE","false").lower()=="true": return matches[0]
-        return {"_skip_report": True}
+        return matches[0]
     return None
+
+
+def has_report_receipt(date):
+    """Check the durable GitHub Actions artifact receipt shared by both triggers."""
+    name = "world-shards-watchdog-sent-" + date
+    artifacts = get(API + "/actions/artifacts?per_page=100").get("artifacts", [])
+    return any(
+        item.get("name") == name and not item.get("expired", False)
+        for item in artifacts
+    )
 
 def run_jobs(run):
     if not run: return []
@@ -478,18 +488,15 @@ def send(subject,plain,body):
 def main():  # Keep the integration smoke-test path explicit and auditable.
     test_mode=os.environ.get("WATCHDOG_TEST_MODE","false").lower()=="true"
     run=find_run()
-    if run and run.get("_skip_report") and not test_mode:
-        print("A mai befejezett kiadásról a workflow_run esemény küldi a jelentést; nincs ismétlés.")
-        return
     date=(datetime.fromisoformat((run.get("run_started_at") or run.get("created_at")).replace("Z","+00:00")).astimezone(TZ).date().isoformat() if run else datetime.now(TZ).date().isoformat())
+    event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+    if not test_mode and has_report_receipt(date):
+        print("A napi WatchDog-jelentéshez már létezik tartós kézbesítési nyugta; ismétlés kihagyva.")
+        return
+    if event_name == "schedule" and run and run.get("status") != "completed":
+        print("A napi kiadás még fut; a WatchDog a workflow_run befejezési eseményére vagy a következő ütemezett egyeztetésre vár.")
+        return
     jobs=run_jobs(run)
-    if run and run.get("status")=="completed" and run.get("conclusion")=="success":
-        steps=[step for job in jobs for step in job.get("steps",[])]
-        sent=any("kiadás e-mailben" in (step.get("name") or "").lower() and step.get("conclusion")=="success" for step in steps)
-        failed=any(step.get("conclusion")=="failure" for step in steps)
-        if not sent and not failed and not test_mode:
-            print("A mai kiadás már korábban kézbesítve volt; ez az ismételt idempotens futás nem küld új diagnosztikai levelet.")
-            return
     logtext=logs_for(jobs) if jobs else ""
     related_logs=related_diagnostic_workflow_logs(date)
     if related_logs: logtext += "\n" + related_logs
@@ -501,5 +508,13 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
         plain="[TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése]\n\n"+plain
         body=body.replace("<h1>WatchDog</h1>", '<h1>WatchDog</h1><p style="font-weight:bold;color:#b45309">TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése</p>')
     send(subject,plain,body)
+    # This file is uploaded as a GitHub Actions artifact after SMTP accepts the report.
+    # A repository-wide workflow concurrency group serializes both trigger paths.
+    with open("watchdog-report-receipt.txt", "w", encoding="utf-8") as receipt:
+        receipt.write(date + "\\n")
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as handle:
+            handle.write("sent=true\\n")
 
 if __name__=="__main__": main()
