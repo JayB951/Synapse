@@ -6,6 +6,7 @@ from music_collector import (
     choose_best_track,
     deduplicate_tracks,
     fetch_itunes_tracks,
+    fetch_artist_context,
     music_record_exists_for_date,
     score_track,
     is_valid_music_record,
@@ -184,6 +185,16 @@ class MusicCollectorTests(unittest.TestCase):
         missing_link = dict(self.track)
         missing_link.pop("trackViewUrl")
         self.assertIsNone(choose_best_track([missing_link], [self.topic]))
+
+    def test_artist_context_is_fetched_as_a_short_factual_biography(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"query": {"pages": {"1": {
+            "extract": "Example Artist is a British rock band. It formed in 1970. It became internationally known."
+        }}}}
+        context = fetch_artist_context("Example Artist", http_get=Mock(return_value=response))
+        self.assertIn("British rock band", context)
+        self.assertIn("1970", context)
 
     def test_record_keeps_original_listening_link_and_metadata(self):
         selection = {
