@@ -70,10 +70,8 @@ def telemetry(run,date):
     rows=[]; error=None
     try:
         p={"select":"section_code,provider,total_tokens,tokens_estimated,status,operation,created_at","edition_date":"eq."+date,"order":"created_at.asc"}
-        if run: p["workflow_run_id"]="eq."+str(run["id"])
+        # A napi riport minden aznapi próbálkozás fogyasztását összesíti, nem csak az utolsó workflow-futásét.
         rows=db_rows("shard_ai_usage_events",p)
-        if not rows and run:
-            p.pop("workflow_run_id",None); rows=db_rows("shard_ai_usage_events",p)
     except Exception as e: error="AI-mérés: "+type(e).__name__
     quota=None
     try:
@@ -135,7 +133,14 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
         if r.get("status")=="provider_error": p["errors"]+=1
     total=sum(x["tokens"] for x in providers.values())
     estimated_total=sum(int(r.get("total_tokens") or 0) for r in rows if r.get("tokens_estimated"))
-    aux=list(dict.fromkeys(x.strip() for x in logtext.splitlines() if any(k in x.lower() for k in ("auxiliary","második generál","másodlagos generál","second generation","retry generation"))))[-10:]
+    aux_from_events=[
+        NAMES.get(r.get("section_code"),r.get("section_code") or "Ismeretlen rovat")
+        + " – " + str(r.get("operation"))
+        for r in rows
+        if any(k in (r.get("operation") or "").lower() for k in ("auxiliary","retry","second","repair","regener"))
+    ]
+    aux_from_logs=[x.strip() for x in logtext.splitlines() if any(k in x.lower() for k in ("auxiliary","második generál","másodlagos generál","second generation","retry generation"))]
+    aux=list(dict.fromkeys(aux_from_events+aux_from_logs))[-10:]
     anomalies=[]
     try:
         hist=db_rows("shard_ai_usage_events",{"select":"edition_date,provider,total_tokens,tokens_estimated","edition_date":"gte."+(datetime.fromisoformat(date).date()-timedelta(days=7)).isoformat()})
@@ -205,7 +210,15 @@ def main():
         print("A mai befejezett kiadásról a workflow_run esemény küldi a jelentést; nincs ismétlés.")
         return
     date=(datetime.fromisoformat((run.get("run_started_at") or run.get("created_at")).replace("Z","+00:00")).astimezone(TZ).date().isoformat() if run else datetime.now(TZ).date().isoformat())
-    jobs=run_jobs(run); logtext=logs_for(jobs) if jobs else ""
+    jobs=run_jobs(run)
+    if run and run.get("status")=="completed" and run.get("conclusion")=="success":
+        steps=[step for job in jobs for step in job.get("steps",[])]
+        sent=any("kiadás e-mailben" in (step.get("name") or "").lower() and step.get("conclusion")=="success" for step in steps)
+        failed=any(step.get("conclusion")=="failure" for step in steps)
+        if not sent and not failed:
+            print("A mai kiadás már korábban kézbesítve volt; ez az ismételt idempotens futás nem küld új diagnosztikai levelet.")
+            return
+    logtext=logs_for(jobs) if jobs else ""
     rows,quota,error=telemetry(run,date)
     state,plain,body=build(run,jobs,logtext,rows,quota,error,date)
     send("WORLD SHARDS – WatchDog – "+date+" – "+state,plain,body)
