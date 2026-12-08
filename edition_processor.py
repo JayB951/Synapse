@@ -13,6 +13,8 @@ from world_shards.quality_policy import (
     QualityGateError,
     editorial_quality_passes,
     editorial_quality_severity,
+    record_quality_gate,
+    run_quality_gate,
 )
 
 from datetime import datetime, timezone
@@ -100,6 +102,30 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger("world_shards_processor")
+
+def _record_review_quality(section_code, gate_name, verdict, fields, attempt=1):
+    """Persist each reviewer criterion without converting missing answers to passes."""
+    checks = {
+        field: (
+            verdict.get(field) if isinstance(verdict, dict)
+            and isinstance(verdict.get(field), bool) else None
+        )
+        for field in fields
+    }
+    reason = verdict.get("reason") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat"
+    diagnostics = verdict.get("criterion_diagnostics") if isinstance(verdict, dict) else {}
+    details = {
+        field: diagnostics.get(field)
+        for field, value in checks.items()
+        if value is False and isinstance(diagnostics, dict) and diagnostics.get(field)
+    }
+    record_quality_gate(
+        section_code, gate_name, checks, attempt=attempt,
+        reason=reason if any(v is False for v in checks.values()) else None,
+        details=details,
+    )
+
+
 
 
 
@@ -1278,7 +1304,7 @@ def _process_item_legacy(
     section_code = item["section_code"]
     if os.getenv("WORLD_SHARDS_MANUAL_RECOVERY", "").lower() == "true":
         from world_shards.quality_policy import validate_manual_recovery_content
-        validate_manual_recovery_content(section_code, generated_content)
+        run_quality_gate(section_code, "Kézi helyreállítás – szerkezeti minimum", validate_manual_recovery_content, section_code, generated_content, fields=("title", "summary", "body", "no_placeholders"))
         logger.warning(
             "KÉZI ROVAT-HELYREÁLLÍTÁS: stilisztikai kapuk kihagyva; "
             "alapvető szerkezeti/tartalmi minimum sikeres (%s).",
@@ -1304,13 +1330,14 @@ def _process_item_legacy(
         cisa_daily_challenge as cisa_gate,
     )
     if section_code == "research_frontier" and should_apply_non_agora_quality_gate(section_code, source):
-        research_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "Research Frontier – szerkezeti és tartalmi kapu", research_gate.validate, source, generated_content, fields=research_gate.QUALITY_FIELDS)
     elif section_code == "world_explorer":
-        world_explorer_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "World Explorer – forráshűség és leírás", world_explorer_gate.validate, source, generated_content, fields=world_explorer_gate.QUALITY_FIELDS)
     elif section_code == "music_of_the_day":
-        music_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "Music of the Day – katalógus és ajánló", music_gate.validate, source, generated_content, fields=music_gate.QUALITY_FIELDS)
     elif section_code in {"closing", "joke", "xkcd"}:
-        closing_gate.validate(
+        run_quality_gate(
+            section_code, "Closing – forrás és fordítás teljessége", closing_gate.validate,
             source, generated_content,
             is_xkcd=is_xkcd_source,
             validate_xkcd=validate_xkcd_translation,
@@ -1319,22 +1346,23 @@ def _process_item_legacy(
         )
         logger.info("Closing rovat forrás- és fordításteljességi kapuja sikeres.")
     elif section_code == "what_if":
-        what_if_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "WHAT IF – előreszerkesztett tartalom megőrzése", what_if_gate.validate, source, generated_content, fields=("source_content_preserved", "film_metadata_present"))
     elif section_code == "vs":
-        vs_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "VS. – párosítás és forgatókönyv megőrzése", vs_gate.validate, source, generated_content, fields=("participants_and_arena_present", "source_content_preserved"))
     elif section_code == "captain_bridge":
-        captain_bridge_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "Kapitány a hídon – forgatókönyv megőrzése", captain_bridge_gate.validate, source, generated_content, fields=("scenario_metadata_present", "source_content_preserved"))
     elif section_code == "monster_hunt":
-        monster_hunt_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "Napi szörnyvadászat – játékadat-integritás", monster_hunt_gate.validate, source, generated_content, fields=("content_type_valid", "source_content_preserved", "story_present"))
     elif section_code == "language_of_the_day":
-        language_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "Language of the Day – ellenőrzött rekord megőrzése", language_gate.validate, source, generated_content, fields=("preedited_record", "source_content_preserved", "language_and_image_present"))
     elif section_code == "cisa_daily_challenge":
-        cisa_gate.validate(source, generated_content)
+        run_quality_gate(section_code, "CISA Daily Challenge – válaszkulcs és magyarázat", cisa_gate.validate, source, generated_content, fields=("independent_answer_review", "four_unique_options", "domain_and_topic", "answer_explanation_match", "source_content_preserved"))
 
 
     if item["section_code"] == "fundamentals":
         if ai_gateway.get_active_provider() == "groq":
             verdict = fundamentals_groq_fallback_verdict(generated_content)
+            _record_review_quality("fundamentals", "Fundamentals – Groq tartalékág tanítási bírálata", verdict, ("one_specific_concept", "definition_accurate", "mechanism_explained", "worked_example_present", "misconception_addressed", "limits_and_applications_explained", "no_unsupported_specifics"), attempt=1)
             if not fundamentals_groq_fallback_passes(generated_content):
                 logger.warning(
                     "Fundamentals Groq strukturális javítást kér: %s",
@@ -1356,6 +1384,7 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
                     repaired_text, section_code="fundamentals"
                 )
                 verdict = fundamentals_groq_fallback_verdict(generated_content)
+                _record_review_quality("fundamentals", "Fundamentals – Groq tartalékág tanítási bírálata", verdict, ("one_specific_concept", "definition_accurate", "mechanism_explained", "worked_example_present", "misconception_addressed", "limits_and_applications_explained", "no_unsupported_specifics"), attempt=2)
             if not fundamentals_groq_fallback_passes(generated_content):
                 raise RuntimeError(
                     "Fundamentals Groq tartalékág: a cikk nem teljesítette a "
@@ -1382,6 +1411,7 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
                     f"Fundamentals AI-bírálat technikailag nem futott le: {error}"
                 ) from error
     
+            _record_review_quality("fundamentals", "Fundamentals – szerkesztői bírálat", verdict, ("one_specific_concept", "definition_accurate", "mechanism_explained", "worked_example_present", "misconception_addressed", "limits_and_applications_explained", "no_unsupported_specifics"), attempt=1)
             if not fundamentals_content_passes(verdict, generated_content):
                 reason = fundamentals_rejection_reason(verdict)
                 checks = (
@@ -1429,6 +1459,7 @@ A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ism�
                      "worked_example_present", "misconception_addressed",
                      "limits_and_applications_explained", "no_unsupported_specifics"),
                 )
+                _record_review_quality("fundamentals", "Fundamentals – szerkesztői bírálat", verdict, ("one_specific_concept", "definition_accurate", "mechanism_explained", "worked_example_present", "misconception_addressed", "limits_and_applications_explained", "no_unsupported_specifics"), attempt=2)
                 if not fundamentals_content_passes(verdict, generated_content):
                     raise QualityGateError(
                         "A Fundamentals cikk az egyetlen célzott javítás után sem felelt meg: "
@@ -1448,6 +1479,7 @@ A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ism�
             reviewer=review_battlefield_content_with_consistency_retry,
             reconcile=reconcile_positive_review_contradiction,
         )
+        _record_review_quality("battlefield", "Battlefield – hadtörténeti szerkesztői bírálat", verdict, battlefield_fields, attempt=1)
         if not battlefield_content_passes(verdict, generated_content):
             failure_detail = review_failure_details(verdict, battlefield_fields, generated_content)
             logger.warning("Battlefield tételes elutasítás: %s", failure_detail)
@@ -1481,6 +1513,7 @@ utasítsd el a cikket. Ne találj ki hiányzó adatokat, és jelezd a forráskor
                 reviewer=review_battlefield_content_with_consistency_retry,
                 reconcile=reconcile_positive_review_contradiction,
             )
+            _record_review_quality("battlefield", "Battlefield – hadtörténeti szerkesztői bírálat", verdict, battlefield_fields, attempt=2)
             if not battlefield_content_passes(verdict, generated_content):
                 final_detail = review_failure_details(verdict, battlefield_fields, generated_content)
                 reason = str(verdict.get("reason") or "").strip() if isinstance(verdict, dict) else ""
@@ -1499,6 +1532,7 @@ utasítsd el a cikket. Ne találj ki hiányzó adatokat, és jelezd a forráskor
             reconcile=reconcile_positive_review_contradiction,
         )
 
+        _record_review_quality("the_thinker", "The Thinker – filozófiai szerkesztői bírálat", verdict, ("specific_philosophical_subject", "central_question_explained", "reasoning_reconstructed", "positions_fairly_distinguished", "counterargument_present", "contemporary_relevance_reasoned", "factual_and_historical_grounding", "substantive_hungarian_article"), attempt=1)
         if not thinker_content_passes(verdict, generated_content):
             logger.warning(
                 "The Thinker minőségellenőrzése javítást kért: %s",
@@ -1528,6 +1562,7 @@ A mai párhuzam legyen konkrét és indokolt. Használj természetes tagolást.
                  "counterargument_present", "contemporary_relevance_reasoned",
                  "factual_and_historical_grounding", "substantive_hungarian_article"),
             )
+            _record_review_quality("the_thinker", "The Thinker – filozófiai szerkesztői bírálat", verdict, ("specific_philosophical_subject", "central_question_explained", "reasoning_reconstructed", "positions_fairly_distinguished", "counterargument_present", "contemporary_relevance_reasoned", "factual_and_historical_grounding", "substantive_hungarian_article"), attempt=2)
             if not thinker_content_passes(verdict, generated_content):
                 raise QualityGateError(
                     "A The Thinker cikk a javítás után sem ment át a minőségi ellenőrzésen: "
@@ -1543,6 +1578,7 @@ A mai párhuzam legyen konkrét és indokolt. Használj természetes tagolást.
             reconcile=reconcile_positive_review_contradiction,
         )
 
+        _record_review_quality("art_of_the_day", "Art of the Day – művészeti szerkesztői bírálat", verdict, ("source_fidelity", "artist_context_grounded", "creation_and_technique_grounded", "visual_analysis_responsible", "significance_explained", "specific_and_substantive"), attempt=1)
         if not art_content_passes(verdict):
             logger.warning(
                 "Art of the Day minőségellenőrzése javítást kért: %s",
@@ -1569,6 +1605,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
                 ("source_fidelity", "artist_context_grounded", "creation_and_technique_grounded",
                  "visual_analysis_responsible", "significance_explained", "specific_and_substantive"),
             )
+            _record_review_quality("art_of_the_day", "Art of the Day – művészeti szerkesztői bírálat", verdict, ("source_fidelity", "artist_context_grounded", "creation_and_technique_grounded", "visual_analysis_responsible", "significance_explained", "specific_and_substantive"), attempt=2)
             if not art_content_passes(verdict):
                 raise QualityGateError(
                     "Az Art of the Day cikk a javítás után sem ment át a minőségi ellenőrzésen: "
@@ -1583,7 +1620,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         # shared provider budget. The curated/source-backed candidate filter plus
         # deterministic checks below provide the safety gate without another AI.
         from world_shards.section_handlers.unsolved import validate as validate_unsolved
-        validate_unsolved(source, generated_content, logger)
+        run_quality_gate(section_code, "Unsolved – esetazonosítás és szerkezeti minimum", validate_unsolved, source, generated_content, logger, fields=("paragraph_count", "word_count", "case_identified", "open_question"))
 
     save_processed_content(
         supabase,

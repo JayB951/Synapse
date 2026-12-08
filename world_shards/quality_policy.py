@@ -59,3 +59,42 @@ def validate_manual_recovery_content(section_code, generated_content):
     if any(marker in combined for marker in placeholders):
         raise QualityGateError("A kézi helyreállítás helyőrző szöveget tartalmaz.")
     return True
+
+
+def record_quality_gate(section_code, gate_name, checks, attempt=1, reason=None, details=None):
+    """Emit a machine-readable, truthful quality-gate result for WatchDog."""
+    import json
+    normalized = {}
+    for key, value in (checks or {}).items():
+        normalized[str(key)] = value if value in (True, False, None) else None
+    failed = [key for key, value in normalized.items() if value is False]
+    unknown = [key for key, value in normalized.items() if value is None]
+    status = "failed" if failed else ("unknown" if unknown else "passed")
+    event = {
+        "section_code": str(section_code), "gate_name": str(gate_name),
+        "attempt": int(attempt), "status": status, "checks": normalized,
+        "failed_checks": failed, "unknown_checks": unknown,
+        "reason": str(reason)[:600] if reason else None,
+        "details": {str(key): str(value)[:400] for key, value in (details or {}).items() if value},
+    }
+    print("WATCHDOG_QUALITY_GATE " + json.dumps(event, ensure_ascii=False, sort_keys=True), flush=True)
+    return event
+
+
+def run_quality_gate(section_code, gate_name, validator, *args, fields=(), attempt=1, **kwargs):
+    """Run a deterministic gate and record aggregate-backed criterion status."""
+    try:
+        result = validator(*args, **kwargs)
+    except Exception as error:
+        record_quality_gate(
+            section_code, gate_name,
+            {field: None for field in fields} | {"gate_execution": False},
+            attempt=attempt, reason=str(error),
+        )
+        raise
+    record_quality_gate(
+        section_code, gate_name,
+        {field: True for field in fields} | {"gate_execution": True},
+        attempt=attempt,
+    )
+    return result

@@ -276,6 +276,9 @@ jobs:
       - name: Frontend JavaScript syntax check
         run: node --check frontend/app.js
 
+      - name: Structured quality gate telemetry tests
+        run: python -m unittest discover -s tests -p "test_quality_gate_telemetry.py" -v
+
       - name: Content quality regression tests
         run: |
           python -m pip install --no-cache-dir pytest

@@ -8,6 +8,7 @@ fact grounding, or debate responsiveness is not approved.
 import json
 
 from agora_editorial_qa import evaluate_quality
+from world_shards.quality_policy import record_quality_gate
 
 
 SEMANTIC_REVIEW_SCHEMA = {
@@ -71,6 +72,18 @@ def _semantic_review_payload(pipeline, editorial):
 
 def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, client=None):
     editorial_report = evaluate_quality(pipeline, editorial, now=now)
+    editorial_checks = {
+        str(item.get("code") or "ismeretlen"): item.get("passed") is True
+        for item in editorial_report.get("checks", [])
+    }
+    editorial_details = {
+        str(item.get("code") or "ismeretlen"): item.get("message")
+        for item in editorial_report.get("checks", []) if item.get("passed") is not True
+    }
+    record_quality_gate(
+        "agora", "AGORA – szerkezeti és szerkesztői ellenőrzés",
+        editorial_checks, details=editorial_details,
+    )
     if not editorial_report.get("approved"):
         errors = editorial_report.get("errors") or ["ismeretlen szerkesztői QA-hiba"]
         raise RuntimeError(
@@ -102,12 +115,25 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, 
             "approved", "opinions_coherent", "historical_persona_consistent",
             "debate_responsive", "factually_grounded", "natural_hungarian",
         )
+        semantic_checks = {
+            field: semantic_review.get(field) if isinstance(semantic_review.get(field), bool) else None
+            for field in required
+        }
+        semantic_issues = semantic_review.get("issues") or []
+        record_quality_gate(
+            "agora", "AGORA – független szemantikai bírálat",
+            semantic_checks, attempt=1,
+            reason=semantic_review.get("reason") if any(value is False for value in semantic_checks.values()) else None,
+            details={"review_issues": "; ".join(str(item) for item in semantic_issues)},
+        )
         if any(semantic_review.get(field) is not True for field in required):
             issues = semantic_review.get("issues") or []
             reason = semantic_review.get("reason") or "az önálló szerkesztői ellenőrzés elutasította"
             details = "; ".join(str(item) for item in issues) or str(reason)
             raise RuntimeError("AGORA szemantikai minőségkapu blokkolta a mentést: " + details)
 
+    if semantic_review is None:
+        record_quality_gate("agora", "AGORA – független szemantikai bírálat", {"reviewer_available": None}, attempt=1, reason="A külön szemantikai bíráló nem futott le.")
     result = dict(structural_report)
     result["qa_engine"] = "AGORA_STRICT_EDITORIAL_QA_M2"
     result["editorial_qa_engine"] = editorial_report.get("qa_engine")

@@ -10,6 +10,77 @@ TOKEN = os.environ["GH_TOKEN"]
 API = "https://api.github.com/repos/" + REPO
 BASE = os.environ.get("SUPABASE_URL", "").rstrip("/")
 DBKEY = os.environ.get("SUPABASE_SECRET_KEY", "")
+
+QUALITY_LABELS = {
+    "specific_historical_event":"Egyetlen konkrét történelmi esemény",
+    "date_and_location_grounded":"Dátum és helyszín forrással alátámasztva",
+    "belligerents_and_objectives_clear":"Szemben álló felek és céljaik",
+    "military_analysis_substantive":"Érdemi hadtörténeti elemzés",
+    "chronology_and_turning_point_clear":"Eseménysorrend és fordulópont",
+    "outcome_and_consequences_accurate":"Eredmény és következmények pontossága",
+    "uncertainty_and_source_limits_respected":"Forráskorlátok és bizonytalanság kezelése",
+    "no_invented_facts":"Nem tartalmaz kitalált tényt",
+    "substantive_hungarian_article":"Tartalmas, koherens magyar cikk",
+    "specific_philosophical_subject":"Konkrét filozófiai téma",
+    "central_question_explained":"A központi kérdés kifejtése",
+    "reasoning_reconstructed":"Az érvelés logikai rekonstrukciója",
+    "positions_fairly_distinguished":"Álláspontok korrekt elkülönítése",
+    "counterargument_present":"Érdemi ellenérv",
+    "contemporary_relevance_reasoned":"Indokolt mai relevancia",
+    "factual_and_historical_grounding":"Ténybeli és történeti megalapozottság",
+    "source_fidelity":"Forráshűség",
+    "artist_context_grounded":"A művész hátterének megalapozottsága",
+    "creation_and_technique_grounded":"Keletkezés és technika alátámasztása",
+    "visual_analysis_responsible":"Felelős képelemzés",
+    "significance_explained":"A mű jelentőségének magyarázata",
+    "specific_and_substantive":"Konkrét, érdemi tartalom",
+    "one_specific_concept":"Egyetlen konkrét fogalom",
+    "definition_accurate":"Pontos definíció",
+    "mechanism_explained":"A működési mechanizmus magyarázata",
+    "worked_example_present":"Végigvezetett példa",
+    "misconception_addressed":"Gyakori tévhit kezelése",
+    "limits_and_applications_explained":"Alkalmazások és korlátok",
+    "no_unsupported_specifics":"Nem tartalmaz alá nem támasztott részleteket",
+    "significance_one_sentence":"Jelentőség: pontosan egy mondat",
+    "novelty_four_to_five_sentences":"Újdonság: 4–5 mondat",
+    "challenge_one_to_three_sentences":"Kritika: 1–3 mondat",
+    "synthesis_one_sentence":"Szintézis: pontosan egy mondat",
+    "all_fields_substantive":"Minden elem érdemi",
+    "track_and_artist_identified":"Előadó és zeneszám azonosítható",
+    "catalogue_link_valid":"Katalóguslink ellenőrzött",
+    "music_record_facts_preserved":"Zenei rekord tényei megőrizve",
+    "substantive_editorial_text":"Érdemi ajánlószöveg",
+    "source_content_preserved":"Forrástartalom változatlanul megőrizve",
+    "film_metadata_present":"Filmazonosító adatok megvannak",
+    "participants_and_arena_present":"Résztvevők és helyszín megadva",
+    "scenario_metadata_present":"Forgatókönyv-metaadat megvan",
+    "content_type_valid":"Tartalomtípus érvényes",
+    "story_present":"Történet nem üres",
+    "preedited_record":"Előzetesen ellenőrzött rekord",
+    "language_and_image_present":"Nyelvazonosító és kép megvan",
+    "independent_answer_review":"Független válaszkulcs-ellenőrzés",
+    "four_unique_options":"Négy különböző válaszlehetőség",
+    "domain_and_topic":"Domain és témakör megadva",
+    "answer_explanation_match":"Válaszkulcs és magyarázat egyezik",
+    "gate_execution":"A minőségkapu lefutása",
+    "approved":"Összesített jóváhagyás",
+    "opinions_coherent":"A vélemények gondolatmenete koherens",
+    "historical_persona_consistent":"Történelmi személyiséghez illeszkedő álláspont",
+    "debate_responsive":"A vita reagál a másik álláspontjára",
+    "factually_grounded":"Tényekkel alátámasztott állítások",
+    "natural_hungarian":"Természetes magyar nyelv",
+    "reviewer_available":"Független bíráló elérhető",
+    "hungary_event_selected":"Magyar hír kiválasztva",
+    "hungary_freshness":"Magyar hír frissessége",
+    "hungary_source":"Magyar hír forrása ellenőrzött",
+    "international_event_selected":"Nemzetközi hír kiválasztva",
+    "international_freshness":"Nemzetközi hír frissessége",
+    "international_source":"Nemzetközi hír forrása ellenőrzött",
+    "international_hungarian_translation":"Nemzetközi hír magyar fordítása",
+    "international_translation_editorial_review":"Fordítás tényhűségi és nyelvi ellenőrzése",
+    "distinct_hungarian_and_world_events":"Külön magyar és nemzetközi esemény",
+}
+
 NAMES = {"research_frontier":"Research Frontier","art_of_the_day":"Art of the Day","the_thinker":"The Thinker","battlefield":"Battlefield","fundamentals":"Fundamentals","world_explorer":"World Explorer","unsolved":"Unsolved","music_of_the_day":"Music of the Day","what_if":"WHAT IF","monster_hunt":"Napi szörnyvadászat","vs":"VS.","captain_bridge":"Kapitány a hídon","closing":"Closing","agora":"AGORA"}
 
 def get(url, db=False):
@@ -109,6 +180,24 @@ def section_health(date, logtext):
             except (ValueError,SyntaxError): pass
     return sorted(missing)
 
+
+def parse_quality_gate_events(logtext):
+    """Read explicit per-gate telemetry; never infer a pass from missing log lines."""
+    events = []
+    for line in logtext.splitlines():
+        marker = "WATCHDOG_QUALITY_GATE "
+        if marker not in line:
+            continue
+        try:
+            event = json.loads(line.split(marker, 1)[1].strip())
+            if not isinstance(event, dict) or not event.get("section_code"):
+                continue
+            events.append(event)
+        except (ValueError, TypeError):
+            continue
+    return events
+
+
 def build(run,jobs,logtext,rows,quota,dberror,date):
     oksteps=[]; bad=[]; pending=[]
     for job in jobs:
@@ -121,6 +210,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     pub=any("publikáció" in x.lower() and ("ellenőrzés" in x.lower() or "publikacio" in x.lower()) for x in oksteps)
     mail=any("kiadás e-mailben" in x.lower() for x in oksteps)
     missing_sections=section_health(date,logtext)
+    quality_events=parse_quality_gate_events(logtext)
     state="SIKERES" if pub and mail and not missing_sections else ("RÉSZLEGES" if pub and mail and missing_sections else ("FOLYAMATBAN" if pending else "SIKERTELEN"))
     providers=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0,"errors":0})
     sections=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0})
@@ -169,7 +259,35 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     for code,x in sorted(sections.items()):
         out.append('<tr><td>'+esc(NAMES.get(code,code))+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["estimated"])+'</td><td>'+str(x["unknown"])+'</td></tr>')
     if not rows: out.append('<tr><td colspan="5">Ehhez a kiadáshoz nem érkezett AI-token mérési adat.</td></tr>')
-    out.append('</table><h2>Másodlagos generálás és minőség</h2>')
+    out.append('</table><h2>Minőségi kapuk – rovatonként, ellenőrzésenként</h2>')
+    if quality_events:
+        out.append('<p>Minden sor a ténylegesen lefutott ellenőrzés eredménye. A „nem mérhető” jelölés nem számít sikeresnek.</p>')
+        for event in quality_events:
+            section=NAMES.get(event.get("section_code"),event.get("section_code") or "Ismeretlen rovat")
+            gate=esc(event.get("gate_name") or "Névtelen minőségkapu")
+            attempt=event.get("attempt",1)
+            status=event.get("status")
+            badge={"passed":"<b style='color:#16803c'>ÁTMENETT</b>","failed":"<b style='color:#b42318'>ELBUKOTT</b>","unknown":"<b style='color:#9a6700'>NEM MÉRHETŐ</b>"}.get(status,"<b>NEM MÉRHETŐ</b>")
+            out.append('<p><b>'+esc(section)+'</b> · '+gate+' · '+str(attempt)+'. ellenőrzés · '+badge+'</p><ul>')
+            for key,value in (event.get("checks") or {}).items():
+                raw_key=str(key)
+                label=QUALITY_LABELS.get(raw_key)
+                if not label and raw_key.startswith("hungary_"):
+                    label="Magyar AGORA – "+QUALITY_LABELS.get(raw_key[len("hungary_"):],raw_key[len("hungary_"):].replace("_"," "))
+                if not label and raw_key.startswith("international_"):
+                    label="Nemzetközi AGORA – "+QUALITY_LABELS.get(raw_key[len("international_"):],raw_key[len("international_"):].replace("_"," "))
+                if not label: label=raw_key.replace("_"," ")
+                label=esc(label)
+                mark="✓ Átment" if value is True else ("✗ Elbukott" if value is False else "— Nem mérhető")
+                out.append('<li>'+label+': '+mark+'</li>')
+                detail=(event.get("details") or {}).get(raw_key)
+                if detail: out.append('<li style="margin-left:18px;color:#8b2c2c">'+esc(detail)+'</li>')
+            reason=event.get("reason")
+            if reason: out.append('<li><b>Indok:</b> '+esc(reason)+'</li>')
+            out.append('</ul>')
+    else:
+        out.append('<p>A futás naplójában nem található strukturált minőségkapu-eredmény. Ez nem jelenti azt, hogy a rovatok átmentek; az eredmény nem áll rendelkezésre.</p>')
+    out.append('<h2>Másodlagos generálás és minőség</h2>')
     out.append('<p>A két generálási kör összehasonlítható minőségi pontszáma nincs egységesen eltárolva, ezért minőségromlást nem állítunk mérés nélkül.</p>')
     out.append('<ul>'+("".join('<li>'+esc(x[-300:])+'</li>' for x in aux) if aux else '<li>Másodlagos generálás nem volt egyértelműen azonosítható a naplóban.</li>')+'</ul>')
     out.append('<h2>Rovatok állapota</h2>')
