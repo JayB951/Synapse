@@ -1,5 +1,6 @@
 import unittest
-from datetime import date
+from datetime import date, timedelta
+from collections import Counter
 
 from edition_schedule import edition_manifest
 from daily_learning_collector import LANGUAGE_ENTRIES, LANGUAGE_MEDIA, choose_domain
@@ -16,9 +17,9 @@ class DailyLearningTests(unittest.TestCase):
         self.assertIn("pIqaD", LANGUAGE_ENTRIES["klingon"]["body"])
 
     def test_cisa_domain_distribution_uses_official_five_domain_weights(self):
-        self.assertEqual(
-            [choose_domain("2026-%02d-01" % month) for month in range(1, 13)].__len__(), 12
-        )
+        start = date(2026, 1, 1)
+        observed = Counter(choose_domain((start + timedelta(days=offset)).isoformat()) for offset in range(100))
+        self.assertEqual(observed, {"1": 18, "2": 18, "3": 12, "4": 26, "5": 26})
 
     def test_language_gate_rejects_modified_preedited_content(self):
         source = {
