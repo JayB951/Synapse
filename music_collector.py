@@ -283,10 +283,10 @@ def fetch_artist_context(artist_name, http_get=requests.get):
         response.raise_for_status()
         pages = response.json().get("query", {}).get("pages", {})
         page = next(iter(pages.values()), {}) if isinstance(pages, dict) else {}
-        extract = re.sub(r"\\s+", " ", str(page.get("extract") or "")).strip()
+        extract = re.sub(r"\s+", " ", str(page.get("extract") or "")).strip()
         if not extract or page.get("missing") is not None:
             return ""
-        sentences = re.split(r"(?<=[.!?])\\s+", extract)
+        sentences = re.split(r"(?<=[.!?])\s+", extract)
         return " ".join(sentences[:3]).strip()[:650]
     except Exception as exc:
         logger.warning("Az előadó rövid életrajzi háttere nem érhető el (%s): %s", artist_name, exc)
