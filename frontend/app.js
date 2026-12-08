@@ -594,6 +594,34 @@ function renderMonsterHunt(container, item, source) {
   renderResult();
 }
 
+function renderCisaChallenge(container, item, source) {
+  const metadata = source?.metadata && typeof source.metadata === "object" ? source.metadata : {};
+  const body = String(item.display_body || "");
+  const scenario = (body.match(/AUDITHELYZET\\s*([\\s\\S]*?)\\s*KÉRDÉS/i) || [null, ""])[1].trim();
+  const question = (body.match(/KÉRDÉS\\s*([\\s\\S]*?)\\s*VÁLASZLEHETŐSÉGEK/i) || [null, ""])[1].trim();
+  const options = metadata.cisa_options || {};
+  container.replaceChildren();
+  container.append(makeElement("p", "cisa-domain-label", "CISA DOMAIN " + (metadata.cisa_domain || "") + " · " + (metadata.cisa_domain_name || "")));
+  container.append(makeElement("p", "cisa-scenario", scenario));
+  container.append(makeElement("h3", "cisa-question", question));
+  const result = makeElement("section", "cisa-answer-result");
+  ["A", "B", "C", "D"].forEach(letter => {
+    const button = makeElement("button", "cisa-option", letter + ") " + (options[letter] || ""));
+    button.type = "button";
+    button.addEventListener("click", () => {
+      const correct = String(metadata.cisa_answer || "").toUpperCase();
+      result.replaceChildren();
+      result.append(makeElement("h3", correct === letter ? "cisa-correct" : "cisa-incorrect",
+        correct === letter ? "Helyes válasz" : "Nem ez a legjobb válasz. A helyes megoldás: " + correct));
+      result.append(makeElement("p", "cisa-correct-answer", (options[correct] || "")));
+      result.append(makeElement("p", "cisa-rationale", metadata.cisa_rationale || ""));
+      if (metadata.cisa_independent_review?.reason) result.append(makeElement("p", "cisa-review-note", metadata.cisa_independent_review.reason));
+      container.querySelectorAll(".cisa-option").forEach(option => { option.disabled = true; });
+    });
+    container.append(button);
+  });
+  container.append(result);
+}
 function openArticle(item, sectionName) {
   readerTitle.textContent = item.display_title || "Cím nélkül";
   readerSummary.textContent = item.display_summary || "";
@@ -638,6 +666,8 @@ function openArticle(item, sectionName) {
     renderMonsterHunt(readerBody, item, source);
   } else if (item.section_code === "closing" && isXkcdSource(source)) {
     renderXkcdBody(readerBody, item.display_body);
+  } else if (item.section_code === "cisa_daily_challenge") {
+    renderCisaChallenge(readerBody, item, source);
   } else if (item.section_code === "research_frontier") {
     renderResearchFrontierBody(readerBody, item.display_body);
   } else if (item.section_code === "vs" || item.section_code === "captain_bridge") {
