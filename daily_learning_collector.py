@@ -11,6 +11,7 @@ import requests
 from resilient_storage import create_resilient_client
 from edition_schedule import edition_manifest, CISA_DOMAIN_WEIGHTS, CISA_DOMAIN_NAMES
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
+from world_shards.ai_gateway import generate_cloudflare_text, cloudflare_quota_exhausted, mark_cloudflare_quota_exhausted
 
 LOG = logging.getLogger("daily-learning")
 TZ = ZoneInfo("Europe/Budapest")
@@ -163,21 +164,33 @@ def groq_json(prompt, temperature=0.2):
         max_tokens=2600, temperature=temperature, timeout=90,
     )
 
+def cloudflare_json(prompt, temperature=0.2):
+    raw = generate_cloudflare_text(prompt, max_output_tokens=2800, temperature=temperature, quota_marker=mark_cloudflare_quota_exhausted)
+    return json.loads(raw)
+
 def generate_json(prompt, temperature=0.2, exclude_provider=None):
-    """Use a separate provider for the independent review whenever possible."""
+    """Use Gemini, Groq and Cloudflare; independent QA must use another provider."""
     global LAST_CISA_GENERATION_PROVIDER
-    providers = ("groq", "gemini") if exclude_provider == "gemini" else ("gemini", "groq")
+    if exclude_provider == "gemini":
+        providers = ("groq", "cloudflare")
+    elif exclude_provider == "groq":
+        providers = ("gemini", "cloudflare")
+    elif exclude_provider == "cloudflare":
+        providers = ("gemini", "groq")
+    else:
+        providers = ("gemini", "groq", "cloudflare")
     errors = []
     for provider in providers:
-        if provider == exclude_provider:
-            continue
         try:
-            if provider == "groq":
-                if not groq_configured() or groq_quota_exhausted():
-                    continue
+            if provider == "gemini":
+                if not os.getenv("GEMINI_API_KEY"): continue
+                result = gemini_json(prompt, temperature)
+            elif provider == "groq":
+                if not groq_configured() or groq_quota_exhausted(): continue
                 result = groq_json(prompt, temperature)
             else:
-                result = gemini_json(prompt, temperature)
+                if not (os.getenv("CLOUDFLARE_ACCOUNT_ID") and os.getenv("CLOUDFLARE_API_TOKEN")) or cloudflare_quota_exhausted(): continue
+                result = cloudflare_json(prompt, temperature)
             if exclude_provider is None:
                 LAST_CISA_GENERATION_PROVIDER = provider
             return result, provider
