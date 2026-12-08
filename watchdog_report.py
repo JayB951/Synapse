@@ -1,0 +1,234 @@
+import ast, json, os, re, smtplib, urllib.parse, urllib.request, urllib.error, html
+from collections import defaultdict
+from datetime import datetime, timedelta
+from email.message import EmailMessage
+from zoneinfo import ZoneInfo
+
+TZ = ZoneInfo("Europe/Budapest")
+REPO = os.environ["GITHUB_REPOSITORY"]
+TOKEN = os.environ["GH_TOKEN"]
+API = "https://api.github.com/repos/" + REPO
+BASE = os.environ.get("SUPABASE_URL", "").rstrip("/")
+DBKEY = os.environ.get("SUPABASE_SECRET_KEY", "")
+NAMES = {"research_frontier":"Research Frontier","art_of_the_day":"Art of the Day","the_thinker":"The Thinker","battlefield":"Battlefield","fundamentals":"Fundamentals","world_explorer":"World Explorer","unsolved":"Unsolved","music_of_the_day":"Music of the Day","what_if":"WHAT IF","monster_hunt":"Napi szörnyvadászat","vs":"VS.","captain_bridge":"Kapitány a hídon","closing":"Closing","agora":"AGORA"}
+
+def get(url, db=False):
+    headers = {"Accept":"application/json"}
+    if db: headers.update({"apikey":DBKEY,"Authorization":"Bearer "+DBKEY})
+    else: headers.update({"Authorization":"Bearer "+TOKEN,"X-GitHub-Api-Version":"2022-11-28"})
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=25) as r: return json.loads(r.read().decode())
+
+def db_rows(table, params):
+    if not BASE or not DBKEY: raise RuntimeError("Supabase credentials missing")
+    return get(BASE+"/rest/v1/"+table+"?"+urllib.parse.urlencode(params), True)
+
+def find_run():
+    path=os.environ.get("GITHUB_EVENT_PATH","")
+    event={}
+    if path and os.path.isfile(path):
+        with open(path,encoding="utf-8") as f: event=json.load(f)
+    run=(event.get("workflow_run") or {}).get("id")
+    if run: return get(API+"/actions/runs/"+str(run))
+    today=datetime.now(TZ).date()
+    runs=get(API+"/actions/workflows/world-shards-daily.yml/runs?branch=main&per_page=100").get("workflow_runs",[])
+    matches=[]
+    for r in runs:
+        stamp=r.get("run_started_at") or r.get("created_at")
+        if stamp and datetime.fromisoformat(stamp.replace("Z","+00:00")).astimezone(TZ).date()==today:
+            matches.append(r)
+    matches.sort(key=lambda x:(x.get("run_number",0),x.get("run_attempt",1)),reverse=True)
+    if matches and matches[0].get("status")!="completed": return matches[0]
+    # Completed executions are reported by workflow_run; scheduled reconciliation must not resend.
+    if matches and matches[0].get("status")=="completed":
+        if os.environ.get("WATCHDOG_TEST_MODE","false").lower()=="true": return matches[0]
+        return {"_skip_report": True}
+    return None
+
+def run_jobs(run):
+    if not run: return []
+    return get(API+"/actions/runs/"+str(run["id"])+"/jobs?per_page=100").get("jobs",[])
+
+def logs_for(jobs):
+    result=[]
+    for job in jobs:
+        try:
+            url=API+"/actions/jobs/"+str(job["id"])+"/logs"
+            req=urllib.request.Request(url,headers={"Authorization":"Bearer "+TOKEN,"Accept":"application/vnd.github+json"})
+            class NoRedirect(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    return None
+            opener=urllib.request.build_opener(NoRedirect)
+            try: response=opener.open(req,timeout=30)
+            except urllib.error.HTTPError as e:
+                if e.code not in (301,302,303) or not e.headers.get("Location"): raise
+                # The signed log-storage URL is a different host: never forward the GitHub token.
+                response=urllib.request.urlopen(e.headers["Location"],timeout=30)
+            with response: result.append(response.read().decode("utf-8",errors="replace"))
+        except Exception as e: result.append("LOG_READ_ERROR "+type(e).__name__)
+    return "\n".join(result)
+
+def telemetry(run,date):
+    rows=[]; error=None
+    try:
+        p={"select":"section_code,provider,total_tokens,tokens_estimated,status,operation,created_at","edition_date":"eq."+date,"order":"created_at.asc"}
+        # A napi riport minden aznapi próbálkozás fogyasztását összesíti, nem csak az utolsó workflow-futásét.
+        rows=db_rows("shard_ai_usage_events",p)
+    except Exception as e: error="AI-mérés: "+type(e).__name__
+    quota=None
+    try:
+        q=db_rows("shard_ai_quota_status",{"select":"gemini_exhausted,cloudflare_exhausted,groq_exhausted,updated_at","edition_date":"eq."+date,"limit":"1"})
+        quota=q[0] if q else None
+    except Exception as e: error=(error+"; " if error else "")+"kvóta: "+type(e).__name__
+    return rows,quota,error
+
+def section_health(date, logtext):
+    missing=set()
+    try:
+        editions=db_rows("shard_editions",{"select":"id","edition_date":"eq."+date,"limit":"1"})
+        if editions:
+            items=db_rows("shard_edition_items",{"select":"section_code,editor_note,processing_status","edition_id":"eq."+editions[0]["id"]})
+            for item in items:
+                if item.get("processing_status")=="failed":
+                    code=item.get("section_code") or "ismeretlen"
+                    if item.get("editor_note") in ("MAGYAR AGORA","WORLD AGORA"): code="agora"
+                    missing.add(code)
+    except Exception:
+        pass
+    for line in logtext.splitlines():
+        match=re.search(r"rovateltérések\s*=\s*(\{.*?\})",line)
+        if match:
+            try:
+                for code,count in ast.literal_eval(match.group(1)).items():
+                    if int(count)>0: missing.add(str(code))
+            except (ValueError,SyntaxError,TypeError): pass
+        agora=re.search(r"AGORA-eltérések\s*=\s*(\[[^]]*\])",line)
+        if agora:
+            try:
+                if ast.literal_eval(agora.group(1)): missing.add("agora")
+            except (ValueError,SyntaxError): pass
+    return sorted(missing)
+
+def build(run,jobs,logtext,rows,quota,dberror,date):
+    oksteps=[]; bad=[]; pending=[]
+    for job in jobs:
+        for step in job.get("steps",[]):
+            state=step.get("conclusion") or step.get("status")
+            name=step.get("name") or "Névtelen lépés"
+            if state=="success": oksteps.append(name)
+            elif state=="failure": bad.append(name)
+            elif state in ("queued","in_progress"): pending.append(name)
+    pub=any("publikáció" in x.lower() and ("ellenőrzés" in x.lower() or "publikacio" in x.lower()) for x in oksteps)
+    mail=any("kiadás e-mailben" in x.lower() for x in oksteps)
+    missing_sections=section_health(date,logtext)
+    state="SIKERES" if pub and mail and not missing_sections else ("RÉSZLEGES" if pub and mail and missing_sections else ("FOLYAMATBAN" if pending else "SIKERTELEN"))
+    providers=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0,"errors":0})
+    sections=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0})
+    for r in rows:
+        p=providers[r.get("provider") or "ismeretlen"]; s=sections[r.get("section_code") or "ismeretlen"]
+        for bucket in (p,s):
+            bucket["calls"]+=1
+            if r.get("total_tokens") is None: bucket["unknown"]+=1
+            else:
+                bucket["tokens"]+=int(r["total_tokens"])
+                if r.get("tokens_estimated"): bucket["estimated"]+=1
+        if r.get("status")=="provider_error": p["errors"]+=1
+    total=sum(x["tokens"] for x in providers.values())
+    estimated_total=sum(int(r.get("total_tokens") or 0) for r in rows if r.get("tokens_estimated"))
+    aux_from_events=[
+        NAMES.get(r.get("section_code"),r.get("section_code") or "Ismeretlen rovat")
+        + " – " + str(r.get("operation"))
+        for r in rows
+        if any(k in (r.get("operation") or "").lower() for k in ("auxiliary","retry","second","repair","regener"))
+    ]
+    aux_from_logs=[x.strip() for x in logtext.splitlines() if any(k in x.lower() for k in ("auxiliary","második generál","másodlagos generál","second generation","retry generation"))]
+    aux=list(dict.fromkeys(aux_from_events+aux_from_logs))[-10:]
+    anomalies=[]
+    try:
+        hist=db_rows("shard_ai_usage_events",{"select":"edition_date,provider,total_tokens,tokens_estimated","edition_date":"gte."+(datetime.fromisoformat(date).date()-timedelta(days=7)).isoformat()})
+        base=defaultdict(lambda:defaultdict(int)); days=defaultdict(set); current=defaultdict(int)
+        for r in hist:
+            if r.get("edition_date")==date or r.get("total_tokens") is None or r.get("tokens_estimated"): continue
+            p=r.get("provider") or "?"; base[p][r["edition_date"]]+=int(r["total_tokens"]); days[p].add(r["edition_date"])
+        for r in rows:
+            if r.get("total_tokens") is not None and not r.get("tokens_estimated"): current[r.get("provider") or "?"]+=int(r["total_tokens"])
+        for p,n in current.items():
+            samples=[base[p][d] for d in days[p]]
+            if len(samples)>=3 and n>max(1000,2*sum(samples)/len(samples)): anomalies.append(p+" tokenfogyasztása a 7 napos átlagnál legalább kétszer magasabb.")
+    except Exception: anomalies.append("A 7 napos összehasonlítás nem érhető el.")
+    if any(r.get("status")=="provider_error" for r in rows): anomalies.append("AI-szolgáltatói híváshiba történt.")
+    def esc(x): return html.escape(str(x))
+    out=['<h2>Futás</h2><p><b>'+state+'</b> · '+date+'</p><p>Publikáció: '+("sikeres" if pub else "nem igazolt")+' · Kiadás e-mailje: '+("SMTP-lépés sikeres" if mail else "nem igazolt")+'</p>']
+    if run: out.append('<p>Workflow: '+esc(run.get("conclusion") or run.get("status"))+' · Kezdés: '+esc(run.get("run_started_at","—"))+'</p>')
+    out.append('<h2>AI-fogyasztás</h2><p>Összesen: <b>'+format(total,",")+' token</b> · ebből becsült: '+format(estimated_total,",")+' token · '+str(sum(x["calls"] for x in providers.values()))+' hívás.</p><table><tr><th>Szolgáltató</th><th>Token</th><th>Hívás</th><th>Hiba</th><th>Kimerült?</th><th>Hátralévő keret</th></tr>')
+    for p in ("gemini","cloudflare","groq"):
+        x=providers[p]; exhausted=quota.get(p+"_exhausted") if quota else None
+        out.append('<tr><td>'+p.title()+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["errors"])+'</td><td>'+("igen" if exhausted else "nem jelzett" if exhausted is not None else "ismeretlen")+'</td><td>nem lekérdezhető</td></tr>')
+    out.append('</table><p>A szolgáltatói API-k jelenleg nem adnak megbízhatóan lekérdezhető hátralévő napi tokenkeretet; a WatchDog ezért nem becsül maradékot.</p>')
+    out.append('<h2>Rovatonként</h2><table><tr><th>Rovat</th><th>Token</th><th>Hívás</th><th>Becsült</th><th>Ismeretlen</th></tr>')
+    for code,x in sorted(sections.items()):
+        out.append('<tr><td>'+esc(NAMES.get(code,code))+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["estimated"])+'</td><td>'+str(x["unknown"])+'</td></tr>')
+    if not rows: out.append('<tr><td colspan="5">Ehhez a kiadáshoz nem érkezett AI-token mérési adat.</td></tr>')
+    out.append('</table><h2>Másodlagos generálás és minőség</h2>')
+    out.append('<p>A két generálási kör összehasonlítható minőségi pontszáma nincs egységesen eltárolva, ezért minőségromlást nem állítunk mérés nélkül.</p>')
+    out.append('<ul>'+("".join('<li>'+esc(x[-300:])+'</li>' for x in aux) if aux else '<li>Másodlagos generálás nem volt egyértelműen azonosítható a naplóban.</li>')+'</ul>')
+    out.append('<h2>Rovatok állapota</h2>')
+    if missing_sections:
+        out.append('<p><b>Nem elkészült / hiányos rovatok:</b> '+esc(", ".join(NAMES.get(x,x) for x in missing_sections))+'</p>')
+    else:
+        out.append('<p>A publikációs napló és az adatbázis alapján nem azonosítható hiányos rovat.</p>')
+    out.append('<h2>Futási lépések</h2><p>Sikeres: '+str(len(oksteps))+' · Hibás: '+str(len(bad))+' · Folyamatban: '+str(len(pending))+'</p>')
+    if bad: out.append('<ul>'+''.join('<li>'+esc(x)+'</li>' for x in bad[-12:])+'</ul>')
+    if not run: out.append('<p>A mai napi kiadási workflow nem található.</p>')
+    archive_ok=any("archívum" in x.lower() and "titkos" in x.lower() for x in oksteps)
+    artifact_ok=any("tartalek-adattar megorzese" in x.lower() or "tartalék-adattár megőrzése" in x.lower() for x in oksteps)
+    out.append('<h2>Infrastruktúra és kézbesítés</h2><p>Supabase adatlekérés: '+("sikeres" if not dberror else "nem teljes")+'. Titkosított archívum: '+("workflow-lépés sikeres" if archive_ok else "nem igazolt")+'. Archívum feltöltése: '+("sikeres" if artifact_ok else "nem igazolt")+'. Kiadási e-mail: '+("SMTP-lépés sikeres" if mail else "nem igazolt")+'. A sikeres SMTP-átvétel nem bizonyít postaládába érkezést.</p>')
+    if dberror: out.append('<p>'+esc(dberror)+'</p>')
+    if quota:
+        out.append('<p>Kimerült keretek: '+esc(", ".join(p for p in ("gemini","cloudflare","groq") if quota.get(p+"_exhausted")) or "egyik sem jelzett kimerülést")+'</p>')
+    out.append('<h2>7 napos eltérésfigyelés</h2><ul>'+("".join('<li>'+esc(x)+'</li>' for x in anomalies) if anomalies else '<li>Nem észleltünk kiugró eltérést a rendelkezésre álló adatokban.</li>')+'</ul>')
+    body='<!doctype html><html lang="hu"><meta charset="utf-8"><body style="font-family:Arial,sans-serif;color:#243044;background:#f3f5f7"><main style="max-width:820px;margin:20px auto;background:white;padding:28px"><header style="border-bottom:3px solid #263b55"><small>WORLD SHARDS · NAPI ÜZEMELTETÉSI JELENTÉS</small><h1>WatchDog</h1><p>'+date+'</p></header>'+''.join(out)+'<footer style="border-top:1px solid #ddd;padding-top:12px;color:#778;font-size:12px">Automatikus jelentés. Nem mérhető adatot nem helyettesítünk becsléssel.</footer></main></body></html>'
+    return state,"WORLD SHARDS WatchDog "+date+" "+state,body
+
+def send(subject,plain,body):
+    sender=os.environ.get("MAIL_USERNAME",""); password=os.environ.get("MAIL_PASSWORD",""); recipient=os.environ.get("NOTIFY_EMAIL","")
+    if not all((sender,password,recipient)): raise RuntimeError("Hiányzó WatchDog SMTP-beállítás.")
+    msg=EmailMessage(); msg["Subject"]=subject; msg["From"]=sender; msg["To"]=recipient
+    msg.set_content(plain); msg.add_alternative(body,subtype="html")
+    errors=[]
+    for mode in ("ssl","starttls"):
+        try:
+            if mode=="ssl":
+                with smtplib.SMTP_SSL("smtp.gmail.com",465,timeout=25) as smtp: smtp.login(sender,password); smtp.send_message(msg)
+            else:
+                with smtplib.SMTP("smtp.gmail.com",587,timeout=25) as smtp: smtp.ehlo(); smtp.starttls(); smtp.ehlo(); smtp.login(sender,password); smtp.send_message(msg)
+            print("WATCHDOG_REPORT_SMTP_ACCEPTED "+mode); return
+        except Exception as e: errors.append(mode+":"+type(e).__name__)
+    raise RuntimeError("WatchDog e-mailküldés sikertelen: "+";".join(errors))
+
+def main():
+    test_mode=os.environ.get("WATCHDOG_TEST_MODE","false").lower()=="true"
+    run=find_run()
+    if run and run.get("_skip_report") and not test_mode:
+        print("A mai befejezett kiadásról a workflow_run esemény küldi a jelentést; nincs ismétlés.")
+        return
+    date=(datetime.fromisoformat((run.get("run_started_at") or run.get("created_at")).replace("Z","+00:00")).astimezone(TZ).date().isoformat() if run else datetime.now(TZ).date().isoformat())
+    jobs=run_jobs(run)
+    if run and run.get("status")=="completed" and run.get("conclusion")=="success":
+        steps=[step for job in jobs for step in job.get("steps",[])]
+        sent=any("kiadás e-mailben" in (step.get("name") or "").lower() and step.get("conclusion")=="success" for step in steps)
+        failed=any(step.get("conclusion")=="failure" for step in steps)
+        if not sent and not failed and not test_mode:
+            print("A mai kiadás már korábban kézbesítve volt; ez az ismételt idempotens futás nem küld új diagnosztikai levelet.")
+            return
+    logtext=logs_for(jobs) if jobs else ""
+    rows,quota,error=telemetry(run,date)
+    state,plain,body=build(run,jobs,logtext,rows,quota,error,date)
+    subject="WORLD SHARDS – WatchDog – "+date+" – "+state
+    if test_mode:
+        subject="[TESZT] "+subject
+        plain="[TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése]\n\n"+plain
+        body=body.replace("<h1>WatchDog</h1>", '<h1>WatchDog</h1><p style="font-weight:bold;color:#b45309">TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése</p>')
+    send(subject,plain,body)
+
+if __name__=="__main__": main()
