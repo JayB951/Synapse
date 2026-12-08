@@ -2,8 +2,8 @@
 
 **Dokumentum státusza:** aktuális kanonikus specifikáció, audit alapján frissítve 2026-12-08  
 **Alapág:** `main`  
-**Ellenőrzött main commit:** `e2c0fb4efd973114e52c5f8a1b3b312dd62a6853`  
-**Spec-verzió:** 1.3  
+**Ellenőrzött main commit:** `be9fc49646922ffe51e4cbd89fc30d41ddbb7bc2`  
+**Spec-verzió:** 1.4  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -462,4 +462,4 @@ A fenti korlát a korábbi audit- és javítási PR scope-jára vonatkozott: pro
 - A WatchDog riport minden nap szükséges, sikeres kiadás esetén is. A kiadás e-mailjének sikeressége nem helyettesíti a WatchDog-jelentést.
 - Az AGORA hírenként két független kiadótól származó eredeti URL-t ellenőriz; a cikkben csak az elsődleges, kiválasztott forráslink jelenik meg, a második forrás a belső bizonyítékmetaadatban marad.
 
-A jelenlegi PR-ben végrehajtott WatchDog- és AGORA-forráskapu-módosítások még nem tekinthetők mainbe merge-elt vagy productionben igazolt állapotnak; az elfogadási feltétel a PR CI-je és a merge utáni workflow-ellenőrzés.
+A PR #57 (WatchDog napi jelentés-egyeztetés és AGORA kétforrásos QA) 2026-12-08-án merge-ölve lett a `be9fc49646922ffe51e4cbd89fc30d41ddbb7bc2` commitba. A PR-fej CI-je sikeres volt; a merge utáni AGORA-pipeline futás a régi offline tesztfixture-eket elavult metaadat miatt elutasította. Ezek frissítése a jelenlegi PR-ben történik; a végső elfogadási feltétel a javított main utáni AGORA- és reliability workflow zöld futása. A kódváltozás nem módosít production adatbázist vagy Edge Functiont.
