@@ -37,9 +37,11 @@ class AgoraNewsSelectionRecoveryTests(unittest.TestCase):
         candidate = dict(HUNGARIAN)
         candidate["articles"] = [
             {"source_name": "Publisher A", "source_code": "publisher_a",
-             "url": "https://publisher-a.example/story", "title": "Elsődleges hír"},
+             "url": "https://publisher-a.example/story", "title": "Elsődleges hír",
+             "published_at": "2026-12-08T05:00:00Z"},
             {"source_name": "Publisher B", "source_code": "publisher_b",
-             "url": "https://publisher-b.example/story", "title": "Második hír"},
+             "url": "https://publisher-b.example/story", "title": "Második hír",
+             "published_at": "2026-12-08T04:00:00Z"},
         ]
         client = FakeClient(result)
         select_hungarian_news_event([candidate], client)
