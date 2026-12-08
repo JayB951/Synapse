@@ -46,7 +46,8 @@ Deno.serve(async (req: Request) => {
   });
   const date = budapestDate();
 
-  // The primary key reserves one manual dispatch per Budapest calendar day.
+  // One manual dispatch per Budapest calendar day. The primary key makes this
+  // atomic across browsers and prevents repeated public requests from queuing runs.
   const { data: reservation, error: reserveError } = await supabase
     .from("shard_manual_dispatches")
     .insert({ dispatch_date: date, status: "dispatched" })
