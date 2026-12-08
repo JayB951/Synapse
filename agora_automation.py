@@ -57,11 +57,17 @@ def automated_quality_gate(pipeline, editorial, now=None, client=None):
             and str(article.get("url") or "").startswith(("http://", "https://"))
         ]
         publishers = {
-            str(article.get("source_code") or article.get("source_name"))
+            str(article.get("source_code") or article.get("source_name")).strip().casefold()
             for article in valid_source_articles
         }
-        if not valid_source_articles:
-            errors.append(f"{scope}: hiányzik az ugyanazon cikkhez tartozó ellenőrizhető kiadó és URL.")
+        source_urls = {
+            str(article.get("url") or "").strip()
+            for article in valid_source_articles
+        }
+        if len(publishers) < 2 or len(source_urls) < 2:
+            errors.append(
+                f"{scope}: legalább két külön kiadótól származó, külön eredeti cikk-URL-lel rendelkező forrás szükséges."
+            )
         if scope == "international":
             translation = event.get("hungarian_translation") or {}
             translated = translation.get("articles") or []
