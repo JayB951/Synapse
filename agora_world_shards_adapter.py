@@ -260,6 +260,8 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             "scope": scope, "event_id": event_id, "title": title,
             "score": event.get("score"), "source_count": len(sources),
             "sources": sources, "article_summaries": article_summaries,
+            "translation_language": (translation or {}).get("language") if scope == "international" else "hu",
+            "source_summary_available": bool(display_articles and display_articles[0].get("summary")),
         }
         records.append({
             "section_code": "research_frontier",
