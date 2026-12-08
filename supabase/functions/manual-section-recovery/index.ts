@@ -21,7 +21,10 @@ function budapestDate(): string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-const AGORA_NOTES = new Set(["MAGYAR AGORA", "WORLD AGORA"]);
+const AGORA_NOTES_BY_KEY: Record<string, string> = {
+  agora_hungary: "MAGYAR AGORA",
+  agora_world: "WORLD AGORA",
+};
 
 function isCompleted(row: Record<string, unknown>) {
   return row.processing_status === "completed" &&
@@ -32,42 +35,51 @@ function isCompleted(row: Record<string, unknown>) {
 }
 
 /**
- * The Python edition builder creates one planned shard_edition_items row for
- * every item in edition_schedule.py. Use those persisted rows as the Edge
- * Function's manifest view; never maintain a second date/parity/count table.
+ * The edition builder persists the exact edition_schedule.py manifest in
+ * shard_editions.metadata.edition_manifest. Edge Functions consume that
+ * snapshot; they do not carry a second parity/count implementation.
  */
-function missingLogicalSections(rows: Record<string, unknown>[]) {
+function missingLogicalSections(
+  rows: Record<string, unknown>[],
+  manifest: Record<string, unknown> | null,
+) {
+  const expectedCounts = manifest?.counts;
+  const agoraCounts = manifest?.agora_counts;
+  if (!expectedCounts || typeof expectedCounts !== "object" ||
+      !agoraCounts || typeof agoraCounts !== "object") {
+    throw new Error("A kiadásból hiányzik a kanonikus manifest-pillanatkép.");
+  }
+
   const completed = rows.filter(isCompleted);
   const missing: Record<string, number> = {};
-  const sectionCodes = new Set(rows.map(row => String(row.section_code || "")).filter(Boolean));
-
-  for (const section of sectionCodes) {
-    if (section === "research_frontier") continue;
-    const plannedCount = rows.filter(row => row.section_code === section).length;
-    const completedCount = completed.filter(row => row.section_code === section).length;
-    if (completedCount < plannedCount) missing[section] = plannedCount - completedCount;
+  for (const [section, rawExpected] of Object.entries(expectedCounts as Record<string, unknown>)) {
+    const expected = Number(rawExpected);
+    if (!Number.isInteger(expected) || expected < 0) {
+      throw new Error("Érvénytelen rovatdarabszám a manifest-pillanatképben: " + section);
+    }
+    const actual = completed.filter(row =>
+      row.section_code === section &&
+      !(section === "research_frontier" &&
+        Object.values(AGORA_NOTES_BY_KEY).includes(String(row.editor_note || "")))
+    ).length;
+    if (actual < expected) missing[section] = expected - actual;
   }
 
-  const plannedResearch = rows.filter(row =>
-    row.section_code === "research_frontier" && !AGORA_NOTES.has(String(row.editor_note || ""))
-  );
-  const completedResearch = completed.filter(row =>
-    row.section_code === "research_frontier" && !AGORA_NOTES.has(String(row.editor_note || ""))
-  );
-  if (completedResearch.length < plannedResearch.length) {
-    missing.research_frontier = plannedResearch.length - completedResearch.length;
+  const missingAgoraParts = Object.entries(agoraCounts as Record<string, unknown>)
+    .filter(([key, rawExpected]) => {
+      const expected = Number(rawExpected);
+      const note = AGORA_NOTES_BY_KEY[key];
+      if (!note || !Number.isInteger(expected) || expected < 0) {
+        throw new Error("Érvénytelen AGORA-darabszám a manifest-pillanatképben: " + key);
+      }
+      const actual = completed.filter(row =>
+        row.section_code === "research_frontier" && row.editor_note === note
+      ).length;
+      return actual < expected;
+    });
+  if (missingAgoraParts.length) {
+    missing.agora = missingAgoraParts.reduce((total, [, count]) => total + Number(count), 0);
   }
-
-  const missingAgoraParts = [...AGORA_NOTES].filter(note => {
-    const planned = rows.filter(row =>
-      row.section_code === "research_frontier" && row.editor_note === note
-    ).length;
-    const done = completed.filter(row =>
-      row.section_code === "research_frontier" && row.editor_note === note
-    ).length;
-    return planned > 0 && done < planned;
-  });
-  if (missingAgoraParts.length) missing.agora = missingAgoraParts.length;
   return missing;
 }
 
@@ -112,7 +124,7 @@ Deno.serve(async (req: Request) => {
         .select("content_item_id,section_code,editor_note,processing_status,display_title,display_summary,display_body")
         .eq("edition_id", edition.id);
       if (rowsResponse.error) throw rowsResponse.error;
-      const missingSections = missingLogicalSections(rowsResponse.data || []);
+      const missingSections = missingLogicalSections(rowsResponse.data || [], edition.metadata?.edition_manifest || null);
       return json({
         editionDate: date,
         editionStatus: "draft",
@@ -169,7 +181,7 @@ Deno.serve(async (req: Request) => {
       console.error("Manual section recovery item lookup failed:", rowsResponse.error);
       return json({ error: "A napi rovatok állapota nem olvasható." }, 500);
     }
-    missingSections = missingLogicalSections(rowsResponse.data || []);
+    missingSections = missingLogicalSections(rowsResponse.data || [], edition.metadata?.edition_manifest || null);
   }
   if (!Object.prototype.hasOwnProperty.call(missingSections, sectionCode)) {
     return json({ error: "Ez a rovat jelenleg nem szerepel a hibás vagy hiányzó rovatok között." }, 409);
