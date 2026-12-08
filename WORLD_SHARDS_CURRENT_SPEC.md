@@ -203,6 +203,8 @@ A rovatonkénti pontos elfogadási kritériumokat a jelenlegi handler- és valid
 - Riasztás nem küldhető pusztán azért, mert egy futás még folyamatban van, ha a kiadás a határidőn belül sikeresen publikálódik.
 - SMTP elfogadás nem bizonyítja önmagában a végfelhasználói inbox-kézbesítést.
 - A WatchDog nem alakítható át repo-független monitorrá; a felhasználó workflow-alapú jelzést kért.
+- A WatchDognak a kvótakimerülés okát is vizsgálnia kell: szolgáltató, modell, rovat/művelet, mért tokenek és hívásszám, sikertelen próbálkozások és a szolgáltató tényleges hibaüzenete alapján. Külön kell választania a napi kvótakimerülést, a perces rate limitet, a hálózati időtúllépést/503-as szolgáltatói kiesést, a hibás modellválaszt és az érvénytelen modellválaszt. A keretmaradék nem becsülhető, ha a szolgáltató nem teszi lekérdezhetővé.
+- A napi elszámolásnak minden, ugyanazon napi kvótát használó workflow-t figyelembe kell vennie, beleértve a nem publikáló AGORA-előnézeti workflow-t is. Ha az adatbázis-telemetria hiányzik, a WatchDog a workflow-naplókból állíthat vissza részleges adatot, de ezt kifejezetten részlegesként kell jelölnie.
 
 A végleges riasztási feltételeket, schedule-öket és triggerkombinációkat a workflow-k aktuális állapotával kell ellenőrizni.
 
