@@ -112,6 +112,15 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
             event_id = news_items[0].get("event_id")
             if event_id:
                 event_ids.add(event_id)
+        if scope == "international":
+            translated_articles = (news_items[0].get("article_summaries") or []) if news_items else []
+            check(
+                "international_hungarian_news_text",
+                bool(translated_articles and translated_articles[0].get("title")
+                     and translated_articles[0].get("summary")),
+                "A World AGORA mentett hírcíme és összefoglalója magyar szöveggel rendelkezik.",
+                scope,
+            )
 
         figures = metadata.get("historical_figures") or []
         check(
