@@ -11,6 +11,8 @@ import time
 
 import requests
 
+from ai_usage_telemetry import record_usage
+
 LOGGER = logging.getLogger("world-shards-ai-gateway")
 CLOUDFLARE_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 DEFAULT_GEMINI_SCHEMA = {
@@ -67,6 +69,7 @@ def generate_cloudflare_text(
         "response_format": {"type": "json_object"},
     }
 
+    started_at = time.monotonic()
     response = None
     for attempt in range(1, 4):
         try:
@@ -169,6 +172,12 @@ def generate_cloudflare_text(
             + json.dumps(response_shape, ensure_ascii=False)
         )
 
+    usage = result_data.get("usage") or payload.get("usage") or {}
+    record_usage(
+        "cloudflare", model_name, usage=usage, prompt=prompt, output=generated_text,
+        duration_ms=int((time.monotonic() - started_at) * 1000),
+        request_id=getattr(response, "headers", {}).get("cf-ray"),
+    )
     LOGGER.warning(
         "Gemini modellek átmeneti hibája/kvótakorlátja miatt Cloudflare Workers AI fallback használva: %s",
         model_name,
@@ -209,6 +218,7 @@ def generate_gemini_text(
         f"{model_name}:generateContent"
     )
     LOGGER.info("Gemini transport request: %s", model_name)
+    started_at = time.monotonic()
     try:
         response = requests.post(
             model_url,
@@ -233,6 +243,14 @@ def generate_gemini_text(
 
     try:
         result = response.json()
+        record_usage(
+            "gemini", model_name, usage=result.get("usageMetadata") or {},
+            prompt=prompt,
+            output="\n".join(part.get("text", "") for candidate in (result.get("candidates") or [])
+                             for part in candidate.get("content", {}).get("parts", []) if part.get("text")),
+            duration_ms=int((time.monotonic() - started_at) * 1000),
+            request_id=getattr(response, "headers", {}).get("x-request-id"),
+        )
         candidates = result.get("candidates", [])
         if not candidates:
             raise RuntimeError("A Gemini API nem adott vissza feldolgozható választ.")
