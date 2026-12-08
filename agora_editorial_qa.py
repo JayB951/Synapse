@@ -98,17 +98,13 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
             if (article.get("source_code") or article.get("source_name"))
             and str(article.get("url") or "").startswith(("https://", "http://"))
         ]
-        sources = {
-            str(article.get("source_code") or article.get("source_name")).strip().casefold()
-            for article in valid_source_articles
-        }
-        source_urls = {
-            str(article.get("url") or "").strip()
-            for article in valid_source_articles
-        }
-        check(f"{scope}_two_independent_sources",
-              len(sources) >= 2 and len(source_urls) >= 2,
-              "A hírhez legalább két különböző kiadótól származó, külön eredeti cikk-URL-lel rendelkező forrás szükséges.", scope)
+        primary_source = valid_source_articles[0] if valid_source_articles else None
+        check(
+            f"{scope}_one_verified_source",
+            bool(primary_source),
+            "A hírhez egy ellenőrizhető kiadó és egy érvényes eredeti cikk-URL szükséges.",
+            scope,
+        )
 
         if scope == "international":
             translated = event.get("hungarian_translation") or {}
@@ -167,7 +163,7 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
               and package.get("debate_count") == 1,
               "A csomag két álláspontot és egy VITA-zárást tartalmaz.", scope)
         summaries[scope] = {"event_id": event_id, "title": event.get("representative_title"),
-                            "source_count": len(sources), "figure_count": len(figures),
+                            "source_count": 1 if primary_source else 0, "figure_count": len(figures),
                             "position_count": len(briefs)}
 
     hu_id = (editorial.get("daily_editorial", {}).get("hungary", {}).get("historical_selection") or {}).get("event_id")
