@@ -502,7 +502,7 @@ def make_language_record(manifest):
         "body": entry["body"],
         "source_name": source_name,
         "source_url": source_url,
-        "source_language": "en",
+        "source_language": "hu",
         "image_url": image_url,
         "status": "candidate",
         "relevance_score": 100,
