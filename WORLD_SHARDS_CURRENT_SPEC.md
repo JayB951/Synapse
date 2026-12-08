@@ -162,9 +162,9 @@ A specifikáció nem vezet be új, párhuzamos AGORA-kaput: a meglévő `agora_e
 
 **Blokkolási és diagnosztikai szabály:**
 - Bármely kötelező determinisztikus vagy szemantikai ellenőrzés hibája blokkolja az AGORA mentését.
-- A független szemantikai bírálat hiánya nem minősül sikernek; az eredmény unknown/nem mérhető.
+- Ha a Gemini, Cloudflare AI és Groq közül egyik sem tudja elvégezni a független szemantikai bírálatot, de a determinisztikus AGORA QA minden ellenőrzése sikeres, a kiadás publikálható. A szemantikai bírálat eredménye `unknown`/nem mérhető; ezt tilos sikeres szemantikai bírálatként feltüntetni.
 - A WatchDog számára a szerkezeti-szerkesztői és a független szemantikai ellenőrzés külön strukturált minőségkapu-eseményként naplózandó.
-- A minőségkapu nem lazítható azért, hogy a két AGORA-blokk mindenképpen bekerüljön a napi kiadásba.
+- A szemantikai bírálat tényleges elutasítása (`approved=false`) továbbra is blokkolja az AGORA-t; kizárólag a bíráló szolgáltatás elérhetetlensége/kvótakimerülése kezelhető `unknown` állapotként, a sikeres determinisztikus QA feltételével.
 
 ## 5. AI-szolgáltatók és tokenmérés
 
@@ -232,6 +232,7 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. H
 | DEC-002 | Az AGORA szereplőszámának értelmezése: két személy hírenként vagy két személy összesen. | **Lezárva:** két személy a Magyar AGORÁBAN és két személy a World AGORÁBAN; mind a négyen önálló véleményt adnak, majd mindkét pár külön vitát folytat egymással. |
 | DEC-003 | A régi architektúra-leírás és a jelenlegi main közötti egyéb eltérések (adatbázis, workflow, rovatfeldolgozás, minőségkapuk). | Teljes audit szükséges; addig nincs automatikus törlés vagy éles módosítás. |
 | DEC-004 | AGORA forráskövetelmény: korábbi M5 két független kiadót és két URL-t írt elő, a jelenlegi QA legalább egy forrást ellenőriz. | **Lezárva 2026-12-08:** egy ellenőrizhető forrás és egy eredeti cikk-URL elegendő; a publikált cikkben pontosan egy forráshivatkozás szerepel. A korábbi kétforrásos szabályt ez a döntés felülírja. |
+| DEC-005 | AGORA szemantikai bírálat hiánya szolgáltatói kvótakimerülés vagy elérhetetlenség miatt. | **Lezárva 2026-12-08 (B opció):** ha a determinisztikus QA sikeres, a kiadás publikálható; a szemantikai bírálat `unknown` állapotként naplózandó, és nem jelenhet meg sikeres bírálatként. Ha a bírálat lefut és elutasít (`approved=false`), az továbbra is blokkol. |
 
 ## 11. Karbantartási szabály
 
