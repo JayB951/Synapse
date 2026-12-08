@@ -123,6 +123,36 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
                 scope,
             )
 
+        verified_values = metadata.get("verified_sources")
+        verified_sources = (
+            [item for item in verified_values if isinstance(item, dict)]
+            if isinstance(verified_values, list) else []
+        )
+        verified_publishers = {
+            _normalise(item.get("source_code") or item.get("publisher"))
+            for item in verified_sources
+            if item.get("source_code") or item.get("publisher")
+        }
+        verified_urls = {
+            str(item.get("url") or "").strip()
+            for item in verified_sources
+            if str(item.get("url") or "").startswith(("https://", "http://"))
+        }
+        check(
+            f"{scope}_two_independent_verified_sources",
+            len(verified_sources) >= 2 and len(verified_publishers) >= 2
+            and len(verified_urls) >= 2,
+            "A belső bizonyítékmetaadat legalább két külön kiadót és két külön, érvényes eredeti cikk-URL-t őriz.",
+            scope,
+        )
+        if len(sources) == 1:
+            check(
+                f"{scope}_displayed_source_is_verified",
+                sources[0].get("url") in verified_urls,
+                "A publikált egyetlen forráshivatkozás a két ellenőrzött forrás egyikére mutat.",
+                scope,
+            )
+
         news_values = metadata.get("news_items")
         news_items = [item for item in news_values if isinstance(item, dict)] if isinstance(news_values, list) else []
         check(

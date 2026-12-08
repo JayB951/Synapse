@@ -4,7 +4,7 @@
 Projekt: WORLD SHARDS / SYNAPSE  
 Normatív termékszabály: WORLD_SHARDS_CURRENT_SPEC.md
 
-> Ez a dokumentum az aktuális implementációt írja le. A korábbi M0–M7 terv egyes, még emberi jóváhagyást és két független forrást előíró részei elavultak, nem tekinthetők működési követelménynek.
+> Ez a dokumentum az aktuális implementációt írja le. Emberi jóváhagyás nem kötelező; hírenként két független hírforrás ellenőrzése viszont kötelező, miközben a publikált cikkben csak egy hivatkozás jelenik meg.
 
 ## 1. Napi tartalmi szerkezet
 
@@ -23,10 +23,11 @@ A nemzetközi hír magyar nyelvű változata kötelező. Angol forrásszöveg ne
 
 ## 2. Hírforrás és hivatkozás
 
-- A hírválasztásnál legalább egy ellenőrizhető, eredeti cikkforrás szükséges.
-- A két független kiadó és két forráslink korábbi követelménye megszűnt.
-- A publikált cikkben pontosan egy forráshivatkozás jelenik meg.
+- Hírenként legalább két, egymástól független kiadótól származó, külön eredeti cikk-URL-lel rendelkező forrás szükséges.
+- A két forrásnak ugyanazt a konkrét eseményt kell alátámasztania; egy kiadó több URL-je nem számít két független forrásnak.
+- A publikált cikkben pontosan egy forráshivatkozás jelenik meg. A második ellenőrzött forrás kizárólag belső bizonyítékmetaadatként marad meg.
 - A megjelenített hivatkozás az eredeti cikkre mutat, nem RSS- vagy API-végpontra.
+- Ha a korábban elfogadott hírhez a tárolt rekord nem őriz két forrásbizonyítékot, az automatizálás ugyanazt az elfogadott eseményazonosítót keresi vissza az RSS-források között; nem választhat helyette másik hírt.
 - A forráslink nem helyettesíti a történelmi személyek állításainak háttérkutatását; a történelmi alap és a hír tényforrása külön kezelendő.
 - A bizonytalan vagy fejlődő esemény bizonytalanságát meg kell őrizni; feltételezés nem jelenhet meg bizonyított tényként.
 
@@ -69,9 +70,9 @@ Minden tényleges API-próbálkozás külön tokenmérési esemény. A sikertele
 
 Az AGORA három, egymástól elkülönített minőségellenőrzési szintet használ:
 
-1. **Determinista szerkesztői kapu:** a két hír, a nyelv, a személyek száma és egyedisége, a forráshivatkozás, a vélemények, a kérdések, a vita és a kötelező mezők szerkezetét ellenőrzi.
+1. **Determinista szerkesztői kapu:** a két hír, a nyelv, a személyek száma és egyedisége, hírenként két független forrás és két külön URL, az egyetlen megjelenített hivatkozás, a vélemények, a kérdések, a vita és a kötelező mezők szerkezetét ellenőrzi.
 2. **Független szemantikai bírálat:** a két AGORA-blokk tartalmi relevanciáját és a vélemények hírhez való kötődését vizsgálja.
-3. **Offline exportkapu:** a publikációra előkészített két rekordot ellenőrzi. Hibás vagy hiányos export nem publikálható.
+3. **Offline exportkapu:** a publikációra előkészített két rekordot ellenőrzi. Külön validálja a pontosan egy megjelenített hivatkozást és a belső metaadatban megőrzött két független forrás bizonyítékát. Hibás vagy hiányos export nem publikálható.
 
 A szemantikai bírálat kezelése:
 - Ha a bírálat ténylegesen lefut és elutasít (approved=false), az AGORA blokkol.

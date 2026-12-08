@@ -1,5 +1,6 @@
 import os
 import unittest
+from unittest.mock import patch
 
 os.environ.setdefault("GITHUB_REPOSITORY", "JayB951/Synapse")
 os.environ.setdefault("GH_TOKEN", "test-token")
@@ -63,6 +64,47 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertIn("Azonos napi kiegészítő diagnosztikai workflow", body)
         self.assertIn("AGORA Offline Post-Publication Audit", body)
         self.assertIn("publikálás utáni offline", body)
+
+    def test_durable_receipt_deduplicates_both_watchdog_triggers(self):
+        with patch.object(watchdog_report, "get", return_value={
+            "artifacts": [
+                {"name": "world-shards-watchdog-sent-2026-12-08", "expired": False},
+                {"name": "world-shards-watchdog-sent-2026-12-07", "expired": False},
+            ]
+        }):
+            self.assertTrue(watchdog_report.has_report_receipt("2026-12-08"))
+            self.assertFalse(watchdog_report.has_report_receipt("2026-12-09"))
+
+    def test_successful_edition_email_does_not_suppress_watchdog_report(self):
+        from unittest.mock import mock_open
+        run = {
+            "id": 123, "status": "completed", "conclusion": "success",
+            "run_started_at": "2026-12-08T05:00:00Z",
+        }
+        jobs = [{"steps": [
+            {"name": "Rovat-szintu teljességi ellenőrzés és automatikus publikáció", "conclusion": "success"},
+            {"name": "Napi kiadás e-mailben", "conclusion": "success"},
+        ]}]
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_run", "WATCHDOG_TEST_MODE": "false"}):
+            with patch.object(watchdog_report, "find_run", return_value=run), \
+                 patch.object(watchdog_report, "has_report_receipt", return_value=False), \
+                 patch.object(watchdog_report, "run_jobs", return_value=jobs), \
+                 patch.object(watchdog_report, "logs_for", return_value=""), \
+                 patch.object(watchdog_report, "related_diagnostic_workflow_logs", return_value=""), \
+                 patch.object(watchdog_report, "telemetry", return_value=([], None, None)), \
+                 patch.object(watchdog_report, "build", return_value=("SIKERES", "plain", "html")), \
+                 patch.object(watchdog_report, "send") as send_report, \
+                 patch("builtins.open", mock_open()):
+                watchdog_report.main()
+        send_report.assert_called_once()
+
+    def test_expired_receipt_does_not_suppress_daily_report(self):
+        with patch.object(watchdog_report, "get", return_value={
+            "artifacts": [
+                {"name": "world-shards-watchdog-sent-2026-12-08", "expired": True},
+            ]
+        }):
+            self.assertFalse(watchdog_report.has_report_receipt("2026-12-08"))
 
     def test_quota_detail_is_rendered_in_watchdog(self):
         quota = {

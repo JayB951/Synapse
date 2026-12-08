@@ -57,11 +57,17 @@ def automated_quality_gate(pipeline, editorial, now=None, client=None):
             and str(article.get("url") or "").startswith(("http://", "https://"))
         ]
         publishers = {
-            str(article.get("source_code") or article.get("source_name"))
+            str(article.get("source_code") or article.get("source_name")).strip().casefold()
             for article in valid_source_articles
         }
-        if not valid_source_articles:
-            errors.append(f"{scope}: hiányzik az ugyanazon cikkhez tartozó ellenőrizhető kiadó és URL.")
+        source_urls = {
+            str(article.get("url") or "").strip()
+            for article in valid_source_articles
+        }
+        if len(publishers) < 2 or len(source_urls) < 2:
+            errors.append(
+                f"{scope}: legalább két külön kiadótól származó, külön eredeti cikk-URL-lel rendelkező forrás szükséges."
+            )
         if scope == "international":
             translation = event.get("hungarian_translation") or {}
             translated = translation.get("articles") or []
@@ -332,7 +338,7 @@ def _load_frozen_agora_events(supabase, edition_date):
         if len(news_items) != 1:
             continue
         news = news_items[0]
-        sources = news.get("sources") or []
+        sources = news.get("verified_sources") or news.get("sources") or []
         summaries = news.get("article_summaries") or []
         if not news.get("event_id") or not news.get("title") or not sources:
             continue
@@ -391,6 +397,58 @@ def _load_frozen_agora_events(supabase, edition_date):
         return None
     return list(by_scope.values())
 
+
+def enrich_frozen_agora_sources(frozen_events):
+    """Refresh evidence for the already accepted event IDs without selecting replacement news."""
+    collection = retry_stage("AGORA elfogadott hírek forráskiegészítése", collect_all)
+    refreshed = retry_stage(
+        "AGORA forrásesemények csoportosítása",
+        lambda: build_pipeline_result(collection, shortlist_limit=30),
+    )
+    by_id = {item.get("event_id"): item for item in refreshed.get("groups", [])}
+    enriched = []
+    for frozen in frozen_events:
+        event_id = frozen.get("event_id")
+        current = by_id.get(event_id)
+        if not current:
+            raise RuntimeError(
+                f"AGORA: a már elfogadott {event_id} esemény nem található a friss RSS-adatokban; "
+                "a hírt nem cseréljük le automatikusan."
+            )
+        articles = current.get("articles") or []
+        publishers = {
+            str(item.get("source_code") or item.get("source_name") or "").strip().casefold()
+            for item in articles
+            if (item.get("source_code") or item.get("source_name"))
+            and str(item.get("url") or "").startswith(("https://", "http://"))
+        }
+        urls = {
+            str(item.get("url") or "").strip()
+            for item in articles
+            if str(item.get("url") or "").startswith(("https://", "http://"))
+        }
+        if len(publishers) < 2 or len(urls) < 2:
+            raise RuntimeError(
+                f"AGORA: a már elfogadott {event_id} eseményhez nem sikerült két független "
+                "kiadótól származó eredeti cikk-URL-t igazolni; a hírválasztás változatlan marad."
+            )
+        merged = dict(current)
+        for key in (
+            "event_id", "scope", "representative_title", "title",
+            "frozen_from_accepted_edition", "frozen_figure_ids",
+            "frozen_positions", "frozen_verdict", "hungarian_translation",
+        ):
+            if key in frozen:
+                merged[key] = frozen[key]
+        merged["articles"] = articles
+        enriched.append(merged)
+    return {
+        "generated_at": refreshed.get("generated_at"),
+        "pipeline": "FROZEN_ACCEPTED_NEWS_WITH_REFRESHED_SOURCE_EVIDENCE",
+        "groups": enriched,
+    }
+
+
 def run(edition_date=None):
     edition_date = edition_date or datetime.now(TIMEZONE).date().isoformat()
     LOGGER.info("AGORA automatizálás indul: %s", edition_date)
@@ -399,12 +457,10 @@ def run(edition_date=None):
     regenerate_mode = os.getenv("AGORA_REGENERATE_MODE", "").strip().lower() == "true"
     frozen_events = None if regenerate_mode else _load_frozen_agora_events(supabase, edition_date)
     if frozen_events:
-        pipeline = {
-            "generated_at": datetime.now(timezone.utc).isoformat(),
-            "pipeline": "FROZEN_ACCEPTED_NEWS",
-            "groups": frozen_events,
-        }
-        LOGGER.info("A két elfogadott AGORA-hír rögzítve; RSS-újraválasztás kihagyva.")
+        pipeline = enrich_frozen_agora_sources(frozen_events)
+        LOGGER.info(
+            "A két elfogadott AGORA-hír változatlan; csak a két független forrás bizonyítékát frissítettük RSS-ből."
+        )
     else:
         collection = retry_stage('AGORA RSS-gyűjtés', collect_all)
         if not collection.get("candidates"):

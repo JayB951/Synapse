@@ -10,7 +10,9 @@ on:
     types: [completed]
   schedule:
     - cron: "5 4 * * *"
+    - cron: "15 4 * * *"
     - cron: "5 5 * * *"
+    - cron: "15 5 * * *"
   workflow_dispatch:
     inputs:
       test_mode:
@@ -24,7 +26,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: world-shards-watchdog-${{ github.event.workflow_run.id || github.run_id }}
+  # Serialize workflow_run and scheduled reconciliation so receipt checks cannot race.
+  group: world-shards-watchdog-report
   cancel-in-progress: false
 
 jobs:
@@ -65,6 +68,7 @@ jobs:
           python -m unittest test_watchdog_report.py -v
 
       - name: WatchDog napi jelentés
+        id: report
         if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,7 +80,17 @@ jobs:
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
           WATCHDOG_TEST_MODE: ${{ inputs.test_mode }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: |
           python -m py_compile watchdog_report.py
           python -m unittest test_watchdog_report.py -v
           python watchdog_report.py
+
+      - name: Napi WatchDog-kézbesítési nyugta megőrzése
+        if: steps.report.outcome == 'success' && steps.report.outputs.sent == 'true' && steps.report.outputs.date != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-shards-watchdog-sent-${{ steps.report.outputs.date }}
+          path: watchdog-report-receipt.txt
+          if-no-files-found: error
+          retention-days: 90
