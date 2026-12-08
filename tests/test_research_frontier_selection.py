@@ -122,17 +122,21 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
         self.assertEqual(requested_ranges, [(0, 1), (2, 3)])
 
     def test_daily_edition_reserves_six_papers_and_manifest_driven_item_count(self):
-        manifest = builder.edition_manifest("2026-12-08")
-        counts = manifest["counts"]
-        self.assertEqual(counts["research_frontier"], 6)
-        self.assertEqual(counts["world_explorer"], 1)
-        self.assertEqual(counts["what_if"], 1)
-        self.assertEqual(counts["monster_hunt"], 1)
-        self.assertEqual(counts["vs"], 1)
-        self.assertEqual(counts["captain_bridge"], 1)
-        self.assertEqual(manifest["agora_counts"], {"agora_hungary": 1, "agora_world": 1})
-        self.assertEqual(manifest["planned_item_count"], builder.expected_item_count("2026-12-08"))
-        self.assertEqual(manifest["planned_item_count"], 19)
+        even_manifest = builder.edition_manifest("2026-12-08")
+        odd_manifest = builder.edition_manifest("2026-12-09")
+        even_counts = even_manifest["counts"]
+        odd_counts = odd_manifest["counts"]
+        self.assertEqual(even_counts["research_frontier"], 6)
+        self.assertEqual(even_counts["world_explorer"], 1)
+        self.assertEqual(even_counts["what_if"], 1)
+        self.assertEqual(even_counts["vs"], 1)
+        self.assertEqual(even_counts["captain_bridge"], 1)
+        self.assertEqual(odd_counts["monster_hunt"], 1)
+        self.assertEqual(odd_counts["battlefield"], 1)
+        self.assertEqual(odd_counts["fundamentals"], 1)
+        self.assertEqual(even_manifest["agora_counts"], {"agora_hungary": 1, "agora_world": 1})
+        self.assertEqual(even_manifest["planned_item_count"], builder.expected_item_count("2026-12-08"))
+        self.assertEqual(even_manifest["planned_item_count"], 19)
         self.assertEqual(builder.expected_edition_section_counts("2026-12-08")["research_frontier"], 8)
 
     def test_deduplication_uses_doi_even_when_landing_urls_differ(self):
