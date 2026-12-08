@@ -50,6 +50,38 @@ class EditionEmailTests(unittest.TestCase):
                 })
                 position += 1
 
+    def test_validates_and_renders_the_new_nineteen_item_roster(self):
+        sections = (
+            ["research_frontier"] * 8
+            + ["art_of_the_day", "what_if", "vs", "music_of_the_day",
+               "world_explorer", "language_of_the_day", "cisa_daily_challenge",
+               "the_thinker", "unsolved", "captain_bridge", "closing"]
+        )
+        items = []
+        for position, section in enumerate(sections, start=1):
+            items.append({
+                "id": str(uuid.uuid4()),
+                "content_item_id": str(uuid.uuid4()),
+                "section_code": section,
+                "editor_note": "MAGYAR AGORA" if position == 1 else "WORLD AGORA" if position == 2 else None,
+                "position": position,
+                "processing_status": "completed",
+                "display_title": f"Daily {section} {position}",
+                "display_summary": "A date-specific summary.",
+                "display_body": "A complete date-specific editorial body.",
+            })
+        edition = {
+            "edition_date": "2026-12-08",
+            "status": "published",
+            "introduction": "Napi bevezető",
+            "metadata": {"publication_mode": "full"},
+        }
+        validate_edition(edition, items)
+        plain, html_body, _ = build_email_bodies(edition, items, {})
+        self.assertIn("19/19 szerkesztett tartalom", html_body)
+        self.assertIn("CISA DAILY CHALLENGE", plain)
+        self.assertIn("LANGUAGE OF THE DAY", plain)
+
     def test_accepts_complete_published_edition(self):
         validate_edition(self.edition, self.items)
 
