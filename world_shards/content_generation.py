@@ -4,6 +4,8 @@ Provider selection remains in processing_orchestrator; this module handles only
 prompt dispatch, schema selection, JSON parsing and bounded format retries.
 """
 
+from ai_usage_telemetry import mark_last_usage_outcome
+
 def generate_content_with_retries(section_code, source, *, build_prompt, call_gemini, parse_generated_content, logger, research_frontier_schema, joke_twopart_schema, json_retry_limit):
 
     prompt = build_prompt(
@@ -52,6 +54,7 @@ def generate_content_with_retries(section_code, source, *, build_prompt, call_ge
         except RuntimeError as error:
 
             last_error = error
+            mark_last_usage_outcome("rejected_by_parser", error)
 
             logger.warning(
                 f"Hibás Gemini-kimenet: {error}"
