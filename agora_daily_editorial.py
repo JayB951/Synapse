@@ -205,6 +205,14 @@ def _deterministic_event_allowed(event, scope, recent_events=None):
         if any(term in text for term in ("hungarian government", "budapest district",
                                           "magyar kormány", "magyarországi")):
             return False
+    if scope == "hungary":
+        routine_local = (
+            "ismét teljes vonalon jár", "pótlóbusz", "forgalmi változás",
+            "útlezárás", "megállóhely", "menetrend", "közlekedési rend",
+            "járatkimaradás", "közlekedési változás", "villamospótlás",
+        )
+        if any(term in text for term in routine_local):
+            return False
     if recent_events:
         recent_ids = {str(item.get("event_id") or "") for item in recent_events
                       if isinstance(item, dict) and item.get("event_id")}
