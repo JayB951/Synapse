@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from ai_usage_telemetry import record_usage
+from ai_usage_telemetry import record_usage, mark_last_usage_outcome
 
 LOGGER = logging.getLogger("world-shards-groq")
 API_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -172,6 +172,7 @@ def generate_text(
             lowered = detail.lower()
             is_tpm = "tokens per minute" in lowered or "tokens_per_minute" in lowered
             if is_tpm and attempt < TPM_RETRIES:
+                record_usage("groq", model_name, status="provider_error", error=detail)
                 delay = _retry_delay(response, detail)
                 LOGGER.warning(
                     "Groq perces tokenkorlát (TPM); %.1f másodperc várakozás, újrapróbálkozás %s/%s.",
@@ -189,6 +190,9 @@ def generate_text(
         data = response.json()
         choices = data.get("choices") or []
         if not choices:
+            record_usage("groq", model_name, usage=data.get("usage") or {},
+                         prompt=str(system_prompt) + "\n" + str(prompt), output="")
+            mark_last_usage_outcome("rejected_empty_response")
             raise RuntimeError("Groq nem adott vissza választ.")
         message = choices[0].get("message") or {}
         content = message.get("content")
@@ -200,6 +204,9 @@ def generate_text(
         content = str(content or "").strip()
         usage = data.get("usage") or {}
         if not content:
+            record_usage("groq", model_name, usage=usage,
+                         prompt=str(system_prompt) + "\n" + str(prompt), output="")
+            mark_last_usage_outcome("rejected_empty_response")
             finish_reason = choices[0].get("finish_reason") or "unknown"
             raise RuntimeError(
                 "Groq üres választ adott "
