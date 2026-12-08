@@ -8,7 +8,7 @@ from pathlib import Path
 
 from agora_pipeline import parse_datetime
 
-QA_VERSION = "AGORA_TWO_VOICE_QA_M1"
+QA_VERSION = "AGORA_TWO_VOICE_QA_M2"
 REQUIRED_SCOPES = ("hungary", "international")
 
 
@@ -44,7 +44,7 @@ def _debate_engages_both(verdict, briefs):
     first_terms = _argument_terms(briefs[0].get("position"))
     second_terms = _argument_terms(briefs[1].get("position"))
     contrast = re.search(
-        r"\b(viszont|ugyanakkor|ezzel szemben|csakhogy|ám|noha|miközben|ellentét)\b",
+        r"\b(viszont|ugyanakkor|ezzel szemben|csakhogy|ám|noha|miközben|ellentét|ellenvetés|ellentmond|ütközik)\b",
         str(verdict or ""), flags=re.IGNORECASE,
     )
     return bool(first_terms.intersection(verdict_terms)) and bool(second_terms.intersection(verdict_terms)) and bool(contrast)
