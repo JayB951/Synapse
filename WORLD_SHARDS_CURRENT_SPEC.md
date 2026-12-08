@@ -152,6 +152,16 @@ A specifikáció nem vezet be új, párhuzamos AGORA-kaput: a meglévő `agora_e
 - a csomag metaadatai szerint két személyes vélemény és egy VITA-zárás készült;
 - a magyar és nemzetközi hír nem lehet ugyanaz az esemény.
 
+**Közös offline export QA (`agora_offline_qa.py`):**
+- a minőségkapu az adapter által ténylegesen publikálásra előkészített két rekordot is ellenőrzi, még a Supabase-mentés előtt;
+- pontosan egy `agora_hungary` és egy `agora_world` rekord készülhet, azonos kiadási dátummal és külön eseményazonosítóval;
+- mindkét rekordban pontosan egy érvényes, a rekord fő forrás-URL-jével egyező megjelenített forráshivatkozás van;
+- mindkét rekordban két történelmi személy, a napi négy személy között nincs ismétlődés;
+- a négy vélemény, kérdés és VITA a publikációs törzsben is szerepel, megfelel a fenti terjedelmi és szerkezeti szabályoknak, és nem duplikált;
+- minden személy történeti bizonyítékjegyzete, történeti forrás-URL-je és hírforrás-URL-je megőrződik a rekord metaadataiban;
+- ugyanezt a validátort futtatja a publikálás utáni, read-only Supabase-audit is; ez a már tárolt rekordok publikált státuszát és tényleges tartalmát vizsgálja;
+- az offline QA nem generál, nem javít és nem ír át tartalmat, valamint nulla AI-hívást végez. Hibát jelent, nem indít automatikus újragenerálást.
+
 **Független AI-szemantikai bírálat (`agora_quality_gate.py`):**
 - a teljes magyar AGORA-anyag természetes, idiomatikus, közérthető nyelvezetű;
 - mind a négy vélemény belsőleg koherens és a konkrét hír tényeiből indul ki;
@@ -204,7 +214,7 @@ A rovatonkénti pontos elfogadási kritériumokat a jelenlegi handler- és valid
 - SMTP elfogadás nem bizonyítja önmagában a végfelhasználói inbox-kézbesítést.
 - A WatchDog nem alakítható át repo-független monitorrá; a felhasználó workflow-alapú jelzést kért.
 - A WatchDognak a kvótakimerülés okát is vizsgálnia kell: szolgáltató, modell, rovat/művelet, mért tokenek és hívásszám, sikertelen próbálkozások és a szolgáltató tényleges hibaüzenete alapján. Külön kell választania a napi kvótakimerülést, a perces rate limitet, a hálózati időtúllépést/503-as szolgáltatói kiesést, a hibás modellválaszt és az érvénytelen modellválaszt. A keretmaradék nem becsülhető, ha a szolgáltató nem teszi lekérdezhetővé.
-- A napi elszámolásnak minden, ugyanazon napi kvótát használó workflow-t figyelembe kell vennie, beleértve a nem publikáló AGORA-előnézeti workflow-t is. Ha az adatbázis-telemetria hiányzik, a WatchDog a workflow-naplókból állíthat vissza részleges adatot, de ezt kifejezetten részlegesként kell jelölnie.
+- A napi elszámolásnak minden, ugyanazon napi kvótát használó workflow-t figyelembe kell vennie. Az AGORA külön előnézeti workflow-ja nem generálhat új tartalmat és nem hívhat AI-szolgáltatót; a napi kiadás után, kizárólag olvasási jogosultsággal, a Supabase-ban tárolt két AGORA-rekordot kell determinisztikusan ellenőriznie. Ha az adatbázis-telemetria hiányzik, a WatchDog a workflow-naplókból állíthat vissza részleges adatot, de ezt kifejezetten részlegesként kell jelölnie.
 
 A végleges riasztási feltételeket, schedule-öket és triggerkombinációkat a workflow-k aktuális állapotával kell ellenőrizni.
 
