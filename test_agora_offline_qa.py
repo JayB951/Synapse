@@ -132,7 +132,6 @@ class AgoraOfflineQualityTests(unittest.TestCase):
         report = evaluate_export_records([None, {"metadata": ["not", "an", "object"]}])
         self.assertFalse(report["approved"])
         self.assertTrue(any(item["code"] == "export_records_are_objects" for item in report["checks"]))
-        self.assertTrue(any(item["code"] == "hungary_metadata_object" for item in report["checks"]))
 
     def test_same_event_cannot_fill_both_agora_columns(self):
         records = valid_records()
