@@ -130,6 +130,7 @@ def generate_text(
 
     json_mode_retry_used = False
     for attempt in range(TPM_RETRIES + 2):
+        request_started_at = time.monotonic()
         try:
             response = requests.post(
                 API_URL,
@@ -141,6 +142,7 @@ def generate_text(
                 timeout=timeout,
             )
         except requests.RequestException as error:
+            record_usage("groq", model_name, status="provider_error", error=error)
             raise RuntimeError(f"Groq hálózati hiba: {error}") from error
 
         if (
@@ -165,6 +167,7 @@ def generate_text(
             detail = (response.text or "")[:1200]
             if _is_daily_quota_error(detail):
                 mark_quota_exhausted(detail)
+                record_usage("groq", model_name, status="provider_error", error=detail)
                 raise RuntimeError(f"Groq napi kvótakorlát: {detail}")
             lowered = detail.lower()
             is_tpm = "tokens per minute" in lowered or "tokens_per_minute" in lowered
@@ -176,9 +179,12 @@ def generate_text(
                 )
                 time.sleep(delay)
                 continue
+            record_usage("groq", model_name, status="provider_error", error=detail)
             raise RuntimeError(f"Groq HTTP 429 (nem napi kvóta): {detail}")
         if response.status_code >= 400:
-            raise RuntimeError(f"Groq HTTP {response.status_code}: {(response.text or '')[:1200]}")
+            detail = (response.text or "")[:1200]
+            record_usage("groq", model_name, status="provider_error", error=detail)
+            raise RuntimeError(f"Groq HTTP {response.status_code}: {detail}")
 
         data = response.json()
         choices = data.get("choices") or []
@@ -206,6 +212,7 @@ def generate_text(
             "groq", model_name, usage=usage,
             prompt=str(system_prompt) + "\n" + str(prompt), output=content,
             duration_ms=None,
+            duration_ms=int((time.monotonic() - request_started_at) * 1000),
             request_id=data.get("id"),
         )
         return content
