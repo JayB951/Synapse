@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 
 from agora_daily_editorial import build_editorial_output
-from agora_gemini_engine import GeminiClient, translate_event_to_hungarian
+from agora_gemini_engine import GeminiClient, translate_event_to_hungarian, review_hungarian_translation
 from agora_pipeline import build_pipeline_result, parse_datetime
 from agora_rss_collector import collect_all
 from agora_world_shards_adapter import build_content_items
@@ -450,7 +450,12 @@ def run(edition_date=None):
     if international_event is None:
         raise RuntimeError("A nemzetközi hír magyar fordítása nem készíthető el: nincs kiválasztott esemény.")
     if international_event.get("hungarian_translation", {}).get("translation_mode") == "reused_accepted_translation":
-        LOGGER.info("A korábban elfogadott magyar hírfordítás változatlanul megőrizve.")
+        translation = international_event["hungarian_translation"]
+        if not translation.get("translation_review"):
+            translation["translation_review"] = review_hungarian_translation(
+                international_event, translation, client
+            )
+        LOGGER.info("A korábban elfogadott magyar hírfordítás változatlanul megőrizve és újraellenőrizve.")
     else:
         try:
             international_event["hungarian_translation"] = translate_event_to_hungarian(
