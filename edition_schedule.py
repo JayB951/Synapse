@@ -9,7 +9,7 @@ from datetime import datetime
 TIMEZONE = ZoneInfo("Europe/Budapest")
 
 ALWAYS_COUNTS = {
-    "research_frontier": 3,
+    "research_frontier": 6,
     "art_of_the_day": 1,
     "what_if": 1,
     "vs": 1,
