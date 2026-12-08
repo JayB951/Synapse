@@ -1,0 +1,65 @@
+name: WORLD SHARDS - Verified Email Delivery
+
+on:
+  push:
+    paths:
+      - ".world-shards-email-resend"
+  workflow_dispatch:
+    inputs:
+      edition_date:
+        description: "Published edition date (YYYY-MM-DD)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-shards-email-delivery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve edition date
+        id: request
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DATE: ${{ inputs.edition_date }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            read -r edition_date < .world-shards-email-resend
+          else
+            edition_date="$INPUT_DATE"
+          fi
+          [[ "$edition_date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          echo "edition_date=$edition_date" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Validate and send the published edition
+        env:
+          EDITION_DATE: ${{ steps.request.outputs.edition_date }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
+          EMAIL_RATING_SECRET: ${{ secrets.EMAIL_RATING_SECRET }}
+          EMAIL_RATING_VOTER_TOKEN: ${{ secrets.EMAIL_RATING_VOTER_TOKEN }}
+          WORLD_SHARDS_ARCHIVE_DIR: world-shards-archive
+        run: |
+          python -m unittest test_send_edition_email.py -v
+          python send_edition_email.py
