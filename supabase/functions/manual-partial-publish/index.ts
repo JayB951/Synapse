@@ -148,7 +148,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "A GitHub Actions nem fogadta el a kézi vészpublikálást.", githubStatus: response.status }, 502);
     }
     return json({
-      ok: true, date, completedCount: state.completedCount, expectedCount: 20,
+      ok: true, date, completedCount: state.completedCount, expectedCount: 16,
       message: "A kézi részleges publikálási folyamat elindult. A már elkészült rovatokat nem generálja újra.",
     }, 202);
   } catch (error) {
