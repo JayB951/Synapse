@@ -29,6 +29,12 @@ class DeterministicRSSSelectionTests(unittest.TestCase):
         self.assertFalse(_deterministic_event_allowed(sport, "international"))
         self.assertTrue(_deterministic_event_allowed(world, "international"))
 
+    def test_hungarian_agora_excludes_routine_local_transport_notices(self):
+        event = {"event_id": "tram", "scope": "hungary",
+                 "representative_title": "Keddtől ismét teljes vonalon jár a 6-os villamos",
+                 "articles": [{"source_code": "telex", "url": "https://telex.hu/belfold/2026/12/07/bk-6-os-villamos-felujitas"}]}
+        self.assertFalse(_deterministic_event_allowed(event, "hungary"))
+
     def test_recent_event_is_excluded(self):
         event = {"event_id": "old", "scope": "hungary", "articles": [
             {"source_code": "ot", "url": "https://ot.hu/a"}]}
