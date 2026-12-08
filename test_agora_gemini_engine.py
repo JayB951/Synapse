@@ -333,7 +333,8 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             package["briefs"][0]["provocative_question"],
             package["briefs"][1]["provocative_question"],
         )
-        self.assertEqual(len(client.calls), 1)
+        self.assertEqual(len(client.calls), 2)
+        self.assertEqual(result["translation_review"]["approved"], True)
 
     def test_only_named_failed_opinion_is_regenerated_and_debate_follows_it(self):
         event = {
@@ -385,7 +386,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             {"title": "First", "summary": "Summary one"}, {"title": "Second", "summary": "Summary two"}]}
         response = {"event_title_hu": "Világesemény", "articles": [
             {"title_hu": "Első magyar cím", "summary_hu": "Első magyar összefoglaló"}]}
-        client = FakeClient([response])
+        client = FakeClient([response, {"approved":true,"factual_fidelity":true,"natural_hungarian":true,"complete_translation":true,"reason":"A fordítás hű és természetes magyar."}])
         with patch("agora_gemini_engine._translate_text_free",
                    side_effect=AssertionError("A nyers gépi fordító nem használható.")):
             result = translate_event_to_hungarian(event, client)
@@ -401,7 +402,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             {"title": "Second", "summary": "Summary two"}]}
         response = {"event_title_hu": "Első magyar cím", "articles": [
             {"title_hu": "Első magyar cím", "summary_hu": "Első magyar összefoglaló"}]}
-        result = translate_event_to_hungarian(event, FakeClient([response]))
+        result = translate_event_to_hungarian(event, FakeClient([response, {"approved":true,"factual_fidelity":true,"natural_hungarian":true,"complete_translation":true,"reason":"A fordítás hű és természetes magyar."}]))
         self.assertEqual(result["event_title"], "Első magyar cím")
         self.assertEqual(result["language"], "hu")
         self.assertEqual(len(result["articles"]), 1)
