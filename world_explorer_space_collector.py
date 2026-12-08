@@ -297,7 +297,7 @@ def generate_editorial(kind, facts):
         instructions = (
             "Írj magyar, magazinszínvonalú fajbemutatót, ne találj ki biológiai tényt. "
             "A GBIF/Wikipedia forrásanyagból dolgozz. A különlegesség legyen konkrét. "
-            "JSON mezők: intro (2-3 mondat), special (2-4 mondat), known (1-2 mondat), "
+            "JSON mezők: intro (3-4 mondat), special (4-5 mondat), known (3-4 mondat), "
             "uncertainty (1 mondat)."
         )
     else:
@@ -309,8 +309,8 @@ def generate_editorial(kind, facts):
             "légkörre, nyomásra és megfelelő felszíni viszonyokra is szükség lehet. "
             "Különítsd el a mért tényeket, fizikai következtetéseket és spekulációt. "
             "Az idegen élőlényekről szóló rész feltételes, kreatív, de a környezethez kötött legyen; "
-            "ne állítsd, hogy életet találtunk. JSON mezők: intro (2-3 mondat), facts (3-4), "
-            "environment (2-3), inference (2), alien (3-4), uncertainty (1-2 mondat)."
+            "ne állítsd, hogy életet találtunk. JSON mezők: intro (3-4 mondat), facts (4-5), "
+            "environment (3-4), inference (3), alien (4-5), uncertainty (2-3 mondat). A teljes szöveg legalább 1200 karakter legyen."
         )
     payload = {
         "contents": [{"parts": [{"text": instructions + "\\nForrásadatok: " +
