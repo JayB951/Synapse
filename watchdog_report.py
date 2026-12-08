@@ -230,8 +230,9 @@ def parse_related_ai_workflows(logtext):
         if not line.startswith("RELATED_AI_WORKFLOW "):
             continue
         fields = dict(re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=([^\s]+)", line))
+        name_match = re.search(r"name=(.*?)\s+run_id=", line)
         workflows.append({
-            "name": fields.get("name", "Ismeretlen AI-workflow"),
+            "name": name_match.group(1).strip() if name_match else fields.get("name", "Ismeretlen AI-workflow"),
             "run_id": fields.get("run_id", "unknown"),
             "conclusion": fields.get("conclusion", "unknown"),
         })
