@@ -8,6 +8,8 @@ def validate(source, generated):
     metadata = source.get("metadata") or {}
     kind = metadata.get("world_explorer_type")
     if kind in {"life", "exoplanet"}:
+        if len(str(source.get("body") or "").strip()) < 900 or len(str(source.get("summary") or "").strip()) < 25:
+            raise QualityGateError("World Explorer élőlény/exobolygó leírása nem éri el a minimum terjedelmet.")
         for field in ("title", "summary", "body"):
             if str(generated.get(field) or "") != str(source.get(field) or ""):
                 raise QualityGateError("World Explorer előreszerkesztett rekordja módosult: " + field)
@@ -21,9 +23,9 @@ def validate(source, generated):
     tokens = [x for x in source_title.replace(",", " ").split() if len(x) >= 4]
     article = (title + " " + body).casefold()
     anchored = not tokens or any(token in article for token in tokens)
-    if not title or len(summary) < 25 or len(body) < 500 or not anchored:
+    if not title or len(summary) < 25 or len(body) < 900 or not anchored:
         raise QualityGateError(
             "World Explorer minőségi kapu: konkrét helyszín, érdemi összefoglaló "
-            "és legalább 500 karakteres, forráshoz kötött leírás szükséges."
+            "és legalább 900 karakteres, forráshoz kötött leírás szükséges."
         )
     return True
