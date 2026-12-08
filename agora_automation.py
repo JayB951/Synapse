@@ -56,6 +56,8 @@ def automated_quality_gate(pipeline, editorial, now=None, client=None):
             if (article.get("source_code") or article.get("source_name"))
             and str(article.get("url") or "").startswith(("http://", "https://"))
         ]
+        primary_source = valid_source_articles[0] if valid_source_articles else None
+        primary_source_index = articles.index(primary_source) if primary_source in articles else None
         if not valid_source_articles:
             errors.append(
                 f"{scope}: legalább egy ellenőrizhető kiadóhoz tartozó, eredeti cikk-URL szükséges."
@@ -64,10 +66,11 @@ def automated_quality_gate(pipeline, editorial, now=None, client=None):
             translation = event.get("hungarian_translation") or {}
             translated = translation.get("articles") or []
             if (translation.get("language") != "hu" or not translation.get("event_title")
-                    or not translated
+                    or primary_source_index is None
+                    or len(translated) <= primary_source_index
                     or translation.get("translation_mode") == "source_preserving_fallback"
-                    or any(not str(row.get("title") or "").strip()
-                           or not str(row.get("summary") or "").strip() for row in translated[:1])):
+                    or not str(translated[primary_source_index].get("title") or "").strip()
+                    or not str(translated[primary_source_index].get("summary") or "").strip()):
                 errors.append("international: hiányzik a teljes, valódi magyar nyelvű fordítás.")
         figures = selection.get("figures") or []
         briefs = package.get("briefs") or []
