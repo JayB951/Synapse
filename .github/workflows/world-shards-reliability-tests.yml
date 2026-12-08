@@ -33,6 +33,15 @@ on:
       - "content_deduplication.py"
       - "test_content_deduplication.py"
       - "edition_builder.py"
+      - "edition_schedule.py"
+      - "test_edition_schedule.py"
+      - "daily_learning_collector.py"
+      - "test_daily_learning_collector.py"
+      - "manual_section_recovery.py"
+      - "supabase/functions/manual-section-recovery/index.ts"
+      - "supabase/functions/manual-partial-publish/index.ts"
+      - "supabase/world_shards_section_codes.sql"
+      - "supabase/manual_partial_publish_setup.sql"
       - "edition_stage_checkpoint.py"
       - "test_edition_stage_checkpoint.py"
       - "edition_processor.py"
@@ -201,6 +210,9 @@ jobs:
 
       - name: Publication safety tests
         run: python -m unittest discover -s tests -p "test_publish_edition.py" -v
+
+      - name: Date-based edition roster and daily learning tests
+        run: python -m unittest test_edition_schedule.py test_daily_learning_collector.py -v
 
       - name: Email archive and delivery tests
         run: python -m unittest test_send_edition_email.py -v
