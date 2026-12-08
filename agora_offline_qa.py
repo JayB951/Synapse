@@ -134,6 +134,12 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
             event_id = news_items[0].get("event_id")
             if event_id:
                 event_ids.add(event_id)
+            check(
+                f"{scope}_event_scope",
+                news_items[0].get("scope") == scope,
+                "A mentett hír scope-ja megegyezik az AGORA-blokk típusával.",
+                scope,
+            )
         if scope == "international":
             translated_values = news_items[0].get("article_summaries") if news_items else []
             translated_articles = (
