@@ -99,6 +99,7 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
             and str(article.get("url") or "").startswith(("https://", "http://"))
         ]
         primary_source = valid_source_articles[0] if valid_source_articles else None
+        primary_source_index = articles.index(primary_source) if primary_source in articles else None
         check(
             f"{scope}_one_verified_source",
             bool(primary_source),
@@ -112,9 +113,11 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
             check("international_hungarian_translation",
                   translated.get("language") == "hu"
                   and bool(translated.get("event_title"))
-                  and bool(articles and translated_articles)
-                  and bool(translated_articles[0].get("title"))
-                  and (not articles[0].get("summary") or bool(translated_articles[0].get("summary"))),
+                  and primary_source_index is not None
+                  and len(translated_articles) > primary_source_index
+                  and bool(translated_articles[primary_source_index].get("title"))
+                  and (not primary_source.get("summary")
+                       or bool(translated_articles[primary_source_index].get("summary"))),
                   "A nemzetközi főhír címe és kiemelt cikkösszefoglalója magyarul elérhető.", scope)
             translation_review = translated.get("translation_review") or {}
             check("international_translation_editorial_review",
