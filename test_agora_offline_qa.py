@@ -1,7 +1,9 @@
 import copy
 import unittest
+from unittest.mock import patch
 
 from agora_offline_qa import evaluate_export_records
+from agora_quality_gate import enforce_export_quality
 
 
 def _position(topic, angle):
@@ -103,6 +105,29 @@ class AgoraOfflineQualityTests(unittest.TestCase):
         report = evaluate_export_records(valid_records(), require_published=True)
         self.assertFalse(report["approved"])
         self.assertEqual(report["summary"]["error_count"], 2)
+
+    def test_shared_offline_validator_is_part_of_pre_persistence_quality_gate(self):
+        with patch("agora_quality_gate.record_quality_gate") as record_gate:
+            result = enforce_export_quality(
+                valid_records(),
+                {"approved": True, "status": "approved", "summary": {}},
+                edition_date="2026-12-08",
+            )
+        self.assertTrue(result["approved"])
+        self.assertTrue(result["offline_export_qa"]["approved"])
+        self.assertEqual(result["offline_export_qa_engine"], "AGORA_OFFLINE_EXPORT_QA_M1")
+        record_gate.assert_called_once()
+
+    def test_pre_persistence_quality_gate_blocks_invalid_export_records(self):
+        records = valid_records()
+        records[0]["metadata"]["source_references"] = []
+        with patch("agora_quality_gate.record_quality_gate"):
+            with self.assertRaises(RuntimeError):
+                enforce_export_quality(
+                    records,
+                    {"approved": True, "status": "approved", "summary": {}},
+                    edition_date="2026-12-08",
+                )
 
     def test_same_event_cannot_fill_both_agora_columns(self):
         records = valid_records()
