@@ -51,12 +51,17 @@ def automated_quality_gate(pipeline, editorial, now=None, client=None):
         if decision.get("selected_event_id") != event_id:
             errors.append(f"{scope}: a determinisztikus hírválasztás és a kiválasztott esemény eltér.")
         articles = event.get("articles") or []
-        publishers = {str(a.get("source_code") or a.get("source_name") or "") for a in articles
-                      if a.get("source_code") or a.get("source_name")}
-        urls = {a.get("url") for a in articles
-                if str(a.get("url") or "").startswith(("http://", "https://"))}
-        if not publishers or not urls:
-            errors.append(f"{scope}: hiányzik az ellenőrizhető kiadó vagy cikk-URL.")
+        valid_source_articles = [
+            article for article in articles
+            if (article.get("source_code") or article.get("source_name"))
+            and str(article.get("url") or "").startswith(("http://", "https://"))
+        ]
+        publishers = {
+            str(article.get("source_code") or article.get("source_name"))
+            for article in valid_source_articles
+        }
+        if not valid_source_articles:
+            errors.append(f"{scope}: hiányzik az ugyanazon cikkhez tartozó ellenőrizhető kiadó és URL.")
         if scope == "international":
             translation = event.get("hungarian_translation") or {}
             translated = translation.get("articles") or []
@@ -474,6 +479,14 @@ def run(edition_date=None):
 
     qa_report = automated_quality_gate(pipeline, editorial, client=client)
     records = build_content_items(pipeline, editorial, qa_report, edition_date)
+    from agora_quality_gate import enforce_export_quality
+    qa_report = enforce_export_quality(records, qa_report, edition_date=edition_date)
+    for record in records:
+        metadata = record.setdefault("metadata", {})
+        metadata["qa_status"] = qa_report.get("status")
+        metadata["qa_engine"] = qa_report.get("qa_engine")
+        metadata["qa_summary"] = qa_report.get("summary")
+        metadata["qa_offline_export"] = qa_report.get("offline_export_qa")
 
     saved = [save_content_item(supabase, record) for record in records]
     LOGGER.info("AGORA sikeresen integrálva: %s", ", ".join(record["metadata"]["content_type"] for record in records))

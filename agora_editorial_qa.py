@@ -93,12 +93,17 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
         check(f"{scope}_freshness", age is not None and -1 <= age <= 72,
               "A hír dátuma értelmezhető és legfeljebb 72 órás.", scope)
         articles = event.get("articles") or []
-        sources = {str(x.get("source_code") or x.get("source_name")) for x in articles
-                   if x.get("source_code") or x.get("source_name")}
-        urls = {x.get("url") for x in articles
-                if str(x.get("url") or "").startswith(("https://", "http://"))}
-        check(f"{scope}_source", bool(sources and urls),
-              "Legalább egy azonosítható hírforrás és URL rendelkezésre áll.", scope)
+        valid_source_articles = [
+            article for article in articles
+            if (article.get("source_code") or article.get("source_name"))
+            and str(article.get("url") or "").startswith(("https://", "http://"))
+        ]
+        sources = {
+            str(article.get("source_code") or article.get("source_name"))
+            for article in valid_source_articles
+        }
+        check(f"{scope}_source", bool(valid_source_articles),
+              "Legalább egy cikkhez egyidejűleg azonosítható forrás és érvényes URL szükséges.", scope)
 
         if scope == "international":
             translated = event.get("hungarian_translation") or {}

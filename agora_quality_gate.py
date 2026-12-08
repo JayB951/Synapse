@@ -7,7 +7,10 @@ fact grounding, or debate responsiveness is not approved.
 """
 import json
 
+import requests
+
 from agora_editorial_qa import evaluate_quality
+from agora_offline_qa import evaluate_export_records
 from world_shards.quality_policy import record_quality_gate
 
 
@@ -92,25 +95,31 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, 
         )
 
     semantic_review = None
+    semantic_review_error = None
     if client is not None:
-        semantic_review = client.generate_json(
-            "Független, szigorú magyar magazinszerkesztő vagy. Ne írd át a szöveget, "
-            "hanem ellenőrizd a két AGORA-rovat teljes anyagát. Mind a négy megszólalásnál "
-            "vizsgáld meg, hogy a gondolatmenet belsőleg következetes-e, a konkrét hír tényeiből "
-            "indul-e ki, és valóban a személy dokumentált történelmi elveiből következik-e. "
-            "Ne fogadj el pusztán névhez rendelt, általános bölcsességet. Keresd az önellentmondást, "
-            "az egymás mellé dobált, össze nem kapcsolt állításokat, a történelmi személynek "
-            "tulajdonított idegen elveket és a forrásban nem szereplő tényeket. "
-            "A VITA esetében ellenőrizd, hogy a résztvevők ténylegesen reagálnak-e egymás konkrét "
-            "érveire, megnevezik-e a nézetkülönbséget, és nem csupán két álláspontot foglalnak-e össze. "
-            "A teljes magyar szöveg legyen természetes, közérthető, idiomatikus magyar; utasítsd el "
-            "a tükörfordítást, a magyartalan mondatszerkezetet és az értelmetlen megfogalmazást. "
-            "Csak akkor approved=true, ha minden részfeltétel mindkét rovatban teljesül. "
-            "Bármely súlyos hiba esetén approved=false, és az issues mezőben nevezd meg a hibát. "
-            "Ne légy engedékeny, ne javítsd ki fejben a hibás szöveget. Csak JSON.",
-            _semantic_review_payload(pipeline, editorial),
-            SEMANTIC_REVIEW_SCHEMA,
-        )
+        try:
+            semantic_review = client.generate_json(
+                "Független, szigorú magyar magazinszerkesztő vagy. Ne írd át a szöveget, "
+                "hanem ellenőrizd a két AGORA-rovat teljes anyagát. Mind a négy megszólalásnál "
+                "vizsgáld meg, hogy a gondolatmenet belsőleg következetes-e, a konkrét hír tényeiből "
+                "indul-e ki, és valóban a személy dokumentált történelmi elveiből következik-e. "
+                "Ne fogadj el pusztán névhez rendelt, általános bölcsességet. Keresd az önellentmondást, "
+                "az egymás mellé dobált, össze nem kapcsolt állításokat, a történelmi személynek "
+                "tulajdonított idegen elveket és a forrásban nem szereplő tényeket. "
+                "A VITA esetében ellenőrizd, hogy a résztvevők ténylegesen reagálnak-e egymás konkrét "
+                "érveire, megnevezik-e a nézetkülönbséget, és nem csupán két álláspontot foglalnak-e össze. "
+                "A teljes magyar szöveg legyen természetes, közérthető, idiomatikus magyar; utasítsd el "
+                "a tükörfordítást, a magyartalan mondatszerkezetet és az értelmetlen megfogalmazást. "
+                "Csak akkor approved=true, ha minden részfeltétel mindkét rovatban teljesül. "
+                "Bármely súlyos hiba esetén approved=false, és az issues mezőben nevezd meg a hibát. "
+                "Ne légy engedékeny, ne javítsd ki fejben a hibás szöveget. Csak JSON.",
+                _semantic_review_payload(pipeline, editorial),
+                SEMANTIC_REVIEW_SCHEMA,
+            )
+        except (RuntimeError, ValueError, TimeoutError, ConnectionError, OSError, requests.RequestException) as error:
+            semantic_review_error = f"{type(error).__name__}: {str(error)[:350]}"
+
+    if semantic_review is not None:
         required = (
             "approved", "opinions_coherent", "historical_persona_consistent",
             "debate_responsive", "factually_grounded", "natural_hungarian",
@@ -133,13 +142,24 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, 
             raise RuntimeError("AGORA szemantikai minőségkapu blokkolta a mentést: " + details)
 
     if semantic_review is None:
-        record_quality_gate("agora", "AGORA – független szemantikai bírálat", {"reviewer_available": None}, attempt=1, reason="A külön szemantikai bíráló nem futott le.")
+        reason = "A külön szemantikai bíráló nem futott le."
+        if semantic_review_error:
+            reason += " Szolgáltatói hiba: " + semantic_review_error
+        record_quality_gate(
+            "agora", "AGORA – független szemantikai bírálat",
+            {"reviewer_available": None}, attempt=1, reason=reason,
+        )
     result = dict(structural_report)
     result["qa_engine"] = "AGORA_STRICT_EDITORIAL_QA_M2"
     result["editorial_qa_engine"] = editorial_report.get("qa_engine")
     result["prose_quality_gates"] = True
     result["editorial_qa"] = editorial_report
-    result["semantic_review_required"] = client is not None
+    result["semantic_review_required"] = semantic_review is not None
+    result["semantic_review_expected"] = client is not None
+    result["semantic_review_available"] = semantic_review is not None
+    result["semantic_review_status"] = "approved" if semantic_review is not None else "unknown"
+    if semantic_review_error:
+        result["semantic_review_error"] = semantic_review_error
     if semantic_review is not None:
         result["semantic_review"] = semantic_review
     result["summary"] = dict(result.get("summary") or {})
@@ -148,4 +168,41 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None, 
     result["summary"]["semantic_review_approved"] = semantic_review.get("approved") if semantic_review else None
     result["status"] = "approved"
     result["approved"] = True
+    return result
+
+
+
+def enforce_export_quality(records, qa_report, edition_date=None):
+    """Run the shared AI-free publication-record checks before any Supabase write."""
+    offline_report = evaluate_export_records(
+        records, edition_date=edition_date, require_published=False
+    )
+    checks = {
+        str(item.get("code") or "unknown"): item.get("passed") is True
+        for item in offline_report.get("checks", [])
+    }
+    details = {
+        str(item.get("code") or "unknown"): item.get("message")
+        for item in offline_report.get("checks", [])
+        if item.get("passed") is not True
+    }
+    record_quality_gate(
+        "agora", "AGORA – offline publikációs rekordellenőrzés",
+        checks, details=details,
+    )
+    if not offline_report.get("approved"):
+        errors = offline_report.get("errors") or ["ismeretlen offline export QA-hiba"]
+        raise RuntimeError(
+            "AGORA offline publikációs minőségkapu blokkolta a mentést:\n- "
+            + "\n- ".join(str(item) for item in errors)
+        )
+
+    result = dict(qa_report or {})
+    result["offline_export_qa"] = offline_report
+    result["offline_export_qa_engine"] = offline_report.get("qa_engine")
+    result["summary"] = dict(result.get("summary") or {})
+    result["summary"]["offline_export_check_count"] = offline_report["summary"]["check_count"]
+    result["summary"]["offline_export_error_count"] = offline_report["summary"]["error_count"]
+    result["summary"]["offline_export_qa_approved"] = True
+    result["qa_engine"] = "AGORA_STRICT_EDITORIAL_AND_OFFLINE_QA_M3"
     return result

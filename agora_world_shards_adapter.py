@@ -163,19 +163,27 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
         if len({item.get("figure_id") for item in briefs}) != 2:
             raise ValueError(f"{label}: duplicate historical figure.")
         articles = event.get("articles") or []
-        display_articles = articles[:1]
+        display_article_indices = [
+            index for index, article in enumerate(articles)
+            if str(article.get("url") or "").startswith(("https://", "http://"))
+            and (article.get("source_code") or article.get("source_name"))
+        ][:1]
+        display_articles = [articles[index] for index in display_article_indices]
         translation = event.get("hungarian_translation") if scope == "international" else None
         if scope == "international":
             translated_articles = (translation or {}).get("articles") or []
-            if (not translation or translation.get("language") != "hu"
-                    or not translated_articles
-                    or any(not item.get("title") or (event["articles"][index].get("summary") and not item.get("summary"))
-                           for index, item in enumerate(translated_articles[:1]))):
+            if not translation or translation.get("language") != "hu":
                 raise ValueError("WORLD AGORA: complete Hungarian translation is mandatory; English fallback is forbidden.")
+            for source_index in display_article_indices:
+                translated = translated_articles[source_index] if source_index < len(translated_articles) else {}
+                original = articles[source_index]
+                if not translated.get("title") or (original.get("summary") and not translated.get("summary")):
+                    raise ValueError("WORLD AGORA: the displayed source article is missing its Hungarian title or summary.")
         else:
             translated_articles = []
         sources = []
-        for index, article in enumerate(display_articles):
+        for output_index, article in enumerate(display_articles):
+            index = display_article_indices[output_index]
             url = article.get("url")
             if not isinstance(url, str) or not url.startswith(("https://", "http://")):
                 continue
@@ -202,7 +210,8 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             or data.get("news_selection", {}).get("selected_title") or "Cím nélküli esemény"
         )
         article_summaries = []
-        for index, article in enumerate(display_articles):
+        for output_index, article in enumerate(display_articles):
+            index = display_article_indices[output_index]
             translated = translated_articles[index] if index < len(translated_articles) else {}
             article_summaries.append({
                 "publisher": article.get("source_name") or article.get("source_code") or "Hírforrás",
@@ -237,6 +246,10 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
                 "relevance_check": brief.get("relevance_check") or {},
                 "name": name, "role": role, "lifespan": lifespan, "nationality": brief.get("figure_nationality"),
                 "image_url": _portrait, "position": position, "provocative_question": question,
+                "evidence_notes": brief.get("evidence_notes") or [],
+                "historical_source_urls": brief.get("historical_source_urls") or [],
+                "news_source_urls": brief.get("news_source_urls") or [],
+                "historical_disclosure": brief.get("historical_disclosure"),
             })
             body.extend([
                 f"### {name} – vélemény",
@@ -256,6 +269,8 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
             "scope": scope, "event_id": event_id, "title": title,
             "score": event.get("score"), "source_count": len(sources),
             "sources": sources, "article_summaries": article_summaries,
+            "translation_language": (translation or {}).get("language") if scope == "international" else "hu",
+            "source_summary_available": bool(display_articles and display_articles[0].get("summary")),
         }
         records.append({
             "section_code": "research_frontier",
