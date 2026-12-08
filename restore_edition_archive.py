@@ -97,16 +97,14 @@ def restore_quota_markers(bundle, run_date, today, target_dir=None):
 
 def restore_today_archive():
     today = datetime.now(TIMEZONE).date().isoformat()
-    force_marker = Path(".world-shards-force-regenerate-2026-12-02.flag")
     force_override = os.getenv("WORLD_SHARDS_FORCE_REGENERATE")
     force_regenerate = (
-        force_override.strip().lower() == "true"
-        if force_override is not None
-        else today == "2026-12-02" and force_marker.is_file()
+        force_override is not None
+        and force_override.strip().lower() == "true"
     )
     if force_regenerate:
         LOGGER.warning(
-            "Kényszerített 2026-12-02 újragenerálás aktív: a korábbi napi archívumot "
+            "Kényszerített napi újragenerálás aktív: a korábbi napi archívumot "
             "és SQLite-tartalékot nem állítom vissza, hogy ne éledjen fel a hibás draft."
         )
         write_outputs(
@@ -266,7 +264,7 @@ def restore_today_archive():
 
     if force_regenerate:
         LOGGER.warning(
-            "Kényszerített 2026-12-02 újragenerálás aktív: a korábbi napi kiadás-archívum "
+            "Kényszerített napi újragenerálás aktív: a korábbi napi kiadás-archívum "
             "és kézbesítési nyugta szándékosan nem kerül visszaállításra."
         )
     write_outputs(
