@@ -18,7 +18,7 @@ PIPELINE_VERSION = "AGORA_PIPELINE_M2.4"
 FRESHNESS_HOURS = 72
 MINIMUM_PROPOSAL_SCORE = 35
 
-# Maximum 100 points. Political orientation is deliberately not a feature.
+# Ranking uses freshness, one selected source's metadata, and the configured publisher preference.
 SCORE_WEIGHTS = {
     "freshness": 40,
     "metadata_completeness": 15,
