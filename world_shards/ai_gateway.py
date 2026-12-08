@@ -97,6 +97,7 @@ def generate_cloudflare_text(
 
     if response.status_code >= 400:
         detail = (response.text or "")[:1200]
+        record_usage("cloudflare", model_name, status="provider_error", error=detail)
         lowered = detail.lower()
         if response.status_code == 429 and any(
             marker in lowered for marker in (
@@ -231,6 +232,7 @@ def generate_gemini_text(
 
     if response.status_code >= 400:
         detail = (response.text or "")[:1500]
+        record_usage("gemini", model_name, status="provider_error", error=detail)
         if response.status_code == 429 and any(
             marker in detail.lower()
             for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
