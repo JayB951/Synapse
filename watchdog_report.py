@@ -224,6 +224,20 @@ def parse_quality_gate_events(logtext):
     return events
 
 
+def parse_related_ai_workflows(logtext):
+    workflows = []
+    for line in logtext.splitlines():
+        if not line.startswith("RELATED_AI_WORKFLOW "):
+            continue
+        fields = dict(re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=([^\s]+)", line))
+        workflows.append({
+            "name": fields.get("name", "Ismeretlen AI-workflow"),
+            "run_id": fields.get("run_id", "unknown"),
+            "conclusion": fields.get("conclusion", "unknown"),
+        })
+    return workflows
+
+
 def parse_ai_usage_log(logtext):
     """Recover legacy per-request usage lines when DB telemetry is not available."""
     recovered = []
@@ -325,6 +339,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     usage_rows = rows if rows else parse_ai_usage_log(logtext)
     usage_source = "adatbázis-telemetria" if rows else ("workflow-napló AI_USAGE sorai (részleges visszaállítás)" if usage_rows else "nem áll rendelkezésre")
     provider_failures = parse_provider_failure_signals(logtext, rows)
+    related_workflows = parse_related_ai_workflows(logtext)
     providers=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0,"errors":0})
     sections=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0})
     for r in usage_rows:
@@ -372,6 +387,10 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
         x=providers[p]; exhausted=quota.get(p+"_exhausted") if quota else None
         out.append('<tr><td>'+p.title()+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["errors"])+'</td><td>'+("igen" if exhausted else "nem jelzett" if exhausted is not None else "ismeretlen")+'</td><td>nem lekérdezhető</td></tr>')
     out.append('</table><p>A szolgáltatói API-k jelenleg nem adnak megbízhatóan lekérdezhető hátralévő napi tokenkeretet; a WatchDog ezért nem becsül maradékot.</p>')
+    if related_workflows:
+        out.append('<h2>További, azonos napi AI-workflow-k</h2><p>Ezek a nem publikáló vagy külön futó folyamatok is ugyanazokat a szolgáltatói kvótákat használhatják.</p>')
+        for item in related_workflows:
+            out.append("<p>"+esc(item["name"])+" · run "+esc(item["run_id"])+" · "+esc(item["conclusion"])+"</p>")
     out.append('<h2>Szolgáltatói kvótakimerülés – okfeltárás</h2>')
     for provider in ("gemini","cloudflare","groq"):
         detail = quota_detail(quota, provider)
