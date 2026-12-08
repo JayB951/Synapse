@@ -5,13 +5,15 @@ const sections = [
   ["04","fundamentals","FUNDAMENTALS – ALAPOK","A világ működésének alapjai"],
   ["05","battlefield","BATTLEFIELD","Konfliktusok, stratégiák, történelem"],
   ["06","what_if","WHAT IF – MI LETT VOLNA, HA?","Népszerű filmek alternatív történetei"],
-  ["07","world_explorer","WORLD EXPLORER","Egy úti cél, egy különleges élőlény és egy távoli világ"],
-  ["08","unsolved","UNSOLVED","Nyitott kérdések és megfejtetlen rejtélyek"],
-  ["09","music_of_the_day","MUSIC OF THE DAY","Önálló zenei ajánló és felfedezés"],
-  ["10","monster_hunt","NAPI SZÖRNYVADÁSZAT","Válassz kasztot, dobj egyet, és próbáld legyőzni a mai szörnyet"],
-  ["11","vs","VS.","Két ismert karakter, kiegyensúlyozott összecsapás – győztes nélkül"],
-  ["12","captain_bridge","KAPITÁNY A HÍDON","Nehéz döntés egy sci-fi parancsnoki székéből"],
-  ["13","closing","CLOSING","Egy könnyedebb lezárás: képregény és humor"]
+  ["07","world_explorer","WORLD EXPLORER","Naponta egy úti cél, élőlény vagy exobolygó"],
+  ["08","language_of_the_day","LANGUAGE OF THE DAY","Nyelvészeti felfedezés három alkotott és történeti nyelvi világból"],
+  ["09","cisa_daily_challenge","CISA DAILY CHALLENGE","Napi IT audit szituáció és vizsgaszintű döntés"],
+  ["10","unsolved","UNSOLVED","Nyitott kérdések és megfejtetlen rejtélyek"],
+  ["11","music_of_the_day","MUSIC OF THE DAY","Önálló zenei ajánló és felfedezés"],
+  ["12","monster_hunt","NAPI SZÖRNYVADÁSZAT","Válassz kasztot, dobj egyet, és próbáld legyőzni a mai szörnyet"],
+  ["13","vs","VS.","Két ismert karakter, kiegyensúlyozott összecsapás – győztes nélkül"],
+  ["14","captain_bridge","KAPITÁNY A HÍDON","Nehéz döntés egy sci-fi parancsnoki székéből"],
+  ["15","closing","CLOSING","Egy könnyedebb lezárás: képregény és humor"]
 ];
 
 const feed = document.querySelector("#article-feed");
@@ -600,6 +602,9 @@ function openArticle(item, sectionName) {
     readerImage.replaceChildren();
     if (item.section_code === "art_of_the_day") {
       const image = makeSectionImage(source, item.display_title, "reader-artwork-image", "A műalkotás");
+      if (image) readerImage.append(image);
+    } else if (item.section_code === "language_of_the_day") {
+      const image = makeSectionImage(source, item.display_title, "reader-language-image", "A nyelv írásrendszere");
       if (image) readerImage.append(image);
     } else if (item.section_code === "world_explorer") {
       const image = makeSectionImage(source, item.display_title, "reader-place-image", "A bemutatott helyszín");
