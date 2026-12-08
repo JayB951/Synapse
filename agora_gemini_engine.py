@@ -900,7 +900,8 @@ def build_inter_persona_debate(event, briefs, profiles, client):
     else:
         fallback = (
             "A vita csak akkor érdemi, ha mindkét álláspont konkrét, ellenőrizhető következményeket nevez meg. "
-            "A hiányzó érvet nem szabad általános bölcsességgel pótolni."
+            "A hiányzó érvet nem szabad általános bölcsességgel pótolni; a kérdést a tények, "
+            "nem a szereplők feltételezett szándékai alapján kell eldönteni."
         )
 
     def verdict_is_valid(text):
