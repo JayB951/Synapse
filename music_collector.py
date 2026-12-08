@@ -321,7 +321,7 @@ def build_music_record(selection, edition_date, artist_context=""):
         + (f"A felvétel {year}-ben jelent meg. " if year else "")
         + f"Műfaja {genre.casefold()}. "
         + (f"A dal a {album_name} című albumon szerepel. " if album_name else "")
-        + f"{artist_name} munkásságának ez a felvétele a dal és az előadó zenei világát mutatja be.\n\n"
+        + (f"Az előadóról: {artist_context}\n\n" if artist_context else "")
         + f"Meghallgatás: {source_url}"
     )
 
@@ -347,6 +347,8 @@ def build_music_record(selection, edition_date, artist_context=""):
             "preview_url": track.get("previewUrl"),
             "artwork_url": track.get("artworkUrl100"),
             "genre": track.get("primaryGenreName"),
+            "artist_context": artist_context or None,
+            "artist_context_source": ("https://en.wikipedia.org/wiki/" + quote(artist_name.replace(" ", "_"))) if artist_context else None,
             "artist_context": artist_context or None,
             "artist_context_source": ("https://en.wikipedia.org/wiki/" + quote(artist_name.replace(" ", "_"))) if artist_context else None,
             "country": ITUNES_COUNTRY,
