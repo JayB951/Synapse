@@ -237,6 +237,10 @@ def build_content_items(pipeline, editorial, qa_report, edition_date):
                 "relevance_check": brief.get("relevance_check") or {},
                 "name": name, "role": role, "lifespan": lifespan, "nationality": brief.get("figure_nationality"),
                 "image_url": _portrait, "position": position, "provocative_question": question,
+                "evidence_notes": brief.get("evidence_notes") or [],
+                "historical_source_urls": brief.get("historical_source_urls") or [],
+                "news_source_urls": brief.get("news_source_urls") or [],
+                "historical_disclosure": brief.get("historical_disclosure"),
             })
             body.extend([
                 f"### {name} – vélemény",
