@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 concurrency:
@@ -345,18 +345,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python publish_edition.py
 
-      - name: Egyszeri újragenerálási jelző eltávolítása sikeres publikálás után
-        if: steps.restore.outputs.force_regenerate == 'true' && steps.publish.outputs.published == 'true'
-        run: |
-          if [ -f .world-shards-force-regenerate-2026-12-02.flag ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git rm .world-shards-force-regenerate-2026-12-02.flag
-            git commit -m "Complete 2026-12-02 WORLD SHARDS regeneration"
-            git push
-          fi
-
-      - name: Napi kiadás e-mailben (teljes vagy legfeljebb 3 hibás rovattal publikált kiadás)
+       - name: Napi kiadás e-mailben (teljes vagy legfeljebb 3 hibás rovattal publikált kiadás)
         id: email
         if: always() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
         env:
