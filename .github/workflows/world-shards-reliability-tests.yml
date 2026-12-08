@@ -6,6 +6,7 @@ on:
       - main
       - "critical-reliability-*"
     paths:
+      - "tests/test_partial_publish_manifest.py"
       - "publish_edition.py"
       - "skip_published_edition.py"
       - "tests/test_skip_published_edition.py"
