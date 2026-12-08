@@ -83,6 +83,7 @@ on:
       - "test_agora_event_clustering.py"
       - "test_agora_news_selection.py"
       - "test_agora_world_shards_adapter.py"
+      - "test_agora_m5_m6.py"
       - "agora_quality_gate.py"
       - "agora_world_shards_adapter.py"
       - "agora_daily_editorial.py"
@@ -374,6 +375,9 @@ jobs:
 
       - name: AGORA single-source export adapter tests
         run: python -m unittest test_agora_world_shards_adapter.py -v
+
+      - name: AGORA legacy M5/M6 adapter compatibility tests
+        run: python -m unittest test_agora_m5_m6.py -v
 
       - name: Resumable daily section checkpoint tests
         run: python -m unittest test_edition_stage_checkpoint.py -v
