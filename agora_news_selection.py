@@ -8,6 +8,16 @@ from agora_gemini_engine import GeminiError
 LOGGER = logging.getLogger(__name__)
 
 
+def _primary_source_article(event):
+    """Return one deterministic, attributable original article for this event."""
+    return next((
+        article for article in (event.get("articles") or [])
+        if isinstance(article, dict)
+        and (article.get("source_name") or article.get("source_code"))
+        and str(article.get("url") or "").startswith(("https://", "http://"))
+    ), None)
+
+
 NEWS_SELECTION_SCHEMA = {
     "type": "OBJECT",
     "properties": {
@@ -158,7 +168,7 @@ def select_international_news_event(candidates, client, recent_events=None):
                     "published_at": article.get("published_at"),
                     "summary": str(article.get("summary") or "")[:360],
                 }
-                for article in (event.get("articles") or [])[:1]
+                for article in [_primary_source_article(event)] if article
             ],
         })
 
