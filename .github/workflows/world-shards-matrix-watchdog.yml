@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - name: Repository letöltése
+        uses: actions/checkout@v4
+
       - name: 06:05 időzóna-kapu
         if: github.event_name == 'schedule'
         id: gate
@@ -41,7 +44,6 @@ jobs:
           PY
 
       - name: Python beállítása
-        if: github.event_name != 'workflow_run'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -57,4 +59,7 @@ jobs:
           MAIL_USERNAME: \${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: \${{ secrets.MAIL_PASSWORD }}
           NOTIFY_EMAIL: \${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
-        run: python watchdog_report.py
+        run: |
+          python -m py_compile watchdog_report.py
+          python -m unittest test_watchdog_report.py -v
+          python watchdog_report.py
