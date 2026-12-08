@@ -11,6 +11,8 @@ import time
 
 import requests
 
+from ai_usage_telemetry import record_usage
+
 LOGGER = logging.getLogger("world-shards-ai-gateway")
 CLOUDFLARE_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 DEFAULT_GEMINI_SCHEMA = {
@@ -67,6 +69,7 @@ def generate_cloudflare_text(
         "response_format": {"type": "json_object"},
     }
 
+    started_at = time.monotonic()
     response = None
     for attempt in range(1, 4):
         try:
@@ -80,8 +83,9 @@ def generate_cloudflare_text(
                 timeout=timeout,
             )
             break
-        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as error:
             if attempt >= 3:
+                record_usage("cloudflare", model_name, status="provider_error", error=error)
                 raise
             delay = 5 * attempt
             LOGGER.warning(
@@ -94,6 +98,7 @@ def generate_cloudflare_text(
 
     if response.status_code >= 400:
         detail = (response.text or "")[:1200]
+        record_usage("cloudflare", model_name, status="provider_error", error=detail)
         lowered = detail.lower()
         if response.status_code == 429 and any(
             marker in lowered for marker in (
@@ -113,6 +118,7 @@ def generate_cloudflare_text(
 
     payload = response.json()
     if payload.get("success") is False:
+        record_usage("cloudflare", model_name, status="provider_error", error=payload.get("errors") or payload)
         raise RuntimeError(
             "Cloudflare Workers AI fallback hiba: "
             + json.dumps(payload.get("errors") or payload, ensure_ascii=False)[:1200]
@@ -169,6 +175,12 @@ def generate_cloudflare_text(
             + json.dumps(response_shape, ensure_ascii=False)
         )
 
+    usage = result_data.get("usage") or payload.get("usage") or {}
+    record_usage(
+        "cloudflare", model_name, usage=usage, prompt=prompt, output=generated_text,
+        duration_ms=int((time.monotonic() - started_at) * 1000),
+        request_id=getattr(response, "headers", {}).get("cf-ray"),
+    )
     LOGGER.warning(
         "Gemini modellek átmeneti hibája/kvótakorlátja miatt Cloudflare Workers AI fallback használva: %s",
         model_name,
@@ -209,6 +221,7 @@ def generate_gemini_text(
         f"{model_name}:generateContent"
     )
     LOGGER.info("Gemini transport request: %s", model_name)
+    started_at = time.monotonic()
     try:
         response = requests.post(
             model_url,
@@ -217,10 +230,12 @@ def generate_gemini_text(
             timeout=timeout,
         )
     except requests.RequestException as error:
+        record_usage("gemini", model_name, status="provider_error", error=error)
         raise RuntimeError(f"Gemini hálózati hiba ({model_name}): {error}") from error
 
     if response.status_code >= 400:
         detail = (response.text or "")[:1500]
+        record_usage("gemini", model_name, status="provider_error", error=detail)
         if response.status_code == 429 and any(
             marker in detail.lower()
             for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
@@ -233,6 +248,14 @@ def generate_gemini_text(
 
     try:
         result = response.json()
+        record_usage(
+            "gemini", model_name, usage=result.get("usageMetadata") or {},
+            prompt=prompt,
+            output="\n".join(part.get("text", "") for candidate in (result.get("candidates") or [])
+                             for part in candidate.get("content", {}).get("parts", []) if part.get("text")),
+            duration_ms=int((time.monotonic() - started_at) * 1000),
+            request_id=getattr(response, "headers", {}).get("x-request-id"),
+        )
         candidates = result.get("candidates", [])
         if not candidates:
             raise RuntimeError("A Gemini API nem adott vissza feldolgozható választ.")

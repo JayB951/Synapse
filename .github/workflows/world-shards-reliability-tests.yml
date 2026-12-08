@@ -109,6 +109,22 @@ on:
       - "test_vs_collector.py"
       - "test_captain_bridge_collector.py"
       - ".github/workflows/world-shards-reliability-tests.yml"
+      - "world_shards/ai_gateway.py"
+      - "world_shards/processing_orchestrator.py"
+      - "world_shards/content_generation.py"
+      - "agora_gemini_engine.py"
+      - "groq_text.py"
+      - "ai_usage_telemetry.py"
+      - "test_ai_usage_telemetry.py"
+      - "supabase/shard_ai_usage_events.sql"
+      - "world_shards/ai_gateway.py"
+      - "world_shards/processing_orchestrator.py"
+      - "world_shards/content_generation.py"
+      - "agora_gemini_engine.py"
+      - "groq_text.py"
+      - "ai_usage_telemetry.py"
+      - "test_ai_usage_telemetry.py"
+      - "supabase/shard_ai_usage_events.sql"
   pull_request:
     branches:
       - main
@@ -165,6 +181,14 @@ on:
       - "test_vs_collector.py"
       - "test_captain_bridge_collector.py"
       - ".github/workflows/world-shards-reliability-tests.yml"
+      - "world_shards/ai_gateway.py"
+      - "world_shards/processing_orchestrator.py"
+      - "world_shards/content_generation.py"
+      - "agora_gemini_engine.py"
+      - "groq_text.py"
+      - "ai_usage_telemetry.py"
+      - "test_ai_usage_telemetry.py"
+      - "supabase/shard_ai_usage_events.sql"
   workflow_dispatch:
 
 permissions:
@@ -196,6 +220,9 @@ jobs:
 
       - name: Shared Gemini Cloudflare Groq failover regression tests
         run: python -m unittest test_ai_provider_fallback.py -v
+
+      - name: Per-section AI token telemetry tests
+        run: python -m unittest test_ai_usage_telemetry.py -v
 
       - name: GroqCloud provider client regression tests
         run: python -m unittest test_groq_text.py -v

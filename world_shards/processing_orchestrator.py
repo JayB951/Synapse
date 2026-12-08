@@ -9,6 +9,7 @@ import logging
 import os
 
 from world_shards import ai_gateway
+from ai_usage_telemetry import set_usage_context, mark_last_usage_outcome
 
 logger = logging.getLogger("world_shards_processor")
 
@@ -24,6 +25,11 @@ def process_with_provider_fallback(item, process_once, primary_model, fallback_m
         ("groq", os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
     )
     last_error = None
+    set_usage_context(
+        section_code=item.get("section_code") or "unclassified",
+        edition_date=os.getenv("EDITION_DATE"),
+        operation="section_generation",
+    )
     try:
         for provider, model in providers:
             available, reason = ai_gateway.provider_available(provider, model)
@@ -49,6 +55,7 @@ def process_with_provider_fallback(item, process_once, primary_model, fallback_m
                 # A quality gate is a content rejection, not a provider outage.
                 from world_shards.quality_policy import QualityGateError
                 if isinstance(error, QualityGateError):
+                    mark_last_usage_outcome("rejected_by_quality_gate", error)
                     logger.exception(
                         "A rovat minőségi kapun bukott el (%s / %s); "
                         "nem indítunk teljes újragenerálást másik szolgáltatóval.",
@@ -56,6 +63,7 @@ def process_with_provider_fallback(item, process_once, primary_model, fallback_m
                     )
                     raise
                 last_error = error
+                mark_last_usage_outcome("provider_or_generation_error", error)
                 logger.exception(
                     "A teljes rovatpróbálkozás technikai vagy generálási hibával "
                     "elbukott (%s / %s): %s", provider, model, error,

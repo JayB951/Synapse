@@ -14,6 +14,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from ai_usage_telemetry import record_usage, mark_last_usage_outcome
+
 LOGGER = logging.getLogger("world-shards-groq")
 API_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
@@ -128,6 +130,7 @@ def generate_text(
 
     json_mode_retry_used = False
     for attempt in range(TPM_RETRIES + 2):
+        request_started_at = time.monotonic()
         try:
             response = requests.post(
                 API_URL,
@@ -139,6 +142,7 @@ def generate_text(
                 timeout=timeout,
             )
         except requests.RequestException as error:
+            record_usage("groq", model_name, status="provider_error", error=error)
             raise RuntimeError(f"Groq hálózati hiba: {error}") from error
 
         if (
@@ -163,10 +167,12 @@ def generate_text(
             detail = (response.text or "")[:1200]
             if _is_daily_quota_error(detail):
                 mark_quota_exhausted(detail)
+                record_usage("groq", model_name, status="provider_error", error=detail)
                 raise RuntimeError(f"Groq napi kvótakorlát: {detail}")
             lowered = detail.lower()
             is_tpm = "tokens per minute" in lowered or "tokens_per_minute" in lowered
             if is_tpm and attempt < TPM_RETRIES:
+                record_usage("groq", model_name, status="provider_error", error=detail)
                 delay = _retry_delay(response, detail)
                 LOGGER.warning(
                     "Groq perces tokenkorlát (TPM); %.1f másodperc várakozás, újrapróbálkozás %s/%s.",
@@ -174,13 +180,19 @@ def generate_text(
                 )
                 time.sleep(delay)
                 continue
+            record_usage("groq", model_name, status="provider_error", error=detail)
             raise RuntimeError(f"Groq HTTP 429 (nem napi kvóta): {detail}")
         if response.status_code >= 400:
-            raise RuntimeError(f"Groq HTTP {response.status_code}: {(response.text or '')[:1200]}")
+            detail = (response.text or "")[:1200]
+            record_usage("groq", model_name, status="provider_error", error=detail)
+            raise RuntimeError(f"Groq HTTP {response.status_code}: {detail}")
 
         data = response.json()
         choices = data.get("choices") or []
         if not choices:
+            record_usage("groq", model_name, usage=data.get("usage") or {},
+                         prompt=str(system_prompt) + "\n" + str(prompt), output="")
+            mark_last_usage_outcome("rejected_empty_response")
             raise RuntimeError("Groq nem adott vissza választ.")
         message = choices[0].get("message") or {}
         content = message.get("content")
@@ -192,6 +204,9 @@ def generate_text(
         content = str(content or "").strip()
         usage = data.get("usage") or {}
         if not content:
+            record_usage("groq", model_name, usage=usage,
+                         prompt=str(system_prompt) + "\n" + str(prompt), output="")
+            mark_last_usage_outcome("rejected_empty_response")
             finish_reason = choices[0].get("finish_reason") or "unknown"
             raise RuntimeError(
                 "Groq üres választ adott "
@@ -200,12 +215,11 @@ def generate_text(
                 f"message_keys={','.join(sorted(message.keys()))})."
             )
 
-        LOGGER.info(
-            "AI_USAGE provider=groq model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s",
-            model_name,
-            usage.get("prompt_tokens", 0),
-            usage.get("completion_tokens", 0),
-            usage.get("total_tokens", 0),
+        record_usage(
+            "groq", model_name, usage=usage,
+            prompt=str(system_prompt) + "\n" + str(prompt), output=content,
+            duration_ms=int((time.monotonic() - request_started_at) * 1000),
+            request_id=data.get("id"),
         )
         return content
 
