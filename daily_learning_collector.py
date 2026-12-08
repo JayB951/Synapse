@@ -415,7 +415,8 @@ def generate_cisa_question(domain, edition_date, variation=0):
         "magyarázza el, miért jobb a helyes válasz a többi opciónál. Ne legyen trükkös vagy kétértelmű. "
         "Csak JSON: domain, topic, title, scenario, question, options (A-D), answer, rationale. "
         "A domain azonosítója: %s – %s. Kiadás dátuma: %s. "
-        "A scenario legyen 90-150 szó, a rationale 100-160 szó. Variációs kulcs: %s."
+        "A scenario legyen 90-150 szó. A rationale legalább 130, ideálisan 140-150 szó legyen, " 
+        "és 160 szónál ne legyen hosszabb. A magyarázat térjen ki a három hibás opcióra is. Variációs kulcs: %s."
     ) % (domain, CISA_DOMAIN_NAMES[domain], edition_date, variation)
     result, _provider = generate_json(prompt, temperature=0.45)
     required = ("topic", "title", "scenario", "question", "options", "answer", "rationale")
@@ -524,7 +525,8 @@ def make_cisa_record(manifest, recent_fingerprints=None):
     recent_fingerprints = recent_fingerprints or set()
     question = None
     fingerprint = None
-    for variation in range(3):
+    last_generation_error = None
+    for variation in range(4):
         try:
             candidate = generate_cisa_question(domain, manifest["edition_date"], variation)
             candidate_fingerprint = question_fingerprint(candidate["scenario"] + candidate["question"])
@@ -533,9 +535,10 @@ def make_cisa_record(manifest, recent_fingerprints=None):
                 break
             LOG.warning("CISA challenge duplicate detected; generating variation %s.", variation + 1)
         except Exception as exc:
+            last_generation_error = str(exc)
             LOG.warning("CISA question attempt %s rejected: %s", variation + 1, exc)
     if question is None:
-        raise RuntimeError("Három próbálkozás után is ismétlődő CISA kérdés született; publikálás helyett elutasítva.")
+        raise RuntimeError("Négy CISA kérdésgenerálási próbálkozás után sem született elfogadható kérdés: %s" % (last_generation_error or "ismeretlen QA-hiba"))
     review = independently_review_question(question, domain)
     options = question["options"]
     body = (
