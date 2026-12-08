@@ -61,6 +61,27 @@ def canonical_url(value):
         return ""
 
 
+def primary_source_article(event):
+    """Select one freshest attributable original article for an event."""
+    candidates = [
+        item for item in (event.get("articles") or [])
+        if isinstance(item, dict)
+        and (item.get("source_code") or item.get("source_name"))
+        and canonical_url(item.get("url"))
+    ]
+    if not candidates:
+        return None
+    oldest = datetime.min.replace(tzinfo=timezone.utc)
+    return max(
+        candidates,
+        key=lambda item: (
+            parse_date(item.get("published_at")) or oldest,
+            str(item.get("source_code") or item.get("source_name") or "").casefold(),
+            canonical_url(item.get("url")),
+        ),
+    )
+
+
 def within_time_window(left, right, hours):
     left_date = parse_date(left.get("published_at"))
     right_date = parse_date(right.get("published_at"))
