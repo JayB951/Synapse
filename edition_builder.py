@@ -100,6 +100,10 @@ def is_usable_unsolved_candidate(item):
         "the unexplained files", "unsolved history", "mystery film",
         "mystery fiction", "millennium prize problems",
     }
+    # The Zodiac case has already appeared in an earlier WORLD SHARDS issue.
+    # Exclude title variants as well as the exact canonical title.
+    if any(marker in title for marker in ("zodiac killer", "zodiac murders", "zodiac case")):
+        return False
     broad_overview_prefixes = (
         "history of ", "overview of ", "culture of ", "geography of ",
         "politics of ", "economy of ", "timeline of ", "chronology of ",
