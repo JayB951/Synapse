@@ -55,7 +55,7 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         report = (ROOT / "watchdog_report.py").read_text(encoding="utf-8")
         self.assertIn('"publikáció" in x.lower()', report)
         self.assertIn('"kiadás e-mailben" in x.lower()', report)
-        self.assertIn("if github.event_name == 'workflow_run'", workflow)
+        self.assertIn("github.event_name == 'workflow_run'", workflow)
         self.assertIn("steps.gate.outputs.run == 'true'", workflow)
         self.assertIn("python watchdog_report.py", workflow)
 
