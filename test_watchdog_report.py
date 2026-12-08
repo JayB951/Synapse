@@ -50,7 +50,7 @@ class WatchDogReportTests(unittest.TestCase):
         events = [
             {"section_code":"battlefield","gate_name":"Battlefield – szerkesztői bírálat","attempt":1,
              "status":"failed","checks":{"specific_historical_event":True,"military_analysis_substantive":False},
-             "reason":"A hadműveleti elemzés hiányos."},
+             "reason":"A hadműveleti elemzés hiányos.","details":{"military_analysis_substantive":"Nem elemzi a döntéseket és az erőviszonyokat."}},
             {"section_code":"battlefield","gate_name":"Battlefield – szerkesztői bírálat","attempt":2,
              "status":"passed","checks":{"specific_historical_event":True,"military_analysis_substantive":True}},
         ]
@@ -59,10 +59,11 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertEqual(len(parsed), 2)
         _, _, body = watchdog_report.build(None, [], log, [], None, None, "2026-12-08")
         self.assertIn("Minőségi kapuk", body)
-        self.assertIn("specific historical event", body)
+        self.assertIn("Egyetlen konkrét történelmi esemény", body)
         self.assertIn("ELBUKOTT", body)
         self.assertIn("ÁTMENETT", body)
         self.assertIn("A hadműveleti elemzés hiányos.", body)
+        self.assertIn("Nem elemzi a döntéseket és az erőviszonyokat.", body)
 
     def test_missing_quality_gate_telemetry_is_not_assumed_passed(self):
         _, _, body = watchdog_report.build(None, [], "", [], None, None, "2026-12-08")
