@@ -234,15 +234,15 @@ A specifikáció fenntartása során minden lényeges állítást az alábbiakho
 3. Aktuális workflow-definíció és futási bizonyíték.
 4. Éles Supabase-séma/Edge Function tényleges állapota.
 
-Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. Ha ellentmond az itt rögzített szabálynak, az ellentmondást fel kell venni a döntési naplóba; a régi dokumentumot nem szabad csendben átírni vagy törölni.
+Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. A 2026-12-06-i World Shards 2.0 architekturális audit releváns, időtálló megállapításait és biztonsági elveit a 12–13. fejezet foglalja össze. A régi, párhuzamos tervfájl a tartalom átvezetése után eltávolításra kerül; a jelen specifikáció marad az egyetlen normatív dokumentum.
 
 ## 10. Nyitott döntések / ütközések
 
 | Azonosító | Ütközés vagy hiányzó bizonyíték | Állapot |
 |---|---|---|
-| DEC-001 | A régi `WORLD_SHARDS_2_0_ARCHITECTURE.md` 20/20-as célt és alapértelmezésben részleges publikáció nélküli modellt ír, miközben az aktuális manifest 19 elemes, és a későbbi működési döntések legfeljebb 3 hibás logikai rovatot engednek. | A 19-es elemszám a felhasználó által megerősítve. A részleges publikációs elv és a régi tervdokumentum státusza külön egyeztetendő; a dokumentumot egyelőre nem töröljük. |
+| DEC-001 | A régi 2.0 terv 20/20-as célt és kizárólag teljes publikációt írt elő, szemben a jóváhagyott 19 elemes manifesttel és a legfeljebb 3 hibás logikai rovat melletti publikálhatósággal. | **Lezárva 2026-12-08:** a 19 elemű manifest és a legfeljebb 3 hibás logikai rovat melletti publikáció az irányadó. A régi terv releváns audit- és biztonsági tartalma átvezetve a 12–13. fejezetbe; a párhuzamos régi fájl eltávolítandó. |
 | DEC-002 | Az AGORA szereplőszámának értelmezése: két személy hírenként vagy két személy összesen. | **Lezárva:** két személy a Magyar AGORÁBAN és két személy a World AGORÁBAN; mind a négyen önálló véleményt adnak, majd mindkét pár külön vitát folytat egymással. |
-| DEC-003 | A régi architektúra-leírás és a jelenlegi main közötti egyéb eltérések (adatbázis, workflow, rovatfeldolgozás, minőségkapuk). | Teljes audit szükséges; addig nincs automatikus törlés vagy éles módosítás. |
+| DEC-003 | A 2026-12-06-i architekturális audit adatbázis-, workflow-, rovatfeldolgozási és minőségkapu-megállapításainak aktuális érvényessége. | **Lezárva a dokumentumkezelés szintjén 2026-12-08:** a történeti megállapítások és a biztonsági korlátok átvezetve a 12–13. fejezetbe. A megállapítások implementációs tényként csak friss main-/workflow-/Supabase-ellenőrzés után használhatók; ez a döntés nem engedélyez adatbázis-módosítást vagy teljes architekturális átépítést. |
 | DEC-004 | AGORA forráskövetelmény: korábbi M5 két független kiadót és két URL-t írt elő, a jelenlegi QA legalább egy forrást ellenőriz. | **Lezárva 2026-12-08:** egy ellenőrizhető forrás és egy eredeti cikk-URL elegendő; a publikált cikkben pontosan egy forráshivatkozás szerepel. A korábbi kétforrásos szabályt ez a döntés felülírja. |
 | DEC-005 | AGORA szemantikai bírálat hiánya szolgáltatói kvótakimerülés vagy elérhetetlenség miatt. | **Lezárva 2026-12-08 (B opció):** ha a determinisztikus QA sikeres, a kiadás publikálható; a szemantikai bírálat `unknown` állapotként naplózandó, és nem jelenhet meg sikeres bírálatként. Ha a bírálat lefut és elutasít (`approved=false`), az továbbra is blokkol. |
 
@@ -250,5 +250,102 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. H
 
 - Ezt a fájlt kell frissíteni minden jóváhagyott termékszabály-változáskor.
 - Új követelmény nem kerülhet külön, párhuzamos „current spec” dokumentumba.
-- Régi dokumentumokat csak akkor lehet törölni vagy átirányítani, ha tartalmuk átkerült ide, és az esetleges ütközéseket a felhasználó eldöntötte.
+- A történeti auditból átvett megállapításokat dátummal és bizonyossági szinttel kell jelölni; nem írhatják felül a jóváhagyott termékszabályokat.
 - A teljes audit minden megállapítása hivatkozzon erre a specifikációra és az azt bizonyító konkrét implementációra.
+
+
+## 12. Korábbi architekturális audit – átvezetett, történeti megállapítások
+
+**Forrás:** a 2026-12-06-i World Shards 2.0 architekturális audit.  
+**Státusz:** történeti audit-pillanatkép, nem aktuális állapotigazolás. Az alábbi számszerű és implementációs tényeket minden fejlesztési döntés előtt a jelenlegi `main`, workflow-fájlok és élő Supabase-projekt alapján újra kell ellenőrizni.
+
+### 12.1 Rendszerszintű megállapítások
+
+Az audit a rendszer fő kockázatát nem egyetlen rovat algoritmusában, hanem a felelősségi határok összecsúszásában azonosította: a gyűjtés, kiválasztás, AI-generálás, minőségellenőrzés, állapotkezelés, kiadás-összeállítás és publikáció több nagy modul és workflow között oszlik meg.
+
+A 2026-12-06-i kódbázis-pillanatképben:
+- az `edition_processor.py` és az `edition_builder.py` nagy, több felelősséget hordozó központi modulok voltak;
+- a feldolgozó a provider-hívásokat, promptépítést, JSON-normalizálást, rovat-reviewereket, retry/timeout kezelést, adatbázis-állapotot és kiadásszintű vezérlést is kezelte;
+- a builder a jelöltgyűjtés, kiválasztás, rovatösszetétel, draft-helyreállítás és kiadási pozíciók kezelésében is részt vett;
+- a frontend több olvasói és szerkesztési folyamatot egy nagy `frontend/app.js` fájlban kezelt;
+- a workflow-k között napi, collector-, helyreállító, AGORA-, kézi publikációs és tesztcélú útvonalak éltek egymás mellett.
+
+Ezek történeti megállapítások: önmagukban nem bizonyítják, hogy a jelenlegi `main`-ben ugyanez az állapot áll fenn.
+
+### 12.2 Adatbázis- és biztonsági kockázatok
+
+A korábbi audit 18 publikus Supabase-táblát és mindegyiknél bekapcsolt RLS-t rögzített. Két adatdomén élt együtt: a régi SYNAPSE kutatási modell és a WORLD SHARDS `shard_*` táblái.
+
+Az audit migrációs forrásigazság-kockázatot jelzett: a repository migrációs története nem adott egyértelmű, teljesen reprodukálható leírást az élő adatbázis minden objektumáról. A jelentés emellett policy nélküli RLS-táblákat, anon szerepkörből elérhető SECURITY DEFINER RPC-ket, trigger search_path figyelmeztetést, index- és RLS-teljesítményjelzéseket említett. Ezek pontos darabszámai a 2026-12-06-i audit állapotát tükrözik, nem tekinthetők a jelenlegi adatbázis ellenőrzésének.
+
+**Biztonsági korlátok:**
+- Éles adatbázis-séma vagy adat módosítása előtt teljes séma- és adatleltár, mentés, visszaállítási terv és külön jóváhagyás szükséges.
+- RLS-, policy-, RPC- vagy SECURITY DEFINER-változtatás nem végezhető vakon; a frontend publikus funkcióinak hozzáférési szerződését meg kell őrizni vagy külön migrálni.
+- Új migrációs alapvonal csak az élő séma teljes auditja és staging-visszaállítási próba után készülhet.
+- Az adatbázis-optimalizálás nem keverhető össze a rovatminőségi vagy napi publikációs javításokkal.
+
+### 12.3 Tartósan érvényes modulhatárok – célként, nem jóváhagyott átépítésként
+
+A korábbi tervből az alábbi felelősségi határok maradnak hasznos architekturális irányelvek. Ezek nem jelentenek automatikus engedélyt új orchestrator, adatmodell, worker-rendszer vagy workflow bevezetésére:
+
+1. **Orchestrator:** napi futás azonosítása, határidő, stage-ek vezénylése és idempotencia; ne tartalmazzon rovat-specifikus tartalomgenerálást.
+2. **Collector adapters:** forrásadatok lekérése és normalizálása; ne publikáljanak és ne küldjenek e-mailt.
+3. **Edition planner:** a dátumspecifikus manifestből határozza meg a napi rovatokat, darabszámokat és pozíciókat.
+4. **Section workers:** rovat-specifikus feldolgozás, saját minőségkapu és célzott újrafuttathatóság; egy rovat újraindítása ne indítsa újra a többit.
+5. **AI gateway:** egységes provider-hozzáférés, kvóta-/hibakategóriák, timeout és tokenmérés; a tartalmi elutasítás nem provider-kiesés.
+6. **Quality engine:** közös infrastruktúra mellett rovatonként elkülönített kritériumok; az AGORA külön, szigorú szerződést tart meg.
+7. **Edition assembler és publisher:** a kész rovatokból, a manifest és a jóváhagyott publikációs szabályok szerint állítsák össze és publikálják a kiadást.
+8. **Delivery and archive:** publikációhoz kötött, idempotens kézbesítés és visszaállítható archívum.
+9. **Read API / frontend:** a publikált tartalom olvasási és interakciós felülete; titkos kulcs kizárólag szerveroldalon marad.
+10. **Observability:** rovat-, stage-, provider- és kiadásszintű korreláció, valamint mérhető minőségkapu- és hibakimenetek.
+
+A fenti felosztás architekturális irányelv, nem kötelező fájl-/táblanévlista. A jelenlegi kód és adatbázis auditja dönti el, hogy mely határok léteznek már, és melyek kialakítása indokolt.
+
+## 13. Biztonságos evolúció és elfogadási elvek
+
+A korábbi 2.0 tervből az alábbi, a jelenlegi termékszabályokkal összeegyeztethető elvek maradnak érvényben:
+
+### 13.1 Fokozatos átalakítás
+
+- Nem készülhet „big bang” csere vagy új, üres termék a működő napi kiadás helyett.
+- A működő tartalmi logika, AGORA, frontend, adatbázis-adatok, szavazatok, értékelések és kiadási archívum megőrzendő.
+- A jelenlegi éles útvonal marad az egyetlen publikációs forrás, amíg az alternatív útvonal nem bizonyította a kompatibilitást.
+- A refaktor elsődleges célja a felelősségek szétválasztása viselkedésváltozás nélkül.
+- A régi workflow-k vagy helyreállító ágak csak függőségi leltár és bizonyított kiváltás után vezethetők ki.
+- A watchdog működése nem romolhat, és nem válhat repo-független monitorrá.
+
+### 13.2 Viselkedés- és adatmegőrzés
+
+- A kész rovat újrapróbáláskor nem generálódhat újra pusztán azért, mert egy másik rovat hibázott.
+- Egy rovat helyreállítása nem írhatja felül a többi elfogadott rovatot.
+- A feldolgozásoknak lehetőség szerint idempotensnek és célzottan újrafuttathatónak kell lenniük.
+- A publikáció és e-mail-kézbesítés duplikációját meg kell akadályozni.
+- Az archívum, az adatbázis és az esetleges tartalék tárolás közötti hitelességi és visszaállítási szabályokat explicit módon kell kezelni.
+
+### 13.3 A jelenlegi kiadásra érvényes elfogadási alap
+
+A korábbi terv 20/20-as és kizárólag teljes publikációs feltételei **nem érvényesek**, azokat a jóváhagyott jelenlegi specifikáció váltja fel.
+
+Az irányadó feltételek:
+- a napi elvárt elemszámot és pozíciókat kizárólag a dátumspecifikus manifest határozza meg: jelenleg 19 tartalmi elem;
+- a hibákat logikai rovatonként kell számolni, az AGORA két blokkja egy logikai rovat;
+- legfeljebb 3 hibás logikai rovat esetén a jóváhagyott szabályok szerint a kiadás publikálható; 4 vagy több hibás rovat blokkol;
+- a kézi részleges vészpublikációra a 3.2. fejezet külön, szigorú feltételei vonatkoznak;
+- a minőségkapuk, a rovat-helyreállítás és a már elfogadott tartalmak megőrzése a 6. és 8. fejezet szerint működik;
+- AGORA-ra a 4. fejezet szigorúbb, külön szabályai érvényesek.
+
+### 13.4 Átépítési szakaszok – változtatási engedély nélkül
+
+Egy későbbi, külön jóváhagyott architekturális munkacsomag a következő sorrendet vizsgálhatja:
+1. aktuális repository-, workflow- és Supabase-biztonsági snapshot;
+2. workflow-triggerek, függőségek és egyszeri helyreállító folyamatok leltára;
+3. a központi processor/builder felelősségi és függőségi térképe;
+4. viselkedésváltozás nélküli modulhatárok és adapterek;
+5. rovatonkénti, idempotens feldolgozási szerződések;
+6. orchestrator- és workflow-egyszerűsítés, a watchdog megőrzésével;
+7. adatbázis-migráció csak staging-visszaállítási próba után;
+8. frontend-szolgáltatásréteg csak a publikus adat- és interakciós szerződések megőrzésével;
+9. párhuzamos próba, hibainjektálás, helyreállítási és e-mail-idempotencia ellenőrzés;
+10. éles átállás csak külön jóváhagyás és visszaállítási terv birtokában.
+
+Ez a lista nem jelenti azt, hogy az átépítés most automatikusan elindul. Minden szakasz külön, bizonyítékokra épülő döntést és szükség esetén külön felhasználói jóváhagyást igényel.
