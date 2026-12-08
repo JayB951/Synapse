@@ -57,7 +57,7 @@ def validate_edition_selection(items, edition_date=None):
     return manifest
 
 CONTENT_FIELDS = (
-    "id,section_code,title,summary,body,source_name,source_url,"
+    "id,section_code,title,summary,body,source_name,source_url,image_url,"
     "source_published_at,collected_at,status,relevance_score,metadata"
 )
 
