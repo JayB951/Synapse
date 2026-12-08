@@ -38,11 +38,11 @@ def fixture():
     ):
         articles = [
             {"source_code": "source_a", "source_name": "Elsődleges forrás", "title": title,
-             "url": "https://example.org/primary", "published_at": "2026-12-02T05:00:00Z",
+             "url": "https://example.org/primary", "published_at": "2026-12-02T05:10:00Z",
              "summary": "Az intézkedés és a döntéshozók tényei."},
-            {"source_code": "source_b", "source_name": "Megerősítő forrás", "title": "Háttér",
-             "url": "https://example.net/secondary", "published_at": "2026-12-02T05:10:00Z",
-             "summary": "További megerősítő részletek."},
+            {"source_code": "source_b", "source_name": "Másik RSS-jelölt", "title": "Másik RSS-cikkjelölt",
+             "url": "https://example.net/secondary", "published_at": "2026-12-02T05:00:00Z",
+             "summary": "Külön RSS-jelölt, amelyet nem választunk ki a publikált cikkhez."},
         ]
         event = {"event_id": event_id, "scope": scope, "representative_title": title,
             "summary": "A hír rövid, magyar nyelvű összefoglalója.", "articles": articles}
@@ -91,7 +91,7 @@ class AgoraAdapterTwoColumnTests(unittest.TestCase):
             self.assertIn("Első történelmi szereplő", record["body"])
             self.assertEqual(record["metadata"]["historical_figures"][0]["image_url"], "https://upload.wikimedia.org/example.jpg")
         self.assertIn("Lefordított nemzetközi hír", records[1]["title"])
-        self.assertNotIn("További megerősítő források", records[0]["body"])
+        self.assertNotIn("Másik RSS-cikkjelölt", records[0]["body"])
 
     def test_legacy_single_record_builder_preserves_two_scopes(self):
         pipeline, editorial = fixture()
