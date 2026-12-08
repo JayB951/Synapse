@@ -39,7 +39,8 @@ def find_run():
             matches.append(r)
     matches.sort(key=lambda x:(x.get("run_number",0),x.get("run_attempt",1)),reverse=True)
     if matches and matches[0].get("status")!="completed": return matches[0]
-    # Completed executions are reported by workflow_run; cron only catches a missing/unfinished run.
+    # Completed executions are reported by workflow_run; scheduled reconciliation must not resend.
+    if matches and matches[0].get("status")=="completed": return {"_skip_report": True}
     return None
 
 def run_jobs(run):
@@ -133,7 +134,9 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     out.append('<h2>Futási lépések</h2><p>Sikeres: '+str(len(oksteps))+' · Hibás: '+str(len(bad))+' · Folyamatban: '+str(len(pending))+'</p>')
     if bad: out.append('<ul>'+''.join('<li>'+esc(x)+'</li>' for x in bad[-12:])+'</ul>')
     if not run: out.append('<p>A mai napi kiadási workflow nem található.</p>')
-    out.append('<h2>Infrastruktúra és kézbesítés</h2><p>Supabase adatlekérés: '+("sikeres" if not dberror else "nem teljes")+'. Az archívum állapotát a napi workflow lépései rögzítik. A sikeres SMTP-átvétel nem bizonyít postaládába érkezést.</p>')
+    archive_ok=any("archívum" in x.lower() and "titkos" in x.lower() for x in oksteps)
+    artifact_ok=any("tartalek-adattar megorzese" in x.lower() or "tartalék-adattár megőrzése" in x.lower() for x in oksteps)
+    out.append('<h2>Infrastruktúra és kézbesítés</h2><p>Supabase adatlekérés: '+("sikeres" if not dberror else "nem teljes")+'. Titkosított archívum: '+("workflow-lépés sikeres" if archive_ok else "nem igazolt")+'. Archívum feltöltése: '+("sikeres" if artifact_ok else "nem igazolt")+'. Kiadási e-mail: '+("SMTP-lépés sikeres" if mail else "nem igazolt")+'. A sikeres SMTP-átvétel nem bizonyít postaládába érkezést.</p>')
     if dberror: out.append('<p>'+esc(dberror)+'</p>')
     if quota:
         out.append('<p>Kimerült keretek: '+esc(", ".join(p for p in ("gemini","cloudflare","groq") if quota.get(p+"_exhausted")) or "egyik sem jelzett kimerülést")+'</p>')
@@ -159,8 +162,8 @@ def send(subject,plain,body):
 
 def main():
     run=find_run()
-    if run and run.get("status")!="completed":
-        print("A napi kiadás még fut; a 06:05-ös ellenőrzés ezt jelzi.")
+    if run and run.get("_skip_report"):
+        print("A mai befejezett kiadásról a workflow_run esemény küldi a jelentést; nincs ismétlés.")
         return
     date=(datetime.fromisoformat((run.get("run_started_at") or run.get("created_at")).replace("Z","+00:00")).astimezone(TZ).date().isoformat() if run else datetime.now(TZ).date().isoformat())
     jobs=run_jobs(run); logtext=logs_for(jobs) if jobs else ""
