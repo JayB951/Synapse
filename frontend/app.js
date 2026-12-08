@@ -1526,7 +1526,7 @@ async function startManualPartialPublish() {
     manualPartialPublishButton.textContent = "A KÉZI PUBLIKÁLÁS ELINDULT";
     showStatus(
       "Részleges kiadás publikálása folyamatban",
-      `${result.completedCount || "Az elkészült"} / ${result.expectedCount || 20} rovat publikálása indul. A hiányzó tartalmak nem kerülnek újragenerálásra.`,
+      `${result.completedCount || "Az elkészült"} / ${result.expectedCount || 16} rovat publikálása indul. A hiányzó tartalmak nem kerülnek újragenerálásra.`,
       "MANUAL PARTIAL PUBLISH · DISPATCHED"
     );
   } catch (error) {
