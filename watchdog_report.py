@@ -139,6 +139,32 @@ def logs_for(jobs):
         except Exception as e: result.append("LOG_READ_ERROR "+type(e).__name__)
     return "\n".join(result)
 
+def related_ai_workflow_logs(date):
+    """Include same-day non-publishing AI workflows that share provider quotas."""
+    try:
+        runs = get(API + "/actions/workflows/agora-daily-preview.yml/runs?branch=main&per_page=100").get("workflow_runs", [])
+    except Exception as error:
+        return "\nRELATED_AI_WORKFLOW_LOG_READ_ERROR " + type(error).__name__
+    blocks = []
+    for item in runs:
+        stamp = item.get("run_started_at") or item.get("created_at")
+        if not stamp:
+            continue
+        try:
+            local_date = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(TZ).date().isoformat()
+        except ValueError:
+            continue
+        if local_date != date:
+            continue
+        jobs = run_jobs(item)
+        if not jobs:
+            continue
+        detail = logs_for(jobs)
+        header = "RELATED_AI_WORKFLOW name=AGORA Daily Editorial Preview run_id=" + str(item.get("id")) + " conclusion=" + str(item.get("conclusion") or item.get("status"))
+        blocks.append(header + "\n" + detail)
+    return "\n".join(blocks)
+
+
 def telemetry(run,date):
     rows=[]; error=None
     try:
@@ -455,6 +481,8 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
             print("A mai kiadás már korábban kézbesítve volt; ez az ismételt idempotens futás nem küld új diagnosztikai levelet.")
             return
     logtext=logs_for(jobs) if jobs else ""
+    related_logs=related_ai_workflow_logs(date)
+    if related_logs: logtext += "\n" + related_logs
     rows,quota,error=telemetry(run,date)
     state,plain,body=build(run,jobs,logtext,rows,quota,error,date)
     subject="WORLD SHARDS – WatchDog – "+date+" – "+state
