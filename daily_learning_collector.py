@@ -125,6 +125,194 @@ LANGUAGE_ENTRIES = {
 }
 
 
+
+LANGUAGE_VARIANTS = {
+    "egyptian": [
+        LANGUAGE_ENTRIES["egyptian"],
+        {
+            "title": "𓉐 – pr: a ház az óegyiptomi írásban",
+            "summary": "A Gardiner O1 jel házat ábrázol; a pr hangsort és a „ház” fogalmát is jelölheti.",
+            "body": (
+                "A JEL ÉS A SZÓ\n"
+                "A 𓉐 a Gardiner-féle jeljegyzék O1 jele: felülnézetből ábrázolt ház vagy épület. "
+                "Az óegyiptomi pr szó jelentése „ház”, de a jel nem csupán egy rajz: a pr hangsort "
+                "jelölő fonogramként is működhet. A jel tehát egyszerre kapcsolódhat hangalakhoz "
+                "és jelentéshez.\n\n"
+                "ÍRÁSTANI SZEREP\n"
+                "Az egyiptomi hieroglifák között különbséget kell tenni fonogram, logogram és "
+                "determinativum között. Az O1 jel használható a pr szó logogramjaként, illetve "
+                "a pr mássalhangzó-sorozat fonetikus írására. Determinativumként épületet, "
+                "helyet vagy kapcsolódó fogalmat osztályozhat, ilyenkor nem ejtjük ki külön.\n\n"
+                "NYELVTANI MEGJEGYZÉS\n"
+                "A pr átírás a mássalhangzókat rögzíti; a pontos óegyiptomi magánhangzózás "
+                "nem olvasható ki közvetlenül a hieroglifákból. A szó különböző korokban és "
+                "összetételekben is előfordul. Az egyiptomi írásban a szóalakot gyakran több "
+                "jel együttese adja, a determinativum pedig segít a jelentésmező azonosításában.\n\n"
+                "KULTURÁLIS KÖRNYEZET\n"
+                "A ház és az épület jelei a lakóhely, birtok, intézmény és szentély fogalmaival "
+                "is összekapcsolódhattak. Egy felirat értelmezésekor ezért a jel alakja mellett "
+                "a teljes szókapcsolatot, a szöveg műfaját és a tárgyi környezetet is figyelembe "
+                "kell venni. Az O1 önmagában nem árulja el, hogy egy adott szövegben szójelként "
+                "vagy hangértékű jelként szerepel-e."
+            ),
+            "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Abydos-Bold-hieroglyph-O1.png",
+            "source_url": "https://commons.wikimedia.org/wiki/File:Abydos-Bold-hieroglyph-O1.png",
+            "source_name": "Wikimedia Commons – Abydos-Bold-hieroglyph-O1.png",
+            "image_alt": "Gardiner O1: ház hieroglifa",
+            "image_attribution": "Wikimedia Commons – Abydos Bold hieroglyph set",
+            "image_license": "Wikimedia Commons fájllap",
+        },
+        {
+            "title": "𓂋 – r: a száj és az r hang jele",
+            "summary": "A Gardiner D21 jel szájat ábrázol; fonogramként az r hangot jelöli, szójelként a „száj” fogalmát.",
+            "body": (
+                "A JEL ÉS A HANGÉRTÉK\n"
+                "A 𓂋 a Gardiner-féle D21 jel: egy szájat ábrázol. Egyiptológiai átírásban "
+                "az r hangértékhez kapcsolódik, és a „száj” jelentésű r szó logogramjaként is "
+                "megjelenhet. Ez jó példa arra, hogy egy hieroglifa nem kizárólag képi jel vagy "
+                "kizárólag hangjel: a használati környezet dönti el a szerepét.\n\n"
+                "FONOGRAM ÉS LOGOGRAM\n"
+                "Fonogramként a jel az r mássalhangzót adja egy szóban. Logogramként a teljes "
+                "„száj” fogalmat jelöli. Determinativumként a szájhoz, beszédhez vagy kapcsolódó "
+                "testrészekhez kötődő szavak osztályozásában segíthet. A determinativum nem "
+                "önálló hang, ezért a felolvasásban nem adunk hozzá külön hangértéket.\n\n"
+                "NYELVI ÉS NYELVTÖRTÉNETI HÁTTÉR\n"
+                "Az r hang az egyiptomi szavak átírásában fontos mássalhangzó. A szóvégi "
+                "magánhangzókat a hieroglif írás rendszerint nem jelöli következetesen, ezért "
+                "a modern átírás nem azonos az ókori beszéd pontos kiejtésével. A D21 jel "
+                "egyben arra is emlékeztet, hogy ugyanaz a forma többféle írástani funkciót "
+                "vehet fel.\n\n"
+                "MIÉRT FONTOS A KONTEXTUS?\n"
+                "A jel jelentését a szomszédos hieroglifák, a determinativumok és a szöveg "
+                "nyelvtani szerkezete alapján lehet megállapítani. A D21 nem minden előfordulásban "
+                "jelenti a „száj” szót: sok esetben egyszerűen az r hangot írja le. Az egyiptomi "
+                "írás olvasásakor ezért nem szabad minden képszerű jelet önálló szónak tekinteni."
+            ),
+            "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Egyptian_Hieroglyph_D021_in_Noto_Sans_Egyptian_Hieroglyphs_font.svg",
+            "source_url": "https://commons.wikimedia.org/wiki/File:Egyptian_Hieroglyph_D021_in_Noto_Sans_Egyptian_Hieroglyphs_font.svg",
+            "source_name": "Wikimedia Commons – Egyptian Hieroglyph D021",
+            "image_alt": "Gardiner D21: száj hieroglifa",
+            "image_attribution": "Tausheef Hassan; Noto Sans Egyptian Hieroglyphs – SIL OFL 1.1",
+            "image_license": "https://openfontlicense.org/open-font-license-official-text/",
+        },
+    ],
+    "quenya": [
+        LANGUAGE_ENTRIES["quenya"],
+        {
+            "title": "Lassë – „levél” Quenyául",
+            "summary": "A lassë jelentése „levél”; többes száma lassi, ami jól mutatja a Quenya főnévi többes szám egyik mintáját.",
+            "body": (
+                "A SZÓ ÉS A JELENTÉS\n"
+                "A Quenya lassë jelentése „levél”. Tolkien nyelvtervezésében a növényvilág "
+                "szókincse is a nyelv belső történetéhez illeszkedik: a szó nem véletlenszerű "
+                "fantáziaalak, hanem a tünde nyelvek rokon szókincsének része.\n\n"
+                "NYELVTANI FELÉPÍTÉS\n"
+                "A lassë főnév, többes száma lassi. A szó végi -ë a Quenya egyik jellegzetes "
+                "főnévi végződésének része; többes számban a végződés -i alakra vált. "
+                "A lassi ezért nem egyszerűen egy külön szó, hanem a főnév nyelvtani "
+                "számváltozata. A Quenya többes szám rendszere azonban több mint egyetlen "
+                "mechanikus szabály: más szóalakok más többes számjeleket kaphatnak.\n\n"
+                "KIEJTÉS ÉS ÍRÁS\n"
+                "A lassë két szótagú: las-së. A Quenya s és ss hangjai különbséget hordoznak, "
+                "a szó végi ë pedig tiszta e hangként ejtendő. Tolkien a Quenyát több írásrendszerrel "
+                "is lejegyezte; a Tengwar betűformái a hangok szerkezetéhez igazodnak, és a "
+                "magánhangzókat külön jelekkel vagy a mássalhangzóhoz kapcsolt jelölésekkel írhatják.\n\n"
+                "NYELVTÖRTÉNETI KAPCSOLAT\n"
+                "A Quenya a tünde nyelvek egyik ága, nem azonos a Sindarinnal. A két nyelv "
+                "közös ősi rétegekből fejlődött, de hangváltozásaik és nyelvtani megoldásaik "
+                "eltérnek. Egy Quenya alakot ezért nem szabad automatikusan Sindarin szabályok "
+                "szerint elemezni."
+            ),
+            "image_alt": "Tengwar írásrendszer – Quenya írásminta",
+        },
+        {
+            "title": "Elda – „tünde” Quenyául",
+            "summary": "Az Elda a Quenya „tünde” szava; többes száma Eldar, amely a -r többes számjel használatát szemlélteti.",
+            "body": (
+                "A SZÓ\n"
+                "Az Elda Quenyául „tündét”, Tolkien mitológiájának egyik tünde népéhez tartozó "
+                "személyt jelöl. A szó a nyelv világépítő szerepét is megmutatja: a nyelvtani "
+                "alakok a történeti és kulturális fogalmakhoz kapcsolódnak.\n\n"
+                "NYELVTANI FELÉPÍTÉS\n"
+                "Az Elda főnév többes száma Eldar. Itt nem az -i, hanem az -r jelöli a többes "
+                "számot. Ez fontos különbség a Quenya rendszeren belül: a főnevek többes száma "
+                "nem minden esetben ugyanazzal a toldalékkal képződik. Az alakot a szó "
+                "hangtani felépítése és a nyelvtörténeti mintázat együtt határozza meg.\n\n"
+                "KIEJTÉS ÉS ÍRÁS\n"
+                "Az Elda három hangzóegysége e-ld-a; a magánhangzókat tisztán kell ejteni, "
+                "nem angol diftongusként. A Tengwar írásban a mássalhangzóváz és a magánhangzók "
+                "jelölése külön szerkezeti szabályokat követ. Tolkien különböző használati "
+                "módokat dolgozott ki, ezért a Tengwar nem egyetlen merev betűtábla.\n\n"
+                "ETIMOLÓGIA ÉS NYELVI KAPCSOLAT\n"
+                "Az Elda Tolkien eldarin nyelvi rétegéhez tartozik, és a tündék önelnevezésének "
+                "és történeti megnevezéseinek világához kapcsolódik. A Quenya és a Sindarin "
+                "rokon, de önállóan fejlődő nyelvek. Az Elda alakot ezért a Quenya saját "
+                "ragozási szabályai szerint kell értelmezni."
+            ),
+            "image_alt": "Tengwar írásrendszer – Quenya írásminta",
+        },
+    ],
+    "klingon": [
+        LANGUAGE_ENTRIES["klingon"],
+        {
+            "title": "batlh – „becsület” klingonul",
+            "summary": "A batlh a becsület fogalmát jelöli; a klingon kultúrában nyelvi és kulturális jelentősége is van.",
+            "body": (
+                "A SZÓ ÉS A JELENTÉS\n"
+                "A batlh jelentése „becsület”, „tisztesség” vagy „honor”. A klingon nyelvben "
+                "a szó kulturális töltete erős: a becsület nem pusztán személyes tulajdonság, "
+                "hanem a közösségi és harcos identitás egyik fontos fogalma.\n\n"
+                "MORFOLÓGIA\n"
+                "A batlh önálló főnévként használható. Nem bontom fel szótőre és toldalékokra, "
+                "mert a szó belső tagolására nincs megbízhatóan dokumentált elemzés. "
+                "A klingon nyelvben a főnevek toldalékai meghatározott sorrendben kapcsolódnak "
+                "a szótőhöz, de a hangzásbeli hasonlóság önmagában nem bizonyít morfémahatárt.\n\n"
+                "KIEJTÉS ÉS ÍRÁS\n"
+                "A klingon latin átírásában a tlh, ch, gh és a nagybetűs Q, H külön hangértékű "
+                "betűkapcsolatok, illetve betűk. A batlh szó végén az lh sajátos klingon "
+                "hangot jelöl; nem szabad egyszerű magyar l+h betűkapcsolatként kezelni. "
+                "A pIqaD a klingonhoz társított íráskép, a KLI-tábla ennek egyik elterjedt "
+                "betűkészlet-változatát mutatja.\n\n"
+                "ETIMOLÓGIA ÉS HASZNÁLAT\n"
+                "A batlh a klingon szókincs dokumentált eleme. A nyelv alkotója, Marc Okrand "
+                "a szavakhoz és toldalékokhoz szabályozott nyelvtant dolgozott ki; ettől még "
+                "nem minden lexikai elemhez tartozik külön, publikált történeti etimológia. "
+                "A szó jelentését ezért a dokumentált szótári használat alapján adom meg, "
+                "nem találok ki hozzá eredettörténetet."
+            ),
+            "image_alt": "A Klingon Language Institute pIqaD betűkészlete",
+        },
+        {
+            "title": "jup – „barát” klingonul",
+            "summary": "A jup jelentése „barát”; a juppu’ többes szám a személyeket jelölő -pu’ főnévi toldalékot szemlélteti.",
+            "body": (
+                "A SZÓ\n"
+                "A jup klingon főnév jelentése „barát”. A szó jól használható a klingon "
+                "főnévi toldalékrendszer bemutatására, mert a többes szám személyeket jelölő "
+                "alakja is ismert.\n\n"
+                "NYELVTANI FELÉPÍTÉS\n"
+                "A juppu’ alak a jup szótőből és a -pu’ többes számú főnévi toldalékból áll. "
+                "A -pu’ érző lényekre, személyekre használatos; nem általános többes számjel. "
+                "Más főnévi csoportokhoz más többes számú toldalék tartozhat, ezért a "
+                "klingonban a főnév jelentésosztálya is számít. Az aposztróf a glottális "
+                "zárhangot jelöli, nem írásjelként díszítő elem.\n\n"
+                "KIEJTÉS ÉS ÍRÁS\n"
+                "A j hang a magyar j-hez közel áll, az u tiszta magánhangzó. A szó rövid, "
+                "egyszótagú alak. A klingon latin átírásban a betűk kis- és nagybetűs alakja "
+                "különbséget tehet két hang között. A pIqaD betűkészlet a latin átírástól "
+                "eltérő vizuális rendszert kínál; a mellékelt KLI-tábla a jelek megfeleltetését "
+                "segíti.\n\n"
+                "ETIMOLÓGIA\n"
+                "A jup a dokumentált klingon szókincs része. A szó történeti eredetére nem "
+                "áll rendelkezésre olyan biztos magyarázat, amelyből további szótöveket vagy "
+                "toldalékokat lehetne levezetni. A nyelvészeti elemzés ezért a biztosan "
+                "adatolható jup + -pu’ nyelvtani kapcsolatra szorítkozik."
+            ),
+            "image_alt": "A Klingon Language Institute pIqaD betűkészlete",
+        },
+    ],
+}
+
 def get_client():
     return create_resilient_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SECRET_KEY"))
 
@@ -300,25 +488,33 @@ def save_record(client, record):
 
 def make_language_record(manifest):
     language = manifest["language"]
-    entry = LANGUAGE_ENTRIES[language]
+    day = datetime.strptime(manifest["edition_date"], "%Y-%m-%d").date()
+    variant_index = (day.toordinal() // 3) % len(LANGUAGE_VARIANTS[language])
+    entry = LANGUAGE_VARIANTS[language][variant_index]
+    image_url = entry.get("image_url") or LANGUAGE_MEDIA[language]
+    source_url = entry.get("source_url") or LANGUAGE_SOURCE[language]
+    source_name = entry.get("source_name") or entry.get("source_name") or ("Wikimedia Commons – " + language)
+    image_attribution = entry.get("image_attribution") or LANGUAGE_IMAGE_ATTRIBUTION[language]
     return {
         "section_code": "language_of_the_day",
         "title": entry["title"],
         "summary": entry["summary"],
         "body": entry["body"],
-        "source_name": entry["source_name"],
-        "source_url": LANGUAGE_SOURCE[language],
+        "source_name": source_name,
+        "source_url": source_url,
         "source_language": "en",
-        "image_url": LANGUAGE_MEDIA[language],
+        "image_url": image_url,
         "status": "candidate",
         "relevance_score": 100,
         "metadata": {
             "edition_date": manifest["edition_date"],
             "language_of_day": language,
+            "language_word": entry["title"],
+            "language_variant_index": variant_index,
             "preedited_record": True,
             "image_alt": entry["image_alt"],
-            "image_attribution": LANGUAGE_IMAGE_ATTRIBUTION[language],
-            "image_license": "https://creativecommons.org/licenses/by-sa/3.0/" if language == "egyptian" else "https://creativecommons.org/licenses/by-sa/4.0/" if language == "quenya" else "Public domain",
+            "image_attribution": image_attribution,
+            "image_license": entry.get("image_license") or ("https://creativecommons.org/licenses/by-sa/3.0/" if language == "egyptian" else "https://creativecommons.org/licenses/by-sa/4.0/" if language == "quenya" else "Public domain"),
         },
     }
 
