@@ -99,8 +99,13 @@ def generate_cloudflare_text(
 
     if response.status_code >= 400:
         detail = (response.text or "")[:1200]
+        error_payload = None
+        try:
+            error_payload = response.json()
+        except (ValueError, TypeError, AttributeError):
+            error_payload = None
         record_usage("cloudflare", model_name, status="provider_error", error=detail)
-        if is_cloudflare_daily_quota_exhausted(detail=detail):
+        if is_cloudflare_daily_quota_exhausted(payload=error_payload, detail=detail):
             if quota_marker is not None:
                 quota_marker(detail)
             LOGGER.error(
