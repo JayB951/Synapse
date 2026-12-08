@@ -57,8 +57,8 @@ class AgoraPipelineTests(unittest.TestCase):
             "summary": "A hír összefoglalója.",
         }]
         ranked = rank_events([item], now=NOW)
-        self.assertFalse(ranked["ranked"][0]["eligible_for_daily_proposal"])
-        self.assertFalse(ranked["ranked"][0]["evidence_flags"]["one_verified_source_available"])
+        self.assertFalse(ranked["hungary"]["events"][0]["eligible_for_daily_proposal"])
+        self.assertFalse(ranked["hungary"]["events"][0]["evidence_flags"]["one_verified_source_available"])
 
     def test_political_orientation_is_not_a_score_input(self):
         item = event("neutral")
