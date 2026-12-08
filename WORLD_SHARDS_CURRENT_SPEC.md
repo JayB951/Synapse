@@ -2,8 +2,8 @@
 
 **Dokumentum státusza:** aktuális kanonikus specifikáció, első konszolidált kiadás  
 **Alapág:** `main`  
-**Alap commit:** `f7950772e923cca1a3713715b332e4deb6f0d6a9`  
-**Spec-verzió:** 1.0-draft  
+**Alap commit:** `3014b089545ae3fdf3849ed0fb670709c0d4cd8b`  
+**Spec-verzió:** 1.1-draft  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -192,7 +192,7 @@ Elvárások:
 - a sikertelen AI-hívások is diagnosztikai események;
 - a tartalmi minőség elutasítása nem azonos szolgáltatói kieséssel, nem válthat ki automatikus provider-failovert.
 
-A pontos provider-prioritást, retry- és kvótaszabályokat az aktuális `world_shards/ai_gateway.py`, `ai_provider_fallback.py` és `gemini_budget.py` implementációval kell egyeztetni; eltérés esetén döntést kell kérni.
+A pontos provider-prioritást, retry- és kvótaszabályokat az aktuális `world_shards/ai_gateway.py`, `world_shards/processing_orchestrator.py`, `ai_provider_fallback.py` és `gemini_budget.py` implementációval kell egyeztetni; eltérés esetén döntést kell kérni.\n\n**Kvótadiagnosztikai szerződés:**\n- A Cloudflare napi Workers AI keretkimerülését nem kizárólag HTTP 429 alapján kell felismerni. A `success=false` HTTP 200 válaszban érkező `errors[].code=4006` is napi keretkimerülést jelent.\n- A napi neuronkeret kimerülését jelző szöveges hibaüzenetek szintén felismerendők.\n- Az átmeneti/perces rate limit, hálózati hiba, timeout, 5xx szolgáltatói kiesés és hibás JSON nem azonos a napi kvóta kimerülésével.\n- A napi kvótajelző Budapest helyi dátumához kötött és monoton: ugyanazon a napon egy korábban észlelt kimerülés nem törölhető egy későbbi sikeres próbálkozás miatt.\n\n**Tokenmérési szerződés:**\n- Minden tényleges Gemini, Cloudflare és Groq API-próbálkozás külön eseményt rögzít, beleértve a sikertelen szolgáltatói hívásokat is.\n- Az esemény legalább kiadási dátumot, logikai rovatot, szolgáltatót, modellt, műveletet, hívásállapotot, tokenadatot vagy annak ismeretlen/becsült jelölését, valamint hiba esetén diagnosztikai részletet tartalmaz.\n- Az AGORA a tokenelszámolásban egyetlen `agora` logikai rovat.\n- A prompt és a generált tartalom nem kerülhet a telemetria-adatbázisba.\n- Ha a Supabase-telemetria írása sikertelen, a JSONL helyi tartalék napló megőrzendő; a hiányos telemetriát nem szabad teljes mérésként jelenteni.
 
 ## 6. Minőségkapuk
 
@@ -224,7 +224,7 @@ A végleges riasztási feltételeket, schedule-öket és triggerkombinációkat 
 - Az AGORA két blokkja a kiadás elején, két hasábban jelenik meg.
 - A kézi rovat-helyreállítás a hibás rovatra korlátozódik; a kész rovatokat meg kell őrizni.
 - A felhasználó által elfogadott helyreállítási modellben legfeljebb 3 hibás rovat esetén a napi kiadás publikálható; 4 vagy több esetén nem.
-- A rovatok és az AGORA aktuális adatbázis-kódolása a tényleges Supabase-sémához kötött; sémaátalakítás csak külön audit és jóváhagyás után történhet.
+- A rovatok és az AGORA aktuális adatbázis-kódolása a tényleges Supabase-sémához kötött; sémaátalakítás csak külön audit és jóváhagyás után történhet.\n- A jelenlegi frontendből indítható kézi napi indítási és rovat-helyreállítási hozzáférési modell marad érvényben; a terméktulajdonos nem kér további hitelesítési réteget. A publikus Edge Function-végpontok adatbázis-módosítását vagy hozzáférési modelljének átállítását ez a specifikáció nem engedélyezi.
 
 ## 9. Bizonyítékforrások és végrehajtási hierarchia
 
@@ -349,3 +349,36 @@ Egy későbbi, külön jóváhagyott architekturális munkacsomag a következő 
 10. éles átállás csak külön jóváhagyás és visszaállítási terv birtokában.
 
 Ez a lista nem jelenti azt, hogy az átépítés most automatikusan elindul. Minden szakasz külön, bizonyítékokra épülő döntést és szükség esetén külön felhasználói jóváhagyást igényel.
+
+### 12.4 A 2026-12-08-i aktuális modulhatár-audit
+
+Az aktuális `main` ellenőrzése alapján a provider-orchestration már külön `world_shards/processing_orchestrator.py` modulban van, az AI HTTP-szállítás a `world_shards/ai_gateway.py` modulban, a rovat-specifikus handler-regiszter pedig a `world_shards/section_processors.py` fájlban található.
+
+Fontos korlátozás: a `section_processors.process_section()` jelenlegi implementációja minden ismert rovatnál a befecskendezett legacy feldolgozót hívja. A `world_shards/section_handlers/` alatti modulok egy része önálló validációs/QA-szerződést tartalmaz, de ezek még nem alkotnak teljes, önálló rovatfeldolgozókat, és nem mindegyik van bekötve a tényleges feldolgozási útvonalba. A rovatfeldolgozók teljes szétválasztása ezért **nincs befejezve**.
+
+A további modularizáció csak viselkedésmegőrző, rovatonkénti átállással végezhető. Minden egyes handler bekötése előtt azonosítani kell a régi promptot, adatbázis-írásokat, minőségkaput, retry-szerződést és kimeneti mezőket; a már működő tartalmi útvonalat nem szabad egy üres vagy csak QA-függvényt tartalmazó handlerrel felváltani.
+
+## 14. 2026-12-08-i rendszerellenőrzés és javítási csomag
+
+**Audit alap:** `main` commit `3014b089545ae3fdf3849ed0fb670709c0d4cd8b`; a Supabase-projektet olvasási módban vizsgáltuk. Ez a fejezet az audit pillanatképét és a kapcsolódó javítási szerződést rögzíti; nem állítja, hogy a PR-ben készülő módosítások már élesítve vagy a production adatbázisra alkalmazva lettek.
+
+### 14.1 Igazolt pillanatkép
+
+- A `2026-12-08` napi kiadás a Supabase-ban `published` állapotú, a manifest szerinti 19 tartalmi elemmel; a `missing_sections` üres. A CISA Daily Challenge kézi rovat-helyreállítási eseménnyel fejeződött be, tehát a publikáció sikeres, de az aznapi teljes automatikus feldolgozás nem igazolt.
+- A publikus sémában 19 tábla RLS-e be volt kapcsolva. A Supabase Advisor három SECURITY DEFINER függvényre és egy változtatható `search_path` figyelmeztetésre hívta fel a figyelmet; ezek célzott felülvizsgálatot igényelnek, nem automatikus módosítást.
+- A napi AI-tokenmérési tábla már létezett, de a 2026-12-08-i kiadás és rovat-helyreállítás után lett használatba véve; ezért az adott napi tokenelszámolás hiányos, és nem tekinthető a mérés éles sikerbizonyítékának.
+- A Gemini kvótakimerülését a korábbi napok adatbázisrekordjai igazolták. Cloudflare esetében a `4006` hibakód és a napi 10 000 neuronkeret elfogyásának tényleges hibaformája olyan válaszban is érkezhet, amelyet a régi implementáció nem jelölt napi kvótakimerülésként.
+- A 2026-12-08-i kiadás SMTP/inbox-kézbesítése és a frontend kézi indítási végpont tényleges sikeres futása nem volt ezzel az auditkörrel igazolva.
+
+### 14.2 Javítandó hibák és elfogadási feltételek
+
+1. Cloudflare napi kvótadiagnosztika: a `4006` kódot HTTP 200 / `success=false` esetén is fel kell ismerni, napi jelzőt kell menteni, és a következő rovatpróbálkozásokból ki kell hagyni a szolgáltatót. Ugyanez a felismerés kötelező az AGORA külön Gemini-motorjában is.
+2. Publikált kiadás idempotenciája: az `edition_builder.py` `GITHUB_OUTPUT` értékének valódi sortöréssel kell végződnie, hogy a napi workflow `already_published == 'true'` feltétele determinisztikusan működjön.
+3. Tokenmérés: a következő teljes napi futásban ellenőrizni kell, hogy Gemini, Cloudflare és Groq eseményei szolgáltató és logikai rovat szerint megjelennek-e, az AGORA `agora` rovatkóddal, a becsült/mért/ismeretlen tokenértékek megkülönböztetésével.
+4. Migrációkezelés: a repository nem tartalmaz teljes, hiteles történeti Supabase-migrációs láncot. A korábbi telepítő SQL-eket nem szabad visszamenőleg kitalált migrációkká alakítani. Új módosításokhoz előre haladó, időbélyegzett migrációfájlok szükségesek; a live schema és migration ledger staging-visszaállítási próba nélkül nem baselinizálható.
+5. Rovatmodularizáció: a provider-orchestrator és AI gateway elkülönült, de a rovatfeldolgozók teljes szétválasztása még nem történt meg. Ez külön, fokozatos viselkedésmegőrző refaktor; a mostani javítás nem állíthatja késznek.
+6. Hozzáférési modell: a frontend kézi indítási/rovat-helyreállítási hozzáférése a jelenlegi formában marad; további hitelesítési réteg bevezetése nem része a jóváhagyott javításnak.
+
+### 14.3 Élesítési korlát
+
+A javítási PR nem módosíthat élő Supabase-adatot, táblát, RLS-policyt, RPC-t vagy Edge Functiont. A verziózott AI-telemetria SQL a repositoryban migrációként rögzíthető, de productionre nem futtatható automatikusan. A javítás elfogadásának feltétele a regressziós workflow zöld futása; a tokenmérés tényleges működését csak a következő teljes napi kiadás igazolhatja.
