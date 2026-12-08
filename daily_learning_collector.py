@@ -24,6 +24,11 @@ LANGUAGE_MEDIA = {
     "quenya": "https://commons.wikimedia.org/wiki/Special:FilePath/Tengwar_alphabet_with_row_and_column_headings.svg",
     "klingon": "https://commons.wikimedia.org/wiki/Special:FilePath/KLI_pIqaD.svg",
 }
+LANGUAGE_IMAGE_ATTRIBUTION = {
+    "egyptian": "Alexi Helligar – CC BY-SA 3.0, Wikimedia Commons",
+    "quenya": "Chiswick Chap, Matharon és BlownIntoSpace – CC BY-SA 4.0, Wikimedia Commons",
+    "klingon": "Lieven – közkincs (public domain), Wikimedia Commons",
+}
 LANGUAGE_SOURCE = {
     "egyptian": "https://commons.wikimedia.org/wiki/File:Ankh_(SVG)_01.svg",
     "quenya": "https://commons.wikimedia.org/wiki/File:Tengwar_alphabet_with_row_and_column_headings.svg",
@@ -312,7 +317,8 @@ def make_language_record(manifest):
             "language_of_day": language,
             "preedited_record": True,
             "image_alt": entry["image_alt"],
-            "image_attribution": "Wikimedia Commons",
+            "image_attribution": LANGUAGE_IMAGE_ATTRIBUTION[language],
+            "image_license": "https://creativecommons.org/licenses/by-sa/3.0/" if language == "egyptian" else "https://creativecommons.org/licenses/by-sa/4.0/" if language == "quenya" else "Public domain",
         },
     }
 
