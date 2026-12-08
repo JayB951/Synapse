@@ -77,6 +77,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY: ${{ secrets.WORLD_SHARDS_FALLBACK_ENCRYPTION_KEY }}
           WORLD_SHARDS_ARCHIVE_DIR: world-shards-archive
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
         run: python restore_edition_archive.py
 
       - name: Fuggosegek telepitese
@@ -96,13 +97,14 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          EDITION_DATE: "2026-12-02"
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
         run: python reset_edition_for_regeneration.py
 
       - name: Mai kiadas publikacios allapotanak ellenorzese
         id: published_check
         if: steps.restore.outputs.archive_found != 'true' && steps.restore.outputs.force_regenerate != 'true'
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python skip_published_edition.py
@@ -112,6 +114,7 @@ jobs:
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true'
         continue-on-error: true
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python edition_stage_checkpoint.py
@@ -357,6 +360,7 @@ jobs:
         id: email
         if: always() && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.archive_ready == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
         env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
