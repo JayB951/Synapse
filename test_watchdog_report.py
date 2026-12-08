@@ -1,5 +1,6 @@
 import os
 import unittest
+from unittest.mock import patch
 
 os.environ.setdefault("GITHUB_REPOSITORY", "JayB951/Synapse")
 os.environ.setdefault("GH_TOKEN", "test-token")
@@ -63,6 +64,24 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertIn("Azonos napi kiegészítő diagnosztikai workflow", body)
         self.assertIn("AGORA Offline Post-Publication Audit", body)
         self.assertIn("publikálás utáni offline", body)
+
+    def test_durable_receipt_deduplicates_both_watchdog_triggers(self):
+        with patch.object(watchdog_report, "get", return_value={
+            "artifacts": [
+                {"name": "world-shards-watchdog-sent-2026-12-08", "expired": False},
+                {"name": "world-shards-watchdog-sent-2026-12-07", "expired": False},
+            ]
+        }):
+            self.assertTrue(watchdog_report.has_report_receipt("2026-12-08"))
+            self.assertFalse(watchdog_report.has_report_receipt("2026-12-09"))
+
+    def test_expired_receipt_does_not_suppress_daily_report(self):
+        with patch.object(watchdog_report, "get", return_value={
+            "artifacts": [
+                {"name": "world-shards-watchdog-sent-2026-12-08", "expired": True},
+            ]
+        }):
+            self.assertFalse(watchdog_report.has_report_receipt("2026-12-08"))
 
     def test_quota_detail_is_rendered_in_watchdog(self):
         quota = {
