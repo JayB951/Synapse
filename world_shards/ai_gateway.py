@@ -85,13 +85,15 @@ def generate_cloudflare_text(
                 timeout=timeout,
             )
             break
-        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as error:
+        except requests.RequestException as error:
             record_usage(
                 "cloudflare", model_name, status="provider_error", error=error,
                 duration_ms=int((time.monotonic() - request_started_at) * 1000),
                 metadata={"attempt": attempt, "token_usage": "unknown", "retrying": attempt < 3},
             )
-            if attempt >= 3:
+            if attempt >= 3 or not isinstance(
+                error, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)
+            ):
                 raise
             delay = 5 * attempt
             LOGGER.warning(
@@ -287,14 +289,35 @@ def generate_gemini_text(
 
     try:
         result = response.json()
+    except (ValueError, TypeError) as error:
         record_usage(
-            "gemini", model_name, usage=result.get("usageMetadata") or {},
-            prompt=prompt,
-            output="\n".join(part.get("text", "") for candidate in (result.get("candidates") or [])
-                             for part in candidate.get("content", {}).get("parts", []) if part.get("text")),
+            "gemini", model_name, status="provider_error", error=error,
             duration_ms=int((time.monotonic() - started_at) * 1000),
-            request_id=getattr(response, "headers", {}).get("x-request-id"),
+            request_id=(getattr(response, "headers", {}) or {}).get("x-request-id"),
+            metadata={"token_usage": "unknown", "response_json_invalid": True},
         )
+        raise RuntimeError(
+            f"A Gemini API érvénytelen JSON-választ adott ({model_name}): {error}"
+        ) from error
+
+    if not isinstance(result, dict):
+        detail = "A Gemini API válaszának JSON-objektumnak kell lennie."
+        record_usage(
+            "gemini", model_name, status="provider_error", error=detail,
+            prompt=prompt, output="", duration_ms=int((time.monotonic() - started_at) * 1000),
+            request_id=(getattr(response, "headers", {}) or {}).get("x-request-id"),
+        )
+        raise RuntimeError(detail)
+
+    record_usage(
+        "gemini", model_name, usage=result.get("usageMetadata") or {},
+        prompt=prompt,
+        output="\n".join(part.get("text", "") for candidate in (result.get("candidates") or [])
+                         for part in candidate.get("content", {}).get("parts", []) if part.get("text")),
+        duration_ms=int((time.monotonic() - started_at) * 1000),
+        request_id=(getattr(response, "headers", {}) or {}).get("x-request-id"),
+    )
+    try:
         candidates = result.get("candidates", [])
         if not candidates:
             raise RuntimeError("A Gemini API nem adott vissza feldolgozható választ.")
@@ -309,7 +332,7 @@ def generate_gemini_text(
         if not generated_text:
             raise RuntimeError("A Gemini API üres választ adott.")
         return generated_text
-    except (ValueError, KeyError, TypeError) as error:
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise RuntimeError(
             f"A Gemini API válaszának feldolgozása sikertelen ({model_name}): {error}"
         ) from error
