@@ -311,7 +311,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
                 if r.get("tokens_estimated"): bucket["estimated"]+=1
         if r.get("status")=="provider_error": p["errors"]+=1
     total=sum(x["tokens"] for x in providers.values())
-    estimated_total=sum(int(r.get("total_tokens") or 0) for r in rows if r.get("tokens_estimated"))
+    estimated_total=sum(int(r.get("total_tokens") or 0) for r in usage_rows if r.get("tokens_estimated"))
     aux_from_events=[
         NAMES.get(r.get("section_code"),r.get("section_code") or "Ismeretlen rovat")
         + " – " + str(r.get("operation"))
@@ -352,6 +352,20 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
             if failure:
                 categories = ", ".join(esc(k.replace("_"," "))+": "+str(v) for k,v in failure["categories"].items())
                 out.append("<br>Naplózott/telemetria-hibák: "+str(failure["count"])+" ("+categories+")")
+                for sample in failure["samples"]: out.append("<br><small>"+esc(sample)+"</small>")
+            out.append("</p>")
+    if not any(quota_detail(quota,p) or provider_failures.get(p) for p in ("gemini","cloudflare","groq")):
+        out.append("<p>Nem áll rendelkezésre olyan részletes szolgáltatói hiba, amelyből a keretkimerülés oka bizonyítható lenne.</p>")
+    out.append('<h2>Szolgáltatói kvótakimerülés – okfeltárás</h2>')
+    for provider in ("gemini","cloudflare","groq"):
+        detail = quota_detail(quota, provider)
+        failure = provider_failures.get(provider)
+        if detail or failure:
+            out.append("<p><b>"+esc(provider.title())+"</b>")
+            if detail: out.append("<br>Rögzített kvótahiba: "+esc(detail))
+            if failure:
+                categories = ", ".join(esc(k.replace("_"," "))+": "+str(v) for k,v in failure["categories"].items())
+                out.append("<br>Naplózott/telemetria-hibajelzések: "+str(failure["count"])+" ("+categories+")")
                 for sample in failure["samples"]: out.append("<br><small>"+esc(sample)+"</small>")
             out.append("</p>")
     if not any(quota_detail(quota,p) or provider_failures.get(p) for p in ("gemini","cloudflare","groq")):
