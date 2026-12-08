@@ -1362,6 +1362,7 @@ def _process_item_legacy(
     if item["section_code"] == "fundamentals":
         if ai_gateway.get_active_provider() == "groq":
             verdict = fundamentals_groq_fallback_verdict(generated_content)
+            _record_review_quality("fundamentals", "Fundamentals – Groq tartalékág tanítási bírálata", verdict, ("one_specific_concept", "definition_accurate", "mechanism_explained", "worked_example_present", "misconception_addressed", "limits_and_applications_explained", "no_unsupported_specifics"), attempt=1)
             if not fundamentals_groq_fallback_passes(generated_content):
                 logger.warning(
                     "Fundamentals Groq strukturális javítást kér: %s",
@@ -1383,6 +1384,7 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
                     repaired_text, section_code="fundamentals"
                 )
                 verdict = fundamentals_groq_fallback_verdict(generated_content)
+                _record_review_quality("fundamentals", "Fundamentals – Groq tartalékág tanítási bírálata", verdict, ("one_specific_concept", "definition_accurate", "mechanism_explained", "worked_example_present", "misconception_addressed", "limits_and_applications_explained", "no_unsupported_specifics"), attempt=2)
             if not fundamentals_groq_fallback_passes(generated_content):
                 raise RuntimeError(
                     "Fundamentals Groq tartalékág: a cikk nem teljesítette a "
