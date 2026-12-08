@@ -249,22 +249,19 @@ Az Art of the Day, The Thinker, Battlefield és Fundamentals AI-alapú szerkeszt
 - Egy rovat helyreállítása nem írhatja felül a többi, már elfogadott rovatot.
 - Az AGORA determinisztikus szerkesztői és szemantikai kapuja külön eseményt naplóz; a kiadásba ténylegesen bekerülő két rekordot az offline exportkapu is ellenőrzi.
 
-### 6.3 Tesztlefedettség – ismert korlátok
+### 6.3 Tesztlefedettség – ellenőrzött állapot
 
-Erősebb közvetlen tesztlefedettség: Research Frontier, Art of the Day, Battlefield, The Thinker, Fundamentals, AGORA, Music of the Day és Unsolved.
-
-További célzott teszt szükséges:
-- Language of the Day: saját validátor pozitív és negatív ágai.
-- CISA Daily Challenge: válaszkulcs, négy egyedi válasz és tartalommegőrzés.
-- World Explorer: a helyszíncikk 900 karakteres minimumkapuja.
-- Closing: JokeAPI és az általános tartalékág; az XKCD közös handler-útvonala már tesztelt.
+A korábban hiányzó közvetlen regressziós esetekhez ezen a javítóágon tesztek készültek:
+- Language of the Day: előzetes ellenőrzött rekord, kép megléte és tartalommegőrzés.
+- CISA Daily Challenge: független válaszkulcs, négy egyedi opció és változatlan kérdésszöveg.
+- World Explorer: helyszíncikk 900 karakteres minimuma és a konkrét helyszínhez kötöttség; az előreszerkesztett exobolygó-ág korábban is tesztelt volt.
+- Closing: XKCD, JokeAPI és általános tartalékág.
 - Monster Hunt: hibás tartalomtípus és módosított játékadat elutasítása.
-- WHAT IF / VS. / Kapitány a hídon: minden hibás metaadat-elutasítási ág.
+- WHAT IF / VS. / Kapitány a hídon: hibás metaadat és tartalommódosítás elutasítása.
 
-A test_every_non_agora_section_has_a_dedicated_registry_route nevű teszt csak a regiszterben való jelenlétet igazolja; nem bizonyít önálló handler-útvonalat. A section_processors.py jelenlegi kompatibilitási adaptere a legacy feldolgozót hívja. A teszt elnevezése és állítása ezt nem sugallhatja túl.
+A handler-regiszter teszt neve pontosítva lett: a regiszterben való jelenlétet ellenőrzi, nem önálló feldolgozási útvonalat. A section_processors.py jelenlegi kompatibilitási adaptere továbbra is a legacy feldolgozót hívja; a moduláris átállás nincs kész.
 
-A tesztek megléte önmagában nem bizonyítja, hogy egy adott CI-futás sikeres volt; futási állapotot kizárólag konkrét GitHub Actions run igazolhat.
-
+A tesztek ezen az ágon hozzáadott forráskódja még nem tekinthető sikeres futási bizonyítéknak. A tényleges eredményt a javítóág CI-futása igazolja.
 ## 7. WatchDog és napi működés
 
 - A WatchDog külön diagnosztikai workflow.
