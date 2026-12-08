@@ -118,6 +118,7 @@ def generate_cloudflare_text(
 
     payload = response.json()
     if payload.get("success") is False:
+        record_usage("cloudflare", model_name, status="provider_error", error=payload.get("errors") or payload)
         raise RuntimeError(
             "Cloudflare Workers AI fallback hiba: "
             + json.dumps(payload.get("errors") or payload, ensure_ascii=False)[:1200]
