@@ -51,14 +51,9 @@ def automated_quality_gate(pipeline, editorial, now=None, client=None):
         if decision.get("selected_event_id") != event_id:
             errors.append(f"{scope}: a determinisztikus hírválasztás és a kiválasztott esemény eltér.")
         articles = event.get("articles") or []
-        valid_source_articles = [
-            article for article in articles
-            if (article.get("source_code") or article.get("source_name"))
-            and str(article.get("url") or "").startswith(("http://", "https://"))
-        ]
-        primary_source = valid_source_articles[0] if valid_source_articles else None
+        primary_source = primary_source_article(event)
         primary_source_index = articles.index(primary_source) if primary_source in articles else None
-        if not valid_source_articles:
+        if not primary_source:
             errors.append(
                 f"{scope}: legalább egy ellenőrizhető kiadóhoz tartozó, eredeti cikk-URL szükséges."
             )
@@ -91,7 +86,7 @@ def automated_quality_gate(pipeline, editorial, now=None, client=None):
         event_ids.add(event_id)
         summary[scope] = {"event_id": event_id,
             "title": event.get("representative_title") or event.get("title"),
-            "source_count": 1 if valid_source_articles else 0, "historical_figure_count": len(figures),
+            "source_count": 1 if primary_source else 0, "historical_figure_count": len(figures),
             "commentary_count": len(briefs)}
     if len(event_ids) != 2:
         errors.append("A magyar és a nemzetközi AGORA két külön eseményt igényel.")
