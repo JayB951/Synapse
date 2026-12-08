@@ -86,7 +86,7 @@ ELSŐDLEGESEN KERESENDŐ TÉMÁK:
 VÁLASZTÁSI SZABÁLYOK:
 - A jelöltek közül legfeljebb egy eseményt válassz.
 - A recent_agora_events az előző kiadásokban már feldolgozott eseményeket tartalmazza. Ezeket eseményazonosság alapján hasonlítsd össze, ne pusztán a cím alapján. Ugyanannak a balesetnek, támadásnak, politikai döntésnek vagy más konkrét történésnek a másnapi következménye, újabb áldozata vagy helyzetjelentése nem új téma; ne válaszd ki újra. Csak valóban önálló, új esemény választható. Egy korábbi esemény későbbi fejleménye is csak akkor térhet vissza, ha rendkívüli, önálló fordulat történt, amely önmagában is kiemelkedő közérdekű jelentőségű, és ezt az indoklásban megnevezed.
-- A hírértéket a hatás nagysága, érintettek köre, intézményi vagy rendszerszintű következmény, visszafordíthatatlanság és nemzetközi/magyar közérdek alapján mérd; az olvasottság és a források száma önmagában nem hírérték. Csak olyan eseményt válassz, amelyet legalább egy kiadó és legalább egy ellenőrizhető eredeti cikk-URL támaszt alá. Több független kiadó megerősítése minőségi előny, de nem kötelező feltétel.
+- A hírértéket a hatás nagysága, érintettek köre, intézményi vagy rendszerszintű következmény, visszafordíthatatlanság és nemzetközi/magyar közérdek alapján mérd; az olvasottság önmagában nem hírérték. Csak olyan eseményt válassz, amelyhez egy kiadó egy ellenőrizhető eredeti cikk-URL-je rendelkezésre áll. Egyetlen forrás ellenőrzése elegendő; második forrás keresése vagy ellenőrzése nem követelmény.
 - Ha egyik sem üti meg a fenti mércét, selected_event_id legyen üres karakterlánc.
 - Ne válassz csak azért eseményt, hogy a kiadvány mindenképpen megteljen.
 - Kizárólag a megadott event_id értékek közül választhatsz.
@@ -150,7 +150,6 @@ def select_international_news_event(candidates, client, recent_events=None):
             "title": event.get("representative_title") or event.get("title"),
             "scope": event.get("scope"),
             "latest_published_at": event.get("latest_published_at"),
-            "independent_source_count": event.get("independent_source_count"),
             "articles": [
                 {
                     "publisher": article.get("source_name") or article.get("source_code"),
@@ -159,7 +158,7 @@ def select_international_news_event(candidates, client, recent_events=None):
                     "published_at": article.get("published_at"),
                     "summary": str(article.get("summary") or "")[:360],
                 }
-                for article in (event.get("articles") or [])[:3]
+                for article in (event.get("articles") or [])[:1]
             ],
         })
 
@@ -186,19 +185,17 @@ A jelöltek közül azt a Magyarországhoz közvetlenül kapcsolódó eseményt 
 amelynek a legnagyobb közérdekű jelentősége, hírértéke és ellenőrizhetősége van.
 
 Értékelési szempontok: tényleges következmény, közérdekűség, aktualitás,
-újdonság, több független szerkesztőség megerősítése és a rendelkezésre álló
-tények minősége. A valódi jelentőség fontosabb a kattintottságnál, a források
+újdonság és a rendelkezésre álló tények minősége. A valódi jelentőség fontosabb a kattintottságnál, a források
 számánál és a puszta frissességnél; részesítsd előnyben az országos vagy
 rendszerszintű következményekkel járó eseményeket. Nincs politikai kvóta, bal-jobb egyensúly, kormány-ellenzék
 arány vagy politikai irányultság szerinti súlyozás. A recent_agora_events mezőben
 szereplő előző kiadások eseményeit eseményazonosság alapján kerüld: egy vonatbaleset
-másnapi halálos áldozata vagy újabb helyzetjelentése nem új AGORA-téma. A források sokfélesége
-kizárólag a tények ellenőrzését szolgálja.
+másnapi halálos áldozata vagy újabb helyzetjelentése nem új AGORA-téma. A hír tényellenőrzéséhez egyetlen kiválasztott, ellenőrizhető eredeti cikkforrás elegendő.
 
 Választható témák: magyar közélet és intézmények, gazdaság, társadalom,
 jog, tudomány, technológia, oktatás, egészségügy, kultúra, környezet,
 infrastruktúra, biztonságpolitika és minden más jelentős magyar vonatkozású
-fejlemény. A kiválasztáshoz legalább egy kiadó és legalább egy elérhető cikk-URL szükséges; a több forrásból való megerősítés előny. A pusztán helyi, jelentéktelen, promóciós, bulvár- vagy
+fejlemény. A kiválasztáshoz egy kiadó és egy elérhető eredeti cikk-URL szükséges; további forrás nem követelmény. A pusztán helyi, jelentéktelen, promóciós, bulvár- vagy
 kattintásvadász történeteket zárd ki. Sport- és celebhírek nem választhatók.
 
 Legfeljebb egy eseményt válassz. Ha egyik jelölt sem éri el a mércét,
