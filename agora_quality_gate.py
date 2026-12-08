@@ -16,7 +16,7 @@ def enforce_editorial_quality(pipeline, editorial, structural_report, now=None):
             + "\n- ".join(str(item) for item in errors)
         )
     result = dict(structural_report)
-    result["qa_engine"] = "AGORA_STRICT_EDITORIAL_QA_M1"
+    result["qa_engine"] = "AGORA_STRICT_EDITORIAL_QA_M2"
     result["editorial_qa_engine"] = editorial_report.get("qa_engine")
     result["prose_quality_gates"] = True
     result["editorial_qa"] = editorial_report
