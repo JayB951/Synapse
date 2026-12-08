@@ -53,9 +53,14 @@ def logs_for(jobs):
         try:
             url=API+"/actions/jobs/"+str(job["id"])+"/logs"
             req=urllib.request.Request(url,headers={"Authorization":"Bearer "+TOKEN,"Accept":"application/vnd.github+json"})
-            try: response=urllib.request.urlopen(req,timeout=30)
+            class NoRedirect(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    return None
+            opener=urllib.request.build_opener(NoRedirect)
+            try: response=opener.open(req,timeout=30)
             except urllib.error.HTTPError as e:
                 if e.code not in (301,302,303) or not e.headers.get("Location"): raise
+                # The signed log-storage URL is a different host: never forward the GitHub token.
                 response=urllib.request.urlopen(e.headers["Location"],timeout=30)
             with response: result.append(response.read().decode("utf-8",errors="replace"))
         except Exception as e: result.append("LOG_READ_ERROR "+type(e).__name__)
@@ -129,6 +134,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
                 if r.get("tokens_estimated"): bucket["estimated"]+=1
         if r.get("status")=="provider_error": p["errors"]+=1
     total=sum(x["tokens"] for x in providers.values())
+    estimated_total=sum(int(r.get("total_tokens") or 0) for r in rows if r.get("tokens_estimated"))
     aux=list(dict.fromkeys(x.strip() for x in logtext.splitlines() if any(k in x.lower() for k in ("auxiliary","második generál","másodlagos generál","second generation","retry generation"))))[-10:]
     anomalies=[]
     try:
@@ -147,7 +153,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     def esc(x): return html.escape(str(x))
     out=['<h2>Futás</h2><p><b>'+state+'</b> · '+date+'</p><p>Publikáció: '+("sikeres" if pub else "nem igazolt")+' · Kiadás e-mailje: '+("SMTP-lépés sikeres" if mail else "nem igazolt")+'</p>']
     if run: out.append('<p>Workflow: '+esc(run.get("conclusion") or run.get("status"))+' · Kezdés: '+esc(run.get("run_started_at","—"))+'</p>')
-    out.append('<h2>AI-fogyasztás</h2><p>Összesen: <b>'+format(total,",")+' token</b> · '+str(sum(x["calls"] for x in providers.values()))+' hívás.</p><table><tr><th>Szolgáltató</th><th>Token</th><th>Hívás</th><th>Hiba</th><th>Kimerült?</th><th>Hátralévő keret</th></tr>')
+    out.append('<h2>AI-fogyasztás</h2><p>Összesen: <b>'+format(total,",")+' token</b> · ebből becsült: '+format(estimated_total,",")+' token · '+str(sum(x["calls"] for x in providers.values()))+' hívás.</p><table><tr><th>Szolgáltató</th><th>Token</th><th>Hívás</th><th>Hiba</th><th>Kimerült?</th><th>Hátralévő keret</th></tr>')
     for p in ("gemini","cloudflare","groq"):
         x=providers[p]; exhausted=quota.get(p+"_exhausted") if quota else None
         out.append('<tr><td>'+p.title()+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["errors"])+'</td><td>'+("igen" if exhausted else "nem jelzett" if exhausted is not None else "ismeretlen")+'</td><td>nem lekérdezhető</td></tr>')
