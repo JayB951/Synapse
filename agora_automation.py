@@ -391,7 +391,8 @@ def run(edition_date=None):
     LOGGER.info("AGORA automatizálás indul: %s", edition_date)
 
     supabase = get_supabase_client()
-    frozen_events = _load_frozen_agora_events(supabase, edition_date)
+    regenerate_mode = os.getenv("AGORA_REGENERATE_MODE", "").strip().lower() == "true"
+    frozen_events = None if regenerate_mode else _load_frozen_agora_events(supabase, edition_date)
     if frozen_events:
         pipeline = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
