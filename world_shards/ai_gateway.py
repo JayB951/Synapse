@@ -113,7 +113,8 @@ def generate_cloudflare_text(
             error_payload = None
         record_usage(
             "cloudflare", model_name, status="provider_error", error=detail,
-            prompt=prompt, duration_ms=int((time.monotonic() - request_started_at) * 1000),
+            duration_ms=int((time.monotonic() - request_started_at) * 1000),
+            metadata={"token_usage": "unknown"},
             request_id=(getattr(response, "headers", {}) or {}).get("cf-ray"),
         )
         if is_cloudflare_daily_quota_exhausted(payload=error_payload, detail=detail):
