@@ -3,6 +3,7 @@ import unittest
 from agora_event_clustering import (
     cluster_candidates,
     normalize_title,
+    primary_source_article,
     same_event_candidate,
     title_similarity,
 )
@@ -32,6 +33,19 @@ class AgoraEventClusteringTests(unittest.TestCase):
         ]
         result = cluster_candidates(items, similarity_threshold=0.45)
         self.assertEqual(result["group_count"], 1)
+
+    def test_primary_source_selector_chooses_one_freshest_original_article(self):
+        item = {
+            "articles": [
+                article("telex", "Régebbi cikk", "https://telex.hu/a/1",
+                        published_at="2026-12-08T04:00:00+00:00"),
+                article("hvg", "Frissebb cikk", "https://hvg.hu/a/2",
+                        published_at="2026-12-08T05:00:00+00:00"),
+            ]
+        }
+        selected = primary_source_article(item)
+        self.assertEqual(selected["source_code"], "hvg")
+        self.assertEqual(selected["url"], "https://hvg.hu/a/2")
 
     def test_unrelated_titles_are_not_grouped(self):
         items = [
