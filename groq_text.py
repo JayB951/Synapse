@@ -142,7 +142,11 @@ def generate_text(
                 timeout=timeout,
             )
         except requests.RequestException as error:
-            record_usage("groq", model_name, status="provider_error", error=error)
+            record_usage(
+                "groq", model_name, status="provider_error", error=error,
+                duration_ms=int((time.monotonic() - request_started_at) * 1000),
+                metadata={"attempt": attempt + 1, "token_usage": "unknown"},
+            )
             raise RuntimeError(f"Groq hálózati hiba: {error}") from error
 
         if (
@@ -151,6 +155,17 @@ def generate_text(
             and not json_mode_retry_used
             and "json_validate_failed" in (response.text or "").lower()
         ):
+            detail = (response.text or "")[:1200]
+            record_usage(
+                "groq", model_name, status="provider_error", error=detail,
+                duration_ms=int((time.monotonic() - request_started_at) * 1000),
+                request_id=(getattr(response, "headers", {}) or {}).get("x-request-id"),
+                metadata={
+                    "attempt": attempt + 1,
+                    "token_usage": "unknown",
+                    "retry_reason": "json_validate_failed",
+                },
+            )
             json_mode_retry_used = True
             body.pop("response_format", None)
             body["messages"][-1]["content"] = (
