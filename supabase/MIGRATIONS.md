@@ -16,7 +16,7 @@ Do not fabricate historical migration files or mark an unverified baseline as ap
 
 ## First forward migration
 
-`202612080001_ai_usage_events.sql` formalizes the existing AI usage telemetry table and summary view. The live project was observed to already contain the table and view; this change only adds the versioned source file. It was **not** executed against production as part of this PR.
+`20261208151800_ai_usage_events.sql` formalizes the existing AI usage telemetry table and summary view. The live project was observed to already contain the table and view; this change only adds the versioned source file. It was **not** executed against production as part of this PR.
 
 ## Reconciliation backlog
 
