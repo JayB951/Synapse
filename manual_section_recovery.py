@@ -71,20 +71,35 @@ def main():
             # for the new learning sections and date-selected World Explorer, recollect first.
             if section_code in {"language_of_the_day", "cisa_daily_challenge"}:
                 import daily_learning_collector
-                daily_learning_collector.main()
+                try:
+                    daily_learning_collector.main()
+                except Exception:
+                    logger.exception("A napi tanulási gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
             elif section_code == "world_explorer":
                 if manifest["world_explorer_type"] == "destination":
                     import shards_collector_m13
-                    shards_collector_m13.main()
+                    try:
+                        shards_collector_m13.main()
+                    except Exception:
+                        logger.exception("Az M1.3 gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
                 else:
                     import world_explorer_space_collector
-                    world_explorer_space_collector.main()
+                    try:
+                        world_explorer_space_collector.main()
+                    except Exception:
+                        logger.exception("A World Explorer gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
             elif section_code in {"the_thinker", "fundamentals", "battlefield"}:
                 import shards_collector_m13
-                shards_collector_m13.main()
+                try:
+                    shards_collector_m13.main()
+                except Exception:
+                    logger.exception("Az M1.3 gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
             elif section_code in {"unsolved", "closing"}:
                 import shards_collector_m14
-                shards_collector_m14.main()
+                try:
+                    shards_collector_m14.main()
+                except Exception:
+                    logger.exception("Az M1.4 gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
 
             if section_code == "closing":
                 candidates = edition_builder.select_closing_items(
