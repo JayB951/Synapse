@@ -61,7 +61,7 @@ LANGUAGE_ENTRIES = {
             "A konkrét jelenet jelentését mindig a teljes felirat és képi környezet alapján kell értelmezni."
         ),
         "image_alt": "Az ankh, az óegyiptomi életjel",
-        "source_name": "Wikimedia Commons – Ankh (SVG) 01.svg",
+        "source_name": "Wikimedia Commons – Ankh (SVG) 01.svg (Alexi Helligar, CC BY-SA 3.0)",
     },
     "quenya": {
         "title": "Elen – „csillag” Quenyául",
@@ -120,7 +120,7 @@ LANGUAGE_ENTRIES = {
             "háttérfelirata ugyanazt a szabványt követi."
         ),
         "image_alt": "A Klingon Language Institute pIqaD betűkészletének táblázata",
-        "source_name": "Wikimedia Commons – KLI pIqaD.svg",
+        "source_name": "Wikimedia Commons – KLI pIqaD.svg (Lieven, public domain)",
     },
 }
 
@@ -157,7 +157,7 @@ LANGUAGE_VARIANTS = {
             ),
             "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Abydos-Bold-hieroglyph-O1.png",
             "source_url": "https://commons.wikimedia.org/wiki/File:Abydos-Bold-hieroglyph-O1.png",
-            "source_name": "Wikimedia Commons – Abydos-Bold-hieroglyph-O1.png",
+            "source_name": "Wikimedia Commons – Abydos-Bold-hieroglyph-O1.png (George Douros, public domain)",
             "image_alt": "Gardiner O1: ház hieroglifa",
             "image_attribution": "George Douros (Abydos Bold font), public domain raster rendering",
             "image_license": "Public domain",
@@ -190,7 +190,7 @@ LANGUAGE_VARIANTS = {
             ),
             "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Egyptian_Hieroglyph_D021_in_Noto_Sans_Egyptian_Hieroglyphs_font.svg",
             "source_url": "https://commons.wikimedia.org/wiki/File:Egyptian_Hieroglyph_D021_in_Noto_Sans_Egyptian_Hieroglyphs_font.svg",
-            "source_name": "Wikimedia Commons – Egyptian Hieroglyph D021",
+            "source_name": "Wikimedia Commons – Egyptian Hieroglyph D021 (Noto Sans, SIL OFL 1.1)",
             "image_alt": "Gardiner D21: száj hieroglifa",
             "image_attribution": "Tausheef Hassan; Noto Sans Egyptian Hieroglyphs – SIL OFL 1.1",
             "image_license": "https://openfontlicense.org/open-font-license-official-text/",
