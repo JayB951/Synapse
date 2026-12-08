@@ -872,7 +872,7 @@ def build_inter_persona_debate(event, briefs, profiles, client):
     if first and second:
         # Keep the emergency verdict within the same explicit editorial contract
         # as model output: 2–3 sentences and 25–70 words.
-        short_title = re.sub(r"\\s+", " ", title).strip()[:100] or "a közölt ügy"
+        short_title = re.sub(r"\s+", " ", title).strip()[:100] or "a közölt ügy"
         fallback = (
             f"A „{short_title}” ügyében {names[0]} a döntés bizonyítható eredményét és következményeit kéri számon, "
             f"míg {names[1]} a hatalom korlátait és az érintettek jogait helyezi előtérbe. "
@@ -887,10 +887,10 @@ def build_inter_persona_debate(event, briefs, profiles, client):
 
     def verdict_is_valid(text):
         sentences = [
-            part.strip() for part in re.split(r"(?<=[.!?])\\s+", str(text or "").strip())
+            part.strip() for part in re.split(r"(?<=[.!?])\s+", str(text or "").strip())
             if len(part.strip().split()) >= 4
         ]
-        words = len(re.findall(r"\\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\\b", str(text or "")))
+        words = len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b", str(text or "")))
         return 2 <= len(sentences) <= 3 and 25 <= words <= 70
 
     if not client:
