@@ -1312,6 +1312,7 @@ def create_edition(supabase, edition_date, planned_item_count=EXPECTED_ITEMS):
         "metadata": {
             "builder_version": VERSION,
             "edition_manifest_version": 1,
+            "edition_manifest": edition_manifest(edition_date),
             "edition_parity": edition_manifest(edition_date)["parity"],
             "world_explorer_type": edition_manifest(edition_date)["world_explorer_type"],
             "language_of_day": edition_manifest(edition_date)["language"],
