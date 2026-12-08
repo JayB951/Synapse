@@ -129,6 +129,7 @@ def rank_events(groups, now=None, shortlist_limit=10, source_weights=None):
             item.get("scope") in {"hungary", "international"}
             and item["score"] >= MINIMUM_PROPOSAL_SCORE
             and item["evidence_flags"]["fresh_within_72_hours"]
+            and item["evidence_flags"]["one_verified_source_available"]
         )
         ranked.append(item)
 
