@@ -365,7 +365,7 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
         from agora_automation import automated_quality_gate
         pipeline, editorial, now = self._fixture()
         pipeline["groups"][0]["articles"] = pipeline["groups"][0]["articles"][:1]
-        with self.assertRaisesRegex(RuntimeError, "két független"):
+        with self.assertRaisesRegex(RuntimeError, "legalább két külön kiadótól"):
             automated_quality_gate(pipeline, editorial, now=now)
 
     def test_offline_export_requires_two_internal_sources_but_one_displayed_link(self):
