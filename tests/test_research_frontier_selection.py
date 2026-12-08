@@ -121,13 +121,14 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
         self.assertEqual(result["scanned"], 3)
         self.assertEqual(requested_ranges, [(0, 1), (2, 3)])
 
-    def test_daily_edition_reserves_three_papers_and_twenty_items(self):
+    def test_daily_edition_reserves_three_papers_and_sixteen_date_specific_items(self):
         self.assertEqual(builder.SECTION_LIMITS["research_frontier"], 3)
         self.assertEqual(builder.SECTION_LIMITS["world_explorer"], 3)
         self.assertEqual(builder.SECTION_LIMITS["what_if"], 1)
         self.assertEqual(builder.SECTION_LIMITS["monster_hunt"], 1)
         self.assertEqual(builder.BASE_EXPECTED_ITEMS, 18)
-        self.assertEqual(builder.EXPECTED_ITEMS, 20)
+        self.assertEqual(builder.EXPECTED_ITEMS, 16)
+        self.assertEqual(builder.expected_edition_section_counts("2026-12-08")["world_explorer"], 1)
         self.assertEqual(builder.SECTION_LIMITS["vs"], 1)
         self.assertEqual(builder.SECTION_LIMITS["captain_bridge"], 1)
 
@@ -161,10 +162,10 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
             patch.object(builder, "filter_recent_duplicates", return_value=(jokes, [])),
             patch.object(builder, "get_recent_joke_categories", return_value=[]),
         ):
-            selected = builder.select_closing_items(object(), recent_history=[])
+            selected = builder.select_closing_items(object(), "2026-12-09", "joke", recent_history=[])
 
-        self.assertEqual([item["id"] for item in selected], ["joke-1", "joke-2"])
-        self.assertEqual(len({item["id"] for item in selected}), 2)
+        self.assertEqual([item["id"] for item in selected], ["joke-1"])
+        self.assertEqual(len({item["id"] for item in selected}), 1)
 
     def test_closing_still_prefers_one_new_xkcd_and_one_joke_when_available(self):
         candidates = [
@@ -189,9 +190,9 @@ class ResearchFrontierSelectionTests(unittest.TestCase):
             patch.object(builder, "filter_recent_duplicates", return_value=(candidates, [])),
             patch.object(builder, "get_recent_joke_categories", return_value=[]),
         ):
-            selected = builder.select_closing_items(object(), recent_history=[])
+            selected = builder.select_closing_items(object(), "2026-12-08", "comic", recent_history=[])
 
-        self.assertEqual([item["id"] for item in selected], ["comic-3331", "joke-1"])
+        self.assertEqual([item["id"] for item in selected], ["comic-3331"])
 
 
     def test_research_selection_excludes_clearly_non_english_publication_titles(self):
