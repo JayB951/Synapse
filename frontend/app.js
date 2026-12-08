@@ -1269,7 +1269,7 @@ async function loadEdition(edition) {
     if (dateNode) dateNode.textContent = formatted.toLocaleUpperCase("hu-HU");
     if (headerDate) headerDate.textContent = formatted.toLocaleUpperCase("hu-HU");
     const isPartial = edition.metadata?.publication_mode === "partial";
-    const expectedCount = Number(edition.metadata?.expected_count || 20);
+    const expectedCount = Number(edition.metadata?.expected_count || edition.metadata?.planned_item_count || 16);
     if (countNode) countNode.textContent = isPartial
       ? `${items.length}/${expectedCount} TARTALOM · RÉSZLEGES KIADÁS`
       : `${items.length} TARTALOM · 13 ROVAT`;
