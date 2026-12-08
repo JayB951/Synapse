@@ -100,17 +100,70 @@ A kézi részleges publikáció nem helyettesíti a normál automatikus publiká
 
 ## 4. AGORA – aktuális termékszabály
 
-- Két tartalmi blokk van: Magyar AGORA és World AGORA.
-- A két blokk együtt egy logikai rovat.
-- A kiválasztásnak eseményhez/hírhez kötöttnek és relevanciaalapúnak kell lennie.
-- A Magyar AGORÁBAN két történelmi személy dolgozza fel a magyar hírt; a World AGORÁBAN két történelmi személy a nemzetközi hírt. Ez napi összesen négy történelmi személyt jelent.
-- Mind a négy személynek külön, önálló és karakterhű véleményt kell megfogalmaznia a saját híréről. Ezek az egyéni vélemények önmagukban is kötelező tartalmi elemek.
-- Az egyéni vélemények után mindkét AGORA-blokkban a két szereplőnek egymással is vitába kell szállnia: reagálniuk kell egymás konkrét állításaira és érveire. A vita nem helyettesíti és nem olvaszthatja össze a két egyéni véleményt.
-- A napi eredmény tehát két hír, négy önálló történelmi álláspont és két, két-két szereplős, egymás érveire épülő vita.
-- A két személy kiválasztása és a tartalmi minőség szigorú AGORA-specifikus minőségkapu alá tartozik. A kapunak külön ellenőriznie kell (1) mindkét személy önálló, karakterhű véleményének meglétét és érdemi tartalmát, valamint (2) a köztük zajló, egymás konkrét érveire reagáló vita meglétét és koherenciáját. Bármelyik rész hiánya minőségi hibának számít; egy általános, egymásra nem reagáló kétkommentáros blokk nem teljesíti a vitakövetelményt.
-- A World AGORA magyar fordítása kötelező; hiányos fordítás nem jelenhet meg az angol eredeti helyett.
-- A két blokk a frontend/kiadás elején, egymás mellett jelenjen meg a jóváhagyott elrendezés szerint.
-- A személyek ismétlődésének kizárására vonatkozó pontos időablakot és a kivételszabályokat a tényleges kód és korábbi döntések összevetése után kell véglegesíteni, ha azok nem egyértelműek.
+### 4.1 Napi szerkezet
+
+- Két tartalmi blokk van: Magyar AGORA és World AGORA; együtt egy logikai rovat.
+- Magyar AGORA: egy magyar hír és pontosan két különböző történelmi személy.
+- World AGORA: egy nemzetközi hír és pontosan két, a magyartól is különböző történelmi személy.
+- Napi összesen két hír és négy különböző történelmi személy.
+- A két blokk a kiadás elején, egymás mellett jelenik meg.
+- A World AGORA teljes megjelenítendő szövege magyar; a fordítás külön tényhűségi és természetes magyar nyelvi ellenőrzést kap.
+
+### 4.2 Kötelező tartalom személyenként
+
+Mind a négy történelmi személyhez külön-külön szükséges:
+1. **Önálló, hírspecifikus vélemény:** a személy dokumentált gondolkodásából és történeti profiljából következő, a konkrét hírre reagáló álláspont. A jelenlegi determinisztikus kapu 4–5 mondatot és 60–150 szót vár el.
+2. **Provokatív visszakérdezés:** személyre szabott, konkrét, a hírhez kötött kérdés. A jelenlegi determinisztikus kapu legalább 6 szót és kérdőjelet követel meg.
+3. **Bizonyítékalap:** személyenként történeti bizonyítékjegyzetek és történeti forrás-URL-ek, továbbá a konkrét hírhez tartozó forrás-URL-ek szükségesek.
+
+A vélemény nem lehet általános, névhez rendelt bölcsesség vagy mai politikai kategóriákba kényszerített szerepjáték. A történeti nézeteket dokumentált művek, beszédek, levelek, döntések és megbízható történeti feldolgozások alapján kell rekonstruálni. Kitalált szó szerinti idézet nem használható; hipotetikus mai értelmezésként kell bemutatni a jelenkori hírre adott reakciót.
+
+### 4.3 A két szereplő vitája
+
+- Mindkét AGORA-blokk két személye között külön VITA-zárás szükséges.
+- A VITA 2–3 mondatból és 25–70 szóból áll a jelenlegi determinisztikus QA szerint.
+- A vita mindkét személy konkrét álláspontjára reagáljon, nevezze meg az érvek közötti ellentétet; ne pusztán két vélemény egymás mellé helyezése legyen.
+- Nem kötelező közös nevezőre jutni vagy mesterséges győztest hirdetni. A vita a valódi nézetkülönbséget és annak következményeit mutassa meg.
+
+### 4.4 Hír- és forráskövetelmények
+
+- Naponta pontosan egy magyar és egy nemzetközi esemény szerepelhet; a két eseménynek különböznie kell.
+- A hírek legfeljebb 72 órásak lehetnek.
+- A jelenlegi determinisztikus QA legalább egy azonosítható forrást és eredeti cikk-URL-t ellenőriz; a korábbi M5 specifikáció két független kiadót és két eredeti URL-t írt elő. A tényleges jelenlegi implementáció és a korábbi M5 elvárás közötti esetleges eltérést az auditban külön kell kezelni, nem szabad dokumentáció alapján kész tényként feltételezni.
+- A World AGORA magyar fordításának tartalmaznia kell a magyar címet és a kiemelt cikkösszefoglalót; a külön fordítási bírálatnak tényhűséget, természetes magyar nyelvet és teljességet kell jóváhagynia.
+- A történelmi személyek nem ismétlődhetnek a Magyar és World AGORA között ugyanabban a kiadásban. A korábbi kiadások közötti ismétlődés kizárásának időablakát a meglévő kód szerint kell auditálni.
+
+### 4.5 Az AGORA meglévő minőségkapuja – normatív ellenőrzési lista
+
+A specifikáció nem vezet be új, párhuzamos AGORA-kaput: a meglévő `agora_editorial_qa.py` és `agora_quality_gate.py` az irányadó implementációs alap. A minőségkapu az alábbiakat ellenőrzi:
+
+**Determinista szerkesztői QA (`AGORA_TWO_VOICE_QA_M2`):**
+- mindkét hír eseményazonosítója és a saját Magyar / nemzetközi scope helyes;
+- frissesség (72 óra), forrás és URL;
+- World AGORA magyar fordítása, valamint külön fordítási editorial review: approved, factual fidelity, natural Hungarian, complete translation;
+- blokkonként pontosan két különböző történelmi személy és két különálló álláspont;
+- a négy személy egyedisége a napi kiadáson belül;
+- személyenként 4–5 mondat, 60–150 szó;
+- személyenként konkrét provokatív kérdés, legalább 6 szóval és kérdőjellel;
+- személyenként történeti bizonyítékjegyzet, történeti forrás-URL és hírforrás-URL;
+- blokkonként 2–3 mondatos, 25–70 szavas VITA;
+- a VITA mindkét állásponttal érdemi szöveges kapcsolatot mutat és kifejezett ellentétet/ellenérvet jelez;
+- a csomag metaadatai szerint két személyes vélemény és egy VITA-zárás készült;
+- a magyar és nemzetközi hír nem lehet ugyanaz az esemény.
+
+**Független AI-szemantikai bírálat (`agora_quality_gate.py`):**
+- a teljes magyar AGORA-anyag természetes, idiomatikus, közérthető nyelvezetű;
+- mind a négy vélemény belsőleg koherens és a konkrét hír tényeiből indul ki;
+- a történelmi álláspont valóban az adott személy dokumentált elveiből következik, nem pusztán névhez rendelt általános bölcsesség;
+- nincs önellentmondás, idegen elvnek tulajdonítás vagy forrás nélküli tényállítás;
+- a VITA ténylegesen reagál a másik konkrét érveire, megnevezi a nézetkülönbséget, nem pusztán összefoglal két álláspontot;
+- az összes szemantikai részfeltételnek teljesülnie kell mindkét AGORA-blokkban.
+
+**Blokkolási és diagnosztikai szabály:**
+- Bármely kötelező determinisztikus vagy szemantikai ellenőrzés hibája blokkolja az AGORA mentését.
+- A független szemantikai bírálat hiánya nem minősül sikernek; az eredmény unknown/nem mérhető.
+- A WatchDog számára a szerkezeti-szerkesztői és a független szemantikai ellenőrzés külön strukturált minőségkapu-eseményként naplózandó.
+- A minőségkapu nem lazítható azért, hogy a két AGORA-blokk mindenképpen bekerüljön a napi kiadásba.
 
 ## 5. AI-szolgáltatók és tokenmérés
 
