@@ -28,8 +28,6 @@ def event(event_id, scope="hungary", hours_old=2, sources=None, articles=None):
         "scope": scope,
         "representative_title": event_id,
         "latest_published_at": published,
-        "independent_source_count": len(sources),
-        "source_codes": sources,
         "articles": articles,
     }
 
@@ -45,10 +43,10 @@ class AgoraPipelineTests(unittest.TestCase):
         self.assertEqual(freshness_points((NOW - timedelta(hours=80)).isoformat(), NOW), 0)
         self.assertEqual(freshness_points(None, NOW), 0)
 
-    def test_more_independent_sources_improve_score(self):
+    def test_additional_candidate_articles_do_not_improve_score(self):
         one = score_event(event("one", sources=["telex"]), NOW)["score"]
         three = score_event(event("three", sources=["telex", "hvg", "bbc"]), NOW)["score"]
-        self.assertGreater(three, one)
+        self.assertEqual(three, one)
 
     def test_political_orientation_is_not_a_score_input(self):
         item = event("neutral")
@@ -59,8 +57,8 @@ class AgoraPipelineTests(unittest.TestCase):
     def test_requested_publishers_receive_only_the_configured_small_bonus(self):
         item = event("weighted", sources=["konfront", "ot", "origo"])
         result = score_event(item, NOW, source_weights={"konfront": 1, "ot": 1, "origo": 1})
-        self.assertEqual(result["score_components"]["publisher_editorial_bonus"], 3)
-        self.assertEqual(result["score"], score_event(item, NOW)["score"] + 3)
+        self.assertEqual(result["score_components"]["publisher_editorial_bonus"], 1)
+        self.assertEqual(result["score"], score_event(item, NOW)["score"] + 1)
 
     def test_unweighted_publishers_receive_no_bonus(self):
         result = score_event(event("neutral", sources=["telex"]), NOW,
