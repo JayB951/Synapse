@@ -24,7 +24,7 @@ function budapestDate(): string {
 function expectedCountsForDate(editionDate: string): Record<string, number> {
   const day = Number(editionDate.slice(8, 10));
   const counts: Record<string, number> = {
-    research_frontier: 3, art_of_the_day: 1, what_if: 1, vs: 1,
+    research_frontier: 6, art_of_the_day: 1, what_if: 1, vs: 1,
     music_of_the_day: 1, world_explorer: 1, language_of_the_day: 1,
     cisa_daily_challenge: 1, closing: 1,
   };
