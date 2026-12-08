@@ -1315,6 +1315,11 @@ def create_edition(supabase, edition_date, planned_item_count=EXPECTED_ITEMS):
         "status": "draft",
         "metadata": {
             "builder_version": VERSION,
+            "edition_manifest_version": 1,
+            "edition_parity": edition_manifest(edition_date)["parity"],
+            "world_explorer_type": edition_manifest(edition_date)["world_explorer_type"],
+            "language_of_day": edition_manifest(edition_date)["language"],
+            "closing_type": edition_manifest(edition_date)["closing_type"],
             "selection_method": "automatic",
             "planned_item_count": planned_item_count,
         },
@@ -1401,42 +1406,24 @@ def main():
 
     if existing:
         status = existing.get("status")
-        logger.info(
-            "A mai kiadvány már létezik (%s, státusz: %s).",
-            existing["id"],
-            status,
-        )
-
+        logger.info("A mai kiadvány már létezik (%s, státusz: %s).", existing["id"], status)
         if status == "published":
-            add_agora_to_existing_edition(supabase, existing, edition_date)
-            logger.info(
-                "A mai kiadás már publikált; az esetleges hiányzó AGORA-rovatok "
-                "hozzáadása megtörtént, újrapublikálás nem történik."
-            )
+            logger.info("A publikált archív kiadást változatlanul megőrzöm; nem egészítem ki és nem építem újra.")
             if github_output:
                 with open(github_output, "a", encoding="utf-8") as output:
-                    output.write("already_published=true\n")
+                    output.write("already_published=true\\n")
             return
-
         if status != "draft":
-            raise RuntimeError(
-                f"A mai kiadás ismeretlen vagy nem kezelhető státuszú: {status!r}. "
-                "Automatikus módosítás nem történt."
-            )
-
-        add_music_to_existing_edition(
-            supabase,
-            existing,
-            edition_date,
+            raise RuntimeError("A mai kiadás nem kezelhető státuszú: %r." % status)
+        metadata = existing.get("metadata") or {}
+        if metadata.get("edition_manifest_version") == 1:
+            logger.info("A dátum-manifest alapján már létrehozott napi draft idempotensen megőrizve.")
+            return
+        raise RuntimeError(
+            "A mai draft régi, dátumfüggetlen kiadási szerkezettel készült. "
+            "Automatikus átalakítás helyett megőrzöm, hogy ne töröljek vagy keverjek archív tartalmat. "
+            "A kézi helyreállítás előtt célzott összevetés szükséges."
         )
-        add_agora_to_existing_edition(supabase, existing, edition_date)
-        add_research_to_existing_edition(supabase, existing)
-        add_fiction_sections_to_existing_edition(supabase, existing, edition_date)
-        add_missing_required_sections_to_existing_edition(
-            supabase, existing, edition_date
-        )
-        return
-
     selected_items = select_edition_items(supabase, edition_date)
 
     if not selected_items:
