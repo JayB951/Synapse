@@ -103,6 +103,20 @@ logging.basicConfig(
 
 logger = logging.getLogger("world_shards_processor")
 
+def _record_review_quality(section_code, gate_name, verdict, fields, attempt=1):
+    """Persist each reviewer criterion without converting missing answers to passes."""
+    checks = {
+        field: (
+            verdict.get(field) if isinstance(verdict, dict)
+            and isinstance(verdict.get(field), bool) else None
+        )
+        for field in fields
+    }
+    reason = verdict.get("reason") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat"
+    record_quality_gate(section_code, gate_name, checks, attempt=attempt, reason=reason if any(v is False for v in checks.values()) else None)
+
+
+
 
 
 
@@ -1385,6 +1399,7 @@ Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti áll
                     f"Fundamentals AI-bírálat technikailag nem futott le: {error}"
                 ) from error
     
+            _record_review_quality("fundamentals", "Fundamentals – szerkesztői bírálat", verdict, ("one_specific_concept", "definition_accurate", "mechanism_explained", "worked_example_present", "misconception_addressed", "limits_and_applications_explained", "no_unsupported_specifics"), attempt=1)
             if not fundamentals_content_passes(verdict, generated_content):
                 reason = fundamentals_rejection_reason(verdict)
                 checks = (
@@ -1432,6 +1447,7 @@ A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ism�
                      "worked_example_present", "misconception_addressed",
                      "limits_and_applications_explained", "no_unsupported_specifics"),
                 )
+                _record_review_quality("fundamentals", "Fundamentals – szerkesztői bírálat", verdict, ("one_specific_concept", "definition_accurate", "mechanism_explained", "worked_example_present", "misconception_addressed", "limits_and_applications_explained", "no_unsupported_specifics"), attempt=2)
                 if not fundamentals_content_passes(verdict, generated_content):
                     raise QualityGateError(
                         "A Fundamentals cikk az egyetlen célzott javítás után sem felelt meg: "
@@ -1451,6 +1467,7 @@ A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ism�
             reviewer=review_battlefield_content_with_consistency_retry,
             reconcile=reconcile_positive_review_contradiction,
         )
+        _record_review_quality("battlefield", "Battlefield – hadtörténeti szerkesztői bírálat", verdict, battlefield_fields, attempt=1)
         if not battlefield_content_passes(verdict, generated_content):
             failure_detail = review_failure_details(verdict, battlefield_fields, generated_content)
             logger.warning("Battlefield tételes elutasítás: %s", failure_detail)
@@ -1484,6 +1501,7 @@ utasítsd el a cikket. Ne találj ki hiányzó adatokat, és jelezd a forráskor
                 reviewer=review_battlefield_content_with_consistency_retry,
                 reconcile=reconcile_positive_review_contradiction,
             )
+            _record_review_quality("battlefield", "Battlefield – hadtörténeti szerkesztői bírálat", verdict, battlefield_fields, attempt=2)
             if not battlefield_content_passes(verdict, generated_content):
                 final_detail = review_failure_details(verdict, battlefield_fields, generated_content)
                 reason = str(verdict.get("reason") or "").strip() if isinstance(verdict, dict) else ""
@@ -1502,6 +1520,7 @@ utasítsd el a cikket. Ne találj ki hiányzó adatokat, és jelezd a forráskor
             reconcile=reconcile_positive_review_contradiction,
         )
 
+        _record_review_quality("the_thinker", "The Thinker – filozófiai szerkesztői bírálat", verdict, ("specific_philosophical_subject", "central_question_explained", "reasoning_reconstructed", "positions_fairly_distinguished", "counterargument_present", "contemporary_relevance_reasoned", "factual_and_historical_grounding", "substantive_hungarian_article"), attempt=1)
         if not thinker_content_passes(verdict, generated_content):
             logger.warning(
                 "The Thinker minőségellenőrzése javítást kért: %s",
@@ -1531,6 +1550,7 @@ A mai párhuzam legyen konkrét és indokolt. Használj természetes tagolást.
                  "counterargument_present", "contemporary_relevance_reasoned",
                  "factual_and_historical_grounding", "substantive_hungarian_article"),
             )
+            _record_review_quality("the_thinker", "The Thinker – filozófiai szerkesztői bírálat", verdict, ("specific_philosophical_subject", "central_question_explained", "reasoning_reconstructed", "positions_fairly_distinguished", "counterargument_present", "contemporary_relevance_reasoned", "factual_and_historical_grounding", "substantive_hungarian_article"), attempt=2)
             if not thinker_content_passes(verdict, generated_content):
                 raise QualityGateError(
                     "A The Thinker cikk a javítás után sem ment át a minőségi ellenőrzésen: "
@@ -1546,6 +1566,7 @@ A mai párhuzam legyen konkrét és indokolt. Használj természetes tagolást.
             reconcile=reconcile_positive_review_contradiction,
         )
 
+        _record_review_quality("art_of_the_day", "Art of the Day – művészeti szerkesztői bírálat", verdict, ("source_fidelity", "artist_context_grounded", "creation_and_technique_grounded", "visual_analysis_responsible", "significance_explained", "specific_and_substantive"), attempt=1)
         if not art_content_passes(verdict):
             logger.warning(
                 "Art of the Day minőségellenőrzése javítást kért: %s",
@@ -1572,6 +1593,7 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
                 ("source_fidelity", "artist_context_grounded", "creation_and_technique_grounded",
                  "visual_analysis_responsible", "significance_explained", "specific_and_substantive"),
             )
+            _record_review_quality("art_of_the_day", "Art of the Day – művészeti szerkesztői bírálat", verdict, ("source_fidelity", "artist_context_grounded", "creation_and_technique_grounded", "visual_analysis_responsible", "significance_explained", "specific_and_substantive"), attempt=2)
             if not art_content_passes(verdict):
                 raise QualityGateError(
                     "Az Art of the Day cikk a javítás után sem ment át a minőségi ellenőrzésen: "
