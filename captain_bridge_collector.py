@@ -44,6 +44,14 @@ def validate_story(result):
  keys=("title","situation","first_decision","twist","second_decision","closing_question")
  if not all(str(result.get(k) or "").strip() for k in keys): raise RuntimeError("Hiányzó kapitányi történetrész.")
  if "?" not in result["closing_question"]: raise RuntimeError("A történetnek nyitott kérdéssel kell végződnie.")
+ first = str(result["first_decision"]).casefold()
+ if not re.search(r"\b(vagy|illetve|alternatív[áa]t|két lehetőség|két út)\b", first):
+  raise RuntimeError("Az első döntési pontnak legalább két nyitva hagyott lehetőséget kell bemutatnia.")
+ if re.search(r"\b(a kapitány|parancsnok)\s+(?:úgy döntött|azt választotta|elrendelte|utasítást adott|a mellett döntött)\b", first):
+  raise RuntimeError("Az első döntési pont nem dönthet a kapitány helyett.")
+ twist = str(result["twist"]).casefold()
+ if re.search(r"\b(miután a kapitány döntött|a választott megoldás után|a parancs végrehajtása után|az első döntés következtében)\b", twist):
+  raise RuntimeError("A fordulat nem épülhet egy még meg nem hozott első döntésre.")
  text=" ".join(str(result[k]) for k in keys).casefold()
  if re.search(r"\b(a kapitány úgy döntött|a helyzet megoldódott|végül sikerült megmenteni|a parancs végrehajtása után)\b",text): raise RuntimeError("A kapitányi történet nem oldhatja meg a dilemmát.")
  words=len(re.findall(r"\S+",text))
