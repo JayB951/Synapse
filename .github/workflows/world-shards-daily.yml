@@ -134,8 +134,7 @@ jobs:
         run: python shards_collector_m13.py
 
       - name: M1.4 Unsolved es Closing gyujtes
-        # Even a controlled edition regeneration needs fresh Unsolved/Joke candidates;
-        # the other collectors remain skipped to preserve the verified source set.
+        # The manifest activates Unsolved only on even days and exactly one closing source.
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_m14 != 'true'
         continue-on-error: true
         env:
@@ -158,7 +157,6 @@ jobs:
         continue-on-error: true
         timeout-minutes: 8
         env:
-          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -196,7 +194,7 @@ jobs:
           AGORA_FORCE_UPDATE_EXISTING: ${{ steps.restore.outputs.force_regenerate }}
         run: python agora_automation.py
 
-      - name: Világjáró – GBIF élőlény és NASA exobolygó
+      - name: World Explorer – a manifest által kijelölt egyetlen forrás
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_world_explorer_space != 'true'
         continue-on-error: true
         timeout-minutes: 8
