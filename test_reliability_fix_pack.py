@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import edition_builder
 from agora_gemini_engine import GeminiClient, GeminiError
@@ -39,7 +39,7 @@ class CloudflareQuotaClassificationTests(unittest.TestCase):
     @patch.dict(os.environ, {"CLOUDFLARE_ACCOUNT_ID": "account", "CLOUDFLARE_API_TOKEN": "token"})
     def test_shared_gateway_marks_http_200_4006_as_exhausted(self):
         response = FakeResponse({"success": False, "errors": [{"code": 4006, "message": "daily free allocation exhausted"}]})
-        marker = unittest.mock.Mock()
+        marker = Mock()
         with patch("world_shards.ai_gateway.requests.post", return_value=response), patch("world_shards.ai_gateway.record_usage"):
             with self.assertRaisesRegex(RuntimeError, "Cloudflare Workers AI fallback hiba"):
                 generate_cloudflare_text("prompt", quota_marker=marker)
