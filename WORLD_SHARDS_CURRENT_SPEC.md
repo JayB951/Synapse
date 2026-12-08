@@ -301,6 +301,14 @@ A korábbi tervből az alábbi felelősségi határok maradnak hasznos architekt
 
 A fenti felosztás architekturális irányelv, nem kötelező fájl-/táblanévlista. A jelenlegi kód és adatbázis auditja dönti el, hogy mely határok léteznek már, és melyek kialakítása indokolt.
 
+### 12.4 A 2026-12-08-i aktuális modulhatár-audit
+
+Az aktuális `main` ellenőrzése alapján a provider-orchestration már külön `world_shards/processing_orchestrator.py` modulban van, az AI HTTP-szállítás a `world_shards/ai_gateway.py` modulban, a rovat-specifikus handler-regiszter pedig a `world_shards/section_processors.py` fájlban található.
+
+Fontos korlátozás: a `section_processors.process_section()` jelenlegi implementációja minden ismert rovatnál a befecskendezett legacy feldolgozót hívja. A `world_shards/section_handlers/` alatti modulok egy része önálló validációs/QA-szerződést tartalmaz, de ezek még nem alkotnak teljes, önálló rovatfeldolgozókat, és nem mindegyik van bekötve a tényleges feldolgozási útvonalba. A rovatfeldolgozók teljes szétválasztása ezért **nincs befejezve**.
+
+A további modularizáció csak viselkedésmegőrző, rovatonkénti átállással végezhető. Minden egyes handler bekötése előtt azonosítani kell a régi promptot, adatbázis-írásokat, minőségkaput, retry-szerződést és kimeneti mezőket; a már működő tartalmi útvonalat nem szabad egy üres vagy csak QA-függvényt tartalmazó handlerrel felváltani.
+
 ## 13. Biztonságos evolúció és elfogadási elvek
 
 A korábbi 2.0 tervből az alábbi, a jelenlegi termékszabályokkal összeegyeztethető elvek maradnak érvényben:
@@ -349,14 +357,6 @@ Egy későbbi, külön jóváhagyott architekturális munkacsomag a következő 
 10. éles átállás csak külön jóváhagyás és visszaállítási terv birtokában.
 
 Ez a lista nem jelenti azt, hogy az átépítés most automatikusan elindul. Minden szakasz külön, bizonyítékokra épülő döntést és szükség esetén külön felhasználói jóváhagyást igényel.
-
-### 12.4 A 2026-12-08-i aktuális modulhatár-audit
-
-Az aktuális `main` ellenőrzése alapján a provider-orchestration már külön `world_shards/processing_orchestrator.py` modulban van, az AI HTTP-szállítás a `world_shards/ai_gateway.py` modulban, a rovat-specifikus handler-regiszter pedig a `world_shards/section_processors.py` fájlban található.
-
-Fontos korlátozás: a `section_processors.process_section()` jelenlegi implementációja minden ismert rovatnál a befecskendezett legacy feldolgozót hívja. A `world_shards/section_handlers/` alatti modulok egy része önálló validációs/QA-szerződést tartalmaz, de ezek még nem alkotnak teljes, önálló rovatfeldolgozókat, és nem mindegyik van bekötve a tényleges feldolgozási útvonalba. A rovatfeldolgozók teljes szétválasztása ezért **nincs befejezve**.
-
-A további modularizáció csak viselkedésmegőrző, rovatonkénti átállással végezhető. Minden egyes handler bekötése előtt azonosítani kell a régi promptot, adatbázis-írásokat, minőségkaput, retry-szerződést és kimeneti mezőket; a már működő tartalmi útvonalat nem szabad egy üres vagy csak QA-függvényt tartalmazó handlerrel felváltani.
 
 ## 14. 2026-12-08-i rendszerellenőrzés és javítási csomag
 
