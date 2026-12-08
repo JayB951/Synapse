@@ -205,8 +205,9 @@ def send(subject,plain,body):
     raise RuntimeError("WatchDog e-mailküldés sikertelen: "+";".join(errors))
 
 def main():
+    test_mode=os.environ.get("WATCHDOG_TEST_MODE","false").lower()=="true"
     run=find_run()
-    if run and run.get("_skip_report"):
+    if run and run.get("_skip_report") and not test_mode:
         print("A mai befejezett kiadásról a workflow_run esemény küldi a jelentést; nincs ismétlés.")
         return
     date=(datetime.fromisoformat((run.get("run_started_at") or run.get("created_at")).replace("Z","+00:00")).astimezone(TZ).date().isoformat() if run else datetime.now(TZ).date().isoformat())
@@ -215,12 +216,17 @@ def main():
         steps=[step for job in jobs for step in job.get("steps",[])]
         sent=any("kiadás e-mailben" in (step.get("name") or "").lower() and step.get("conclusion")=="success" for step in steps)
         failed=any(step.get("conclusion")=="failure" for step in steps)
-        if not sent and not failed:
+        if not sent and not failed and not test_mode:
             print("A mai kiadás már korábban kézbesítve volt; ez az ismételt idempotens futás nem küld új diagnosztikai levelet.")
             return
     logtext=logs_for(jobs) if jobs else ""
     rows,quota,error=telemetry(run,date)
     state,plain,body=build(run,jobs,logtext,rows,quota,error,date)
-    send("WORLD SHARDS – WatchDog – "+date+" – "+state,plain,body)
+    subject="WORLD SHARDS – WatchDog – "+date+" – "+state
+    if test_mode:
+        subject="[TESZT] "+subject
+        plain="[TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése]\n\n"+plain
+        body=body.replace("<body style=", '<body style=').replace("<main style=", '<main style="border-top:6px solid #d97706" data-watchdog-test="true"><p style="font-weight:bold;color:#b45309">TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése</p><main style=')
+    send(subject,plain,body)
 
 if __name__=="__main__": main()
