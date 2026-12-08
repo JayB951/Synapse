@@ -271,7 +271,7 @@ def fetch_artist_context(artist_name, http_get=requests.get):
     """Fetch a short factual artist background; omit it rather than inventing details."""
     try:
         response = http_get(
-            "https://en.wikipedia.org/w/api.php",
+            "https://hu.wikipedia.org/w/api.php",
             params={
                 "action": "query", "format": "json", "prop": "extracts",
                 "exintro": 1, "explaintext": 1, "redirects": 1,
@@ -348,7 +348,7 @@ def build_music_record(selection, edition_date, artist_context=""):
             "artwork_url": track.get("artworkUrl100"),
             "genre": track.get("primaryGenreName"),
             "artist_context": artist_context or None,
-            "artist_context_source": ("https://en.wikipedia.org/wiki/" + quote(artist_name.replace(" ", "_"))) if artist_context else None,
+            "artist_context_source": ("https://hu.wikipedia.org/wiki/" + quote(artist_name.replace(" ", "_"))) if artist_context else None,
             "artist_context": artist_context or None,
             "artist_context_source": ("https://en.wikipedia.org/wiki/" + quote(artist_name.replace(" ", "_"))) if artist_context else None,
             "country": ITUNES_COUNTRY,
