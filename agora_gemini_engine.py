@@ -17,6 +17,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from ai_usage_telemetry import record_usage, set_usage_context, mark_last_usage_outcome
+
 from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from agora_historical_matching import match_figure
@@ -114,6 +116,7 @@ class GeminiClient:
         self, api_key=None, model=None, session=None, sleep=time.sleep,
         fallback_model=None,
     ):
+        set_usage_context(section_code="agora", edition_date=os.getenv("EDITION_DATE"), operation="agora_editorial")
         self.api_key = api_key or os.getenv("GEMINI_API_KEY")
         self.model = model or os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
         self.fallback_model = (
@@ -158,6 +161,7 @@ class GeminiClient:
             "temperature": 0.2,
             "response_format": {"type": "json_object"},
         }
+        started_at = time.monotonic()
         try:
             response = self.session.post(
                 url,
@@ -178,6 +182,7 @@ class GeminiClient:
                 + _safe_json(data.get("errors") or data)[:1200]
             )
         result = data.get("result") or {}
+        raw_usage = result.get("usage") or data.get("usage") or {}
         choices = result.get("choices") or data.get("choices") or []
         raw = result.get("response") or result.get("text") or result.get("output") or ""
         if not raw and choices and isinstance(choices[0], dict):
@@ -190,7 +195,14 @@ class GeminiClient:
             )
         raw = str(raw).strip()
         raw = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw, flags=re.IGNORECASE)
+        record_usage(
+            "cloudflare", self.cloudflare_model, usage=raw_usage,
+            prompt=_safe_json(payload), output=raw,
+            duration_ms=int((time.monotonic() - started_at) * 1000),
+            request_id=getattr(response, "headers", {}).get("cf-ray"),
+        )
         parsed = _parse_json_object(raw, "Cloudflare Workers AI")
+        mark_last_usage_outcome("accepted_by_json_parser")
         self.last_used_model = f"cloudflare:{self.cloudflare_model}"
         LOGGER.warning("AGORA Cloudflare Workers AI tartalékmodellre váltott: %s", self.cloudflare_model)
         return parsed
@@ -277,6 +289,15 @@ class GeminiClient:
                     response.raise_for_status()
                     data = response.json()
                     candidates = data.get("candidates") or []
+                    raw_text = "".join(
+                        part.get("text", "") for candidate in candidates
+                        for part in candidate.get("content", {}).get("parts", []) if part.get("text")
+                    )
+                    record_usage(
+                        "gemini", model, usage=data.get("usageMetadata") or {},
+                        prompt=_safe_json(payload), output=raw_text,
+                        request_id=getattr(response, "headers", {}).get("x-request-id"),
+                    )
                     if not candidates:
                         raise GeminiError("A Gemini nem adott vissza használható jelöltet.")
                     parts = candidates[0].get("content", {}).get("parts", [])
@@ -284,6 +305,7 @@ class GeminiClient:
                     if not raw:
                         raise GeminiError("A Gemini válasza üres.")
                     parsed = _parse_json_object(raw, "Gemini")
+                    mark_last_usage_outcome("accepted_by_json_parser")
                     self.last_used_model = model
                     if model != self.model:
                         LOGGER.warning("Gemini fallback model used successfully: %s", model)
