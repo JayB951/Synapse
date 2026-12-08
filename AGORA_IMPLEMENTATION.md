@@ -4,7 +4,7 @@
 Projekt: WORLD SHARDS / SYNAPSE  
 Normatív termékszabály: WORLD_SHARDS_CURRENT_SPEC.md
 
-> Ez a dokumentum az aktuális implementációt írja le. Emberi jóváhagyás nem kötelező; hírenként két független hírforrás ellenőrzése viszont kötelező, miközben a publikált cikkben csak egy hivatkozás jelenik meg.
+> Ez a dokumentum az aktuális implementációt írja le. Hírenként pontosan egy ellenőrzött hírforrás szükséges, és a publikált cikkben pontosan ennek az egy forrásnak a hivatkozása jelenik meg.
 
 ## 1. Napi tartalmi szerkezet
 
@@ -23,11 +23,11 @@ A nemzetközi hír magyar nyelvű változata kötelező. Angol forrásszöveg ne
 
 ## 2. Hírforrás és hivatkozás
 
-- Hírenként legalább két, egymástól független kiadótól származó, külön eredeti cikk-URL-lel rendelkező forrás szükséges.
-- A két forrásnak ugyanazt a konkrét eseményt kell alátámasztania; egy kiadó több URL-je nem számít két független forrásnak.
-- A publikált cikkben pontosan egy forráshivatkozás jelenik meg. A második ellenőrzött forrás kizárólag belső bizonyítékmetaadatként marad meg.
+- Hírenként pontosan egy ellenőrzött forrás szükséges: egy azonosítható kiadó és az adott hír eredeti cikkének egy érvényes URL-je.
+- A publikált cikkben pontosan egy hivatkozás jelenik meg, és ez ugyanarra az egy ellenőrzött forrásra mutat.
+- Második forrás ellenőrzése, második URL tárolása, többforrásos megerősítés vagy ilyen feltételhez kötött minőségkapu nem követelmény.
 - A megjelenített hivatkozás az eredeti cikkre mutat, nem RSS- vagy API-végpontra.
-- Ha a korábban elfogadott hírhez a tárolt rekord nem őriz két forrásbizonyítékot, az automatizálás ugyanazt az elfogadott eseményazonosítót keresi vissza az RSS-források között; nem választhat helyette másik hírt.
+- Ha a korábban elfogadott hír újrageneráláskor felhasználásra kerül, a tárolt egyetlen elfogadott forrást változatlanul meg kell őrizni; nem kell új forrásokat keresni, és nem szabad másik hírt választani.
 - A forráslink nem helyettesíti a történelmi személyek állításainak háttérkutatását; a történelmi alap és a hír tényforrása külön kezelendő.
 - A bizonytalan vagy fejlődő esemény bizonytalanságát meg kell őrizni; feltételezés nem jelenhet meg bizonyított tényként.
 
@@ -70,9 +70,9 @@ Minden tényleges API-próbálkozás külön tokenmérési esemény. A sikertele
 
 Az AGORA három, egymástól elkülönített minőségellenőrzési szintet használ:
 
-1. **Determinista szerkesztői kapu:** a két hír, a nyelv, a személyek száma és egyedisége, hírenként két független forrás és két külön URL, az egyetlen megjelenített hivatkozás, a vélemények, a kérdések, a vita és a kötelező mezők szerkezetét ellenőrzi.
+1. **Determinista szerkesztői kapu:** a két hír, a nyelv, a személyek száma és egyedisége, hírenként egy ellenőrizhető forrás és az ugyanarra mutató egyetlen hivatkozás, a vélemények, a kérdések, a vita és a kötelező mezők szerkezetét ellenőrzi.
 2. **Független szemantikai bírálat:** a két AGORA-blokk tartalmi relevanciáját és a vélemények hírhez való kötődését vizsgálja.
-3. **Offline exportkapu:** a publikációra előkészített két rekordot ellenőrzi. Külön validálja a pontosan egy megjelenített hivatkozást és a belső metaadatban megőrzött két független forrás bizonyítékát. Hibás vagy hiányos export nem publikálható.
+3. **Offline exportkapu:** a publikációra előkészített két rekordot ellenőrzi. Külön validálja, hogy a belső forrásrekord és a publikált hivatkozás is pontosan ugyanazt az egy ellenőrzött forrást tartalmazza. Hibás vagy hiányos export nem publikálható.
 
 A szemantikai bírálat kezelése:
 - Ha a bírálat ténylegesen lefut és elutasít (approved=false), az AGORA blokkol.
@@ -80,7 +80,7 @@ A szemantikai bírálat kezelése:
 - Ebben az esetben a szemantikai állapot unknown; nem tüntethető fel sikeres bírálatként.
 - A determinisztikus szerkesztői és a szemantikai eredmény külön strukturált WatchDog-esemény.
 
-A publikáció után külön audit ellenőrzi, hogy a két AGORA-rekord és a forráshivatkozások a tényleges kiadásban is megjelentek-e. Az AGORA a napi kiadásban egyetlen logikai rovat, noha két tartalmi blokkja van.
+A publikáció után külön audit ellenőrzi, hogy a két AGORA-rekord és mindkét rekord egyetlen forráshivatkozása a tényleges kiadásban is megjelent-e. Az AGORA a napi kiadásban egyetlen logikai rovat, noha két tartalmi blokkja van.
 
 ## 7. WORLD SHARDS-integráció és megjelenítés
 
