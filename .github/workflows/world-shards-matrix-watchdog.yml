@@ -1,11 +1,6 @@
 name: WatchDog
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "watchdog_report.py"
   pull_request:
     branches:
       - main
@@ -17,6 +12,12 @@ on:
     - cron: "5 4 * * *"
     - cron: "5 5 * * *"
   workflow_dispatch:
+    inputs:
+      test_mode:
+        description: "Küldjön [TESZT] jelölésű diagnosztikai e-mailt"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -64,7 +65,7 @@ jobs:
           python -m unittest test_watchdog_report.py -v
 
       - name: WatchDog napi jelentés
-        if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' || steps.gate.outputs.run == 'true'
+        if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -74,7 +75,7 @@ jobs:
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
-          WATCHDOG_TEST_MODE: ${{ github.event_name == 'push' }}
+          WATCHDOG_TEST_MODE: ${{ inputs.test_mode }}
         run: |
           python -m py_compile watchdog_report.py
           python -m unittest test_watchdog_report.py -v
