@@ -40,7 +40,9 @@ def find_run():
     matches.sort(key=lambda x:(x.get("run_number",0),x.get("run_attempt",1)),reverse=True)
     if matches and matches[0].get("status")!="completed": return matches[0]
     # Completed executions are reported by workflow_run; scheduled reconciliation must not resend.
-    if matches and matches[0].get("status")=="completed": return {"_skip_report": True}
+    if matches and matches[0].get("status")=="completed":
+        if os.environ.get("WATCHDOG_TEST_MODE","false").lower()=="true": return matches[0]
+        return {"_skip_report": True}
     return None
 
 def run_jobs(run):
@@ -226,7 +228,7 @@ def main():
     if test_mode:
         subject="[TESZT] "+subject
         plain="[TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése]\n\n"+plain
-        body=body.replace("<body style=", '<body style=').replace("<main style=", '<main style="border-top:6px solid #d97706" data-watchdog-test="true"><p style="font-weight:bold;color:#b45309">TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése</p><main style=')
+        body=body.replace("<h1>WatchDog</h1>", '<h1>WatchDog</h1><p style="font-weight:bold;color:#b45309">TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése</p>')
     send(subject,plain,body)
 
 if __name__=="__main__": main()
