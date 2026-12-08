@@ -48,6 +48,18 @@ class AgoraPipelineTests(unittest.TestCase):
         three = score_event(event("three", sources=["telex", "hvg", "bbc"]), NOW)["score"]
         self.assertEqual(three, one)
 
+    def test_event_without_one_valid_source_is_not_eligible(self):
+        item = event("no-source")
+        item["articles"] = [{
+            "source_code": "telex",
+            "url": "",
+            "published_at": NOW.isoformat(),
+            "summary": "A hír összefoglalója.",
+        }]
+        ranked = rank_events([item], now=NOW)
+        self.assertFalse(ranked["ranked"][0]["eligible_for_daily_proposal"])
+        self.assertFalse(ranked["ranked"][0]["evidence_flags"]["one_verified_source_available"])
+
     def test_political_orientation_is_not_a_score_input(self):
         item = event("neutral")
         first = score_event(item, NOW)["score"]
