@@ -199,7 +199,7 @@ def question_fingerprint(question):
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
-def generate_cisa_question(domain, edition_date):
+def generate_cisa_question(domain, edition_date, variation=0):
     prompt = (
         "Készíts EREDETI, magyar nyelvű, CISA-szintű IT audit vizsgakérdést. "
         "Ne másolj, ne parafrazálj és ne utánozz konkrét ISACA Review Manual vagy kérdésbank tételt. "
@@ -209,8 +209,8 @@ def generate_cisa_question(domain, edition_date):
         "magyarázza el, miért jobb a helyes válasz a többi opciónál. Ne legyen trükkös vagy kétértelmű. "
         "Csak JSON: domain, topic, title, scenario, question, options (A-D), answer, rationale. "
         "A domain azonosítója: %s – %s. Kiadás dátuma: %s. "
-        "A scenario legyen 90-150 szó, a rationale 100-160 szó."
-    ) % (domain, CISA_DOMAIN_NAMES[domain], edition_date)
+        "A scenario legyen 90-150 szó, a rationale 100-160 szó. Variációs kulcs: %s."
+    ) % (domain, CISA_DOMAIN_NAMES[domain], edition_date, variation)
     result, _provider = generate_json(prompt, temperature=0.45)
     required = ("topic", "title", "scenario", "question", "options", "answer", "rationale")
     if any(not str(result.get(key) or "").strip() for key in required):
@@ -244,6 +244,17 @@ def independently_review_question(question, domain):
     return review
 
 
+def recent_cisa_fingerprints(client, limit=120):
+    response = (
+        client.table("shard_content_items").select("metadata")
+        .eq("section_code", "cisa_daily_challenge")
+        .order("collected_at", desc=True).limit(limit).execute()
+    )
+    return {
+        (row.get("metadata") or {}).get("question_fingerprint")
+        for row in (response.data or [])
+        if (row.get("metadata") or {}).get("question_fingerprint")
+    }
 def save_record(client, record):
     meta = record["metadata"]
     code = record["section_code"]
@@ -284,9 +295,20 @@ def make_language_record(manifest):
     }
 
 
-def make_cisa_record(manifest):
+def make_cisa_record(manifest, recent_fingerprints=None):
     domain = choose_domain(manifest["edition_date"])
-    question = generate_cisa_question(domain, manifest["edition_date"])
+    recent_fingerprints = recent_fingerprints or set()
+    question = None
+    fingerprint = None
+    for variation in range(3):
+        candidate = generate_cisa_question(domain, manifest["edition_date"], variation)
+        candidate_fingerprint = question_fingerprint(candidate["scenario"] + candidate["question"])
+        if candidate_fingerprint not in recent_fingerprints:
+            question, fingerprint = candidate, candidate_fingerprint
+            break
+        LOG.warning("CISA challenge duplicate detected; generating variation %s.", variation + 1)
+    if question is None:
+        raise RuntimeError("Három próbálkozás után is ismétlődő CISA kérdés született; publikálás helyett elutasítva.")
     review = independently_review_question(question, domain)
     options = question["options"]
     body = (
@@ -299,7 +321,6 @@ def make_cisa_record(manifest):
         question["answer"], options[question["answer"]],
         question["rationale"], review["reason"],
     )
-    fingerprint = question_fingerprint(question["scenario"] + question["question"])
     return {
         "section_code": "cisa_daily_challenge",
         "title": question["title"],
@@ -333,7 +354,7 @@ def main():
     client = get_client()
     save_record(client, make_language_record(manifest))
     try:
-        record = make_cisa_record(manifest)
+        record = make_cisa_record(manifest, recent_cisa_fingerprints(client))
         save_record(client, record)
     except Exception:
         LOG.exception("A CISA Daily Challenge nem ment át a generálási és független QA-kapun.")
