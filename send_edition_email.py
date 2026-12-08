@@ -143,6 +143,27 @@ def get_image_details(source):
     return image_url, str(alt_text)
 
 
+def build_exoplanet_illustration_html():
+    """Email-safe schematic fallback matching the web edition's CSS planet artwork."""
+    return (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        'style="margin:14px 0 18px;border-collapse:collapse;background-color:#0b1423;">'
+        '<tr><td align="center" valign="middle" height="250" '
+        'style="height:250px;padding:20px 12px;text-align:center;background-color:#0b1423;">'
+        '<div style="width:144px;height:144px;margin:12px auto 18px;border-radius:50%;'
+        'background-color:#8b5d58;'
+        'background-image:radial-gradient(circle at 32% 28%,#d9b78c 0,#a66c55 23%,'
+        '#5e3d56 55%,#172b45 78%);'
+        'box-shadow:0 0 38px rgba(110,145,185,.3),inset -18px -14px 28px rgba(0,0,0,.55);">'
+        '&nbsp;</div>'
+        '<div style="color:#91a0b2;font-family:Arial,sans-serif;font-size:10px;'
+        'letter-spacing:2px;text-align:center;">SEMATIKUS ILLUSZTRÁCIÓ</div>'
+        '<div style="color:#91a0b2;font-family:Arial,sans-serif;font-size:10px;'
+        'margin-top:5px;text-align:center;">Nem tényleges bolygófelvétel</div>'
+        '</td></tr></table>'
+    )
+
+
 def build_rating_links(items, supabase_url, signing_secret, voter_token, now=None):
     """Create signed, expiring links; opening a link never writes a rating."""
     if not supabase_url or not signing_secret or len(signing_secret) < 32:
@@ -230,6 +251,10 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
         source_name = source.get("source_name") or ""
         source_url = safe_source_url(source.get("source_url"))
         image_url, image_alt = get_image_details(source)
+        is_exoplanet = (
+            section_code == "world_explorer"
+            and (source.get("metadata") or {}).get("world_explorer_type") == "exoplanet"
+        )
 
         agora_note = item.get("editor_note") if section_code == "research_frontier" else None
         source_metadata = source.get("metadata") if isinstance(source.get("metadata"), dict) else {}
@@ -355,7 +380,9 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             if source_url:
                 source_line += (" – " if source_name else "") + source_url
             plain.extend([source_line, ""])
-        if image_url:
+        if is_exoplanet:
+            plain.extend(["SEMATIKUS ILLUSZTRÁCIÓ – nem tényleges bolygófelvétel.", ""])
+        elif image_url:
             plain.extend([f"Kép: {image_url}", ""])
         if agora_figures_plain:
             plain.extend(agora_figures_plain + [""])
@@ -398,7 +425,9 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             plain.append("")
 
         image_html = ""
-        if image_url:
+        if is_exoplanet:
+            image_html = build_exoplanet_illustration_html()
+        elif image_url:
             image_html = (
                 '<div style="margin:14px 0 18px;text-align:center;">'
                 f'<img src="{html.escape(image_url, quote=True)}" '
