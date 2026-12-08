@@ -172,6 +172,8 @@ on:
       - "tests/test_what_if_collector.py"
       - "test_music_collector.py"
       - "test_agora_automation.py"
+      - "agora_offline_qa.py"
+      - "test_agora_offline_qa.py"
       - "restore_edition_archive.py"
       - "artifact_crypto.py"
       - "encrypt_fallback_artifacts.py"
