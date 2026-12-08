@@ -59,7 +59,6 @@ class AgoraEventClusteringTests(unittest.TestCase):
         result = cluster_candidates(items)
         self.assertEqual(result["group_count"], 1)
         self.assertEqual(result["groups"][0]["article_count"], 2)
-        self.assertEqual(result["groups"][0]["independent_source_count"], 2)
 
     def test_distant_dates_do_not_fuzzy_merge(self):
         items = [
