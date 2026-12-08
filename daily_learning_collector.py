@@ -19,13 +19,13 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 GEMINI_FALLBACK = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
 LAST_CISA_GENERATION_PROVIDER = None
 LANGUAGE_MEDIA = {
-    "egyptian": "https://commons.wikimedia.org/wiki/Special:FilePath/Ankh.svg",
-    "quenya": "https://commons.wikimedia.org/wiki/Special:FilePath/Tengwar.svg",
+    "egyptian": "https://commons.wikimedia.org/wiki/Special:FilePath/Ankh_(SVG)_01.svg",
+    "quenya": "https://commons.wikimedia.org/wiki/Special:FilePath/Tengwar_alphabet_with_row_and_column_headings.svg",
     "klingon": "https://commons.wikimedia.org/wiki/Special:FilePath/KLI_pIqaD.svg",
 }
 LANGUAGE_SOURCE = {
-    "egyptian": "https://commons.wikimedia.org/wiki/File:Ankh.svg",
-    "quenya": "https://commons.wikimedia.org/wiki/File:Tengwar.svg",
+    "egyptian": "https://commons.wikimedia.org/wiki/File:Ankh_(SVG)_01.svg",
+    "quenya": "https://commons.wikimedia.org/wiki/File:Tengwar_alphabet_with_row_and_column_headings.svg",
     "klingon": "https://commons.wikimedia.org/wiki/File:KLI_pIqaD.svg",
 }
 
