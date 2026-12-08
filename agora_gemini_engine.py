@@ -175,6 +175,7 @@ class GeminiClient:
             response.raise_for_status()
             data = response.json()
         except requests.RequestException as exc:
+            record_usage("cloudflare", self.cloudflare_model, status="provider_error", error=exc)
             raise GeminiError(f"Cloudflare Workers AI tartalékmodell hálózati/API-hibája: {exc}") from exc
         if data.get("success") is False:
             raise GeminiError(
@@ -197,7 +198,7 @@ class GeminiClient:
         raw = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw, flags=re.IGNORECASE)
         record_usage(
             "cloudflare", self.cloudflare_model, usage=raw_usage,
-            prompt=_safe_json(payload), output=raw,
+            prompt=system_instruction + "\n" + _safe_json(payload), output=raw,
             duration_ms=int((time.monotonic() - started_at) * 1000),
             request_id=getattr(response, "headers", {}).get("cf-ray"),
         )
@@ -252,6 +253,7 @@ class GeminiClient:
             url = f"{API_ROOT}/{model}:generateContent"
             for attempt in range(MAX_ATTEMPTS):
                 try:
+                    request_started_at = time.monotonic()
                     response = self.session.post(
                         url,
                         params={"key": self.api_key},
@@ -296,7 +298,8 @@ class GeminiClient:
                     )
                     record_usage(
                         "gemini", model, usage=data.get("usageMetadata") or {},
-                        prompt=_safe_json(payload), output=raw_text,
+                        prompt=system_instruction + "\n" + _safe_json(payload), output=raw_text,
+                        duration_ms=int((time.monotonic() - request_started_at) * 1000),
                         request_id=getattr(response, "headers", {}).get("x-request-id"),
                     )
                     if not candidates:
