@@ -206,7 +206,7 @@ def send(subject,plain,body):
         except Exception as e: errors.append(mode+":"+type(e).__name__)
     raise RuntimeError("WatchDog e-mailküldés sikertelen: "+";".join(errors))
 
-def main():
+def main():  # Keep the integration smoke-test path explicit and auditable.
     test_mode=os.environ.get("WATCHDOG_TEST_MODE","false").lower()=="true"
     run=find_run()
     if run and run.get("_skip_report") and not test_mode:
