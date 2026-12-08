@@ -114,11 +114,14 @@ def evaluate_export_records(records, edition_date=None, require_published=False)
                 event_ids.add(event_id)
         if scope == "international":
             translated_articles = (news_items[0].get("article_summaries") or []) if news_items else []
+            translation_language = news_items[0].get("translation_language") if news_items else None
+            summary_required = bool(news_items and news_items[0].get("source_summary_available"))
             check(
                 "international_hungarian_news_text",
-                bool(translated_articles and translated_articles[0].get("title")
-                     and translated_articles[0].get("summary")),
-                "A World AGORA mentett hírcíme és összefoglalója magyar szöveggel rendelkezik.",
+                bool(translation_language == "hu" and translated_articles
+                     and translated_articles[0].get("title")
+                     and (not summary_required or translated_articles[0].get("summary"))),
+                "A World AGORA mentett hírcíme és – ha az eredeti forrás tartalmazott ilyet – összefoglalója magyar szöveggel rendelkezik.",
                 scope,
             )
 
