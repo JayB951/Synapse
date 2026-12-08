@@ -82,6 +82,11 @@ on:
       - "test_agora_daily_editorial.py"
       - "agora_gemini_engine.py"
       - "test_agora_gemini_engine.py"
+      - "test_agora_editorial_qa.py"
+      - "test_agora_editorial_qa.py"
+      - "daily_learning_collector.py"
+      - "test_daily_learning_collector.py"
+      - "tests/test_what_if_collector.py"
       - "shards_collector_m13.py"
       - "test_shards_collector_m13.py"
       - "test_music_collector.py"
@@ -272,6 +277,9 @@ jobs:
 
       - name: AGORA Gemini and Cloudflare resilience tests
         run: python -m unittest test_agora_gemini_engine.py -v
+
+      - name: AGORA semantic editorial QA tests
+        run: python -m unittest test_agora_editorial_qa.py -v
 
       - name: AGORA automation regression tests
         run: python -m unittest test_agora_automation.py -v
