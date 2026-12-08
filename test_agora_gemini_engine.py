@@ -371,7 +371,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             )
         self.assertEqual(package["briefs"][0]["position"], "A megtartandó Machiavelli-vélemény.")
         self.assertIn("új Montesquieu-vélemény", package["briefs"][1]["position"])
-        self.assertIn("valóban", package["verdict"])
+        self.assertIn("intézményi korlátait", package["verdict"])
         self.assertTrue(25 <= len(package["verdict"].split()) <= 70)
         self.assertEqual(len(client.calls), 3)
 
