@@ -15,14 +15,12 @@ HUNGARIAN = {
     "event_id": "hu-event-1",
     "scope": "hungary",
     "representative_title": "Országos jelentőségű intézményi döntés",
-    "independent_source_count": 3,
     "articles": [{"source_name": "Hírforrás", "url": "https://example.com/news"}],
 }
 INTERNATIONAL = {
     "event_id": "world-event-1",
     "scope": "international",
     "representative_title": "Nemzetközi jelentőségű tudományos eredmény",
-    "independent_source_count": 2,
     "articles": [{"source_name": "Science source", "url": "https://example.com/science"}],
 }
 
@@ -31,7 +29,7 @@ class AgoraNewsSelectionRecoveryTests(unittest.TestCase):
     def test_hungarian_selection_survives_non_list_exclusions(self):
         result = {
             "selected_event_id": "hu-event-1",
-            "internal_rationale": "Országos közérdekű és több forrás által megerősített fejlemény.",
+            "internal_rationale": "Országos közérdekű és egy eredeti cikkforrással ellenőrizhető fejlemény.",
             "excluded_candidates": "malformed model output",
         }
         selected = select_hungarian_news_event([HUNGARIAN], FakeClient(result))
