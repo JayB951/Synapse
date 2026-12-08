@@ -55,7 +55,7 @@ LANGUAGE_ENTRIES = {
             "A konkrét jelenet jelentését mindig a teljes felirat és képi környezet alapján kell értelmezni."
         ),
         "image_alt": "Az ankh, az óegyiptomi életjel",
-        "source_name": "Wikimedia Commons – Ankh.svg",
+        "source_name": "Wikimedia Commons – Ankh (SVG) 01.svg",
     },
     "quenya": {
         "title": "Elen – „csillag” Quenyául",
@@ -83,7 +83,7 @@ LANGUAGE_ENTRIES = {
             "Ezért egy Quenya alakot nem szabad automatikusan Sindarin szabályok szerint elemezni."
         ),
         "image_alt": "Tengwar írásminta Quenya módban",
-        "source_name": "Wikimedia Commons – Tengwar.svg",
+        "source_name": "Wikimedia Commons – Tengwar alphabet chart.svg",
     },
     "klingon": {
         "title": "Qapla’ – siker és győzelem klingonul",
