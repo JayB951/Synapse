@@ -92,6 +92,8 @@ on:
       - "test_music_collector.py"
       - "test_content_deduplication.py"
       - "test_agora_automation.py"
+      - "agora_offline_qa.py"
+      - "test_agora_offline_qa.py"
       - "restore_edition_archive.py"
       - "artifact_crypto.py"
       - "encrypt_fallback_artifacts.py"
@@ -170,6 +172,8 @@ on:
       - "tests/test_what_if_collector.py"
       - "test_music_collector.py"
       - "test_agora_automation.py"
+      - "agora_offline_qa.py"
+      - "test_agora_offline_qa.py"
       - "restore_edition_archive.py"
       - "artifact_crypto.py"
       - "encrypt_fallback_artifacts.py"
@@ -347,6 +351,9 @@ jobs:
 
       - name: AGORA automation regression tests
         run: python -m unittest test_agora_automation.py -v
+
+      - name: AGORA offline export and post-publication QA tests
+        run: python -m unittest test_agora_offline_qa.py -v
 
       - name: Resumable daily section checkpoint tests
         run: python -m unittest test_edition_stage_checkpoint.py -v
