@@ -22,8 +22,10 @@ from urllib.parse import urlencode, urlparse
 from zoneinfo import ZoneInfo
 
 from resilient_storage import create_resilient_client
+from edition_schedule import expected_counts as date_expected_counts
 TIMEZONE = ZoneInfo("Europe/Budapest")
-EXPECTED_COUNTS = {
+ROSTER_START_DATE = "2026-12-08"
+LEGACY_expected_counts = {
     "research_frontier": 5,
     "art_of_the_day": 1,
     "the_thinker": 1,
@@ -38,7 +40,19 @@ EXPECTED_COUNTS = {
     "vs": 1,
     "captain_bridge": 1,
 }
-EXPECTED_TOTAL = sum(EXPECTED_COUNTS.values())
+LEGACY_expected_total = sum(LEGACY_expected_counts.values())
+
+def expected_counts_for_edition(edition):
+    edition_date = str((edition or {}).get("edition_date") or "")
+    if edition_date >= ROSTER_START_DATE:
+        return date_expected_counts(edition_date)
+    return dict(LEGACY_expected_counts)
+
+
+def expected_total_for_edition(edition):
+    return sum(expected_counts_for_edition(edition).values())
+
+
 SECTION_NAMES = {
     "research_frontier": "Kutatási határvidék",
     "art_of_the_day": "A nap műalkotása",
@@ -53,6 +67,8 @@ SECTION_NAMES = {
     "closing": "Lezárás",
     "vs": "VS. – Két karakter összecsapása",
     "captain_bridge": "Kapitány a hídon",
+    "language_of_the_day": "Language of the Day",
+    "cisa_daily_challenge": "CISA Daily Challenge",
 }
 MAGAZINE_URL = "https://jayb951.github.io/Synapse/"
 
@@ -66,25 +82,27 @@ def get_supabase_client():
     return create_resilient_client(url, key)
 
 def validate_edition(edition, items, require_published=True):
+    expected_counts = expected_counts_for_edition(edition)
+    expected_total = sum(expected_counts.values())
     if not edition or (require_published and edition.get("status") != "published"):
         raise RuntimeError("Az e-mail nem küldhető: a napi kiadás nem published státuszú.")
     metadata = edition.get("metadata") if isinstance(edition.get("metadata"), dict) else {}
     partial = metadata.get("publication_mode") == "partial"
     if partial:
-        if not 1 <= len(items) < EXPECTED_TOTAL:
-            raise RuntimeError(f"Az e-mail nem küldhető: érvénytelen részleges elemszám ({len(items)}/{EXPECTED_TOTAL}).")
+        if not 1 <= len(items) < expected_total:
+            raise RuntimeError(f"Az e-mail nem küldhető: érvénytelen részleges elemszám ({len(items)}/{expected_total}).")
         positions = [item.get("position") for item in items]
-        if len(positions) != len(set(positions)) or any(not isinstance(p, int) or p < 1 or p > EXPECTED_TOTAL for p in positions):
+        if len(positions) != len(set(positions)) or any(not isinstance(p, int) or p < 1 or p > expected_total for p in positions):
             raise RuntimeError("Az e-mail nem küldhető: hibás vagy ismétlődő pozíció a részleges kiadásban.")
     else:
-        if len(items) != EXPECTED_TOTAL:
-            raise RuntimeError(f"Az e-mail nem küldhető: {len(items)}/{EXPECTED_TOTAL} elem található.")
+        if len(items) != expected_total:
+            raise RuntimeError(f"Az e-mail nem küldhető: {len(items)}/{expected_total} elem található.")
         counts = Counter(item.get("section_code") for item in items)
-        if dict(counts) != EXPECTED_COUNTS:
+        if dict(counts) != expected_counts:
             raise RuntimeError(f"Az e-mail nem küldhető: hibás rovateloszlás: {dict(counts)}.")
         positions = [item.get("position") for item in items]
-        if sorted(positions) != list(range(1, EXPECTED_TOTAL + 1)):
-            raise RuntimeError(f"Az e-mail nem küldhető: a pozíciók nem folytonosak 1–{EXPECTED_TOTAL} között.")
+        if sorted(positions) != list(range(1, expected_total + 1)):
+            raise RuntimeError(f"Az e-mail nem küldhető: a pozíciók nem folytonosak 1–{expected_total} között.")
     for item in items:
         if (
             item.get("processing_status") != "completed"
@@ -158,6 +176,7 @@ def build_rating_links(items, supabase_url, signing_secret, voter_token, now=Non
 
 
 def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
+    expected_total = expected_total_for_edition(edition)
     date_label = datetime.strptime(edition["edition_date"], "%Y-%m-%d").strftime("%Y. %m. %d.")
     section_code = os.getenv("EMAIL_SECTION_CODE", "").strip()
     plain = [
@@ -169,9 +188,9 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
             if section_code
             else (
                 f"FIGYELEM: automatikusan publikált részleges kiadás: "
-                f"{len(items)}/{EXPECTED_TOTAL} elkészült tartalom. A hiányzó rovatok nem készültek el."
+                f"{len(items)}/{expected_total} elkészült tartalom. A hiányzó rovatok nem készültek el."
                 if (edition.get("metadata") or {}).get("publication_mode") == "partial"
-                else f"A kiadás mind a {EXPECTED_TOTAL} tartalma, rovatonként rendezve:"
+                else f"A kiadás mind a {expected_total} tartalma, rovatonként rendezve:"
             )
         ),
         "",
@@ -441,7 +460,7 @@ def build_email_bodies(edition, items, source_by_id, rating_links_by_item=None):
 <p style="margin:0;color:#666;">{html.escape(date_label)} · {"Részleges napi kiadás" if (edition.get("metadata") or {}).get("publication_mode") == "partial" else "Teljes napi kiadás"}</p>
 </header>
 <p style="line-height:1.6;">{html.escape(edition.get("introduction") or "A világ legérdekesebb felfedezései egyetlen kiadásban.")}</p>
-<p style="color:#666;font-size:13px;">{len(items)}/{EXPECTED_TOTAL} szerkesztett tartalom · {"A hiányzó rovatokat a következő napon újrapróbáljuk." if (edition.get("metadata") or {}).get("publication_mode") == "partial" else "Magyar és nemzetközi AGORA-val."}</p>
+<p style="color:#666;font-size:13px;">{len(items)}/{expected_total} szerkesztett tartalom · {"A hiányzó rovatokat a következő napon újrapróbáljuk." if (edition.get("metadata") or {}).get("publication_mode") == "partial" else "Magyar és nemzetközi AGORA-val."}</p>
 {''.join(html_sections)}
 <footer style="margin-top:30px;padding-top:18px;border-top:2px solid #c8a96a;">
 <a href="{MAGAZINE_URL}" style="color:#6e572b;">WORLD SHARDS – online magazin</a>
