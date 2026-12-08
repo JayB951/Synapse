@@ -871,19 +871,19 @@ def build_inter_persona_debate(event, briefs, profiles, client):
     title = str(event.get("representative_title") or event.get("title") or "a közölt ügy")
     if first and second:
         def opening_claim(text):
-            parts = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", text) if part.strip()]
+            parts = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
             return (parts[0] if parts else text[:180]).strip()
 
         first_claim = opening_claim(first)
         second_claim = opening_claim(second)
-        short_title = re.sub(r"\\s+", " ", title).strip()[:100] or "a közölt ügy"
+        short_title = re.sub(r"\s+", " ", title).strip()[:100] or "a közölt ügy"
         fallback = (
             f"{names[0]} álláspontja: {first_claim} "
             f"{names[1]} ellenvetése: {second_claim} "
             f"A „{short_title}” ügyében a döntő kérdés az, milyen bizonyíték igazolja a döntés eredményét, "
             "és ki viseli a következményeit."
         )
-        if len(re.findall(r"\\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\\b", fallback)) > 70:
+        if len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b", fallback)) > 70:
             # Preserve the actual opening claims when they fit; otherwise compress
             # each to its first 12 words without changing the debate's direction.
             def compact_claim(value):
