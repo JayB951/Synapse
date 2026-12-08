@@ -53,7 +53,7 @@ A záró blokk adatbázis-kódja a jelenlegi implementációban `closing`; a man
 - Mindkettő a jelenlegi adatmodellben a `research_frontier` adatbázis-rovatkód alatt tárolódik, tartalomtípus-metaadattal megkülönböztetve.
 - A két AGORA-blokk a kiadás elején, egymás mellett jelenik meg.
 - Az AGORA 2 tartalmi elem, de 1 logikai rovat.
-- Összesítés: 13 állandó/rotáló nem-AGORA tartalmi elem + 4 rotációs? **A tényleges napi összesítést kizárólag a manifest adja; a végső szám 19 tartalmi elem, 13 logikai rovat.**
+- Összesítés: 13 állandó tartalmi elem + 4, nap szerint rotáló tartalmi elem + 2 AGORA-blokk = **19 tartalmi elem**. A logikai rovatok száma: 8 állandó rovat + 4 rotáló rovat + 1 AGORA-rovat = **13 logikai rovat**.
 
 A gépi manifest jelenlegi kulcsai:
 - `ALWAYS_COUNTS`
