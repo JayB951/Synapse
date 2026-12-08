@@ -54,7 +54,7 @@ class WatchDogReportTests(unittest.TestCase):
             {"section_code":"battlefield","gate_name":"Battlefield – szerkesztői bírálat","attempt":2,
              "status":"passed","checks":{"specific_historical_event":True,"military_analysis_substantive":True}},
         ]
-        log = "\\n".join("WATCHDOG_QUALITY_GATE " + __import__("json").dumps(x, ensure_ascii=False) for x in events)
+        log = "\n".join("WATCHDOG_QUALITY_GATE " + __import__("json").dumps(x, ensure_ascii=False) for x in events)
         parsed = watchdog_report.parse_quality_gate_events(log)
         self.assertEqual(len(parsed), 2)
         _, _, body = watchdog_report.build(None, [], log, [], None, None, "2026-12-08")
