@@ -553,7 +553,7 @@ def make_cisa_record(manifest, recent_fingerprints=None):
     )
     return {
         "section_code": "cisa_daily_challenge",
-        "title": "CISA Daily Challenge – " + CISA_DOMAIN_NAMES[domain],
+        "title": question["title"],
         "summary": "Témakör: " + question["topic"] + ". A feladat egy eredeti, gyakorlati audithelyzet megoldása.",
 
         "body": body,
