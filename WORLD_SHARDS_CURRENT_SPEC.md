@@ -178,10 +178,13 @@ A specifikáció nem vezet be új, párhuzamos AGORA-kaput: a meglévő `agora_e
 
 ## 5. AI-szolgáltatók és tokenmérés
 
-A jelenlegi AI-szolgáltatói készlet:
-- Gemini
-- Cloudflare AI
-- Groq
+A jelenlegi AI-szolgáltatói sorrend a normál rovatfeldolgozásban:
+1. Gemini elsődleges modell;
+2. Gemini tartalékmodell;
+3. Cloudflare Workers AI;
+4. Groq.
+
+Az AGORA külön motorral fut, de ugyanezt a sorrendet követi; ha a Gemini kvóta kimerült vagy nincs Gemini-hitelesítés, közvetlenül a Cloudflare, majd a Groq következik.
 
 Elvárások:
 - közös AI gateway/router és szolgáltatói fallback;
@@ -192,7 +195,7 @@ Elvárások:
 - a sikertelen AI-hívások is diagnosztikai események;
 - a tartalmi minőség elutasítása nem azonos szolgáltatói kieséssel, nem válthat ki automatikus provider-failovert.
 
-A pontos provider-prioritást, retry- és kvótaszabályokat az aktuális `world_shards/ai_gateway.py`, `world_shards/processing_orchestrator.py`, `ai_provider_fallback.py` és `gemini_budget.py` implementációval kell egyeztetni; eltérés esetén döntést kell kérni.
+A provider-sorrend kódforrása a `world_shards/processing_orchestrator.py`; a transport és kvótaértelmezés a `world_shards/ai_gateway.py` és `world_shards/provider_errors.py` feladata.
 
 **Kvótadiagnosztikai szerződés:**
 - A Cloudflare napi Workers AI keretkimerülését nem kizárólag HTTP 429 alapján kell felismerni. A `success=false` HTTP 200 válaszban érkező `errors[].code=4006` is napi keretkimerülést jelent.
@@ -273,7 +276,11 @@ A tesztek ezen az ágon hozzáadott forráskódja még nem tekinthető sikeres f
 - A WatchDognak a kvótakimerülés okát is vizsgálnia kell: szolgáltató, modell, rovat/művelet, mért tokenek és hívásszám, sikertelen próbálkozások és a szolgáltató tényleges hibaüzenete alapján. Külön kell választania a napi kvótakimerülést, a perces rate limitet, a hálózati időtúllépést/503-as szolgáltatói kiesést, a hibás modellválaszt és az érvénytelen modellválaszt. A keretmaradék nem becsülhető, ha a szolgáltató nem teszi lekérdezhetővé.
 - A napi elszámolásnak minden, ugyanazon napi kvótát használó workflow-t figyelembe kell vennie. A provider retry-k mindegyike önálló telemetriaesemény; az ismeretlen tokenfogyasztás nem jelenhet meg mért nullaként. Az AGORA külön előnézeti workflow-ja nem generálhat új tartalmat és nem hívhat AI-szolgáltatót; a napi kiadás után, kizárólag olvasási jogosultsággal, a Supabase-ban tárolt két AGORA-rekordot kell determinisztikusan ellenőriznie. Ha az adatbázis-telemetria hiányzik, a WatchDog a workflow-naplókból állíthat vissza részleges adatot, de ezt kifejezetten részlegesként kell jelölnie.
 
-A végleges riasztási feltételeket, schedule-öket és triggerkombinációkat a workflow-k aktuális állapotával kell ellenőrizni.
+**Aktuális időzítési szerződés a workflow-kód alapján:**
+- A napi kiadás óránként induló cronpróbálkozásai UTC szerint 22:00–23:00 és 00:00–05:00 között futnak; a budapesti dátumkapu a korábbi nap 23:00-s eseményét kiszűri, a késve induló futást pedig nem dobja el.
+- A WatchDog UTC szerint 04:05-kor és 05:05-kor indul; a budapesti időzóna-kapu ezek közül csak a helyi 06:05-ös futást engedi át.
+- A napi workflow befejeződése `workflow_run` triggerrel külön WatchDog-diagnosztikát indít.
+- A tényleges riasztás továbbra is a publikációs és kézbesítési állapottól függ; a pusztán folyamatban lévő kiadás nem minősül automatikusan hibának.
 
 ## 8. Frontend és adatmodell
 
