@@ -286,7 +286,11 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
     LOGGER.error("Napi szörnyvadászat: minden AI-szolgáltató sikertelen: %s", " | ".join(errors[-3:]))
     return _offline_monster_story(edition_date)
 
-def generate_monster_image(prompt):
+def generate_monster_image(prompt, edition_date=None):
+    set_usage_context(
+        section_code="monster_hunt", edition_date=edition_date,
+        operation="monster_image_generation",
+    )
     account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
     token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
     if not account_id or not token:
@@ -294,27 +298,48 @@ def generate_monster_image(prompt):
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{CLOUDFLARE_MODEL}"
     last_error = None
     for attempt in range(2):
+        started = time.monotonic()
+        response = None
         try:
-            result = _request_json(
+            response = requests.post(
                 url,
                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                payload={"prompt": prompt, "steps": 4},
+                json={"prompt": prompt, "steps": 4},
                 timeout=60,
             )
+            if response.status_code >= 400:
+                raise RuntimeError(f"Cloudflare FLUX HTTP {response.status_code}: {(response.text or '')[:1000]}")
+            result = response.json()
+            if result.get("success") is False:
+                raise RuntimeError("Cloudflare FLUX hiba: " + json.dumps(result.get("errors") or result, ensure_ascii=False)[:1000])
             encoded = (result.get("result") or {}).get("image")
             if not encoded:
                 raise RuntimeError("A Cloudflare FLUX nem adott vissza képadatot.")
             image_bytes = base64.b64decode(encoded, validate=True)
             if not image_bytes.startswith(b"\xff\xd8"):
                 raise RuntimeError("A Cloudflare válasza nem érvényes JPEG-kép.")
+            record_usage(
+                "cloudflare", CLOUDFLARE_MODEL, status="response_received",
+                duration_ms=int((time.monotonic() - started) * 1000),
+                request_id=getattr(response, "headers", {}).get("cf-ray"),
+                metadata={"modality": "image", "token_usage": "not_applicable", "attempt": attempt + 1},
+            )
             return image_bytes
         except Exception as error:
             last_error = error
+            record_usage(
+                "cloudflare", CLOUDFLARE_MODEL, status="provider_error", error=error,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                request_id=getattr(response, "headers", {}).get("cf-ray") if response is not None else None,
+                metadata={
+                    "modality": "image", "token_usage": "not_applicable",
+                    "attempt": attempt + 1,
+                    "http_status": getattr(response, "status_code", None) if response is not None else None,
+                },
+            )
             if attempt < 1:
-                import time
                 time.sleep(2)
     raise RuntimeError(f"A napi szörnykép generálása sikertelen: {last_error}")
-
 
 def upload_image_to_github(image_bytes, edition_date):
     token = os.getenv("GITHUB_TOKEN", "").strip()
@@ -399,7 +424,7 @@ def main():
     story = generate_monster_story(edition_date)
     image_url = None
     try:
-        image_bytes = generate_monster_image(story["image_prompt"])
+        image_bytes = generate_monster_image(story["image_prompt"], edition_date)
         image_url = upload_image_to_github(image_bytes, edition_date)
     except Exception as error:
         # The game and its daily story are publishable without artwork.
