@@ -28,6 +28,7 @@ ODD_COUNTS = {
     "fundamentals": 1,
     "battlefield": 1,
 }
+# This rotation is independent of even/odd roster groups; exactly one runs each day.
 THREE_DAY_ROTATION = ("captain_bridge", "monster_hunt", "team_up")
 
 WORLD_EXPLORER_ROTATION = ("destination", "life", "exoplanet")
