@@ -87,7 +87,7 @@ class EditionEmailTests(unittest.TestCase):
             ["research_frontier"] * 5
             + ["art_of_the_day", "what_if", "vs", "music_of_the_day",
                "world_explorer", "language_of_the_day", "cisa_daily_challenge",
-               "editorial_oracle", "the_thinker", "unsolved", "captain_bridge", "closing"]
+               "editorial_oracle", "the_thinker", "unsolved", "team_up", "closing"]
         )
         items = []
         for position, section in enumerate(sections, start=1):
@@ -113,6 +113,7 @@ class EditionEmailTests(unittest.TestCase):
         self.assertIn("17/17 szerkesztett tartalom", html_body)
         self.assertIn("CISA DAILY CHALLENGE", plain)
         self.assertIn("LANGUAGE OF THE DAY", plain)
+        self.assertIn("Team UP – csapatépítő küldetés", plain)
         self.assertIn("SZERKESZTŐI JÓSDA", plain)
 
     def test_accepts_complete_published_edition(self):
