@@ -235,9 +235,9 @@ UNIVERSES = (
             {"id": "voldemort", "name": "Voldemort visszatérése", "kind": "Főellenség",
              "description": "Voldemort megkezdte a mágikus intézmények elfoglalását. A varázsvilág védelmi hálózata szétesik, és több közösség elszigetelődött.",
              "mission": "Akadályozzátok meg Voldemort hatalmának kiterjesztését, és védjétek meg az elszigetelt közösségeket."},
-            {"id": "grindelwald", "name": "Grindelwald mágikus puccsa", "kind": "Főellenség",
-             "description": "Grindelwald hívei egyszerre több mágikus központot próbálnak átvenni. A konfliktus a mugli világot is veszélybe sodorhatja.",
-             "mission": "Állítsátok meg a puccsot, és akadályozzátok meg a két világ közötti katasztrofális konfliktust."},
+            {"id": "azkaban-breakout", "name": "Azkaban tömeges dementor-kitörése", "kind": "Mágikus fenyegetés",
+             "description": "Azkaban védelmi rendszere összeomlott, és dementorok jutottak ki a börtönből. A ködös raj több település felé terjed, a lakosságot pánik fenyegeti.",
+             "mission": "Állítsátok meg a dementorok terjedését, védjétek meg a veszélyeztetett közösségeket, és biztosítsátok a börtön újra lezárását."},
             {"id": "basilisk", "name": "A baziliszkusz a föld alatti járatokban", "kind": "Szörnyfenyegetés",
              "description": "Egy baziliszkusz szabadult el egy kiterjedt föld alatti járatrendszerben. A helyszín tele van csapdákkal, és a tekintete közvetlen életveszélyt jelent.",
              "mission": "Találjátok meg és állítsátok meg a baziliszkuszt, miközben kimenekítitek a járatokban rekedteket."},
@@ -361,6 +361,12 @@ def validate_payload(payload):
     universe_id = str(universe.get("id") or "")
     if not universe_id or not universe.get("label") or not universe.get("continuity"):
         raise ValueError("A Team UP univerzum vagy folytonosság hiányzik.")
+    known_universe = next((entry for entry in UNIVERSES if entry["id"] == universe_id), None)
+    if known_universe is None:
+        raise ValueError("A Team UP univerzum nem része az ellenőrzött induló katalógusnak.")
+    for field in ("franchise", "label", "continuity"):
+        if universe.get(field) != known_universe.get(field):
+            raise ValueError("A Team UP univerzum-metaadata nem egyezik az ellenőrzött katalógussal.")
     if not isinstance(characters, list) or len(characters) != 15:
         raise ValueError("A Team UP pontosan 15 választható karaktert igényel.")
     names = [str(x.get("name") or "").strip().casefold() for x in characters]
@@ -376,11 +382,30 @@ def validate_payload(payload):
         tier_counts[tier] += 1
     if any(count != 3 for count in tier_counts.values()):
         raise ValueError("A Team UP karakterpoolban minden zsetonszintből pontosan három kell.")
+    expected_characters = {
+        (character["name"].casefold(), character["tokens"])
+        for character in known_universe["characters"]
+    }
+    actual_characters = {
+        (character["name"].strip().casefold(), character["tokens"])
+        for character in characters
+    }
+    if actual_characters != expected_characters:
+        raise ValueError("A Team UP karakterlista nem egyezik az adott univerzum ellenőrzött szereplőivel.")
     if threat.get("universe_id") != universe_id or not threat.get("name") or not threat.get("description"):
         raise ValueError("A Team UP fenyegetés nem ugyanahhoz az univerzumhoz tartozik.")
+    known_threat = next(
+        (entry for entry in known_universe["threats"] if entry["id"] == threat.get("id")),
+        None,
+    )
+    if known_threat is None or any(
+        threat.get(field) != known_threat.get(field)
+        for field in ("name", "kind", "description", "mission")
+    ):
+        raise ValueError("A Team UP fenyegetés nem egyezik az adott univerzum ellenőrzött fenyegetéseivel.")
     variant = payload.get("variant") or {}
-    if not variant.get("id") or not variant.get("label") or not variant.get("focus"):
-        raise ValueError("A Team UP küldetésváltozata hiányzik.")
+    if variant not in CHALLENGE_VARIANTS:
+        raise ValueError("A Team UP küldetésváltozata nem része az ellenőrzött katalógusnak.")
     if not str(payload.get("challenge_id") or "").strip():
         raise ValueError("A Team UP kihívásazonosítója hiányzik.")
     if not str(threat.get("mission") or "").strip():
