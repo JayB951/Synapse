@@ -11,7 +11,7 @@ def validate(source, generated, allow_editorial_rewrite=False):
         value = str(generated.get(field) or "").strip()
         if not value:
             raise QualityGateError("VS. generált tartalma üres: " + field)
-        if not allow_editorial_rewrite and value != str(source.get(field) or ""):
+        if not allow_editorial_rewrite and value != str(source.get(field) or "").strip():
             raise QualityGateError("VS. előállított tartalma módosult: " + field)
     body = str(generated.get("body") or "")
     if "NYITOTT KÉRDÉS" not in body or re.search(r"\b(a győztes|a nyertes|egyértelműen nyer|legyőzi|legyőzte|győzelme)\b", body.casefold()):
