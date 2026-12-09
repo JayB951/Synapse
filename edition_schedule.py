@@ -23,13 +23,12 @@ AGORA_COUNTS = {"agora_hungary": 1, "agora_world": 1}
 EVEN_COUNTS = {
     "the_thinker": 1,
     "unsolved": 1,
-    "captain_bridge": 1,
 }
 ODD_COUNTS = {
     "fundamentals": 1,
     "battlefield": 1,
-    "monster_hunt": 1,
 }
+THREE_DAY_ROTATION = ("captain_bridge", "monster_hunt", "team_up")
 
 WORLD_EXPLORER_ROTATION = ("destination", "life", "exoplanet")
 LANGUAGE_ROTATION = ("egyptian", "quenya", "klingon")
@@ -65,6 +64,9 @@ def edition_manifest(edition_date=None):
     parity = "even" if day.day % 2 == 0 else "odd"
     counts = dict(ALWAYS_COUNTS)
     counts.update(EVEN_COUNTS if parity == "even" else ODD_COUNTS)
+    rotation_index = day.toordinal() % len(THREE_DAY_ROTATION)
+    three_day_section = THREE_DAY_ROTATION[rotation_index]
+    counts[three_day_section] = 1
     counts["closing"] = 1
     total = sum(counts.values()) + sum(AGORA_COUNTS.values())
     return {
@@ -77,6 +79,9 @@ def edition_manifest(edition_date=None):
         "language": LANGUAGE_ROTATION[day.toordinal() % 3],
         "language_label": LANGUAGE_LABELS[LANGUAGE_ROTATION[day.toordinal() % 3]],
         "closing_type": "comic" if parity == "even" else "joke",
+        "three_day_section": three_day_section,
+        "three_day_rotation_index": rotation_index,
+        "three_day_cycle_number": day.toordinal() // len(THREE_DAY_ROTATION),
     }
 
 
@@ -105,6 +110,7 @@ def write_github_outputs(path):
         "world_explorer_type": manifest["world_explorer_type"],
         "language_of_day": manifest["language"],
         "closing_type": manifest["closing_type"],
+        "three_day_section": manifest["three_day_section"],
     }
     with open(path, "a", encoding="utf-8") as output:
         for key, value in values.items():
