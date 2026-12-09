@@ -333,7 +333,7 @@ def gemini_json(prompt, temperature=0.2):
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY nincs beállítva.")
-    if gemini_gemini_unavailable():
+    if gemini_unavailable():
         raise RuntimeError("A Gemini napi kvótája ebben a budapesti kiadási napon már kimerült.")
     last = None
     for model in (GEMINI_MODEL, GEMINI_FALLBACK):
@@ -393,7 +393,7 @@ def gemini_json(prompt, temperature=0.2):
                     duration_ms=int((time.monotonic() - started) * 1000),
                     metadata={"token_usage": "unknown"},
                 )
-            if gemini_quota_exhausted():
+            if gemini_unavailable()
                 break
     raise RuntimeError("Gemini JSON-generálás sikertelen: %s" % last)
 
@@ -423,7 +423,7 @@ def generate_json(prompt, temperature=0.2, exclude_provider=None):
     for provider in providers:
         try:
             if provider == "gemini":
-                if not os.getenv("GEMINI_API_KEY") or gemini_quota_exhausted(): continue
+                if not os.getenv("GEMINI_API_KEY") or gemini_unavailable() continue
                 result = gemini_json(prompt, temperature)
             elif provider == "groq":
                 if not groq_configured() or groq_quota_exhausted(): continue
