@@ -55,7 +55,7 @@ class GeminiBudgetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             marker = Path(directory) / "quota.json"
             with patch.dict(os.environ, {"WORLD_SHARDS_GEMINI_QUOTA_FLAG": str(marker)}):
-                gemini_budget.mark_http_429("HTTP 429: too many requests per minute")
+                gemini_budget.mark_http_429("HTTP 429: quota exceeded for requests per minute")
                 with patch.dict(os.environ, {
                     "SUPABASE_URL": "https://example.supabase.co",
                     "SUPABASE_SECRET_KEY": "test-key",
