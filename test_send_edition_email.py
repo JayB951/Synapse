@@ -113,7 +113,7 @@ class EditionEmailTests(unittest.TestCase):
         self.assertIn("17/17 szerkesztett tartalom", html_body)
         self.assertIn("CISA DAILY CHALLENGE", plain)
         self.assertIn("LANGUAGE OF THE DAY", plain)
-        self.assertIn("Team UP – csapatépítő küldetés", plain)
+        self.assertIn("TEAM UP – CSAPATÉPÍTŐ KÜLDETÉS", plain)
         self.assertIn("SZERKESZTŐI JÓSDA", plain)
 
     def test_accepts_complete_published_edition(self):
