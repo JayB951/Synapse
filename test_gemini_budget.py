@@ -17,11 +17,30 @@ class GeminiBudgetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             marker = Path(directory) / "quota.json"
             with patch.dict(os.environ, {"WORLD_SHARDS_GEMINI_QUOTA_FLAG": str(marker)}):
-                gemini_budget.mark_quota_exhausted("HTTP 429")
+                gemini_budget.mark_http_429("429 quota exceeded per day limit")
                 self.assertTrue(gemini_budget.quota_exhausted())
                 payload = json.loads(marker.read_text(encoding="utf-8"))
                 self.assertEqual(payload["date"], datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat())
                 self.assertTrue(payload["exhausted"])
+
+    def test_generic_429_blocks_gemini_without_claiming_daily_quota_exhaustion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "quota.json"
+            with patch.dict(os.environ, {"WORLD_SHARDS_GEMINI_QUOTA_FLAG": str(marker)}):
+                gemini_budget.mark_http_429("HTTP 429: too many requests per minute")
+                self.assertTrue(gemini_budget.gemini_unavailable())
+                self.assertFalse(gemini_budget.quota_exhausted())
+                payload = json.loads(marker.read_text(encoding="utf-8"))
+                self.assertEqual(payload["category"], "rate_limited")
+                self.assertFalse(payload["exhausted"])
+
+    def test_daily_quota_429_is_classified_as_exhausted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "quota.json"
+            with patch.dict(os.environ, {"WORLD_SHARDS_GEMINI_QUOTA_FLAG": str(marker)}):
+                gemini_budget.mark_http_429("HTTP 429: free_tier_requests quota exceeded per day limit")
+                self.assertTrue(gemini_budget.gemini_unavailable())
+                self.assertTrue(gemini_budget.quota_exhausted())
 
     def test_previous_day_marker_does_not_disable_gemini(self):
         with tempfile.TemporaryDirectory() as directory:
