@@ -46,7 +46,7 @@ Minden nap a dátum napjának párossága alapján az alábbi két hármas csopo
 
 A záró blokk adatbázis-kódja a jelenlegi implementációban `closing`; a manifest logikai kulcsként csak az adott naphoz tartozó comic vagy joke típust aktiválja.
 
-#### 2.3 Closing és új napi rovatok
+### 2.3 Closing és új napi rovatok
 
 - A Closing naponta egy elem: páros napon képregény, páratlan napon vicc.
 - A Szerkesztői jósda naponta egy külön elem, a kiadás legvégén, közvetlenül a Closing után.
