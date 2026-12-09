@@ -314,6 +314,14 @@ LANGUAGE_VARIANTS = {
     ],
 }
 
+
+# The manifest exposes the user-facing "Elf" rotation. The current curated
+# linguistic examples use Quenya, one of Tolkien's Elvish languages.
+LANGUAGE_MEDIA["elf"] = LANGUAGE_MEDIA["quenya"]
+LANGUAGE_IMAGE_ATTRIBUTION["elf"] = LANGUAGE_IMAGE_ATTRIBUTION["quenya"]
+LANGUAGE_SOURCE["elf"] = LANGUAGE_SOURCE["quenya"]
+LANGUAGE_VARIANTS["elf"] = LANGUAGE_VARIANTS["quenya"]
+
 def get_client():
     return create_resilient_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SECRET_KEY"))
 
@@ -516,7 +524,7 @@ def make_language_record(manifest):
             "preedited_record": True,
             "image_alt": entry["image_alt"],
             "image_attribution": image_attribution,
-            "image_license": entry.get("image_license") or ("https://creativecommons.org/licenses/by-sa/3.0/" if language == "egyptian" else "https://creativecommons.org/licenses/by-sa/4.0/" if language == "quenya" else "Public domain"),
+            "image_license": entry.get("image_license") or ("https://creativecommons.org/licenses/by-sa/3.0/" if language == "egyptian" else "https://creativecommons.org/licenses/by-sa/4.0/" if language in {"quenya", "elf"} else "Public domain"),
         },
     }
 
