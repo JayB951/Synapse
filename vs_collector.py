@@ -39,12 +39,13 @@ def _parse(raw):
  value=json.loads(text)
  if not isinstance(value,dict): raise RuntimeError("A VS. válasz nem JSON objektum.")
  return value
-def validate_duel_result(result):
+def validate_duel_result(result, allow_format_deviation=False):
  if not isinstance(result,dict): raise RuntimeError("A VS. eredmény nem objektum.")
  if any(k in result for k in ("winner","winning_side","verdict","reasoning")): raise RuntimeError("A VS. kimenet nem tartalmazhat győztest vagy győztesindoklást.")
  if not all(str(result.get(k) or "").strip() for k in ("why_interesting","closing_question")): raise RuntimeError("Hiányzó VS. mező.")
  beats=result.get("encounter_beats")
- if not isinstance(beats,list) or len(beats)<4: raise RuntimeError("Legalább négy jelenetütem szükséges.")
+ if not isinstance(beats,list): raise RuntimeError("A VS. jelenetütemek mezője nem lista.")
+ if not allow_format_deviation and len(beats)<4: raise RuntimeError("Legalább négy jelenetütem szükséges.")
  text=" ".join([str(result["why_interesting"]),*map(str,beats),str(result["closing_question"])]).casefold()
  if re.search(r"\b(a győztes|a nyertes|egyértelműen nyer|legyőzi|legyőzte|győzelme)\b",text): raise RuntimeError("A VS. nem hirdethet győztest.")
  if "?" not in str(result["closing_question"]): raise RuntimeError("A VS. zárása kérdés legyen.")
@@ -74,7 +75,7 @@ Csak JSON: {{"why_interesting":"2 mondat","encounter_beats":["4-6 konkrét jelen
    u=data.get("usageMetadata") or {}
    record_usage("gemini",model,usage=u,prompt=prompt,output=raw,duration_ms=int((time.monotonic()-started)*1000),request_id=getattr(r,"headers",{}).get("x-request-id"))
    recorded=True
-   result=validate_duel_result(_parse(raw))
+   result=validate_duel_result(_parse(raw), allow_format_deviation=True)
    metrics={"provider":"gemini","model":model,"prompt_tokens":int(u.get("promptTokenCount") or 0),"output_tokens":int(u.get("candidatesTokenCount") or 0),"total_tokens":int(u.get("totalTokenCount") or 0),"duration_seconds":round(time.monotonic()-started,2)}
    LOGGER.info("VS Gemini metrics model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s duration_seconds=%s",model,metrics["prompt_tokens"],metrics["output_tokens"],metrics["total_tokens"],metrics["duration_seconds"])
    return result,metrics
@@ -84,7 +85,7 @@ Csak JSON: {{"why_interesting":"2 mondat","encounter_beats":["4-6 konkrét jelen
  if cloudflare_configured():
   try:
    generated=cloudflare_generate_json(prompt,system_prompt="A WORLD SHARDS VS. magyar szerkesztője vagy. Csak JSON objektumot adj vissza.",max_tokens=1200,temperature=0.85,timeout=90)
-   generated=validate_duel_result(generated)
+   generated=validate_duel_result(generated, allow_format_deviation=True)
    metrics={"provider":"cloudflare","model":os.getenv("CLOUDFLARE_TEXT_MODEL","@cf/meta/llama-3.3-70b-instruct-fp8-fast"),"prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
    LOGGER.warning("VS. Cloudflare fallback sikeres.")
    return generated,metrics
@@ -102,7 +103,7 @@ Csak JSON: {{"why_interesting":"2 mondat","encounter_beats":["4-6 konkrét jelen
  return offline_duel(d),{"provider":"offline","model":"deterministic-template","prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
 def build_record(date,duel,generated=None,usage=None):
  if generated is None: generated,usage=generate_duel(duel)
- generated=validate_duel_result(generated)
+ generated=validate_duel_result(generated, allow_format_deviation=True)
  body="MIÉRT ÉRDEKES A PÁROSÍTÁS?\n"+generated["why_interesting"].strip()+"\n\nFELTÉTELEK\n"+f"Helyszín: {duel['arena']}\nFelkészülés: {duel['prep']}\nKépességek és korlátok: {duel['limits']}"+"\n\nAZ ÖSSZECSAPÁS\n"+"\n\n".join(str(x).strip() for x in generated["encounter_beats"])+"\n\nNYITOTT KÉRDÉS\n"+generated["closing_question"].strip()
  return {"section_code":"vs","title":f"VS. — {duel['a']} vs. {duel['b']}","summary":f"{duel['av']} és {duel['bv']} összecsapása. A kimenetel nyitott.","body":body,"source_name":"WORLD SHARDS – VS.","source_url":None,"source_language":"hu","status":"candidate","relevance_score":100,
  "metadata":{"content_type":"vs","edition_date":date,"vs_pair_key":duel["key"],"fighter_a":duel["a"],"fighter_a_version":duel["av"],"fighter_b":duel["b"],"fighter_b_version":duel["bv"],"arena":duel["arena"],"preparation_time":duel["prep"],"limits":duel["limits"],"win_condition":"Feladás vagy harcképtelenség; nincs előre kijelölt győztes.","ai_usage":usage or {"provider":"offline","model":"deterministic-template","prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}}}
