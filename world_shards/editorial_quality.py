@@ -27,7 +27,7 @@ def _groq_structured_review(prompt, section_code, boolean_fields, max_tokens=160
     system = (
         f"Independent strict Hungarian editorial reviewer for {section_code}. "
         f"Return exactly one JSON object. Include every boolean field: {fields}. "
-        "Also include severity as exactly NONE, MINOR, MAJOR, or CRITICAL, and a concise reason. "
+        "Also include severity as exactly NON, MINOR, MID, HIGH, or CRITICAL (legacy NONE and MAJOR are accepted), and a concise reason. "
         + ("For Battlefield, also include criterion_diagnostics as an object with a concise evidence string for every boolean field. "
            if section_code == "battlefield" else "")
         + "Never return null, omit a field, or add Markdown."
@@ -47,7 +47,7 @@ def _groq_structured_review(prompt, section_code, boolean_fields, max_tokens=160
     if (
         not isinstance(verdict, dict)
         or any(not isinstance(verdict.get(field), bool) for field in boolean_fields)
-        or str(verdict.get("severity") or "").upper() not in {"NONE", "MINOR", "MAJOR", "CRITICAL"}
+        or str(verdict.get("severity") or "").upper() not in {"NON", "NONE", "MINOR", "MID", "HIGH", "MAJOR", "CRITICAL"}
         or not str(verdict.get("reason") or "").strip()
     ):
         raise RuntimeError(
@@ -289,7 +289,7 @@ def review_battlefield_content(source, generated):
             "uncertainty_and_source_limits_respected": {"type": "BOOLEAN"},
             "no_invented_facts": {"type": "BOOLEAN"},
             "substantive_hungarian_article": {"type": "BOOLEAN"},
-            "severity": {"type": "STRING", "enum": ["NONE", "MINOR", "MAJOR", "CRITICAL"]},
+            "severity": {"type": "STRING", "enum": ["NON", "MINOR", "MID", "HIGH", "CRITICAL", "NONE", "MAJOR"]},
             "reason": {"type": "STRING"},
             "criterion_diagnostics": {
                 "type": "OBJECT",
@@ -349,16 +349,16 @@ Ellenőrizd:
 - substantive_hungarian_article: a cikk érthető, koherens és érdemben elemző magyar szöveg.
 
 A bekezdések száma, a szószám és a kisebb tagolási eltérések nem minőségi hibák.
-A severity értéke NONE, ha nincs kifogás; MINOR, ha csak kisebb stilisztikai,
-tagolási vagy csekély pontatlanság van; MAJOR, ha a cikk lényegi elemzése hiányos
+A severity értéke NON, ha nincs kifogás; MINOR, ha csak kisebb stilisztikai,
+tagolási vagy csekély pontatlanság van; HIGH, ha a cikk lényegi elemzése hiányos
 vagy fontos tényállítása hibás; CRITICAL, ha a központi esemény, a felek, az
-eredmény vagy a cikk fő állítása súlyosan téves. Csak MAJOR vagy CRITICAL esetén
+eredmény vagy a cikk fő állítása súlyosan téves. Csak HIGH vagy CRITICAL esetén
 kérj javítást. A reason mező nevezze meg a konkrét bizonyítékot.
 
 A forrás rövid kivonata nem jogosít fel nem közölt részletek tényként kezelésére.
 A történelmi háttértudás használható az esemény értelmezésére, de konkrét
 számadatot, idézetet és vitatott állítást csak biztos alapon fogadj el.
-Csak megalapozott MAJOR vagy CRITICAL hiba esetén kérj javítást; bizonytalan, nem bizonyítható kifogás miatt ne utasítsd el a cikket.
+Csak megalapozott HIGH vagy CRITICAL hiba esetén kérj javítást; bizonytalan, nem bizonyítható kifogás miatt ne utasítsd el a cikket.
 
 FORRÁSCÍM: {source.get("title", "")}
 FORRÁSANYAG:
@@ -409,14 +409,14 @@ def reconcile_positive_review_contradiction(section_code, source, generated, ver
     )
     if any(marker in reason for marker in positive_markers):
         result = dict(verdict)
-        result["severity"] = "MAJOR"
+        result["severity"] = "HIGH"
         result["reason"] = (
             "Ellentmondásos bírálat: a szöveges indoklás elfogadást állít, "
             f"de ezek a kötelező feltételek false értékűek: {', '.join(failed)}. "
             "A rendszer ezt javítandó minőségi hibának tekinti."
         )
         logger.warning(
-            "%s ellentmondásos bírálat; második AI-ellenőrzés helyett helyi MAJOR besorolás. Hibás mezők: %s",
+            "%s ellentmondásos bírálat; második AI-ellenőrzés helyett helyi HIGH besorolás. Hibás mezők: %s",
             section_code, failed,
         )
         return result
@@ -506,7 +506,7 @@ def battlefield_content_passes(verdict, generated=None):
     if any(not isinstance(verdict.get(key), bool) for key in required):
         return False
     # Formatting, paragraph count, and length are handled by the shared
-    # second-assembly recovery. This editorial gate blocks only MAJOR/CRITICAL
+    # second-assembly recovery. This editorial gate blocks only HIGH/CRITICAL
     # substantive defects, never a merely structural length deviation.
     return editorial_quality_passes(verdict)
 
@@ -523,7 +523,7 @@ def review_thinker_content(source, generated):
             "contemporary_relevance_reasoned": {"type": "BOOLEAN"},
             "factual_and_historical_grounding": {"type": "BOOLEAN"},
             "substantive_hungarian_article": {"type": "BOOLEAN"},
-            "severity": {"type": "STRING", "enum": ["NONE", "MINOR", "MAJOR", "CRITICAL"]},
+            "severity": {"type": "STRING", "enum": ["NON", "MINOR", "MID", "HIGH", "CRITICAL", "NONE", "MAJOR"]},
             "reason": {"type": "STRING"}
         },
         "required": [
@@ -561,16 +561,16 @@ Ellenőrizd külön:
 - substantive_hungarian_article: érthető, koherens magyar szöveg, amely kibontja a filozófiai kérdést.
 
 A bekezdésszám, a szószám és a kisebb stilisztikai egyenetlenség nem hiba.
-A severity értéke NONE, ha nincs kifogás; MINOR, ha a hiányosság nem változtatja
-meg az érvelés lényegét; MAJOR, ha fontos filozófiai összefüggés vagy ellenérv
+A severity értéke NON, ha nincs kifogás; MINOR, ha a hiányosság nem változtatja
+meg az érvelés lényegét; HIGH, ha fontos filozófiai összefüggés vagy ellenérv
 hiányzik, illetve jelentős történeti tévedés van; CRITICAL, ha a központi
 filozófiai állítás vagy a személyhez kötött tanítás súlyosan torzult.
-Csak MAJOR vagy CRITICAL esetén kérj javítást. A reason mező legyen konkrét.
+Csak HIGH vagy CRITICAL esetén kérj javítást. A reason mező legyen konkrét.
 
 A ténybeli pontosság elsőbbséget élvez az érdekességgel szemben. Ha egy fontos
 állítás nem támasztható alá a forrásból vagy biztos általános tudásból, jelöld
 a grounding mezőt false-ra. Ha a cikk bármely lényegi szerkesztési feltételt
-nem teljesít, csak MAJOR vagy CRITICAL súlyosság esetén kérj javítást.
+nem teljesít, csak HIGH vagy CRITICAL súlyosság esetén kérj javítást.
 
 FORRÁSCÍM: {source.get("title", "")}
 FORRÁSANYAG:
@@ -615,7 +615,7 @@ def review_fundamentals_content(source, generated):
             "misconception_addressed": {"type": "BOOLEAN"},
             "limits_and_applications_explained": {"type": "BOOLEAN"},
             "no_unsupported_specifics": {"type": "BOOLEAN"},
-            "severity": {"type": "STRING", "enum": ["NONE", "MINOR", "MAJOR", "CRITICAL"]},
+            "severity": {"type": "STRING", "enum": ["NON", "MINOR", "MID", "HIGH", "CRITICAL", "NONE", "MAJOR"]},
             "reason": {"type": "STRING"},
         },
         "required": [
@@ -638,10 +638,10 @@ valóban végigvezetett példát mutat be (nem elég egy hasonlat), egy gyakori
 félreértést helyretesz, az alkalmazási területet és legalább egy korlátot
 bemutatja, és nem tartalmaz forrás nélküli konkrét adatot.
 Az analógia nem helyettesíti a működés magyarázatát. A bekezdésszám, a szószám és a kisebb stilisztikai eltérés nem minőségi hiba.
-A severity értéke NONE, ha nincs kifogás; MINOR, ha a hiányosság kis jelentőségű
-és nem akadályozza a fogalom megértését; MAJOR, ha a definíció vagy a működés
+A severity értéke NON, ha nincs kifogás; MINOR, ha a hiányosság kis jelentőségű
+és nem akadályozza a fogalom megértését; HIGH, ha a definíció vagy a működés
 lényeges része hibás/hiányzik; CRITICAL, ha a központi fogalom vagy annak
-magyarázata alapvetően téves. Csak MAJOR vagy CRITICAL esetén kérj javítást.
+magyarázata alapvetően téves. Csak HIGH vagy CRITICAL esetén kérj javítást.
 A reason mezőben konkrét tartalmi hibát nevezz meg. Ne követelj felesleges
 matematikai példát olyan fogalomtól, amelyhez az nem illik.
 Forráscím: {source.get("title", "")}
@@ -886,7 +886,7 @@ def review_art_content(source, generated):
             "visual_analysis_responsible": {"type": "BOOLEAN"},
             "significance_explained": {"type": "BOOLEAN"},
             "specific_and_substantive": {"type": "BOOLEAN"},
-            "severity": {"type": "STRING", "enum": ["NONE", "MINOR", "MAJOR", "CRITICAL"]},
+            "severity": {"type": "STRING", "enum": ["NON", "MINOR", "MID", "HIGH", "CRITICAL", "NONE", "MAJOR"]},
             "reason": {"type": "STRING"}
         },
         "required": [
@@ -912,8 +912,8 @@ Ellenőrizd külön:
 - significance_explained: megmagyarázza, miért érdekes vagy jelentős a mű, üres közhelyek nélkül;
 - specific_and_substantive: a konkrét műről szóló, koherens és tartalmilag értékes magyar cikk.
 A bekezdésszám, a szószám és a kisebb stilisztikai egyenetlenség nem kifogás.
-A severity értéke NONE, ha nincs kifogás; MINOR, ha csak kisebb stílusbeli vagy
-alacsony jelentőségű pontatlanság van; MAJOR, ha fontos művészettörténeti adat
+A severity értéke NON, ha nincs kifogás; MINOR, ha csak kisebb stílusbeli vagy
+alacsony jelentőségű pontatlanság van; HIGH, ha fontos művészettörténeti adat
 hibás vagy a mű bemutatásának lényeges része hiányzik; CRITICAL, ha a művet,
 alkotót vagy a mű fő jellemzőit súlyosan tévesen azonosítja. Csak MAJOR vagy
 CRITICAL esetén kérj javítást. A reason mező konkrét bizonyítékot tartalmazzon.
