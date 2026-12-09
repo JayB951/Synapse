@@ -115,7 +115,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         generated = {
             "title": "Mary Celeste",
             "summary": "A legénység eltűnésének rejtélye.",
-            "body": "Mi történhetett a legénységgel? " * 35,
+            "body": "Mi történhetett a legénységgel? " * 5,
         }
         with self.assertRaises(edition_processor.SectionFormatError):
             validate(source, generated, edition_processor.logger)
