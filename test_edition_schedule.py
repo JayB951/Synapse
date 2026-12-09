@@ -78,7 +78,7 @@ class EditionScheduleTests(unittest.TestCase):
             write_github_outputs(str(path))
             lines = path.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 7)
-            self.assertTrue(all("=" in line and "\\\\n" not in line for line in lines))
+            self.assertTrue(all("=" in line and "\\n" not in line for line in lines))
             self.assertTrue(any(line.startswith("three_day_section=") for line in lines))
 
     def test_daily_world_and_language_rotations_advance_one_step(self):
