@@ -225,7 +225,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
                 previous, ("specific_historical_event", "date_and_location_grounded"),
             )
         mocked.assert_not_called()
-        self.assertEqual(result["severity"], "MAJOR")
+        self.assertEqual(result["severity"], "HIGH")
         self.assertFalse(result["specific_historical_event"])
 
     def test_groq_retries_json_validation_error_without_constrained_json_mode(self):
