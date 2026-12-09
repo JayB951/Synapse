@@ -59,7 +59,6 @@ A háromnapos sorrend dátumhoz kötött és determinisztikus: `THREE_DAY_ROTATI
 - A Szerkesztői jósda (Editorial Oracle) naponta egy elem, a kiadás legvégén, közvetlenül a Closing után. A két név nem két külön rovat és nem két külön generálás.
 - A World Explorer naponta egy elemet ad: földi helyszín / élőlény / exobolygó rotációban.
 - A Language of the Day naponta egy elemet ad: hieroglifa / Klingon / Elf rotációban. Az Elf nyelvi példák jelenlegi kurált készlete Quenya-alapú.
-- A Szerkesztői jósda a Sigastra napi Bika-horoszkópjából készül; a forrás nyelve angol, a megjelenő szöveg önállóan átdolgozott, magyar és INTJ-hangú.
 - A Team UP a Kapitány a hídon és a Napi szörnyvadászat mellett a háromnapos rotáció harmadik eleme.
 - A Szerkesztői jósda / Editorial Oracle a Sigastra napi Bika-horoszkópjából készülő, önállóan átdolgozott magyar tartalom. A rovat végén kizárólag diszkrét, másodlagos szöveges kredit jelenik meg: `Inspiration: Sigastra`. Nincs logó, banner, partneri blokk, promóciós szöveg vagy Sigastra API-link; más rovatok forrásmegjelenítése változatlan.
 - Az API a magazin ellenőrzött GitHub Pages-címét küldi Referer fejlécben; a `SIGASTRA_REFERER` repository variable csak egyedi domain esetén írja ezt felül.
@@ -96,7 +95,30 @@ A jelenlegi manifest determinisztikusan, kiadási dátumból választ:
 
 Újrafuttatáskor ugyanahhoz a dátumhoz ugyanaz a rotáció tartozik.
 
-### 2.6 Team UP – csapatépítő kihívás
+### 2.6 A 16 logikai rovat teljes jegyzéke
+
+| Logikai rovat | Napi megjelenés / tartalom |
+|---|---|
+| AGORA | Naponta: Magyar AGORA és World AGORA (2 elem, 1 rovat) |
+| Research Frontier | Naponta 3 cikk |
+| Art of the Day | Naponta 1 elem |
+| What If | Naponta 1 elem |
+| VS | Naponta 1 elem |
+| World Explorer | Naponta 1 elem; Hely / Élőlény / Exobolygó rotáció |
+| Music of the Day | Naponta 1 elem |
+| Language of the Day | Naponta 1 elem; Hieroglifa / Klingon / Elf rotáció |
+| CISA Challenge | Naponta 1 elem |
+| Closing | Naponta 1 elem; képregény vagy vicc |
+| Szerkesztői jósda / Editorial Oracle | Naponta 1 elem; egyetlen rovat és generálás |
+| Fantasy Challenge | Naponta 1 elem; Kapitány a hídon / Szörnyvadászat / Team UP rotáció |
+| Battlefield | Kétnaponta 1 elem |
+| Fundamentals | Kétnaponta 1 elem |
+| The Thinker | Kétnaponta 1 elem |
+| Unsolved | Kétnaponta 1 elem |
+
+A négy kétnaponta megjelenő rovatból naponta kettő aktív. A napi aktív rovatok száma ezért 14, a teljes logikai rovatkészlet 16, a napi tartalmi elemszám pedig 17.
+
+### 2.7 Team UP – csapatépítő kihívás
 
 - A Team UP a háromnapos rotáció harmadik rovata; egy Team UP-tartalom kerül a napi kiadásba.
 - Minden kihívás egyetlen pontosan meghatározott fikciós univerzumban és folytonosságban játszódik. A franchise-címke önmagában nem jogosít fel különálló történeti univerzumok keverésére.
