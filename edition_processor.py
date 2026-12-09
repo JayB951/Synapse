@@ -141,9 +141,9 @@ def _record_review_quality(section_code, gate_name, verdict, fields, attempt=1):
 
 
 FLEXIBLE_SECTION_GATE_FIELDS = {
-    "what_if": ("film_metadata_present", "title_summary_body_present", "first_pass_word_range"),
-    "vs": ("participants_and_arena_present", "open_ending_present", "first_pass_scene_count"),
-    "monster_hunt": ("content_type_valid", "story_present", "first_pass_word_range"),
+    "what_if": ("film_metadata_present", "title_summary_body_present", "content_integrity_valid"),
+    "vs": ("participants_and_arena_present", "required_fields_present", "open_ending_present"),
+    "monster_hunt": ("content_type_valid", "required_fields_present", "story_present"),
 }
 
 
