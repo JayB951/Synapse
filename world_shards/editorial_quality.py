@@ -350,7 +350,7 @@ Ellenőrizd:
 
 A bekezdések száma, a szószám és a kisebb tagolási eltérések nem minőségi hibák.
 A severity értéke NON, ha nincs kifogás; MINOR, ha csak kisebb stilisztikai,
-tagolási vagy csekély pontatlanság van; HIGH, ha a cikk lényegi elemzése hiányos
+tagolási vagy csekély pontatlanság van; MID, ha javítható tartalmi hiányosság marad, de a fő állítás és a következtetés helyes; HIGH, ha a cikk lényegi elemzése hiányos
 vagy fontos tényállítása hibás; CRITICAL, ha a központi esemény, a felek, az
 eredmény vagy a cikk fő állítása súlyosan téves. Csak HIGH vagy CRITICAL esetén
 kérj javítást. A reason mező nevezze meg a konkrét bizonyítékot.
@@ -562,7 +562,7 @@ Ellenőrizd külön:
 
 A bekezdésszám, a szószám és a kisebb stilisztikai egyenetlenség nem hiba.
 A severity értéke NON, ha nincs kifogás; MINOR, ha a hiányosság nem változtatja
-meg az érvelés lényegét; HIGH, ha fontos filozófiai összefüggés vagy ellenérv
+meg az érvelés lényegét; MID, ha egy fontos részlet vagy ellenérv csak részben kidolgozott, de az alapgondolat nem torzul; HIGH, ha fontos filozófiai összefüggés vagy ellenérv
 hiányzik, illetve jelentős történeti tévedés van; CRITICAL, ha a központi
 filozófiai állítás vagy a személyhez kötött tanítás súlyosan torzult.
 Csak HIGH vagy CRITICAL esetén kérj javítást. A reason mező legyen konkrét.
@@ -639,7 +639,7 @@ félreértést helyretesz, az alkalmazási területet és legalább egy korláto
 bemutatja, és nem tartalmaz forrás nélküli konkrét adatot.
 Az analógia nem helyettesíti a működés magyarázatát. A bekezdésszám, a szószám és a kisebb stilisztikai eltérés nem minőségi hiba.
 A severity értéke NON, ha nincs kifogás; MINOR, ha a hiányosság kis jelentőségű
-és nem akadályozza a fogalom megértését; HIGH, ha a definíció vagy a működés
+és nem akadályozza a fogalom megértését; MID, ha a magyarázat hiányos, de az alapfogalom helyes; HIGH, ha a definíció vagy a működés
 lényeges része hibás/hiányzik; CRITICAL, ha a központi fogalom vagy annak
 magyarázata alapvetően téves. Csak HIGH vagy CRITICAL esetén kérj javítást.
 A reason mezőben konkrét tartalmi hibát nevezz meg. Ne követelj felesleges
@@ -913,7 +913,7 @@ Ellenőrizd külön:
 - specific_and_substantive: a konkrét műről szóló, koherens és tartalmilag értékes magyar cikk.
 A bekezdésszám, a szószám és a kisebb stilisztikai egyenetlenség nem kifogás.
 A severity értéke NON, ha nincs kifogás; MINOR, ha csak kisebb stílusbeli vagy
-alacsony jelentőségű pontatlanság van; HIGH, ha fontos művészettörténeti adat
+alacsony jelentőségű pontatlanság van; MID, ha a kontextus részben hiányos, de a mű és az alkotó azonosítása helyes; HIGH, ha fontos művészettörténeti adat
 hibás vagy a mű bemutatásának lényeges része hiányzik; CRITICAL, ha a művet,
 alkotót vagy a mű fő jellemzőit súlyosan tévesen azonosítja. Csak MAJOR vagy
 CRITICAL esetén kérj javítást. A reason mező konkrét bizonyítékot tartalmazzon.
