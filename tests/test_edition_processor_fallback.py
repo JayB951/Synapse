@@ -21,12 +21,12 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertFalse(edition_processor.editorial_quality_passes({"severity": "MAJOR"}))
         self.assertFalse(edition_processor.editorial_quality_passes({"severity": "CRITICAL"}))
 
-    def test_quality_rejection_does_not_trigger_provider_failover(self):
+    def test_quality_rejection_starts_one_second_complete_round_without_provider_failover(self):
         seen = []
 
         def reject(_supabase, _item):
             seen.append(ai_gateway.get_active_provider())
-            raise edition_processor.QualityGateError("Major content error after one repair")
+            raise edition_processor.QualityGateError("Major content error after local repair")
 
         with (
             patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
@@ -37,8 +37,46 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             with self.assertRaises(edition_processor.QualityGateError):
                 edition_processor.process_item(None, {"section_code": "battlefield"})
 
-        self.assertEqual(seen, ["gemini_primary"])
+        # A quality rejection restarts the full section flow once, but never
+        # treats the same content rejection as a provider outage/failover.
+        self.assertEqual(seen, ["gemini_primary", "gemini_primary"])
         self.assertEqual(ai_gateway.get_active_provider(), "gemini_primary")
+
+    def test_second_complete_round_can_recover_after_first_round_quality_rejection(self):
+        seen = []
+
+        def reject_then_accept(_supabase, _item):
+            seen.append(ai_gateway.get_active_provider())
+            if len(seen) == 1:
+                raise edition_processor.QualityGateError("First editorial round rejected")
+
+        with (
+            patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
+            patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
+            patch.object(edition_processor, "_process_item_once", side_effect=reject_then_accept),
+            patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
+        ):
+            edition_processor.process_item(None, {"section_code": "battlefield"})
+
+        self.assertEqual(seen, ["gemini_primary", "gemini_primary"])
+
+    def test_agora_keeps_its_separate_single_round_contract(self):
+        seen = []
+
+        def reject(_supabase, _item):
+            seen.append(ai_gateway.get_active_provider())
+            raise edition_processor.QualityGateError("AGORA rejection")
+
+        with (
+            patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
+            patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
+            patch.object(edition_processor, "_process_item_once", side_effect=reject),
+            patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
+        ):
+            with self.assertRaises(edition_processor.QualityGateError):
+                edition_processor.process_item(None, {"section_code": "agora"})
+
+        self.assertEqual(seen, ["gemini_primary"])
 
     def test_groq_fundamentals_fallback_requires_the_full_teaching_structure(self):
         paragraphs = [
