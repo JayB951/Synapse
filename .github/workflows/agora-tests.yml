@@ -38,6 +38,11 @@ on:
       - "edition_processor.py"
       - ".github/workflows/agora-tests.yml"
       - ".github/workflows/agora-daily-preview.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "agora_gemini_engine.py"
+      - "test_agora_gemini_engine.py"
   workflow_dispatch:
 
 permissions:
