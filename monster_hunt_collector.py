@@ -5,12 +5,14 @@ import json
 import logging
 import os
 import random
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import requests
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted
+from ai_usage_telemetry import record_usage, set_usage_context
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from ai_provider_fallback import configured as cloudflare_configured, generate_json as cloudflare_generate_json
 
@@ -166,6 +168,7 @@ def _offline_monster_story(edition_date):
     }
 
 def generate_monster_story(edition_date):
+    set_usage_context(section_code="monster_hunt", edition_date=edition_date, operation="monster_story_generation")
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     archetype_index = datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % len(MONSTER_ARCHETYPES)
     required_monster_type = MONSTER_ARCHETYPES[archetype_index]["type"]
@@ -201,23 +204,58 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": 0.9, "responseMimeType": "application/json", "responseSchema": schema},
         }
+        started = time.monotonic()
+        recorded = False
         try:
-            response = _request_json(url, headers={"Content-Type": "application/json", "x-goog-api-key": api_key}, payload=payload)
-            raw = "".join(part.get("text", "") for part in response["candidates"][0]["content"]["parts"] if part.get("text")).strip()
+            response = requests.post(
+                url, headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                json=payload, timeout=90,
+            )
+            if response.status_code >= 400:
+                detail = (response.text or "")[:1200]
+                record_usage(
+                    "gemini", model, status="provider_error", error=detail,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    request_id=getattr(response, "headers", {}).get("x-request-id"),
+                    metadata={
+                        "http_status": response.status_code,
+                        "retryable": response.status_code in (408, 500, 502, 503, 504),
+                        "quota_or_rate_limit": response.status_code == 429,
+                    },
+                )
+                recorded = True
+                if response.status_code == 429:
+                    mark_quota_exhausted("Gemini HTTP 429 (%s): %s" % (model, detail))
+                    LOGGER.warning("Napi szörnyvadászat: Gemini HTTP 429; a második Gemini-modell kihagyva.")
+                    break
+                response.raise_for_status()
+            response_data = response.json()
+            raw = "".join(part.get("text", "") for part in response_data["candidates"][0]["content"]["parts"] if part.get("text")).strip()
             result = json.loads(raw)
             if not isinstance(result, dict):
                 raise RuntimeError("A Gemini szörnyadata nem JSON objektum.")
             for field in ("title", "summary", "story", "image_prompt"):
                 if not isinstance(result.get(field), str) or not result[field].strip():
                     raise RuntimeError(f"A Gemini szörnyadata hiányos: {field}")
+            record_usage(
+                "gemini", model, usage=response_data.get("usageMetadata") or {},
+                prompt=prompt, output=raw,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                request_id=getattr(response, "headers", {}).get("x-request-id"),
+            )
+            recorded = True
             LOGGER.info("Napi szörnyvadászat: Gemini modell sikeres: %s", model)
             return result
         except Exception as error:
             detail = str(error)
             errors.append(f"Gemini {model}: {detail}")
-            if "429" in detail and any(marker in detail.lower() for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")):
-                mark_quota_exhausted(detail)
-                LOGGER.warning("Napi szörnyvadászat: Gemini napi kvóta kimerült.")
+            if not recorded:
+                record_usage(
+                    "gemini", model, status="provider_error", error=error,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    metadata={"token_usage": "unknown"},
+                )
+            if quota_exhausted():
                 break
             LOGGER.warning("Napi szörnyvadászat: Gemini-hiba (%s): %s", model, error)
 
