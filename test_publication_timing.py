@@ -35,7 +35,7 @@ class PublicationTimingTests(unittest.TestCase):
                 write_github_outputs(str(path), mode, True, now)
                 lines = path.read_text(encoding="utf-8").splitlines()
             self.assertEqual(lines, [f"{key}=true", f"local_time={now.isoformat()}"])
-            self.assertFalse(any("\\\\n" in line for line in lines))
+            self.assertFalse(any("\n" in line for line in lines))
 
     def test_manual_and_wrong_cron_events_cannot_publish(self):
         now = datetime(2026, 1, 15, 5, 0, tzinfo=timezone.utc)
