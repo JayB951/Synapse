@@ -2,8 +2,8 @@
 
 **Dokumentum státusza:** aktuális kanonikus specifikáció, audit alapján frissítve 2026-12-09  
 **Alapág:** `main`  
-**Ellenőrzött main commit:** `ca5bc597af52e9ca5a4e6f444137983159f91333`  
-**Spec-verzió:** 1.7  
+**Ellenőrzött main commit:** `ed0e71e29bb4aa49df5ca24aac8021fc053a4d8d`  
+**Spec-verzió:** 1.8  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -11,7 +11,7 @@
 ## 1. Elsődleges szabályok
 
 1. A napi kiadás szerkezetének egyetlen gépi forrása az `edition_schedule.py` manifestje.
-2. A napi kiadás **17 tartalmi elemből és 14 aktív logikai rovatból** áll; a teljes váltakozó rovatkészlet 17 különböző logikai rovatot tartalmaz.
+2. A napi kiadás **17 tartalmi elemből és 14 aktív logikai rovatból** áll; a teljes váltakozó rovatkészlet 18 különböző logikai rovatot tartalmaz.
 3. Az AGORA **két tartalmi blokk**: Magyar AGORA és World AGORA. Ezek együtt **egy logikai rovatnak** számítanak.
 4. A teljes publikáló, a kézi részleges publikáló, a frontend és a diagnosztika nem tarthat fenn egymástól független, kézzel beírt napi elemszámot. A kiadásépítő a Python-manifest teljes pillanatképét (metadata.edition_manifest) és a planned_item_count értéket menti a kiadásba; az Edge Functionök ezt a pillanatképet olvassák, a frontend pedig a kiadás metaadatát használja. A snapshot a dátumhoz kötött edition_schedule.py eredménye, nem második manifest.
 5. Ha dokumentumok, korábbi döntések vagy implementációk ellentmondanak egymásnak, nem szabad önkényesen választani. Az eltérést fel kell venni a nyitott döntések közé, és a felhasználótól kell megkérdezni, melyik maradjon.
@@ -36,15 +36,22 @@
 
 ### 2.2 Nap szerinti rotáció
 
-Minden nap a dátum napjának párossága alapján az alábbi két hármas csoport egyik aktív; a Closing ettől függetlenül minden nap megjelenik:
+A páros/páratlan nap csak a két állandó rotációs csoportot választja ki:
 
 | Páros nap | Páratlan nap |
 |---|---|
 | The Thinker | Fundamentals |
 | Unsolved | Battlefield |
-| Kapitány a hídon / Captain Bridge | Szörnyvadászat |
 
-A záró blokk adatbázis-kódja a jelenlegi implementációban `closing`; a manifest logikai kulcsként csak az adott naphoz tartozó comic vagy joke típust aktiválja.
+Ettől függetlenül minden nap egyetlen rovat aktív a háromnapos rotációból:
+
+| Ciklusnap | Rovat |
+|---|---|
+| 1. nap | Kapitány a hídon |
+| 2. nap | Napi szörnyvadászat |
+| 3. nap | Team UP |
+
+A háromnapos sorrend dátumhoz kötött és determinisztikus: `THREE_DAY_ROTATION = ("captain_bridge", "monster_hunt", "team_up")`. Egy adott napon csak a manifest által kijelölt egyetlen rovat gyűjtője fut. A Closing ettől függetlenül minden nap megjelenik.
 
 ### 2.3 Closing és új napi rovatok
 
@@ -53,6 +60,7 @@ A záró blokk adatbázis-kódja a jelenlegi implementációban `closing`; a man
 - A World Explorer naponta egy elemet ad: földi helyszín / élőlény / exobolygó rotációban.
 - A Language of the Day naponta egy elemet ad: hieroglifa / tünde (Quenya) / Klingon rotációban.
 - A Szerkesztői jósda a Sigastra napi Bika-horoszkópjából készül; a forrás nyelve angol, a megjelenő szöveg önállóan átdolgozott, magyar és INTJ-hangú.
+- A Team UP a Kapitány a hídon és a Napi szörnyvadászat mellett a háromnapos rotáció harmadik eleme.
 - A Sigastra a felhasználó egyeztetése alapján kifejezetten jóváhagyta, hogy az átdolgozott magyar szerkesztői tartalom látható Sigastra-forráshivatkozás nélkül jelenjen meg. A frontend ezért nem jelenít meg Sigastra API-linket; más rovatok forráshivatkozásai változatlanok.
 - Az API a magazin ellenőrzött GitHub Pages-címét küldi Referer fejlécben; a `SIGASTRA_REFERER` repository variable csak egyedi domain esetén írja ezt felül.
 
@@ -63,27 +71,45 @@ A záró blokk adatbázis-kódja a jelenlegi implementációban `closing`; a man
 - Mindkettő a jelenlegi adatmodellben a `research_frontier` adatbázis-rovatkód alatt tárolódik, tartalomtípus-metaadattal megkülönböztetve.
 - A két AGORA-blokk a kiadás elején, egymás mellett jelenik meg.
 - Az AGORA 2 tartalmi elem, de 1 logikai rovat.
-- Összesítés: 11 napi tartalmi elem (a két AGORA-blokk nélkül) + 3, nap szerint rotáló tartalmi elem + 2 AGORA-blokk = **16**, majd a minden nap megjelenő Closing = **17 tartalmi elem**. A napi aktív logikai rovatok száma 14; a teljes, páros/páratlan napokon váltakozó rovatkészlet 17 különböző rovat.
+- Összesítés: 11 napi tartalmi elem (a két AGORA-blokk és a Closing nélkül) + 2, páros/páratlan nap szerint rotáló tartalmi elem + 1, háromnapos rotációból választott tartalmi elem + 2 AGORA-blokk + 1 Closing = **17 tartalmi elem**. A napi aktív logikai rovatok száma 14; a teljes váltakozó rovatkészlet 18 különböző rovat.
 
 A gépi manifest jelenlegi kulcsai:
 - `ALWAYS_COUNTS`
 - `AGORA_COUNTS`
 - `EVEN_COUNTS`
 - `ODD_COUNTS`
+- `THREE_DAY_ROTATION`
 - `edition_manifest()`
 - `expected_counts()`
 - `expected_item_count()`
 
-**Kanonikus számlálási invariáns:** `edition_manifest(date)["planned_item_count"] == 17`; `sum(expected_counts(date).values()) == 17`; az AGORA két adatbázissorát a logikai rovatellenőrzés egyetlen AGORA-rovatként kezeli.
+**Kanonikus számlálási invariáns:** `edition_manifest(date)["planned_item_count"] == 17`; `sum(expected_counts(date).values()) == 17`; az AGORA két adatbázissorát a logikai rovatellenőrzés egyetlen AGORA-rovatként kezeli. A `three_day_section` értéke a három rotációs rovat közül pontosan egyet aktivál; a manifest a `three_day_rotation_index` és `three_day_cycle_number` értékeket is megőrzi.
 
 ### 2.5 Dátumhoz kötött rotációk
 
 A jelenlegi manifest determinisztikusan, kiadási dátumból választ:
 - World Explorer típust: destination / life / exoplanet.
 - Language of the Day témát: egyptian / quenya / klingon.
+- A háromnapos rotáció rovatát: captain_bridge / monster_hunt / team_up.
+- A Team UP univerzumát és az azon belüli fenyegetést a Team UP-kiadások sorszáma alapján választja.
 - A Closing tartalom típusát a nap párossága határozza meg; a Szerkesztői jósda minden nap a kiadás legvégén áll.
 
 Újrafuttatáskor ugyanahhoz a dátumhoz ugyanaz a rotáció tartozik.
+
+### 2.6 Team UP – csapatépítő kihívás
+
+- A Team UP a háromnapos rotáció harmadik rovata; egy Team UP-tartalom kerül a napi kiadásba.
+- Minden kihívás egyetlen pontosan meghatározott fikciós univerzumban és folytonosságban játszódik. A franchise-címke önmagában nem jogosít fel különálló történeti univerzumok keverésére.
+- Az induló katalógus 12 univerzumot tartalmaz: Pokémon – az eredeti Kanto 151; Dragon Ball Z; Transformers Generation 1; DC Comics Prime Earth; Marvel Earth-616; Cartoon Network – Ben 10 fő folytonosság; Star Wars; Harry Potter könyv-kánon; A Gyűrűk Ura / Középfölde harmadkora; StarCraft; WarCraft / Azeroth; Star Trek Prime idővonal.
+- A Cartoon Network több különálló sorozatot fog össze; a jelenlegi katalógus Ben 10-et használ, és nem keverhet más Cartoon Network-sorozatokból szereplőket ugyanabba a kihívásba.
+- Az univerzumok, fenyegetések és négy küldetésfókusz a Team UP-kiadások dátumhoz kötött ciklusában determinisztikusan váltakoznak. A ciklus első éles napja 2026-12-11, az induló univerzum Pokémon. A 12 univerzum × 3 fenyegetés × 4 fókusz összesen 144 különböző kihívást ad; azonos kihívás csak 432 nap után tér vissza, így a 365 napos globális duplikációszűrés nem dobja el a következő Team UP-t.
+- Minden kihívás pontosan 15 választható karaktert mutat be. A kezdeti kiegyensúlyozott készletben 1, 2, 3, 4 és 5 zsetonértékből egyaránt három karakter szerepel.
+- A játékosnak pontosan 5 karaktert kell kiválasztania, összesen legfeljebb 10 zsetonért.
+- A zsetonérték az adott univerzumon belül érzékelhető erőt és bevethetőséget fejezi ki; nem univerzumok közötti abszolút erőmérő.
+- A küldetés fenyegetése lehet az adott univerzum főellensége, más főgonosza vagy súlyos, az adott világba illő elemi/kozmikus/technológiai katasztrófa. A fenyegetés és mind a 15 választható karakter ugyanahhoz az univerzumazonosítóhoz tartozik.
+- A rovat nyitott játék: nem jelenít meg optimális csapatot, ajánlott összeállítást, győztest, rejtett válaszkulcsot vagy megoldást. A frontend csak a kiválasztott karakterek számát és a zsetonkeretet ellenőrzi; a csapat sikerességét nem értékeli ki és nem menti el.
+- A kihívás előre szerkesztett, determinisztikus katalógusadatból készül; a napi gyűjtő nem használ AI-hívást, így nem fogyaszt Gemini, Cloudflare vagy Groq tokent.
+- A minőségkapu ellenőrzi a 15 egyedi karaktert, az ötös zsetonszint-eloszlást, a közös univerzumazonosítót, a fenyegetés azonosságát, a 5/10 szabályt és a megoldás hiányát. Kézi helyreállítás sem kerülheti meg ezeket a játékintegritási ellenőrzéseket.
 
 ## 3. Publikációs és helyreállítási szabályok
 
@@ -225,7 +251,7 @@ A provider-sorrend kódforrása a `world_shards/processing_orchestrator.py`; a t
 
 ## 6. Minőségkapuk
 
-Minden rovat saját, elkülönített validátort vagy minőségellenőrzési útvonalat használ. Az alábbi lista a 2026-12-08-i main kód tényleges ellenőrzési szerződése; nem új termékkövetelmény.
+Minden rovat saját, elkülönített validátort vagy minőségellenőrzési útvonalat használ. Az alábbi lista a 2026-12-09-i mainre épülő Team UP-fejlesztési ág tényleges ellenőrzési szerződése; nem új termékkövetelmény.
 
 | Rovat | Tényleges elfogadási kritérium |
 |---|---|
@@ -242,6 +268,7 @@ Minden rovat saját, elkülönített validátort vagy minőségellenőrzési út
 | VS. | Két résztvevő és az aréna azonosítása; az előreszerkesztett forgatókönyv változatlan megőrzése. |
 | Kapitány a hídon | Forgatókönyv-azonosító, hajó vagy állomás megadása, az előreszerkesztett tartalom változatlansága. |
 | Napi szörnyvadászat | Helyes tartalomtípus, a játékadatok változatlansága és nem üres történet. |
+| Team UP | Pontosan 15 egyedi karakter; mind azonos univerzumból; 1–5 zseton, szintenként három karakter; az ellenfél/fenyegetés ugyanabból az univerzumból; 5 fős csapat és 10 zsetonos keret; nincs megoldás vagy ajánlott győztes csapat. |
 | Language of the Day | Előzetesen ellenőrzött rekord, nyelvazonosító és írásrendszer-kép; a tartalom változatlan megőrzése. |
 | CISA Daily Challenge | Független válaszkulcs-ellenőrzés, négy egyedi válasz, helyes domain és téma, egyező megjelenített válasz és magyarázat; a kérdés változatlan megőrzése. |
 | AGORA | Külön determinisztikus szerkesztői kapu, független szemantikai bírálat és offline exportkapu; nem a Research Frontier általános validátora. |
@@ -320,11 +347,12 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. A
 
 | Azonosító | Ütközés vagy hiányzó bizonyíték | Állapot |
 |---|---|---|
-| DEC-001 | A régi 2.0 terv 20/20-as célt és kizárólag teljes publikációt írt elő, szemben a jóváhagyott 19 elemes manifesttel és a legfeljebb 3 hibás logikai rovat melletti publikálhatósággal. | **Lezárva 2026-12-08:** a 17 elemű manifest és a legfeljebb 3 hibás logikai rovat melletti publikáció az irányadó. A régi terv releváns audit- és biztonsági tartalma átvezetve a 12–13. fejezetbe; a párhuzamos régi fájl eltávolítandó. |
+| DEC-001 | A régi 2.0 terv 20/20-as célt és kizárólag teljes publikációt írt elő, szemben a jóváhagyott 17 elemű manifesttel és a legfeljebb 3 hibás logikai rovat melletti publikálhatósággal. | **Lezárva 2026-12-08:** a 17 elemű manifest és a legfeljebb 3 hibás logikai rovat melletti publikáció az irányadó. A régi terv releváns audit- és biztonsági tartalma átvezetve a 12–13. fejezetbe; a párhuzamos régi fájl eltávolítandó. |
 | DEC-002 | Az AGORA szereplőszámának értelmezése: két személy hírenként vagy két személy összesen. | **Lezárva:** két személy a Magyar AGORÁBAN és két személy a World AGORÁBAN; mind a négyen önálló véleményt adnak, majd mindkét pár külön vitát folytat egymással. |
 | DEC-003 | A 2026-12-06-i architekturális audit adatbázis-, workflow-, rovatfeldolgozási és minőségkapu-megállapításainak aktuális érvényessége. | **Lezárva a dokumentumkezelés szintjén 2026-12-08:** a történeti megállapítások és a biztonsági korlátok átvezetve a 12–13. fejezetbe. A megállapítások implementációs tényként csak friss main-/workflow-/Supabase-ellenőrzés után használhatók; ez a döntés nem engedélyez adatbázis-módosítást vagy teljes architekturális átépítést. |
 | DEC-004 | AGORA forráskövetelmény: az ellenőrzött és publikált hivatkozások darabszáma. | **Lezárva 2026-12-08:** hírenként pontosan egy ellenőrzött kiadó és egy eredeti cikk-URL szükséges; a cikkben pontosan ennek az egy forrásnak a hivatkozása jelenik meg. Második forrás nem követelmény. |
 | DEC-005 | AGORA szemantikai bírálat hiánya szolgáltatói kvótakimerülés vagy elérhetetlenség miatt. | **Lezárva 2026-12-08 (B opció):** ha a determinisztikus QA sikeres, a kiadás publikálható; a szemantikai bírálat `unknown` állapotként naplózandó, és nem jelenhet meg sikeres bírálatként. Ha a bírálat lefut és elutasít (`approved=false`), az továbbra is blokkol. |
+| DEC-006 | A Team UP rovat szabályai és háromnapos rotációja. | **Lezárva 2026-12-09:** a Kapitány a hídon → Napi szörnyvadászat → Team UP háromnapos ciklus érvényes; 15 karakterből pontosan 5 választható legfeljebb 10 zsetonért; a fenyegetés és minden választható karakter ugyanabból a megadott univerzumból származik; a rovat nem ad megoldást. |
 
 ## 11. Karbantartási szabály
 

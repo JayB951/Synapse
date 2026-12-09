@@ -244,7 +244,7 @@ jobs:
         run: python what_if_collector.py
 
       - name: Napi szörnyvadászat – történet, dobáskiosztás és AI-kép
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_monster_hunt != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_monster_hunt != 'true' && steps.roster.outputs.three_day_section == 'monster_hunt'
         continue-on-error: true
         timeout-minutes: 4
         env:
@@ -280,7 +280,7 @@ jobs:
         run: python vs_collector.py
 
       - name: Kapitány a hídon – napi parancsnoki dilemma
-        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_captain_bridge != 'true'
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_captain_bridge != 'true' && steps.roster.outputs.three_day_section == 'captain_bridge'
         continue-on-error: true
         timeout-minutes: 5
         env:
@@ -295,6 +295,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_TEXT_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
         run: python captain_bridge_collector.py
+
+      - name: Team UP – napi univerzum és csapatépítő kihívás
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.roster.outputs.three_day_section == 'team_up'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python team_up_collector.py
 
       - name: Napi kiadas osszeallitasa
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true'

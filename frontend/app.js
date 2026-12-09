@@ -13,8 +13,9 @@ const sections = [
   ["12","monster_hunt","NAPI SZÖRNYVADÁSZAT","Válassz kasztot, dobj egyet, és próbáld legyőzni a mai szörnyet"],
   ["13","vs","VS.","Két ismert karakter, kiegyensúlyozott összecsapás – győztes nélkül"],
   ["14","captain_bridge","KAPITÁNY A HÍDON","Nehéz döntés egy sci-fi parancsnoki székéből"],
-  ["15","closing","CLOSING","Egy könnyedebb lezárás: képregény vagy vicc"],
-  ["16","editorial_oracle","SZERKESZTŐI JÓSDA","A Bika napi horoszkópja INTJ-szerkesztői hangon"]
+  ["15","team_up","TEAM UP","Öt karakter, tíz zseton, egy univerzumot fenyegető küldetés"],
+  ["16","closing","CLOSING","Egy könnyedebb lezárás: képregény vagy vicc"],
+  ["17","editorial_oracle","SZERKESZTŐI JÓSDA","A Bika napi horoszkópja INTJ-szerkesztői hangon"]
 ];
 
 const feed = document.querySelector("#article-feed");
@@ -463,6 +464,97 @@ function renderStructuredFeatureBody(container, body) {
   if (!container.children.length) renderArticleBody(container, body);
 }
 
+function renderTeamUp(container, item, source) {
+  const game = source?.metadata?.team_up;
+  if (!game || !Array.isArray(game.characters) || game.characters.length !== 15) {
+    renderArticleBody(container, item.display_body || source?.body || "");
+    return;
+  }
+  container.replaceChildren();
+  const articleText = String(item.display_body || source?.body || "")
+    .replace(/\n\nA 15 BEVETHETŐ KARAKTER\n[\s\S]*?\n\nCSAPATÉPÍTÉS/, "\n\nCSAPATÉPÍTÉS");
+  renderArticleBody(container, articleText);
+
+  const panel = makeElement("section", "team-up-panel");
+  panel.append(makeElement("p", "team-up-kicker", "WORLD SHARDS · CSAPATÉPÍTŐ KÜLDETÉS"));
+  panel.append(makeElement("h3", "team-up-heading", game.universe?.label || "Ismeretlen univerzum"));
+  panel.append(makeElement("p", "team-up-continuity", game.universe?.continuity || ""));
+  const threat = game.threat || {};
+  panel.append(makeElement("p", "team-up-threat-type", threat.kind || "Fenyegetés"));
+  panel.append(makeElement("h4", "team-up-threat-name", threat.name || "A fenyegetés"));
+  panel.append(makeElement("p", "team-up-threat-description", threat.description || ""));
+  panel.append(makeElement("p", "team-up-mission", threat.mission || ""));
+  panel.append(makeElement("h4", "team-up-subheading", "Válaszd ki az öt csapattagot!"));
+  panel.append(makeElement("p", "team-up-instructions",
+    "15 karakter áll rendelkezésedre. Pontosan ötöt válassz, összesen legfeljebb 10 zsetonért. A zsetonérték az adott univerzumon belüli erőt és bevethetőséget jelzi."));
+
+  const legend = makeElement("div", "team-up-tier-legend");
+  [5, 4, 3, 2, 1].forEach(tier => {
+    const line = makeElement("span", "team-up-tier-note",
+      tier + " zseton · " + (game.tier_descriptions?.[tier] || ""));
+    legend.append(line);
+  });
+  panel.append(legend);
+
+  const roster = makeElement("div", "team-up-roster");
+  const status = makeElement("p", "team-up-status");
+  const feedback = makeElement("p", "team-up-feedback");
+  const selected = new Set();
+  const budget = Number(game.token_budget || 10);
+  const teamSize = Number(game.team_size || 5);
+
+  function selectedTokens() {
+    return game.characters.reduce((sum, character, index) =>
+      sum + (selected.has(index) ? Number(character.tokens || 0) : 0), 0);
+  }
+
+  function updateStatus() {
+    const used = selectedTokens();
+    status.textContent = "Kiválasztva: " + selected.size + "/" + teamSize
+      + " karakter · Felhasznált zseton: " + used + "/" + budget;
+    status.classList.toggle("is-complete", selected.size === teamSize && used <= budget);
+    feedback.textContent = selected.size === teamSize && used <= budget
+      ? "Összeállt a csapatod. A stratégia és a megoldás a te döntésed – nincs előre kijelölt győztes."
+      : "A csapat akkor érvényes, ha pontosan öt karakterből áll, és nem lépi túl a 10 zsetont.";
+  }
+
+  game.characters.forEach((character, index) => {
+    const button = makeElement("button", "team-up-character");
+    button.type = "button";
+    button.setAttribute("aria-pressed", "false");
+    const name = makeElement("span", "team-up-character-name", character.name || "Ismeretlen karakter");
+    const cost = makeElement("span", "team-up-character-cost", Number(character.tokens) + " zseton");
+    const tier = makeElement("span", "team-up-character-tier",
+      game.tier_descriptions?.[character.tokens] || "");
+    button.append(name, cost, tier);
+    button.addEventListener("click", () => {
+      if (selected.has(index)) {
+        selected.delete(index);
+        button.classList.remove("is-selected");
+        button.setAttribute("aria-pressed", "false");
+        updateStatus();
+        return;
+      }
+      if (selected.size >= teamSize) {
+        feedback.textContent = "Már kiválasztottál öt karaktert. Előbb vegyél ki egyet a csapatból.";
+        return;
+      }
+      if (selectedTokens() + Number(character.tokens) > budget) {
+        feedback.textContent = "Ez a választás túllépné a 10 zsetonos keretet. Válassz másik karaktert.";
+        return;
+      }
+      selected.add(index);
+      button.classList.add("is-selected");
+      button.setAttribute("aria-pressed", "true");
+      updateStatus();
+    });
+    roster.append(button);
+  });
+  panel.append(status, feedback, roster);
+  container.append(panel);
+  updateStatus();
+}
+
 function renderMonsterHunt(container, item, source) {
   const game = source?.metadata?.monster_hunt;
   if (!game || !game.classes || !game.winners) {
@@ -665,6 +757,8 @@ function openArticle(item, sectionName) {
   }
   if (item.section_code === "monster_hunt") {
     renderMonsterHunt(readerBody, item, source);
+  } else if (item.section_code === "team_up") {
+    renderTeamUp(readerBody, item, source);
   } else if (item.section_code === "closing" && isXkcdSource(source)) {
     renderXkcdBody(readerBody, item.display_body);
   } else if (item.section_code === "cisa_daily_challenge") {

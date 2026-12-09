@@ -1,7 +1,7 @@
 """Send a complete, verified WORLD SHARDS edition by email.
 
-The validator preserves legacy archive counts and uses the date-specific roster
-for editions created from 2026-12-08 onward.
+The validator preserves legacy archive counts and uses the date-specific 17-item
+roster, including the three-day Captain / Monster Hunt / Team UP rotation.
 """
 import base64
 import hashlib
@@ -76,6 +76,7 @@ SECTION_NAMES = {
     "language_of_the_day": "Language of the Day",
     "cisa_daily_challenge": "CISA Daily Challenge",
     "editorial_oracle": "Szerkesztői jósda",
+    "team_up": "Team UP – csapatépítő küldetés",
 }
 MAGAZINE_URL = "https://jayb951.github.io/Synapse/"
 

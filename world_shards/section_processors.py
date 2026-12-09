@@ -28,6 +28,7 @@ SECTION_HANDLERS: dict[str, str] = {
     "vs": "vs",
     "captain_bridge": "captain_bridge",
     "monster_hunt": "monster_hunt",
+    "team_up": "team_up",
     "language_of_the_day": "language_of_the_day",
     "cisa_daily_challenge": "cisa_daily_challenge",
 }

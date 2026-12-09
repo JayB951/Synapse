@@ -5,7 +5,7 @@ from world_shards.section_handlers import (
     art_of_the_day, battlefield, fundamentals, the_thinker, unsolved,
     research_frontier, world_explorer, music_of_the_day, closing,
     what_if, vs, captain_bridge, monster_hunt, agora,
-    language_of_the_day, cisa_daily_challenge,
+    language_of_the_day, cisa_daily_challenge, team_up,
 )
 from world_shards.quality_policy import QualityGateError
 from world_shards.content_generation import generate_content_with_retries
@@ -16,7 +16,7 @@ class SectionHandlerTests(unittest.TestCase):
     def test_every_non_agora_section_is_present_in_handler_registry(self):
         expected = {"research_frontier", "art_of_the_day", "the_thinker", "battlefield",
                     "fundamentals", "world_explorer", "unsolved", "music_of_the_day",
-                    "closing", "what_if", "vs", "captain_bridge", "monster_hunt", "language_of_the_day", "cisa_daily_challenge"}
+                    "closing", "what_if", "vs", "captain_bridge", "monster_hunt", "team_up", "language_of_the_day", "cisa_daily_challenge"}
         self.assertTrue(expected.issubset(set(registered_sections())))
         self.assertEqual(SECTION_HANDLERS.get("agora"), "agora")
 
@@ -144,6 +144,14 @@ class SectionHandlerTests(unittest.TestCase):
         self.assertTrue(vs.validate(dict(base, metadata={"fighter_a":"A","fighter_b":"B","arena":"Earth"}), base))
         self.assertTrue(captain_bridge.validate(dict(base, metadata={"scenario_key":"x","vessel_or_station":"Ship"}), base))
         self.assertTrue(monster_hunt.validate(dict(base, metadata={"content_type":"monster_hunt"}), base))
+        from datetime import date, timedelta
+        from edition_schedule import edition_manifest
+        import team_up_collector
+        team_day = next(date(2026, 12, 8) + timedelta(days=i) for i in range(3)
+                        if edition_manifest(date(2026, 12, 8) + timedelta(days=i))["three_day_section"] == "team_up")
+        payload = team_up_collector.choose_daily_challenge(team_day)
+        team_source = dict(base, metadata={"content_type":"team_up", "preedited_record":True, "team_up":payload})
+        self.assertTrue(team_up.validate(team_source, base))
 
     def test_closing_gate_delegates_to_objective_source_validators(self):
         calls = []

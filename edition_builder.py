@@ -508,7 +508,7 @@ def select_edition_items(supabase, edition_date):
         if section_code in {"closing", "editorial_oracle"}:
             continue
         scoped_date = edition_date if section_code in {
-            "music_of_the_day", "monster_hunt", "vs", "captain_bridge",
+            "music_of_the_day", "monster_hunt", "vs", "captain_bridge", "team_up",
             "language_of_the_day", "cisa_daily_challenge", "editorial_oracle",
         } else None
         if section_code == "world_explorer" and manifest["world_explorer_type"] != "destination":
@@ -517,7 +517,7 @@ def select_edition_items(supabase, edition_date):
             supabase, section_code,
             limit=25 if section_code == "research_frontier" else limit,
             edition_date=scoped_date,
-            content_type="monster_hunt" if section_code == "monster_hunt" else None,
+            content_type=section_code if section_code in {"monster_hunt", "team_up"} else None,
         )
         candidates, duplicates = filter_recent_duplicates(candidates, recent_history)
         for item in duplicates:
@@ -1023,7 +1023,7 @@ def add_research_to_existing_edition(supabase, edition):
 
 
 def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
-    """Idempotently add VS. and Captain on the Bridge to an existing draft."""
+    """Idempotently add VS. and the manifest-selected three-day section to an existing draft."""
     edition_id = edition["id"]
     manifest = edition_manifest(edition_date)
     expected_total = manifest["planned_item_count"]
@@ -1031,7 +1031,7 @@ def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
         .eq("edition_id", edition_id).order("position").execute().data or [])
     present = {row.get("section_code") for row in rows}
     missing = []
-    for code in ("vs", "captain_bridge"):
+    for code in ("vs", manifest["three_day_section"]):
         if code in present:
             continue
         candidates = get_candidates(supabase, code, limit=1, edition_date=edition_date)
@@ -1071,7 +1071,7 @@ def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
     if not isinstance(metadata,dict): metadata = {}
     metadata.update({"planned_item_count":expected_total,"edition_manifest":manifest,"fiction_sections_backfilled":True})
     supabase.table("shard_editions").update({"metadata":metadata}).eq("id",edition_id).execute()
-    logger.info("VS. és Kapitány a hídon hozzáadva a meglévő draft kiadáshoz.")
+    logger.info("VS. és a dátum-manifest szerinti háromnapos rovat hozzáadva a meglévő draft kiadáshoz.")
 
 
 def add_missing_required_sections_to_existing_edition(supabase, edition, edition_date):

@@ -79,6 +79,13 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn("actual == expected", workflow)
         self.assertIn("WatchDog napi jelentés", workflow)
 
+    def test_three_day_roster_runs_only_the_manifest_selected_collector(self):
+        workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
+        self.assertIn("steps.roster.outputs.three_day_section == 'captain_bridge'", workflow)
+        self.assertIn("steps.roster.outputs.three_day_section == 'monster_hunt'", workflow)
+        self.assertIn("steps.roster.outputs.three_day_section == 'team_up'", workflow)
+        self.assertIn("python team_up_collector.py", workflow)
+
     def test_online_publication_failure_remains_visible_after_archive_fallback(self):
         publisher = (ROOT / "publish_edition.py").read_text(encoding="utf-8")
         self.assertIn('"published_at": datetime.now(timezone.utc).isoformat()', publisher)

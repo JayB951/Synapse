@@ -103,6 +103,9 @@ def main():
             elif section_code == "editorial_oracle":
                 import editorial_oracle_collector
                 editorial_oracle_collector.main()
+            elif section_code == "team_up":
+                import team_up_collector
+                team_up_collector.main()
             elif section_code == "world_explorer":
                 if manifest["world_explorer_type"] == "destination":
                     import shards_collector_m13
@@ -146,12 +149,12 @@ def main():
                     edition_builder.get_candidates(supabase, section_code, limit=25, edition_date=None), limit=needed
                 )
             else:
-                scoped_date = edition_date if section_code in {"music_of_the_day", "monster_hunt", "vs", "captain_bridge", "language_of_the_day", "cisa_daily_challenge"} else None
+                scoped_date = edition_date if section_code in {"music_of_the_day", "monster_hunt", "vs", "captain_bridge", "team_up", "language_of_the_day", "cisa_daily_challenge"} else None
                 if section_code == "world_explorer" and manifest["world_explorer_type"] != "destination":
                     scoped_date = edition_date
                 candidates = edition_builder.get_candidates(
                     supabase, section_code, limit=20, edition_date=scoped_date,
-                    content_type="monster_hunt" if section_code == "monster_hunt" else None,
+                    content_type=section_code if section_code in {"monster_hunt", "team_up"} else None,
                 )
                 if section_code == "world_explorer":
                     if manifest["world_explorer_type"] == "destination":
@@ -169,6 +172,10 @@ def main():
                 raise RuntimeError("Nem található újra felhasználható forrástartalom a(z) %s rovat helyreállításához." % section_code)
             selected_candidates = candidates if section_code == "research_frontier" else [candidates[0]]
             max_position = max((int(row.get("position") or 0) for row in all_rows), default=0)
+            closing_positions = [
+                int(row.get("position") or 0) for row in all_rows
+                if row.get("section_code") == "closing"
+            ]
             oracle_positions = [
                 int(row.get("position") or 0) for row in all_rows
                 if row.get("section_code") == "editorial_oracle"
@@ -178,7 +185,11 @@ def main():
             elif replacement_position is not None:
                 position = replacement_position
             else:
-                position = min(oracle_positions) if oracle_positions else max_position + 1
+                position = (
+                    min(closing_positions) if closing_positions
+                    else min(oracle_positions) if oracle_positions
+                    else max_position + 1
+                )
 
             shifted = []
             inserted_ids = []
