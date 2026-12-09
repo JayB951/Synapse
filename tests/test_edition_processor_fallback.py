@@ -166,7 +166,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         }
         with self.assertRaises(edition_processor.SectionFormatError):
             validate(source, generated, edition_processor.logger)
-        self.assertTrue(
+        self.assertIsNone(
             validate(
                 source, generated, edition_processor.logger,
                 allow_format_deviation=True,
