@@ -80,7 +80,7 @@ class DailyLearningTests(unittest.TestCase):
                 "D": "A felülvizsgálatot saját maga elvégezni",
             },
             "answer": "A",
-            "rationale": "A dokumentált bizonyíték alapján értékelhető, hogy a kontrollt valóban végrehajtották-e. Az auditor először a felülvizsgálati nyomot, a jóváhagyásokat és a kivételek kezelését vizsgálja. A B válasz aránytalan beavatkozás lenne bizonyíték nélkül. A C válasz nem kapcsolódik közvetlenül a jogosultságok ellenőrzéséhez. A D válasz összekeverné az auditor értékelő szerepét a kontroll végrehajtásával. A mintavétel és az egyeztetés segít megállapítani a kontroll működését.",
+            "rationale": "A dokumentált bizonyíték alapján értékelhető, hogy a kontrollt valóban végrehajtották-e. Az auditor először a felülvizsgálati nyomot, a jóváhagyásokat és a kivételek kezelését vizsgálja. A B válasz aránytalan beavatkozás lenne bizonyíték nélkül. A C válasz nem kapcsolódik közvetlenül a jogosultságok ellenőrzéséhez. A D válasz összekeverné az auditor értékelő szerepét a kontroll végrehajtásával. A mintavétel és az egyeztetés segít megállapítani a kontroll működését. Ha a vezető nem tudja bemutatni a felülvizsgálat nyomát, az auditor további bizonyítékot kérhet a felelőstől és a rendszerből. A következtetést csak a megszerzett bizonyítékok alapján fogalmazza meg, és a hiányosság kockázatát értékeli.",
         }
         with patch("daily_learning_collector.generate_json", return_value=(question, "groq")):
             result = generate_cisa_question("1", "2026-12-09")
