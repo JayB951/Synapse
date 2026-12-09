@@ -23,7 +23,8 @@ alter table public.shard_content_items
     'captain_bridge',
     'language_of_the_day',
     'cisa_daily_challenge',
-    'editorial_oracle'
+    'editorial_oracle',
+    'team_up'
   ]::text[]));
 
 alter table public.shard_edition_items
@@ -47,7 +48,8 @@ alter table public.shard_edition_items
     'captain_bridge',
     'language_of_the_day',
     'cisa_daily_challenge',
-    'editorial_oracle'
+    'editorial_oracle',
+    'team_up'
   ]::text[]));
 
 commit;
