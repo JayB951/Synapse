@@ -357,6 +357,16 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertEqual(battlefield["status"], "passed")
         self.assertEqual(battlefield["checks"], 1)
 
+    def test_agora_summary_requires_both_blocks_to_pass(self):
+        events = [
+            {"section_code":"agora_hungary","gate_name":"AGORA source QA","attempt":1,"status":"failed"},
+            {"section_code":"agora_world","gate_name":"AGORA source QA","attempt":1,"status":"passed"},
+        ]
+        summary = watchdog_report.quality_gate_status_by_section(events, "2026-12-09")
+        agora = next(item for item in summary if item["section_code"] == "agora")
+        self.assertEqual(agora["status"], "failed")
+        self.assertEqual(agora["checks"], 2)
+
     def test_provider_attempt_parser_reports_rounds_and_fallback_providers(self):
         log = "\n".join([
             "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=1 | battlefield | gemini_primary | gemini-3.8-flash",
