@@ -149,5 +149,31 @@ class EditorialQualityModuleTests(unittest.TestCase):
         )
 
 
+    def test_quality_severity_accepts_non_minor_mid_and_blocks_high_critical(self):
+        from world_shards.quality_policy import editorial_quality_passes, editorial_quality_severity
+
+        for severity in ("NON", "NONE", "MINOR", "MID"):
+            self.assertTrue(editorial_quality_passes({"severity": severity}))
+        for severity in ("HIGH", "MAJOR", "CRITICAL"):
+            self.assertFalse(editorial_quality_passes({"severity": severity}))
+        self.assertEqual(editorial_quality_severity({"severity": "MAJOR"}), "HIGH")
+
+    def test_mid_may_contain_non_blocking_false_criterion(self):
+        from world_shards.quality_policy import editorial_quality_passes
+
+        self.assertTrue(editorial_quality_passes({
+            "severity": "MID",
+            "formatting_ok": False,
+            "substantive_accuracy": True,
+        }))
+
+    def test_non_with_failed_criterion_is_treated_as_contradictory_high(self):
+        from world_shards.quality_policy import editorial_quality_passes, editorial_quality_severity
+
+        verdict = {"severity": "NON", "factual_accuracy": False}
+        self.assertEqual(editorial_quality_severity(verdict), "HIGH")
+        self.assertFalse(editorial_quality_passes(verdict))
+
+
 if __name__ == "__main__":
     unittest.main()
