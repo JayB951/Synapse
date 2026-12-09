@@ -1023,7 +1023,7 @@ def add_research_to_existing_edition(supabase, edition):
 
 
 def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
-    """Idempotently add VS. and Captain on the Bridge to an existing draft."""
+    """Idempotently add VS. and the manifest-selected three-day section to an existing draft."""
     edition_id = edition["id"]
     manifest = edition_manifest(edition_date)
     expected_total = manifest["planned_item_count"]
