@@ -49,6 +49,14 @@ class PublicationTimingTests(unittest.TestCase):
         self.assertTrue(watchdog_report_allowed("schedule", "5 5 * * *", winter))
         self.assertTrue(watchdog_report_allowed("schedule", "5 4 * * *", summer))
 
+    def test_watchdog_allows_only_a_short_runner_start_grace(self):
+        before_window = datetime(2026, 1, 15, 5, 4, tzinfo=timezone.utc)
+        last_allowed = datetime(2026, 1, 15, 5, 15, tzinfo=timezone.utc)
+        too_late = datetime(2026, 1, 15, 5, 16, tzinfo=timezone.utc)
+        self.assertFalse(watchdog_report_allowed("schedule", "5 5 * * *", before_window))
+        self.assertTrue(watchdog_report_allowed("schedule", "5 5 * * *", last_allowed))
+        self.assertFalse(watchdog_report_allowed("schedule", "5 5 * * *", too_late))
+
     def test_watchdog_rejects_0615_wrong_daylight_hour_and_manual_runs(self):
         now = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
         self.assertFalse(watchdog_report_allowed("schedule", "15 5 * * *", now))
