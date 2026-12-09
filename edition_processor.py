@@ -208,10 +208,15 @@ SZÖVEG:
     repaired_content = parse_generated_content(
         repaired_text, section_code=section_code, source=source
     )
+    from world_shards.section_handlers import (
+        what_if as repaired_what_if_gate,
+        vs as repaired_vs_gate,
+        monster_hunt as repaired_monster_gate,
+    )
     repair_validators = {
-        "what_if": (what_if_gate_validator := __import__("world_shards.section_handlers.what_if", fromlist=["validate"])).validate,
-        "vs": (__import__("world_shards.section_handlers.vs", fromlist=["validate"])).validate,
-        "monster_hunt": (__import__("world_shards.section_handlers.monster_hunt", fromlist=["validate"])).validate,
+        "what_if": repaired_what_if_gate.validate,
+        "vs": repaired_vs_gate.validate,
+        "monster_hunt": repaired_monster_gate.validate,
     }
     repair_fields = {
         "what_if": ("film_metadata_present", "title_present", "summary_present", "body_present"),
