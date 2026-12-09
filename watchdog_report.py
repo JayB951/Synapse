@@ -1,5 +1,6 @@
 import ast, json, os, re, smtplib, urllib.parse, urllib.request, urllib.error, html
 from collections import defaultdict
+from edition_schedule import edition_manifest
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
@@ -191,31 +192,103 @@ def telemetry(run,date):
     return rows,quota,error
 
 def section_health(date, logtext):
-    missing=set()
+    """Detect missing logical sections from the stored manifest, edition metadata and logs."""
+    missing = set()
     try:
-        editions=db_rows("shard_editions",{"select":"id","edition_date":"eq."+date,"limit":"1"})
+        editions = db_rows(
+            "shard_editions",
+            {"select": "id,metadata,status", "edition_date": "eq." + date, "limit": "1"},
+        )
         if editions:
-            items=db_rows("shard_edition_items",{"select":"section_code,editor_note,processing_status","edition_id":"eq."+editions[0]["id"]})
+            edition = editions[0]
+            metadata = edition.get("metadata") if isinstance(edition.get("metadata"), dict) else {}
+
+            # The edition's saved manifest is authoritative for historical editions.
+            # Fall back to the current date-anchored manifest for older rows without a snapshot.
+            manifest = metadata.get("edition_manifest")
+            if not isinstance(manifest, dict) or not isinstance(manifest.get("counts"), dict):
+                manifest = edition_manifest(date)
+
+            saved_missing = metadata.get("missing_sections")
+            if isinstance(saved_missing, dict):
+                for code, count in saved_missing.items():
+                    try:
+                        if int(count) > 0:
+                            missing.add(str(code))
+                    except (TypeError, ValueError):
+                        missing.add(str(code))
+            elif isinstance(saved_missing, (list, tuple, set)):
+                missing.update(str(code) for code in saved_missing if code)
+
+            items = db_rows(
+                "shard_edition_items",
+                {
+                    "select": "section_code,editor_note,processing_status",
+                    "edition_id": "eq." + edition["id"],
+                },
+            )
+            actual_counts = defaultdict(int)
+            agora_notes = defaultdict(int)
+            agora_note_to_key = {
+                "MAGYAR AGORA": "agora_hungary",
+                "WORLD AGORA": "agora_world",
+            }
             for item in items:
-                if item.get("processing_status")=="failed":
-                    code=item.get("section_code") or "ismeretlen"
-                    if item.get("editor_note") in ("MAGYAR AGORA", "WORLD AGORA"): code="agora"
-                    missing.add(code)
+                note = item.get("editor_note")
+                if note in agora_note_to_key:
+                    agora_notes[note] += 1
+                    logical_code = "agora"
+                else:
+                    logical_code = item.get("section_code") or "ismeretlen"
+                    actual_counts[logical_code] += 1
+
+                if item.get("processing_status") != "completed":
+                    missing.add(logical_code)
+
+            for code, expected_count in manifest.get("counts", {}).items():
+                try:
+                    expected_count = int(expected_count)
+                except (TypeError, ValueError):
+                    continue
+                if actual_counts.get(code, 0) < expected_count:
+                    missing.add(str(code))
+
+            for agora_key, expected_count in (manifest.get("agora_counts") or {}).items():
+                note = next(
+                    (label for label, key in agora_note_to_key.items() if key == agora_key),
+                    None,
+                )
+                if note is None:
+                    continue
+                try:
+                    expected_count = int(expected_count)
+                except (TypeError, ValueError):
+                    continue
+                if agora_notes.get(note, 0) < expected_count:
+                    missing.add("agora")
     except Exception:
+        # Keep log-based recovery available if Supabase cannot be queried.
         pass
+
     for line in logtext.splitlines():
-        match=re.search(r"(?:rovateltérések|hibák)\s*=\s*(\{.*?\})",line)
+        match = re.search(r"(?:rovateltérések|hibák)\s*=\s*(\{.*?\})", line)
+        if not match:
+            match = re.search(r"hiányzó rovatok\s*:\s*(\{.*?\})", line, re.IGNORECASE)
         if match:
             try:
-                for code,count in ast.literal_eval(match.group(1)).items():
-                    if int(count)>0: missing.add(str(code))
-            except (ValueError,SyntaxError,TypeError): pass
-        agora=re.search(r"AGORA-eltérések\s*=\s*(\[[^]]*\])",line)
+                for code, count in ast.literal_eval(match.group(1)).items():
+                    if int(count) > 0:
+                        missing.add(str(code))
+            except (ValueError, SyntaxError, TypeError):
+                pass
+        agora = re.search(r"AGORA-eltérések\s*=\s*(\[[^]]*\])", line)
         if agora:
             try:
-                if ast.literal_eval(agora.group(1)): missing.add("agora")
-            except (ValueError,SyntaxError): pass
-        lower=line.casefold()
+                if ast.literal_eval(agora.group(1)):
+                    missing.add("agora")
+            except (ValueError, SyntaxError):
+                pass
+        lower = line.casefold()
         if "agora szerkezeti ellenőrzés blokkolta a mentést" in lower or "agora-hiba" in lower:
             missing.add("agora")
         if "cisa daily challenge nem ment át" in lower or "cisa kérdésgenerálási próbálkozás" in lower:
