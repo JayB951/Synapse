@@ -270,6 +270,15 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
             try:
                 result = _validate_monster_story(result, required_monster_type, strict_length=True)
             except RuntimeError as first_error:
+                # The first response was generated successfully but failed the
+                # strict gate; retain its actual token usage before repairing.
+                record_usage(
+                    "gemini", model, usage=response_data.get("usageMetadata") or {},
+                    prompt=prompt, output=raw,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    request_id=getattr(response, "headers", {}).get("x-request-id"),
+                    metadata={"attempt": 1, "rejected_by_quality_gate": True},
+                )
                 repair_prompt = _flexible_monster_prompt(prompt, first_error)
                 repair_response = requests.post(
                     url, headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
