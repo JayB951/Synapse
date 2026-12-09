@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 import gemini_budget
@@ -46,7 +46,7 @@ class Gemini429FailoverTests(unittest.TestCase):
         response = post.return_value
         response.status_code = 429
         response.text = '{"error":{"message":"Too many requests"}}'
-        marker = unittest.mock.Mock()
+        marker = Mock()
 
         with self.assertRaises(RuntimeError):
             ai_gateway.generate_gemini_text(
