@@ -236,10 +236,11 @@ def aggregate_section_provider_usage(rows):
 
 
 def quality_gate_status_by_section(events, date):
-    """Give every active rovat the latest status of each gate, or an explicit not-run state."""
+    """Give every active rovat the latest status of each gate instance, or not-run."""
     grouped = defaultdict(dict)
     for event in events or []:
-        code = str(event.get("section_code") or "unknown")
+        raw_code = str(event.get("section_code") or "unknown")
+        code = raw_code
         checks = event.get("checks") or {}
         if code in {"agora_hungary", "agora_world", "agora_editorial"} or (
             code == "research_frontier"
@@ -247,14 +248,22 @@ def quality_gate_status_by_section(events, date):
         ):
             code = "agora"
         gate_name = str(event.get("gate_name") or event.get("gate") or "default")
+        instance = str(
+            event.get("content_id")
+            or event.get("item_id")
+            or event.get("part")
+            or event.get("block")
+            or ""
+        )
+        gate_key = (raw_code, gate_name, instance)
         try:
             attempt = int(event.get("attempt", 1))
         except (TypeError, ValueError):
             attempt = 1
         status = str(event.get("status") or "unknown").lower()
-        previous = grouped[code].get(gate_name)
+        previous = grouped[code].get(gate_key)
         if previous is None or attempt >= previous[0]:
-            grouped[code][gate_name] = (attempt, status)
+            grouped[code][gate_key] = (attempt, status)
 
     codes = active_logical_sections(date)
     codes.extend(code for code in grouped if code not in codes)
