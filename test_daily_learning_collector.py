@@ -20,7 +20,7 @@ class DailyLearningTests(unittest.TestCase):
         self.assertIn("pIqaD", LANGUAGE_ENTRIES["klingon"]["body"])
 
     def test_each_language_has_three_date_rotated_words(self):
-        for language in ("egyptian", "klingon", "elf")
+        for language in ("egyptian", "klingon", "elf"):
             self.assertEqual(len(LANGUAGE_VARIANTS[language]), 3)
             self.assertEqual(len({entry["title"] for entry in LANGUAGE_VARIANTS[language]}), 3)
             self.assertTrue(all(len(entry["body"]) > 500 for entry in LANGUAGE_VARIANTS[language]))
