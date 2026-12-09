@@ -1,7 +1,9 @@
 import unittest
+import tempfile
+from pathlib import Path
 from datetime import datetime, timezone
 
-from publication_timing import publication_release_allowed, watchdog_report_allowed
+from publication_timing import publication_release_allowed, watchdog_report_allowed, write_github_outputs
 
 
 class PublicationTimingTests(unittest.TestCase):
@@ -24,6 +26,16 @@ class PublicationTimingTests(unittest.TestCase):
         too_late = datetime(2026, 1, 15, 5, 6, tzinfo=timezone.utc)
         self.assertTrue(publication_release_allowed("schedule", "0 5 * * *", at_deadline))
         self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", too_late))
+
+    def test_github_outputs_are_written_as_real_separate_lines(self):
+        now = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
+        for mode, key in (("publication", "release"), ("watchdog", "run")):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "github-output.txt"
+                write_github_outputs(str(path), mode, True, now)
+                lines = path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(lines, [f"{key}=true", f"local_time={now.isoformat()}"])
+            self.assertFalse(any("\\\\n" in line for line in lines))
 
     def test_manual_and_wrong_cron_events_cannot_publish(self):
         now = datetime(2026, 1, 15, 5, 0, tzinfo=timezone.utc)
