@@ -525,8 +525,9 @@ def load_local_archive():
     source_by_id = archive.get("source_by_id") or {}
     if edition.get("edition_date") != target_date:
         raise RuntimeError("A helyi archívum dátuma nem egyezik a mai budapesti dátummal.")
-    validate_edition(edition, items, require_published=False)
-    logger.info("A teljes napi kiadás a helyi archívumból töltve: %s", archive_path)
+    # A local archive is deliverable only when it records a Supabase-verified publication.
+    validate_edition(edition, items, require_published=True)
+    logger.info("A Supabase-ban publikált napi kiadás helyi archívumból töltve: %s", archive_path)
     return edition, items, source_by_id
 
 
