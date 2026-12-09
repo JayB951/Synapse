@@ -134,7 +134,7 @@ class SectionHandlerTests(unittest.TestCase):
 
     def test_preedited_sections_are_immutable(self):
         story = " ".join(["alternatív"] * 300)
-        body = "MI VÁLTOZIK MEG?\\nA döntő fordulat.\\n\\nMI LETT VOLNA, HA…?\\n" + story
+        body = "MI VÁLTOZIK MEG?\nA döntő fordulat.\n\nMI LETT VOLNA, HA…?\n" + story
         source = {"title": "Film", "summary": "Summary", "body": body,
                   "metadata": {"what_if_film_title": "Film", "what_if_film_year": 2000}}
         self.assertTrue(what_if.validate(source, dict(source)))
@@ -144,9 +144,9 @@ class SectionHandlerTests(unittest.TestCase):
     def test_vs_captain_bridge_and_monster_hunt_contracts(self):
         base = {"title": "Title", "summary": "Summary", "body": "Body"}
         vs_body = (
-            "AZ ÖSSZECSAPÁS\\nElső taktikai fordulat.\\n\\nMásodik taktikai fordulat."
-            "\\n\\nHarmadik taktikai fordulat.\\n\\nNegyedik taktikai fordulat."
-            "\\n\\nNYITOTT KÉRDÉS\\nKi nyerne?"
+            "AZ ÖSSZECSAPÁS\nElső taktikai fordulat.\n\nMásodik taktikai fordulat."
+            "\n\nHarmadik taktikai fordulat.\n\nNegyedik taktikai fordulat."
+            "\n\nNYITOTT KÉRDÉS\nKi nyerne?"
         )
         vs_source = {"title": "VS.", "summary": "Nyitott párosítás.", "body": vs_body,
                      "metadata": {"fighter_a":"A","fighter_b":"B","arena":"Earth"}}
