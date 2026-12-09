@@ -5,6 +5,8 @@ from unittest.mock import patch
 os.environ.setdefault("GITHUB_REPOSITORY", "JayB951/Synapse")
 os.environ.setdefault("GH_TOKEN", "test-token")
 
+from edition_schedule import edition_manifest
+
 import watchdog_report
 
 
@@ -178,6 +180,75 @@ class WatchDogReportTests(unittest.TestCase):
         with patch.object(watchdog_report, "db_rows", side_effect=RuntimeError("offline")):
             missing = watchdog_report.section_health("2026-12-09", log)
         self.assertEqual(missing, ["agora", "battlefield", "fundamentals"])
+
+    def test_partial_publication_log_names_absent_sections(self):
+        log = "Kiadás: RÉSZLEGES; tételek: 16/19; hiányzó rovatok: {'agora': 1, 'editorial_oracle': 1}"
+        with patch.object(watchdog_report, "db_rows", side_effect=RuntimeError("offline")):
+            missing = watchdog_report.section_health("2026-12-09", log)
+        self.assertEqual(missing, ["agora", "editorial_oracle"])
+
+    def test_section_health_uses_saved_manifest_and_detects_absent_rows(self):
+        manifest = edition_manifest("2026-12-10")
+        items = []
+        for code, count in manifest["counts"].items():
+            if code == "editorial_oracle":
+                continue
+            for _ in range(count):
+                items.append({
+                    "section_code": code,
+                    "editor_note": "Automatikusan kiválasztva.",
+                    "processing_status": "completed",
+                })
+        # One AGORA half exists; the other is completely absent from the table.
+        items.append({
+            "section_code": "research_frontier",
+            "editor_note": "WORLD AGORA",
+            "processing_status": "completed",
+        })
+        def fake_db_rows(table, params):
+            if table == "shard_editions":
+                return [{
+                    "id": "edition-1",
+                    "status": "published",
+                    "metadata": {
+                        "edition_manifest": manifest,
+                        "missing_sections": {"agora": 1, "editorial_oracle": 1},
+                    },
+                }]
+            if table == "shard_edition_items":
+                return items
+            raise AssertionError("Unexpected table: " + table)
+        with patch.object(watchdog_report, "db_rows", side_effect=fake_db_rows):
+            missing = watchdog_report.section_health("2026-12-10", "")
+        self.assertEqual(missing, ["agora", "editorial_oracle"])
+
+    def test_non_completed_edition_item_is_reported_as_missing_section(self):
+        manifest = edition_manifest("2026-12-10")
+        items = []
+        for code, count in manifest["counts"].items():
+            for _ in range(count):
+                items.append({
+                    "section_code": code,
+                    "editor_note": "Automatikusan kiválasztva.",
+                    "processing_status": "completed",
+                })
+        for note in ("MAGYAR AGORA", "WORLD AGORA"):
+            items.append({
+                "section_code": "research_frontier",
+                "editor_note": note,
+                "processing_status": "completed",
+            })
+        items[0]["processing_status"] = "pending"
+        def fake_db_rows(table, params):
+            if table == "shard_editions":
+                return [{"id": "edition-2", "metadata": {"edition_manifest": manifest, "missing_sections": {}}}]
+            if table == "shard_edition_items":
+                return items
+            raise AssertionError("Unexpected table: " + table)
+        with patch.object(watchdog_report, "db_rows", side_effect=fake_db_rows):
+            missing = watchdog_report.section_health("2026-12-10", "")
+        self.assertEqual(missing, ["research_frontier"])
+
 
     def test_unknown_reviewer_fields_still_show_gate_decision_and_reason(self):
         event = {
