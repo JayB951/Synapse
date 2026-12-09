@@ -36,6 +36,7 @@ on:
       - "edition_builder.py"
       - "edition_schedule.py"
       - "test_edition_schedule.py"
+      - "tests/test_edition_builder_manifest.py"
       - "team_up_collector.py"
       - "test_team_up_collector.py"
       - "world_shards/section_handlers/team_up.py"
@@ -168,6 +169,7 @@ on:
       - "music_collector.py"
       - "edition_schedule.py"
       - "test_edition_schedule.py"
+      - "tests/test_edition_builder_manifest.py"
       - "team_up_collector.py"
       - "test_team_up_collector.py"
       - "world_shards/section_handlers/team_up.py"
@@ -323,6 +325,9 @@ jobs:
 
       - name: Date-based edition roster and daily learning tests
         run: python -m unittest test_edition_schedule.py test_daily_learning_collector.py -v
+
+      - name: Edition builder logical manifest accounting tests
+        run: python -m unittest discover -s tests -p "test_edition_builder_manifest.py" -v
 
       - name: Sigastra Editorial Oracle offline collector tests
         run: python -m unittest test_editorial_oracle_collector.py -v
