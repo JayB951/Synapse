@@ -158,7 +158,7 @@ A kézi részleges publikáció nem helyettesíti a normál automatikus publiká
 
 ### 3.3 E-mail-kézbesítés és archívum
 
-- A napi kiadás e-mailje kizárólag a Budapest szerinti 06:00-s időzített kiadási kapun keresztül küldhető, a 06:00–06:05 indítási ablakban.
+- Az automatikus napi kiadás e-mailje kizárólag a Budapest szerinti 06:00-s időzített kiadási kapun keresztül küldhető, a 06:00–06:05 indítási ablakban. Külön, kifejezett emberi indítású kivétel a send-edition-email, world-shards-email-resend és world-shards-manual-partial-publish workflow; ezek nem az automatikus napi küldési útvonal részei.
 - Az e-mail feltétele a Supabase-ban visszaellenőrzött published státusz. A lokális archívum önmagában nem bizonyít publikációt és nem jogosít e-mailküldésre.
 - A visszaállított archívum csak akkor tekinthető késznek, ha az edition státusza published; a draft archívum helyreállítási adat, nem kézbesíthető kiadás.
 - A napi e-mail delivery receipt megakadályozza a duplikált kézbesítést. Az e-mail SMTP-elfogadása nem bizonyítja a végfelhasználói postaládába érkezést.
@@ -660,7 +660,7 @@ A shard_ai_usage_events táblában a 2026-12-09-i kiadáshoz 54 provider-esemén
 - A frontend/app.js lekéri a mai draft/published kiadás helyreállítási állapotát.
 - A hiányzó logikai rovatokhoz külön gombot jelenít meg; az AGORA egyetlen gomb, amely a Magyar és World blokkot együtt kezeli.
 - A kiválasztott rovatot a manual-section-recovery Edge Function a world-shards-manual-section-recovery.yml workflow-ba küldi. A többi elfogadott rovatot nem indítja újra.
-- A külön rovat-helyreállítás siker után csak az érintett rovat e-mailjét küldheti. A kézi recovery workflow nem küldhet teljes napi kiadás e-mailt; azt kizárólag a 06:00-s napi workflow végezheti. A kézi teljes részleges vészpublikáció ettől külön útvonal.
+- A külön rovat-helyreállítás siker után csak az érintett rovat e-mailjét küldheti. A kézi recovery workflow nem küldhet teljes napi kiadás e-mailt; azt kizárólag a 06:00-s napi workflow végezheti. A send-edition-email és world-shards-email-resend külön, kifejezetten elindított adminisztratív újraküldési útvonal; a world-shards-manual-partial-publish pedig külön, a három provider kvótakimerülése után használható vészútvonal.
 
 **Éles Edge Function ellenőrzés:**
 
