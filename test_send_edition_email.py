@@ -180,7 +180,7 @@ class EditionEmailTests(unittest.TestCase):
         archive = {
             "schema_version": 1,
             "archive_type": "world_shards_edition",
-            "edition": dict(self.edition, edition_date=today, status="draft"),
+            "edition": dict(self.edition, edition_date=today, status="published"),
             "items": self.items,
             "source_by_id": {},
         }
@@ -193,6 +193,23 @@ class EditionEmailTests(unittest.TestCase):
         self.assertEqual(edition["edition_date"], today)
         self.assertEqual(len(items), 20)
         self.assertEqual(sources, {})
+
+    def test_rejects_unpublished_local_archive(self):
+        today = "2026-11-26"
+        archive = {
+            "schema_version": 1,
+            "archive_type": "world_shards_edition",
+            "edition": dict(self.edition, edition_date=today, status="draft"),
+            "items": self.items,
+            "source_by_id": {},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            archive_path = os.path.join(directory, f"edition-{today}.json")
+            with open(archive_path, "w", encoding="utf-8") as handle:
+                json.dump(archive, handle)
+            with patch.dict(os.environ, {"WORLD_SHARDS_ARCHIVE_DIR": directory, "EDITION_DATE": today}):
+                with self.assertRaises(RuntimeError):
+                    load_local_archive()
 
     def test_delivery_receipt_is_written_after_success(self):
         from send_edition_email import TIMEZONE
