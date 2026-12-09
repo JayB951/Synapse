@@ -47,7 +47,7 @@ def validate_duel_result(result, relaxed=False, duel=None):
  minimum=2 if relaxed else 4
  if not isinstance(beats,list) or len(beats)<minimum: raise RuntimeError(f"Legalább {minimum} jelenetütem szükséges.")
  text=" ".join([str(result["why_interesting"]),*map(str,beats),str(result["closing_question"])]).casefold()
- if re.search(r"\b(a győztes|a nyertes|egyértelműen nyer|legyőzi|legyőzte|győzelme)\\b",text): raise RuntimeError("A VS. nem hirdethet győztest.")
+ if re.search(r"\b(a győztes|a nyertes|egyértelműen nyer|legyőzi|legyőzte|győzelme)\b",text): raise RuntimeError("A VS. nem hirdethet győztest.")
  if "?" not in str(result["closing_question"]): raise RuntimeError("A VS. zárása kérdés legyen.")
  if duel:
   beats_text=" ".join(map(str,beats)).casefold()
