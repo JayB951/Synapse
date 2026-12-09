@@ -778,7 +778,10 @@ function openArticle(item, sectionName) {
   }
   if (readerSource) {
     readerSource.replaceChildren();
-    if (source && (source.source_name || source.source_url || source.source_published_at)) {
+    if (item.section_code === "editorial_oracle") {
+      // A Sigastra-kreditet kizárólag visszafogott, másodlagos szövegként jelenítjük meg.
+      readerSource.append(makeElement("span", "oracle-inspiration", "Inspiration: Sigastra"));
+    } else if (source && (source.source_name || source.source_url || source.source_published_at)) {
       const label = makeElement("span", "source-label", "EREDETI FORRÁS");
       readerSource.append(label);
       if (source.source_name) readerSource.append(makeElement("span", "source-name", source.source_name));
@@ -851,9 +854,8 @@ function openArticle(item, sectionName) {
           }
         } catch (_) {}
       }
-      // Sigastra explicitly approved publishing our transformed Hungarian
-      // editorial adaptation without a visible source link. Do not render
-      // its API URL as a reader-facing source link.
+      // The Napi Oracle attribution is rendered separately above as a subtle
+      // text credit; never expose the internal Sigastra API URL as a source link.
       if (source.source_url && source.source_name !== "Sigastra") {
         try {
           const url = new URL(source.source_url);
