@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import requests
 from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted
+from ai_usage_telemetry import record_usage, set_usage_context
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from ai_provider_fallback import configured as cloudflare_configured, generate_json as cloudflare_generate_json
 
@@ -94,6 +95,7 @@ def _offline_story(title, year):
 
 
 def generate_story(title, year):
+    set_usage_context(section_code="what_if", edition_date=os.getenv("EDITION_DATE"), operation="what_if_story_generation")
     api_key = os.getenv("GEMINI_API_KEY")
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     prompt = f"""
@@ -134,17 +136,33 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
     error = None
     for attempt in (range(2) if api_key and not quota_exhausted() else []):
         try:
+            started = time.monotonic()
+            recorded = False
             response = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                 params={"key": api_key}, json=payload, headers=HEADERS, timeout=90,
             )
             if response.status_code == 429:
                 detail = (response.text or "")[:1200]
-                if any(marker in detail.lower() for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")):
-                    mark_quota_exhausted(detail)
-                LOGGER.warning("WHAT IF Gemini 429; Groq tartalék következik.")
+                record_usage(
+                    "gemini", model, status="provider_error", error=detail,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    request_id=getattr(response, "headers", {}).get("x-request-id"),
+                    metadata={"http_status": 429, "quota_or_rate_limit": True, "attempt": attempt + 1},
+                )
+                recorded = True
+                mark_quota_exhausted(f"Gemini HTTP 429 ({model}): {detail}")
+                LOGGER.warning("WHAT IF Gemini 429; Cloudflare tartalék következik, Gemini retry nincs.")
                 break
             if response.status_code in (500, 502, 503, 504) and attempt < 1:
+                detail = (response.text or "")[:1200]
+                record_usage(
+                    "gemini", model, status="provider_error", error=detail,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    request_id=getattr(response, "headers", {}).get("x-request-id"),
+                    metadata={"http_status": response.status_code, "attempt": attempt + 1},
+                )
+                recorded = True
                 time.sleep(2)
                 continue
             response.raise_for_status()
@@ -159,10 +177,26 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             total_words = len(re.findall(r"\S+", point + " " + story))
             if not point or len(words) < 120 or total_words > 420:
                 raise RuntimeError(f"WHAT IF szöveg érvénytelen: fordulat={bool(point)}, teljes szószám={total_words}.")
+            record_usage(
+                "gemini", model, usage=data.get("usageMetadata") or {},
+                prompt=prompt, output=raw,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                request_id=getattr(response, "headers", {}).get("x-request-id"),
+                metadata={"http_status": response.status_code, "attempt": attempt + 1},
+            )
+            recorded = True
             return point, story
         except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
             error = exc
-            if attempt < 2:
+            if not recorded:
+                record_usage(
+                    "gemini", model, status="provider_error", error=exc,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    metadata={"token_usage": "unknown", "attempt": attempt + 1},
+                )
+            if quota_exhausted():
+                break
+            if attempt < 1:
                 time.sleep(2 ** attempt)
     if error and "WHAT IF szöveg érvénytelen" in str(error):
         raise error
