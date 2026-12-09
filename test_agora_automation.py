@@ -344,13 +344,21 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
             briefs = [
                 {"figure_id": prefix + "_one", "event_id": event_id, "figure_name": "Történelmi személy A",
                  "position": position,
-                 "provocative_question": f"{prefix.capitalize()} ügyében milyen mérhető eredmény igazolná a gyorsaságot?",
+                 "provocative_question": (
+                     "Milyen mérhető adat bizonyítaná, hogy a központosítás gyorsította a döntést?"
+                     if prefix == "hu" else
+                     "Milyen bizonyíték igazolja, hogy az egységes végrehajtás valóban eredményes?"
+                 ),
                  "evidence_notes": "A személy dokumentált politikai nézetei alapján.",
                  "historical_source_urls": ["https://history.example/source"],
                  "news_source_urls": ["https://a.example/news"]},
                 {"figure_id": prefix + "_two", "event_id": event_id, "figure_name": "Történelmi személy B",
                  "position": second_position,
-                 "provocative_question": f"{prefix.capitalize()} ügyében ki garantálja a független ellenőrzést és jogvédelmet?",
+                 "provocative_question": (
+                     "Ki ellenőrzi a végrehajtó hatalmat, ha a jogorvoslat késik?"
+                     if prefix == "hu" else
+                     "Milyen garancia védi az érintetteket, ha a felügyelet túl lassú?"
+                 ),
                  "evidence_notes": "A személy dokumentált politikai nézetei alapján.",
                  "historical_source_urls": ["https://history.example/source2"],
                  "news_source_urls": ["https://a.example/news"]},
