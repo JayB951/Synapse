@@ -6,7 +6,7 @@
 **Auditjavítások main merge commitje:** `6f9b47463d135299a4e380b820069a8b46d093d7`  
 **WatchDog és cron javítások main merge commitje:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
 **Aktuális main HEAD az audit lezárásakor:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
-**Spec-verzió:** 1.12  
+**Spec-verzió:** 1.13  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -731,4 +731,29 @@ A hátralévő tokenkeret továbbra is „nem lekérdezhető”, ha a provider A
 9. **P1 – WatchDog diagnosztika:** a PR #75 per-rovat provider-mátrixa, minden aktív rovat quality státusza, round 1/2 és fallback összesítése, valamint a no-edition missing lista mainre került és CI-ben sikeres; az első 06:05-ös éles riport után zárható le.
 8. **P3 – Rovatmodularizáció:** a legacy processorból a handler-regiszterbe történő átállás rovatonként, viselkedésmegőrző tesztekkel; nem része a 06:00/06:05 sürgős javításnak.
 
+### 15.8 AGORA – 2026-12-09-i éles helyreállítási futás és minőségkapu-javítás
+
+**Vizsgált futás:** GitHub Actions run 48336470004, kézi, kizárólag AGORA-rovat helyreállítás; a futás a 5b5a994 commiton indult. A helyreállítás sikertelen volt, és az AGORA új rekordjai nem kerültek mentésre.
+
+**Megfigyelt hibatípusok:**
+- Gemini elsődleges hívások többször 90 másodperces timeouttal vagy HTTP 503-mal tértek vissza.
+- A Cloudflare és a Groq több véleménygenerálási kérésnél érvényes JSON-t, de üres vagy hiányzó position mezőt adott.
+- A generátor ezután helyi determinisztikus vélemény- és VITA-pótlást készített. Ezek formailag részben megfelelőnek látszhattak, de nem bizonyították a történelmi személy saját, a konkrét hírre alkalmazott érvelését.
+- A VITA helyi pótlása nem minden esetben ütköztette ténylegesen a két érvet.
+- A nemzetközi fordítás Cloudflare/Groq után is hiányos maradt; a forrásszöveget megőrző helyettesítő nem teljes magyar fordítás, ezért a szerkezeti kapu helyesen blokkolta.
+- A hibás Cloudflare/Groq véleményválasz után a rendszer ugyanarra a Groq szolgáltatóra egy fölösleges második kérést is indíthatott.
+
+**Gyökérok:** a korábbi determinisztikus QA főként mondat-/szószámot, mezőket és laza lexikai kapcsolatot vizsgált; nem tiltotta egyértelműen a helyi sablonpótlás publikálását, és nem követelte meg a négy kérdés egyediségét, a vélemények személy-/eseményazonosságát, illetve a VITA mindkét állásponthoz való érdemi kapcsolódását.
+
+**Javítási szerződés:**
+- Helyi determinisztikus vélemény-, kérdés- vagy VITA-pótlás nem publikálható. Ez nem tiltja a Gemini → Cloudflare → Groq szolgáltatói láncban ténylegesen előállított, teljes tartalom használatát.
+- A vélemény személyazonosítója és eseményazonosítója egyezzen a kiválasztott személlyel és a saját hírrel.
+- A két vélemény legyen tartalmilag különböző; a négy kérdés legyen egyedi és a saját véleményhez kötött.
+- A VITA legalább két érdemi tartalmi elemmel kapcsolódjon mindkét állásponthoz.
+- A source_preserving_fallback nem fordítás, nem fogadható el magyar szövegként.
+- Ha a provider lánc után csak helyi sablonpótlás marad, az AGORA blokkoljon, és a következő szerkesztői kör kizárólag az AGORA hiányzó/hibás tartalmát próbálja újragenerálni.
+- Ha a provider lánc már Groq-választ adott, ugyanarra a hibás válaszra ne induljon automatikus második Groq-kérés.
+
+**Kódállapot:** a fenti javítások a PR #77 ágban készültek el; a merge elfogadási feltétele a teljes AGORA tesztcsomag, a teljes Reliability Regression Tests és a WatchDog ellenőrzés sikeres futása. Production adatbázis, Edge Function és élő tartalom nem módosulhat a PR merge következtében.
+ 
 **Audit-összegzés:** a jelenlegi termékmanifest 17 tartalmi elemre és 16 logikai rovatra egyértelmű. A kiadási, rovat-helyreállítási, provider-failover és frontend kód jelentős része tesztelt; a timing output- és cron-parser javítások mainre kerültek és CI-ben sikeresek. A tényleges éles 06:00/06:05 kézbesítés az első ütemezett reggeli futásig nem igazolt. A legfontosabb további minőségi/üzemeltetési hiány a 7 unclassified Groq-esemény és a Gemini 20-as kvótájának nem teljesen megmagyarázott fogyása. A production DB biztonsági figyelmeztetések nem kerültek automatikusan módosításra.
