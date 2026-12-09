@@ -392,7 +392,7 @@ A handler-regiszter tesztje a regiszterben való jelenlétet és a validációs 
 ### 7.2 E-mail-kézbesítés – 06:00 Budapest
 
 - E-mailt kizárólag a schedule esemény indíthat; workflow_dispatch és push esemény nem.
-- A publication_timing.py publication a téli/nyári UTC-eltolást figyelembe véve a Budapest szerinti 06:00-s cronfutást fogadja el, legfeljebb 06:05-ig tartó indítási türelmi ablakkal.
+- A publication_timing.py publication a tényleges napi workflow 0 22-23,0-5 * * * óratartományos cronját is értelmezi, a téli/nyári UTC-eltolást figyelembe véve a Budapest szerinti 06:00-s futást fogadja el, legfeljebb 06:05-ig tartó indítási türelmi ablakkal.
 - Az e-mail csak akkor indulhat, ha a Supabase-ban a kiadás published állapota igazolt, vagy olyan visszaállított archívum áll rendelkezésre, amelynek publikált státuszát a Supabase korábban igazolta. A puszta archive_ready vagy draft archívum nem kézbesítési jogosultság.
 - A kézbesítés idempotenciáját a napi delivery receipt védi. A régi vagy draft archívum nem blokkolhatja a Supabase-ból történő visszaolvasást. A teljes napi kiadás e-mailjét kizárólag a daily workflow küldheti; a kézi helyreállítási workflow csak a ténylegesen helyreállított egyetlen rovat külön e-mailjét küldheti.
 - Ha a 06:00-s kapu nem teljesül, az adott futás nem küld e-mailt. A későbbi óránkénti helyreállítás továbbra is dolgozhat az online kiadáson, de a 06:00–06:05 e-mailablak után nem indíthat késői napi e-mailt.
@@ -449,6 +449,7 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. A
 | DEC-009 | A 2026-12-09-i régi futás AI-telemetriája 7 Groq-hívást unclassified rovatkóddal rögzített (8 880 token). | **Kódszinten javítva:** a régi futás ac2cebb commiton futott, amelyben az érintett gyűjtők még nem állítottak usage contextet. A jelenlegi mainben a CISA, WHAT IF, VS és Monster Hunt gyűjtők már beállítják; a következő éles futás telemetriájával kell igazolni. |
 | DEC-010 | A production Supabase migrációs napló 7 bejegyzést tartalmaz, miközben a repository supabase/migrations/ mappájában 2 fájl található. | **Nyitott:** migrációs forrásigazság- és reprodukálhatósági audit szükséges; visszamenőleges vagy kitalált migráció nem készülhet. |
 | DEC-011 | A WatchDog nem mutatta a provider-tokeneket rovat × provider bontásban, és kiadásrekord hiányában nem sorolta fel a teljes aktív manifestet. | **Javítás alatt PR #75-ben:** per-rovat provider-mátrix, minden aktív rovat quality státusza, második kör/provider failover táblázat és no-edition missing lista. |
+| DEC-012 | A 06:00 publikációs kapu cron parserének egész órát váró logikája nem tudta értelmezni a napi workflow tényleges 22-23,0-5 óratartományát. | **Javítás alatt PR #75-ben:** cron lista/tartomány parser és regressziós teszt a valós napi cronra téli és nyári időszámítás mellett. |
 
 ## 11. Karbantartási szabály
 
@@ -701,6 +702,7 @@ A PR #72 utáni WatchDog riport már tartalmazta a provider összesített tokenf
 - Ha még nem létezett shard_editions sor, a section_health nem adott vissza hiányzó rovatokat. A második kör és a provider-failover naplószintű összefoglalása sem volt teljes.
 
 A PR #75 ezeket javítja:
+- A 06:00 publikációs kapu a napi workflow tényleges 0 22-23,0-5 * * * cron óratartományát és a nyári/téli UTC-eltolást is helyesen feldolgozza; külön regressziós teszt ellenőrzi a pontos production cron kifejezést.
 - Rovat × provider token/hívás mátrix Gemini, Cloudflare és Groq oszlopokkal; ismeretlen token külön jelölve.
 - Minden aktív manifest-rovat explicit quality státusza: ÁTMENETT / ELBUKOTT / NEM MÉRHETŐ / NEM FUTOTT.
 - A ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS naplók feldolgozása: első/második szerkesztői kör és tényleges provider-tartalék útvonal.
@@ -711,7 +713,7 @@ A hátralévő tokenkeret továbbra is „nem lekérdezhető”, ha a provider A
 
 ### 15.7 Javítási sorrend és elfogadási bizonyíték
 
-1. **P0 – 06:00/06:05 kimeneti és kézbesítési útvonal:** PR #73 merge, majd egy valós ütemezett 06:00-s napi futás és 06:05-ös WatchDog-futás. Elvárt bizonyíték: külön release=true / run=true output, a teljes napi e-mail kizárólag a napi workflowból megy ki, a kézi recovery csak egy rovat e-mailjét küldheti, és egyetlen WatchDog-nyugta készül.
+1. **P0 – 06:00/06:05 kimeneti, cron- és kézbesítési útvonal:** PR #73 és PR #75 merge, majd egy valós ütemezett 06:00-s napi futás és 06:05-ös WatchDog-futás. Elvárt bizonyíték: külön release=true / run=true output, a teljes napi e-mail kizárólag a napi workflowból megy ki, a kézi recovery csak egy rovat e-mailjét küldheti, és egyetlen WatchDog-nyugta készül.
 2. **P1 – AI telemetria-hozzárendelés:** a régi 7 unclassified Groq-hívás forrása azonosítva: az ac2cebb commiton futó WHAT IF, VS, Monster Hunt és CISA gyűjtők. A jelenlegi mainben a kontextusbeállítás már szerepel; elfogadás: a következő éles futásban nulla unclassified esemény.
 3. **P1 – Gemini kvóta okának feltárása:** az összes azonos API-kulcsot használó workflow és minden közvetlen Gemini-hívás leltára; a 20-as limitből felhasznált hívások és a World Shards 8 naplózott hívásának összevetése.
 4. **P1 – Manifest-számlálás egységesítése:** az edition_builder.validate_edition_selection() korábban a research_frontier és AGORA adatbáziskódot összevont kulcsként látta; a PR #73 ezt a validációt külön Research Frontier és AGORA logikai rovatra bontja, és teszteli a 4 hibás rovatot elfedő esetet. A fix merge és CI után tekinthető lezártnak.
