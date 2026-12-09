@@ -1204,25 +1204,34 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
         row.get("position") for row in rows
         if row.get("section_code") == "closing" and row.get("position") is not None
     ]
+    pre_closing_additions = [
+        item for item in additions if item.get("section_code") != "editorial_oracle"
+    ]
+    oracle_additions = [
+        item for item in additions if item.get("section_code") == "editorial_oracle"
+    ]
     insert_position = (
         min(closing_positions)
         if closing_positions
         else max((row.get("position", 0) for row in rows), default=0) + 1
     )
     shifted = []
+    inserted_ids = []
     try:
+        # All ordinary missing sections belong before Closing. Shift from the
+        # end backwards to preserve unique edition positions.
         for row in sorted(
             [row for row in rows if row.get("position", 0) >= insert_position],
             key=lambda row: row["position"],
             reverse=True,
         ):
             supabase.table("shard_edition_items").update(
-                {"position": row["position"] + len(additions)}
+                {"position": row["position"] + len(pre_closing_additions)}
             ).eq("id", row["id"]).execute()
             shifted.append((row["id"], row["position"]))
 
         links = []
-        for offset, item in enumerate(additions):
+        for offset, item in enumerate(pre_closing_additions):
             metadata = item.get("metadata") or {}
             links.append({
                 "edition_id": edition["id"],
@@ -1235,13 +1244,39 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
                 ),
                 "processing_status": "pending",
             })
-        inserted = supabase.table("shard_edition_items").insert(links).execute()
-        if len(inserted.data or []) != len(links):
-            raise RuntimeError("Nem minden hiányzó rovat került vissza a napi draftba.")
+        if links:
+            inserted = supabase.table("shard_edition_items").insert(links).execute()
+            inserted_ids.extend(row.get("id") for row in (inserted.data or []) if row.get("id"))
+            if len(inserted.data or []) != len(links):
+                raise RuntimeError("Nem minden hiányzó rovat került vissza a napi draftba.")
+
+        # The Editorial Oracle is always the final item, after Closing and all
+        # existing/backfilled sections.
+        if oracle_additions:
+            max_position = max(
+                [int(row.get("position") or 0) + (len(pre_closing_additions) if int(row.get("position") or 0) >= insert_position else 0)
+                 for row in rows] + [insert_position + len(pre_closing_additions) - 1],
+                default=0,
+            )
+            oracle_links = []
+            for offset, item in enumerate(oracle_additions):
+                metadata = item.get("metadata") or {}
+                oracle_links.append({
+                    "edition_id": edition["id"],
+                    "content_item_id": item["id"],
+                    "section_code": "editorial_oracle",
+                    "position": max_position + offset + 1,
+                    "editor_note": AGORA_EDITOR_NOTES.get(
+                        metadata.get("content_type"),
+                        "Automatikusan kiválasztva.",
+                    ),
+                    "processing_status": "pending",
+                })
+            oracle_inserted = supabase.table("shard_edition_items").insert(oracle_links).execute()
+            inserted_ids.extend(row.get("id") for row in (oracle_inserted.data or []) if row.get("id"))
+            if len(oracle_inserted.data or []) != len(oracle_links):
+                raise RuntimeError("A Szerkesztői jósda nem került a kiadás legvégére.")
     except Exception:
-        inserted_ids = [
-            row.get("id") for row in (inserted.data or [])
-        ] if "inserted" in locals() else []
         if inserted_ids:
             supabase.table("shard_edition_items").delete().in_("id", inserted_ids).execute()
         for row_id, old_position in sorted(shifted, key=lambda pair: pair[1]):
