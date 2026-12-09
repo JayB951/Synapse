@@ -12,6 +12,7 @@ from resilient_storage import create_resilient_client
 from edition_schedule import edition_manifest, CISA_DOMAIN_WEIGHTS, CISA_DOMAIN_NAMES
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from world_shards.ai_gateway import generate_cloudflare_text, cloudflare_quota_exhausted, mark_cloudflare_quota_exhausted
+from ai_usage_telemetry import set_usage_context
 
 LOG = logging.getLogger("daily-learning")
 TZ = ZoneInfo("Europe/Budapest")
@@ -415,7 +416,7 @@ def generate_cisa_question(domain, edition_date, variation=0):
         "magyarázza el, miért jobb a helyes válasz a többi opciónál. Ne legyen trükkös vagy kétértelmű. "
         "Csak JSON: domain, topic, title, scenario, question, options (A-D), answer, rationale. "
         "A domain azonosítója: %s – %s. Kiadás dátuma: %s. "
-        "A scenario legyen 90-150 szó. A rationale legalább 130, ideálisan 140-150 szó legyen, " 
+        "A scenario legyen 60-120 szó. A rationale 80-140 szó legyen, " 
         "és 160 szónál ne legyen hosszabb. A magyarázat térjen ki a három hibás opcióra is. Variációs kulcs: %s."
     ) % (domain, CISA_DOMAIN_NAMES[domain], edition_date, variation)
     result, _provider = generate_json(prompt, temperature=0.45)
@@ -433,9 +434,9 @@ def generate_cisa_question(domain, edition_date, variation=0):
     scenario_words = len(str(result["scenario"]).split())
     rationale_words = len(str(result["rationale"]).split())
     question_words = len(str(result["question"]).split())
-    if not 90 <= scenario_words <= 150:
+    if not 60 <= scenario_words <= 120:
         raise RuntimeError("A CISA audithelyzet terjedelme nem megfelelő: %s szó." % scenario_words)
-    if not 100 <= rationale_words <= 160:
+    if not 80 <= rationale_words <= 140:
         raise RuntimeError("A CISA indoklás terjedelme nem megfelelő: %s szó." % rationale_words)
     if not 10 <= question_words <= 50:
         raise RuntimeError("A CISA kérdés megfogalmazása túl rövid vagy túl hosszú.")
@@ -526,7 +527,8 @@ def make_cisa_record(manifest, recent_fingerprints=None):
     question = None
     fingerprint = None
     last_generation_error = None
-    for variation in range(4):
+    set_usage_context(section_code="cisa_daily_challenge", edition_date=manifest["edition_date"], operation="cisa_question_generation")
+    for variation in range(2):
         try:
             candidate = generate_cisa_question(domain, manifest["edition_date"], variation)
             candidate_fingerprint = question_fingerprint(candidate["scenario"] + candidate["question"])
@@ -538,7 +540,8 @@ def make_cisa_record(manifest, recent_fingerprints=None):
             last_generation_error = str(exc)
             LOG.warning("CISA question attempt %s rejected: %s", variation + 1, exc)
     if question is None:
-        raise RuntimeError("Négy CISA kérdésgenerálási próbálkozás után sem született elfogadható kérdés: %s" % (last_generation_error or "ismeretlen QA-hiba"))
+        raise RuntimeError("Két CISA kérdésgenerálási próbálkozás után sem született elfogadható kérdés: %s" % (last_generation_error or "ismeretlen QA-hiba"))
+    set_usage_context(section_code="cisa_daily_challenge", edition_date=manifest["edition_date"], operation="cisa_independent_review")
     review = independently_review_question(question, domain)
     options = question["options"]
     body = (
