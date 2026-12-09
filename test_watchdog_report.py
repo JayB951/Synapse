@@ -377,7 +377,7 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertEqual(len(missing), 14)
 
     def test_watchdog_renders_per_section_provider_quality_and_fallback_tables(self):
-        log = "\n".join(
+        rows = [
             {"section_code":"research_frontier","provider":"gemini","total_tokens":100,"tokens_estimated":False,"status":"response_received"},
             {"section_code":"research_frontier","provider":"cloudflare","total_tokens":200,"tokens_estimated":False,"status":"response_received"},
             {"section_code":"battlefield","provider":"groq","total_tokens":300,"tokens_estimated":False,"status":"response_received"},
@@ -385,7 +385,7 @@ class WatchDogReportTests(unittest.TestCase):
         events = [
             {"section_code":"research_frontier","gate_name":"Research Frontier QA","attempt":1,"status":"passed","checks":{}},
         ]
-        log = "\n".join([
+        log = "\\n".join(
             ["WATCHDOG_QUALITY_GATE " + __import__("json").dumps(event, ensure_ascii=False) for event in events]
             + [
                 "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=1 | battlefield | gemini_primary | gemini-3.8-flash",
@@ -403,6 +403,7 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertIn("Provider-failover és szerkesztői körök rovatonként", body)
         self.assertIn("Groq", body)
         self.assertIn("Nem elkészült / hiányos rovatok", body)
+
 
 if __name__ == "__main__":
     unittest.main()
