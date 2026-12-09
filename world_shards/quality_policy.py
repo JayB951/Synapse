@@ -10,6 +10,9 @@ extraction phase.
 class QualityGateError(RuntimeError):
     """A content-quality rejection, not a provider outage; never trigger provider failover."""
 
+class SectionFormatError(QualityGateError):
+    """A recoverable first-pass presentation/shape deviation for flexible sections."""
+
 
 def editorial_quality_severity(verdict):
     """Normalize the five-level editorial scale; legacy MAJOR remains blocking."""
