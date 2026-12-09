@@ -1,0 +1,42 @@
+import unittest
+from datetime import datetime, timezone
+
+from publication_timing import publication_release_allowed, watchdog_report_allowed
+
+
+class PublicationTimingTests(unittest.TestCase):
+    def test_winter_publication_uses_0500_utc_cron(self):
+        now = datetime(2026, 1, 15, 5, 0, tzinfo=timezone.utc)
+        self.assertTrue(publication_release_allowed("schedule", "0 5 * * *", now))
+
+    def test_summer_publication_uses_0400_utc_cron(self):
+        now = datetime(2026, 7, 15, 4, 0, tzinfo=timezone.utc)
+        self.assertTrue(publication_release_allowed("schedule", "0 4 * * *", now))
+
+    def test_publication_is_blocked_before_and_after_local_six(self):
+        before = datetime(2026, 1, 15, 4, 0, tzinfo=timezone.utc)
+        after = datetime(2026, 1, 15, 6, 0, tzinfo=timezone.utc)
+        self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", before))
+        self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", after))
+
+    def test_manual_and_wrong_cron_events_cannot_publish(self):
+        now = datetime(2026, 1, 15, 5, 0, tzinfo=timezone.utc)
+        self.assertFalse(publication_release_allowed("workflow_dispatch", "0 5 * * *", now))
+        self.assertFalse(publication_release_allowed("schedule", "0 4 * * *", now))
+        self.assertFalse(publication_release_allowed("schedule", "15 5 * * *", now))
+
+    def test_watchdog_winter_and_summer_are_exactly_0605(self):
+        winter = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
+        summer = datetime(2026, 7, 15, 4, 5, tzinfo=timezone.utc)
+        self.assertTrue(watchdog_report_allowed("schedule", "5 5 * * *", winter))
+        self.assertTrue(watchdog_report_allowed("schedule", "5 4 * * *", summer))
+
+    def test_watchdog_rejects_0615_wrong_daylight_hour_and_manual_runs(self):
+        now = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
+        self.assertFalse(watchdog_report_allowed("schedule", "15 5 * * *", now))
+        self.assertFalse(watchdog_report_allowed("schedule", "5 4 * * *", now))
+        self.assertFalse(watchdog_report_allowed("workflow_dispatch", "5 5 * * *", now))
+
+
+if __name__ == "__main__":
+    unittest.main()
