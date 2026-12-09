@@ -70,6 +70,15 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn(success_marker, publisher)
         self.assertLess(publisher.index('edition["status"] = "published"'), publisher.index(success_marker))
 
+    def test_only_verified_archives_can_skip_recovery_or_authorize_email(self):
+        restore = (ROOT / "restore_edition_archive.py").read_text(encoding="utf-8")
+        email = (ROOT / "send_edition_email.py").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
+        self.assertIn('archive_restored = edition.get("status") == "published"', restore)
+        self.assertIn("if receipt_member and archive_restored:", restore)
+        self.assertIn("Supabase-visszaellenőrzés következik", email)
+        self.assertIn("steps.restore.outputs.archive_found == 'true'", workflow)
+
     def test_world_explorer_receives_cloudflare_fallback_credentials(self):
         workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
         start = workflow.index("World Explorer – a manifest által kijelölt egyetlen forrás")
