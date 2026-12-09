@@ -87,7 +87,7 @@ def edition_manifest(edition_date=None):
         "agora_counts": dict(AGORA_COUNTS),
         "planned_item_count": total,
         "logical_section_count": len(LOGICAL_SECTION_CODES),
-        "active_logical_section_count": len(active_logical_section_codes(day)),
+        "active_logical_section_count": len(dict.fromkeys(logical_section_code(code) for code in tuple(counts) + tuple(AGORA_COUNTS))),
         "world_explorer_type": WORLD_EXPLORER_ROTATION[day.toordinal() % 3],
         "language": LANGUAGE_ROTATION[day.toordinal() % 3],
         "language_label": LANGUAGE_LABELS[LANGUAGE_ROTATION[day.toordinal() % 3]],
