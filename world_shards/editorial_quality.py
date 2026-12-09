@@ -1102,3 +1102,117 @@ def joke_translation_passes(source, generated, verdict):
         return validate_joke_translation(source, generated)
     except RuntimeError:
         return False
+
+FLEXIBLE_SECTION_REVIEW_FIELDS = {
+    "what_if": (
+        "one_changed_turning_point", "causal_chain_is_clear",
+        "film_world_and_character_fidelity", "lasting_consequences_are_reasoned",
+        "coherent_hungarian_story", "no_unsupported_or_copied_details",
+    ),
+    "vs": (
+        "versions_and_capabilities_are_accurate", "arena_and_constraints_respected",
+        "both_sides_have_meaningful_agency", "specific_tactical_counterplay",
+        "plausible_use_of_environment", "no_winner_or_verdict_declared",
+        "coherent_and_balanced_encounter",
+    ),
+    "monster_hunt": (
+        "original_and_distinct_creature", "required_daily_archetype_respected",
+        "atmospheric_coherent_backstory", "no_gameplay_spoilers",
+        "no_attack_weakness_or_roll_leakage", "substantive_hungarian_story",
+    ),
+}
+
+
+def review_flexible_section(section_code, source, generated):
+    """Review WHAT IF, VS and Monster Hunt for substantive quality, not layout."""
+    if section_code not in FLEXIBLE_SECTION_REVIEW_FIELDS:
+        raise ValueError(f"Nem támogatott rugalmas minőségkapu: {section_code}")
+    fields = FLEXIBLE_SECTION_REVIEW_FIELDS[section_code]
+    metadata = source.get("metadata") or {}
+    if section_code == "what_if":
+        context = (
+            f"Film: {metadata.get('what_if_film_title', '')} "
+            f"({metadata.get('what_if_film_year', '')})."
+        )
+        rules = (
+            "Egyetlen megváltoztatott, hihető filmes fordulatból induljon ki. "
+            "Vizsgáld az oksági láncot, a szereplők és a filmvilág hűségét, "
+            "a tartós következményeket és az eredetiséget."
+        )
+    elif section_code == "vs":
+        context = (
+            f"A fél: {metadata.get('fighter_a', '')} — {metadata.get('fighter_a_version', '')}; "
+            f"B fél: {metadata.get('fighter_b', '')} — {metadata.get('fighter_b_version', '')}. "
+            f"Helyszín: {metadata.get('arena', '')}. "
+            f"Felkészülés: {metadata.get('preparation_time', '')}. "
+            f"Korlátok: {metadata.get('limits', '')}."
+        )
+        rules = (
+            "Mindkét fél tényleges képességeit és korlátait használd, legyen kölcsönös "
+            "taktikai ellenlépés. Ne keverd a karakterverziókat, ne adj hozzá nem engedélyezett "
+            "képességet vagy felszerelést, és semmiképp ne hirdess győztest."
+        )
+    else:
+        monster = metadata.get("monster_hunt") or {}
+        context = (
+            f"Dátum: {metadata.get('edition_date', '')}. "
+            f"A lény neve: {monster.get('monster_name', source.get('title', ''))}. "
+            f"A lénytípus: {monster.get('monster_type', '')}."
+        )
+        rules = (
+            "A történet legyen eredeti, hangulatos, önálló bestiáriumi háttértörténet. "
+            "Ne áruljon el támadást, gyenge pontot, ellenállást, dobásértéket vagy "
+            "játékosztályhoz kötött taktikát."
+        )
+
+    schema = {
+        "type": "OBJECT",
+        "properties": {
+            **{field: {"type": "BOOLEAN"} for field in fields},
+            "severity": {"type": "STRING", "enum": ["NON", "MINOR", "MID", "HIGH", "CRITICAL"]},
+            "reason": {"type": "STRING"},
+        },
+        "required": [*fields, "severity", "reason"],
+        "propertyOrdering": [*fields, "severity", "reason"],
+    }
+    prompt = f"""
+A WORLD SHARDS {section_code.upper()} rovatának magyar nyelvű, független
+szerkesztői minőségellenőre vagy. A tartalmi minőséget vizsgáld, ne a formai
+sablont. A szószám, a bekezdések száma, a tagolás, a rövidebb vagy hosszabb
+kifejtés önmagában SOHA nem indokolhat elutasítást. Egy tömör, de tartalmilag
+jó szöveg elfogadható. {rules}
+
+Kontextus:
+{context}
+
+A severity skála:
+- NON: nincs érdemi kifogás.
+- MINOR: apró stiláris vagy részletbeli hiány, a tartalom értékét nem rontja.
+- MID: kisebb tartalmi egyenetlenség vagy hiány, amely nem teszi félrevezetővé
+  és nem rontja le a rovat alapvető minőségét. Ez elfogadható.
+- HIGH: lényeges tartalmi hiba, amely a rovat fő célját sérti, félrevezető vagy
+  érdemben gyenge eredményt ad. Ez blokkoló.
+- CRITICAL: súlyos ténybeli, logikai, karakter-/játékszabály- vagy tartalmi hiba.
+  Ez blokkoló.
+
+Ne emeld HIGH szintre a hibát csak azért, mert a szöveg eltér a kért szószámtól,
+bekezdésszámtól vagy szerkezettől. A HIGH/CRITICAL besorolást konkrét, a szövegből
+azonosítható tartalmi hibával indokold. A boolean mezők külön-külön értékelik
+a minőségi szempontokat; a severity az összesített publikálási döntés.
+
+Válasz kizárólag a megadott JSON-sémával.
+CÍM: {generated.get("title", "")}
+ÖSSZEFOGLALÓ: {generated.get("summary", "")}
+TARTALOM:
+{str(generated.get("body", ""))[:9000]}
+"""
+    raw = call_gemini(prompt, response_schema=schema, max_output_tokens=1800)
+    verdict = parse_ai_json_object(raw, f"{section_code} szerkesztői minőségbírálat")
+    if any(not isinstance(verdict.get(field), bool) for field in fields):
+        raise RuntimeError(f"{section_code}: a szerkesztői bírálat hiányos minőségi mezőt adott.")
+    severity = str(verdict.get("severity") or "").strip().upper()
+    if severity not in {"NON", "MINOR", "MID", "HIGH", "CRITICAL"}:
+        raise RuntimeError(f"{section_code}: a szerkesztői bírálat érvénytelen severity értéket adott.")
+    if not str(verdict.get("reason") or "").strip():
+        raise RuntimeError(f"{section_code}: a szerkesztői bírálat nem indokolta a döntést.")
+    return verdict
