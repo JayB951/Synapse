@@ -275,6 +275,123 @@ def parse_generated_content(generated_text, section_code=None, source=None):
     return data
 
 
+FLEXIBLE_SECTION_REVIEW_FIELDS = {
+    "what_if": (
+        "single_changed_turning_point", "causal_chain_coherent",
+        "film_world_consistent", "original_not_plot_summary",
+        "substantive_hungarian_story",
+    ),
+    "vs": (
+        "both_participants_used", "version_and_ability_accuracy",
+        "tactical_counterplay", "arena_and_constraints_matter",
+        "no_declared_winner",
+    ),
+    "monster_hunt": (
+        "original_creature_lore", "required_archetype_preserved",
+        "coherent_hungarian_story", "no_gameplay_secret_leak",
+        "visual_prompt_matches_story",
+    ),
+}
+
+
+def review_flexible_preedited_section(section_code, source, generated):
+    """AI editorial review for pre-edited feature stories; format is not a severity criterion."""
+    fields = FLEXIBLE_SECTION_REVIEW_FIELDS.get(section_code)
+    if not fields:
+        raise ValueError(f"Ismeretlen rugalmas rovat: {section_code}")
+    schema = {
+        "type": "OBJECT",
+        "properties": {
+            **{field: {"type": "BOOLEAN"} for field in fields},
+            "severity": {"type": "STRING", "enum": ["NON", "MINOR", "MID", "HIGH", "CRITICAL", "NONE", "MAJOR"]},
+            "reason": {"type": "STRING"},
+        },
+        "required": [*fields, "severity", "reason"],
+        "propertyOrdering": [*fields, "severity", "reason"],
+    }
+    section_guidance = {
+        "what_if": (
+            "Egyetlen konkrét, hihető filmes fordulat változzon meg. A következmények "
+            "ok-okozati lánca legyen érthető, a film szereplőihez, korszakához és "
+            "világszabályaihoz illeszkedjen. Ne legyen a film cselekményének puszta "
+            "összefoglalója, abszurd kitérő vagy idegen univerzum."
+        ),
+        "vs": (
+            "Mindkét megadott szereplő saját, megadott változatát és képességeit "
+            "használja. Legyen kölcsönös taktikai ellenlépés, a helyszín és a korlátok "
+            "számítsanak. TILOS győztest, valószínűségi győztest vagy végső ítéletet hirdetni."
+        ),
+        "monster_hunt": (
+            "Eredeti, koherens és hangulatos fantasy bestiárium-történet legyen a napi "
+            "lénytípusban. Ne szivárogjon ki támadásnév, gyenge pont, ellenállás, taktikai "
+            "tipp, dobásérték vagy a győzelem módja. A képleírás illeszkedjen a lényhez."
+        ),
+    }[section_code]
+    prompt = f"""
+Független WORLD SHARDS magazinszerkesztő vagy. Tartalmi minőséget értékelj,
+ne formai megfelelést. A szószám, a terjedelem, a bekezdések száma és a tagolás
+önmagában SOHA nem indokolhat HIGH vagy CRITICAL besorolást.
+
+Rovat: {section_code}
+Rovat-specifikus követelmények:
+{section_guidance}
+
+A severity pontos jelentése:
+- NON: tartalmilag megfelelő.
+- MINOR: kisebb stílusbeli vagy apró pontatlanság, amely nem zavarja az értelmezést.
+- MID: javítható tartalmi hiány vagy kisebb következetlenség; a fő tartalom ettől még használható.
+- HIGH: lényeges tartalmi, logikai, karakter-/világhűségi vagy játékszabály-hiba.
+- CRITICAL: a rovat központi tartalma súlyosan hibás, félrevezető vagy használhatatlan.
+Csak HIGH vagy CRITICAL akadályozhatja meg a publikálást. Ha a szöveg rövidebb,
+hosszabb vagy másképp tagolt, de tartalmilag rendben van, legfeljebb MINOR/MID
+besorolást adj. Ne találj ki kifogást, és a reason mezőben konkrét bizonyítékot adj.
+
+Értékeld külön a következő feltételeket:
+{", ".join(fields)}
+Mindegyik mező valódi logikai érték legyen. A reason röviden magyarázza meg
+a besorolást, és nevezze meg a konkrét hibát vagy az elfogadás okát.
+
+FORRÁS / ROVATKONTEXTUS:
+Cím: {source.get("title", "")}
+Összefoglaló: {source.get("summary", "")}
+Metaadatok: {json.dumps(source.get("metadata") or {}, ensure_ascii=False)[:3500]}
+Eredeti rovatanyag:
+{str(source.get("body") or "")[:6500]}
+
+ÉRTÉKELENDŐ VÉGLEGES TARTALOM:
+Cím: {generated.get("title", "")}
+Összefoglaló: {generated.get("summary", "")}
+Szöveg:
+{str(generated.get("body") or "")[:6500]}
+"""
+    try:
+        raw = call_gemini(prompt, response_schema=schema)
+        verdict = parse_ai_json_object(raw, "rugalmas rovat szerkesztői bírálata")
+    except Exception as error:
+        logger.warning("%s: első AI-bírálat nem volt értékelhető; strukturált Groq ellenőrző következik: %s", section_code, error)
+        verdict = _groq_structured_review(prompt, section_code, fields, max_tokens=1600)
+    if (
+        not isinstance(verdict, dict)
+        or any(not isinstance(verdict.get(field), bool) for field in fields)
+        or str(verdict.get("severity") or "").upper() not in {"NON", "NONE", "MINOR", "MID", "HIGH", "MAJOR", "CRITICAL"}
+        or not str(verdict.get("reason") or "").strip()
+    ):
+        verdict = _groq_structured_review(prompt, section_code, fields, max_tokens=1600)
+    return verdict
+
+
+def review_what_if_content(source, generated):
+    return review_flexible_preedited_section("what_if", source, generated)
+
+
+def review_vs_content(source, generated):
+    return review_flexible_preedited_section("vs", source, generated)
+
+
+def review_monster_hunt_content(source, generated):
+    return review_flexible_preedited_section("monster_hunt", source, generated)
+
+
 def review_battlefield_content(source, generated):
     """Second-pass historical editor: verify event specificity and military analysis."""
     schema = {
