@@ -82,12 +82,12 @@ class EditionEmailTests(unittest.TestCase):
         self.assertIn("background-color:#0b1423", rendered)
         self.assertNotIn('<img src=', rendered)
 
-    def test_validates_and_renders_the_new_nineteen_item_roster(self):
+    def test_validates_and_renders_the_new_seventeen_item_roster(self):
         sections = (
-            ["research_frontier"] * 8
+            ["research_frontier"] * 5
             + ["art_of_the_day", "what_if", "vs", "music_of_the_day",
                "world_explorer", "language_of_the_day", "cisa_daily_challenge",
-               "the_thinker", "unsolved", "captain_bridge", "closing"]
+               "editorial_oracle", "the_thinker", "unsolved", "captain_bridge", "closing"]
         )
         items = []
         for position, section in enumerate(sections, start=1):
@@ -110,9 +110,10 @@ class EditionEmailTests(unittest.TestCase):
         }
         validate_edition(edition, items)
         plain, html_body, _ = build_email_bodies(edition, items, {})
-        self.assertIn("19/19 szerkesztett tartalom", html_body)
+        self.assertIn("17/17 szerkesztett tartalom", html_body)
         self.assertIn("CISA DAILY CHALLENGE", plain)
         self.assertIn("LANGUAGE OF THE DAY", plain)
+        self.assertIn("SZERKESZTŐI JÓSDA", plain)
 
     def test_accepts_complete_published_edition(self):
         validate_edition(self.edition, self.items)
