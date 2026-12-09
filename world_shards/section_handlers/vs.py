@@ -1,4 +1,5 @@
 """VS. matchup identity and first-pass scene structure gate."""
+import re
 from world_shards.quality_policy import QualityGateError, SectionFormatError
 
 def validate(source, generated, allow_editorial_rewrite=False):
