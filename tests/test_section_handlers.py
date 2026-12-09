@@ -152,7 +152,7 @@ class SectionHandlerTests(unittest.TestCase):
                      "metadata": {"fighter_a":"A","fighter_b":"B","arena":"Earth"}}
         self.assertTrue(vs.validate(vs_source, dict(vs_source)))
         self.assertTrue(captain_bridge.validate(dict(base, metadata={"scenario_key":"x","vessel_or_station":"Ship"}), base))
-        monster_body = " ".join(["A lény a ködben figyel és lassan közeledik."] * 20)
+        monster_body = " ".join(["A lény a ködben figyel és lassan közeledik."] * 12)
         monster_source = {"title": "Szörny", "summary": "Egy különös lény.", "body": monster_body,
                           "metadata": {"content_type":"monster_hunt"}}
         self.assertTrue(monster_hunt.validate(monster_source, dict(monster_source)))
