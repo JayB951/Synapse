@@ -28,7 +28,9 @@ def _groq_structured_review(prompt, section_code, boolean_fields, max_tokens=160
         f"Independent strict Hungarian editorial reviewer for {section_code}. "
         f"Return exactly one JSON object. Include every boolean field: {fields}. "
         "Also include severity as exactly NONE, MINOR, MAJOR, or CRITICAL, and a concise reason. "
-        "Never return null, omit a field, or add Markdown."
+        + ("For Battlefield, also include criterion_diagnostics as an object with a concise evidence string for every boolean field. "
+           if section_code == "battlefield" else "")
+        + "Never return null, omit a field, or add Markdown."
     )
     try:
         verdict = generate_json(
@@ -51,6 +53,14 @@ def _groq_structured_review(prompt, section_code, boolean_fields, max_tokens=160
         raise RuntimeError(
             f"{section_code}: a Groq ellenőrző sem adott teljes, értékelhető minőségkapu-választ."
         )
+    if section_code == "battlefield":
+        diagnostics = verdict.get("criterion_diagnostics")
+        if not isinstance(diagnostics, dict) or any(
+            not str(diagnostics.get(field) or "").strip() for field in boolean_fields
+        ):
+            raise RuntimeError(
+                "Battlefield: a Groq ellenőrző nem adott minden minőségi feltételhez konkrét indoklást."
+            )
     logger.warning("%s: hiányos első bírálat után sikeres közvetlen Groq ellenőrző failover.", section_code)
     return verdict
 
