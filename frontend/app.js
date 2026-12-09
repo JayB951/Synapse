@@ -13,7 +13,8 @@ const sections = [
   ["12","monster_hunt","NAPI SZÖRNYVADÁSZAT","Válassz kasztot, dobj egyet, és próbáld legyőzni a mai szörnyet"],
   ["13","vs","VS.","Két ismert karakter, kiegyensúlyozott összecsapás – győztes nélkül"],
   ["14","captain_bridge","KAPITÁNY A HÍDON","Nehéz döntés egy sci-fi parancsnoki székéből"],
-  ["15","closing","CLOSING","Egy könnyedebb lezárás: képregény és humor"]
+  ["15","closing","CLOSING","Egy könnyedebb lezárás: képregény vagy vicc"],
+  ["16","editorial_oracle","SZERKESZTŐI JÓSDA","A Bika napi horoszkópja INTJ-szerkesztői hangon"]
 ];
 
 const feed = document.querySelector("#article-feed");
@@ -1272,7 +1273,7 @@ async function loadEdition(edition) {
     const expectedCount = Number(edition.metadata?.expected_count || edition.metadata?.planned_item_count || items.length);
     if (countNode) countNode.textContent = isPartial
       ? `${items.length}/${expectedCount} TARTALOM · RÉSZLEGES KIADÁS`
-      : `${items.length} TARTALOM · 13 ROVAT`;
+      : `${items.length} TARTALOM · 14 ROVAT`;
     showStatus(
       isPartial ? "Részleges vészkiadás publikálva" : (edition.title || "A kiadás elérhető"),
       isPartial
