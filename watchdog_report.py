@@ -204,13 +204,13 @@ def section_health(date, logtext):
     except Exception:
         pass
     for line in logtext.splitlines():
-        match=re.search(r"(?:rovateltérések|hibák)\s*=\s*(\\{.*?\\})",line)
+        match=re.search(r"(?:rovateltérések|hibák)\s*=\s*(\{.*?\})",line)
         if match:
             try:
                 for code,count in ast.literal_eval(match.group(1)).items():
                     if int(count)>0: missing.add(str(code))
             except (ValueError,SyntaxError,TypeError): pass
-        agora=re.search(r"AGORA-eltérések\s*=\s*(\\[[^]]*\\])",line)
+        agora=re.search(r"AGORA-eltérések\s*=\s*(\[[^]]*\])",line)
         if agora:
             try:
                 if ast.literal_eval(agora.group(1)): missing.add("agora")
