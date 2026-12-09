@@ -78,11 +78,12 @@ A gépi manifest jelenlegi kulcsai:
 - `AGORA_COUNTS`
 - `EVEN_COUNTS`
 - `ODD_COUNTS`
+- `THREE_DAY_ROTATION`
 - `edition_manifest()`
 - `expected_counts()`
 - `expected_item_count()`
 
-**Kanonikus számlálási invariáns:** `edition_manifest(date)["planned_item_count"] == 17`; `sum(expected_counts(date).values()) == 17`; az AGORA két adatbázissorát a logikai rovatellenőrzés egyetlen AGORA-rovatként kezeli. A `three_day_section` értéke a három rotációs rovat közül pontosan egyet aktivál.
+**Kanonikus számlálási invariáns:** `edition_manifest(date)["planned_item_count"] == 17`; `sum(expected_counts(date).values()) == 17`; az AGORA két adatbázissorát a logikai rovatellenőrzés egyetlen AGORA-rovatként kezeli. A `three_day_section` értéke a három rotációs rovat közül pontosan egyet aktivál; a manifest a `three_day_rotation_index` és `three_day_cycle_number` értékeket is megőrzi.
 
 ### 2.5 Dátumhoz kötött rotációk
 
@@ -92,7 +93,6 @@ A jelenlegi manifest determinisztikusan, kiadási dátumból választ:
 - A háromnapos rotáció rovatát: captain_bridge / monster_hunt / team_up.
 - A Team UP univerzumát és az azon belüli fenyegetést a Team UP-kiadások sorszáma alapján választja.
 - A Closing tartalom típusát a nap párossága határozza meg; a Szerkesztői jósda minden nap a kiadás legvégén áll.
-- A háromnapos rovatot a `THREE_DAY_ROTATION` választja ki; a Team UP univerzumát és fenyegetését a Team UP-ciklus sorszáma határozza meg.
 
 Újrafuttatáskor ugyanahhoz a dátumhoz ugyanaz a rotáció tartozik.
 
