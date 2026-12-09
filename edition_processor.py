@@ -1494,13 +1494,16 @@ def _process_item_legacy(
         )
         logger.info("Closing rovat forrás- és fordításteljességi kapuja sikeres.")
     elif section_code == "what_if":
-        run_quality_gate(section_code, "WHAT IF – előreszerkesztett tartalom megőrzése", what_if_gate.validate, source, generated_content, fields=("source_content_preserved", "film_metadata_present"))
+        run_quality_gate(section_code, "WHAT IF – filmazonosítás és tartalmi minimum", what_if_gate.validate, source, generated_content, fields=("film_metadata_present", "title_present", "summary_present", "body_present"))
+        generated_content = _review_and_repair_flexible_preedited_section(section_code, source, generated_content)
     elif section_code == "vs":
-        run_quality_gate(section_code, "VS. – párosítás és forgatókönyv megőrzése", vs_gate.validate, source, generated_content, fields=("participants_and_arena_present", "source_content_preserved"))
+        run_quality_gate(section_code, "VS. – párosítás és tartalmi minimum", vs_gate.validate, source, generated_content, fields=("participants_and_arena_present", "title_present", "summary_present", "body_present"))
+        generated_content = _review_and_repair_flexible_preedited_section(section_code, source, generated_content)
     elif section_code == "captain_bridge":
         run_quality_gate(section_code, "Kapitány a hídon – forgatókönyv megőrzése", captain_bridge_gate.validate, source, generated_content, fields=("scenario_metadata_present", "source_content_preserved"))
     elif section_code == "monster_hunt":
-        run_quality_gate(section_code, "Napi szörnyvadászat – játékadat-integritás", monster_hunt_gate.validate, source, generated_content, fields=("content_type_valid", "source_content_preserved", "story_present"))
+        run_quality_gate(section_code, "Napi szörnyvadászat – játékadat-integritás", monster_hunt_gate.validate, source, generated_content, fields=("content_type_valid", "title_present", "summary_present", "story_present"))
+        generated_content = _review_and_repair_flexible_preedited_section(section_code, source, generated_content)
     elif section_code == "team_up":
         run_quality_gate(section_code, "Team UP – univerzum- és csapatépítési szabályok", team_up_gate.validate, source, generated_content, fields=team_up_gate.QUALITY_FIELDS)
     elif section_code == "language_of_the_day":
