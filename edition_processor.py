@@ -231,6 +231,69 @@ def _parse_flexible_repair(raw, section_code, preserve_title=None):
     return result
 
 
+def _relax_editorial_repair_prompt(prompt, section_code):
+    """Relax presentation constraints for a repair without weakening content invariants."""
+    return str(prompt).rstrip() + f"""
+
+WORLD SHARDS – {str(section_code).upper()} – MÁSODIK GENERÁLÁS:
+A javításnál a stilisztikai és szerkezeti elvárások rugalmasak:
+- ne ragaszkodj a kötött szószámhoz, bekezdésszámhoz, alcímekhez vagy rögzített sorrendhez;
+- válassz természetes, a tartalomhoz illő tagolást és terjedelmet;
+- ne rövidíts pusztán a forma kedvéért, és ne töltsd fel ismétléssel.
+A rovat lényegi tartalmi, forráshűségi, ténybeli, logikai és biztonsági szabályai
+változatlanul kötelezők. A konkrétan jelzett hibát javítsd, a már helyes részeket
+őrizd meg. Nem kell tökéletes stílus: a kisebb stilisztikai és szerkezeti eltérés
+önmagában nem elutasítási ok. Súlyos tartalmi hiba, kitalált tény vagy belső
+ellentmondás továbbra sem fogadható el.
+"""
+
+
+def _run_relaxed_format_retry(section_code, gate_name, validator, source, generated_content, fields):
+    """Retry one presentation-only failure while keeping the section's hard invariants."""
+    try:
+        run_quality_gate(
+            section_code, gate_name, validator, source, generated_content,
+            fields=fields, attempt=1,
+        )
+        return
+    except SectionFormatError as error:
+        format_error = str(error)
+        logger.warning(
+            "%s első generálása csak formai okból javítást kap: %s",
+            section_code, format_error,
+        )
+    repair_prompt = build_prompt(section_code, source) + f"""
+
+A korábbi generálás:
+{json.dumps(generated_content, ensure_ascii=False)}
+
+Formai eltérés:
+{format_error}
+
+Készíts új változatot a rovat eredeti JSON-mezőivel. A stilisztikai, szószám-,
+bekezdésszám- és tagolási célértékek most nem kötelezők; a természetes,
+tartalmilag teljes megfogalmazás az elsődleges. A rovat tartalmi invariánsai,
+a forrás/entitás azonossága és a ténybeli pontosság kötelező marad.
+"""
+    repaired_text = call_gemini(
+        _relax_editorial_repair_prompt(repair_prompt, section_code),
+        max_output_tokens=MAX_OUTPUT_TOKENS,
+    )
+    repaired_content = parse_generated_content(
+        repaired_text, section_code=section_code
+    )
+    # Keep any section metadata/fields not emitted by a reduced JSON response.
+    merged = dict(generated_content)
+    merged.update(repaired_content)
+    run_quality_gate(
+        section_code, gate_name + " – rugalmas második generálás",
+        validator, source, merged,
+        fields=fields, attempt=2, allow_format_deviation=True,
+    )
+    generated_content.clear()
+    generated_content.update(merged)
+
+
 def _process_flexible_section_quality(section_code, gate_name, validator, source, generated_content):
     """One relaxed retry for format or HIGH/CRITICAL content findings; then decide by severity."""
     fields = FLEXIBLE_SECTION_GATE_FIELDS[section_code]
@@ -1564,11 +1627,20 @@ def _process_item_legacy(
         cisa_daily_challenge as cisa_gate,
     )
     if section_code == "research_frontier" and should_apply_non_agora_quality_gate(section_code, source):
-        run_quality_gate(section_code, "Research Frontier – szerkezeti és tartalmi kapu", research_gate.validate, source, generated_content, fields=research_gate.QUALITY_FIELDS)
+        _run_relaxed_format_retry(
+            section_code, "Research Frontier – szerkezeti és tartalmi kapu",
+            research_gate.validate, source, generated_content, research_gate.QUALITY_FIELDS,
+        )
     elif section_code == "world_explorer":
-        run_quality_gate(section_code, "World Explorer – forráshűség és leírás", world_explorer_gate.validate, source, generated_content, fields=world_explorer_gate.QUALITY_FIELDS)
+        _run_relaxed_format_retry(
+            section_code, "World Explorer – forráshűség és leírás",
+            world_explorer_gate.validate, source, generated_content, world_explorer_gate.QUALITY_FIELDS,
+        )
     elif section_code == "music_of_the_day":
-        run_quality_gate(section_code, "Music of the Day – katalógus és ajánló", music_gate.validate, source, generated_content, fields=music_gate.QUALITY_FIELDS)
+        _run_relaxed_format_retry(
+            section_code, "Music of the Day – katalógus és ajánló",
+            music_gate.validate, source, generated_content, music_gate.QUALITY_FIELDS,
+        )
     elif section_code in {"closing", "joke", "xkcd"}:
         run_quality_gate(
             section_code, "Closing – forrás és fordítás teljessége", closing_gate.validate,
@@ -1624,7 +1696,7 @@ A példát magyarázd végig; ne csak említsd. A bekezdésszám és a pontos ka
 A fogalom címét és a definíciót az első két bekezdésben egyértelműen rögzítsd.
 Ne írj új, forrás nélküli számot, dátumot, kutatót vagy történeti állítást.
 """
-                repaired_text = call_gemini(repair_prompt)
+                repaired_text = call_gemini(_relax_editorial_repair_prompt(repair_prompt, item["section_code"]))
                 generated_content = parse_generated_content(
                     repaired_text, section_code="fundamentals"
                 )
@@ -1683,7 +1755,7 @@ A végén nevezz meg egy valós alkalmazást és egy korlátot.
 Ne találj ki adatot, kísérletet, kutatót vagy történeti részletet.
 A tagolás és a terjedelem legyen természetes; ne töltsd fel a szöveget ismétléssel.
 """
-                repaired_text = call_gemini(repair_prompt)
+                repaired_text = call_gemini(_relax_editorial_repair_prompt(repair_prompt, item["section_code"]))
                 generated_content = parse_generated_content(
                     repaired_text, section_code=item["section_code"]
                 )
@@ -1749,7 +1821,7 @@ A valódi tartalmi hibákat egyenként javítsd, a már helyes részeket őrizd 
 A bekezdésszám és a pontos szószám nem minőségi követelmény; ezek miatt ne
 utasítsd el a cikket. Ne találj ki hiányzó adatokat, és jelezd a forráskorlátot.
 """
-            repaired_text = call_gemini(repair_prompt)
+            repaired_text = call_gemini(_relax_editorial_repair_prompt(repair_prompt, item["section_code"]))
             generated_content = parse_generated_content(
                 repaired_text, section_code=item["section_code"]
             )
@@ -1794,7 +1866,7 @@ az érvelés logikáját, különítsd el a vitázó álláspontokat, adj érdem
 és csak megalapozható történeti vagy filozófiatörténeti tényeket állíts.
 A mai párhuzam legyen konkrét és indokolt. Használj természetes tagolást.
 """
-            repaired_text = call_gemini(repair_prompt)
+            repaired_text = call_gemini(_relax_editorial_repair_prompt(repair_prompt, item["section_code"]))
             generated_content = parse_generated_content(
                 repaired_text,
                 section_code=item["section_code"]
@@ -1839,7 +1911,7 @@ Az előző cikket a második szerkesztői ellenőrzés elutasította:
 adatokat kezeld tényként. A képi értelmezést különítsd el a dokumentált tényektől.
 Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részleteket.
 """
-            repaired_text = call_gemini(repair_prompt)
+            repaired_text = call_gemini(_relax_editorial_repair_prompt(repair_prompt, item["section_code"]))
             generated_content = parse_generated_content(
                 repaired_text,
                 section_code=item["section_code"]
@@ -1859,13 +1931,42 @@ Ne találj ki életrajzi, történelmi, datálási vagy ikonográfiai részletek
         logger.info("Art of the Day magyar cikk minőségi ellenőrzése sikeres.")
 
     if item["section_code"] == "unsolved":
-        # Unsolved deliberately uses one generation call only. The previous
-        # generate -> length-repair -> AI-review -> editorial-repair -> AI-review
-        # chain consumed 4-5 calls for one short article and exhausted the daily
-        # shared provider budget. The curated/source-backed candidate filter plus
-        # deterministic checks below provide the safety gate without another AI.
+        # One relaxed second generation is allowed for presentation-only failures.
+        # Case identity and the required open question remain hard invariants.
         from world_shards.section_handlers.unsolved import validate as validate_unsolved
-        run_quality_gate(section_code, "Unsolved – esetazonosítás és szerkezeti minimum", validate_unsolved, source, generated_content, logger, fields=("paragraph_count", "word_count", "case_identified", "open_question"))
+        try:
+            run_quality_gate(
+                section_code, "Unsolved – esetazonosítás és szerkezeti minimum",
+                validate_unsolved, source, generated_content, logger,
+                fields=("paragraph_count", "word_count", "case_identified", "open_question"),
+                attempt=1,
+            )
+        except SectionFormatError as error:
+            repair_prompt = build_prompt("unsolved", source) + f"""
+
+UNSOLVED – RUGALMAS MÁSODIK GENERÁLÁS:
+Az első változat formai eltérése: {error}
+A kötött szószám és bekezdésszám most nem kötelező. Írj természetes,
+a forrásanyaghoz igazodó hosszúságú és tagolású cikket.
+A konkrét eset azonosíthatósága és a központi nyitott kérdés kötelező.
+Ne állítsd megoldottnak az ügyet, ha a forrás szerint továbbra is nyitott.
+Ne találj ki tényt, ne adj hozzá nem igazolt részletet.
+"""
+            repaired_text = call_gemini(
+                _relax_editorial_repair_prompt(repair_prompt, "unsolved"),
+                max_output_tokens=MAX_OUTPUT_TOKENS,
+            )
+            repaired_content = parse_generated_content(
+                repaired_text, section_code="unsolved"
+            )
+            run_quality_gate(
+                section_code, "Unsolved – rugalmas második generálás",
+                validate_unsolved, source, repaired_content, logger,
+                fields=("paragraph_count", "word_count", "case_identified", "open_question"),
+                attempt=2, allow_format_deviation=True,
+            )
+            generated_content.clear()
+            generated_content.update(repaired_content)
 
     save_processed_content(
         supabase,
@@ -1886,14 +1987,37 @@ def _process_item_once(supabase, item):
 
 
 def process_item(supabase, item):
-    """Run one complete section attempt using the established provider order."""
+    """Run up to two complete editorial rounds, each with normal provider fallback."""
     from world_shards.processing_orchestrator import process_with_provider_fallback
-    return process_with_provider_fallback(
-        item,
-        lambda selected_item: _process_item_once(supabase, selected_item),
-        MODEL_NAME,
-        FALLBACK_MODEL_NAME,
-    )
+    from world_shards.quality_policy import QualityGateError
+
+    section_code = str(item.get("section_code") or "unclassified")
+    # AGORA owns a separate, stricter editorial pipeline and retry contract.
+    max_editorial_rounds = 1 if section_code == "agora" else 2
+    last_quality_error = None
+    for editorial_round in range(1, max_editorial_rounds + 1):
+        try:
+            logger.warning(
+                "TELJES ROVATFELDOLGOZÁSI KÖR: section=%s round=%s/%s",
+                section_code, editorial_round, max_editorial_rounds,
+            )
+            return process_with_provider_fallback(
+                item,
+                lambda selected_item: _process_item_once(supabase, selected_item),
+                MODEL_NAME,
+                FALLBACK_MODEL_NAME,
+                editorial_round=editorial_round,
+            )
+        except QualityGateError as error:
+            last_quality_error = error
+            if editorial_round >= max_editorial_rounds:
+                raise
+            logger.warning(
+                "A(z) %s rovat első teljes feldolgozási köre minőségi hibával zárult; "
+                "a teljes folyamat egyszer újraindul (új első + szükség esetén második generálás): %s",
+                section_code, error,
+            )
+    raise last_quality_error
 
 
 def is_usable_unsolved_candidate(candidate):

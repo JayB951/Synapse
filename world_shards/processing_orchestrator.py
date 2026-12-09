@@ -14,8 +14,8 @@ from ai_usage_telemetry import set_usage_context, mark_last_usage_outcome
 logger = logging.getLogger("world_shards_processor")
 
 
-def process_with_provider_fallback(item, process_once, primary_model, fallback_model):
-    """Run one section through the established Gemini/Gemini/Cloudflare/Groq order."""
+def process_with_provider_fallback(item, process_once, primary_model, fallback_model, editorial_round=1):
+    """Run one complete editorial round through Gemini/Gemini/Cloudflare/Groq."""
     providers = (
         ("gemini_primary", primary_model),
         ("gemini_secondary", fallback_model),
@@ -28,7 +28,7 @@ def process_with_provider_fallback(item, process_once, primary_model, fallback_m
     set_usage_context(
         section_code=item.get("section_code") or "unclassified",
         edition_date=os.getenv("EDITION_DATE"),
-        operation="section_generation",
+        operation=f"section_generation_round_{int(editorial_round)}",
     )
     try:
         for provider, model in providers:
@@ -41,8 +41,8 @@ def process_with_provider_fallback(item, process_once, primary_model, fallback_m
                 logger.info("Unsolved takarékos Groq-modell kiválasztva: %s", model)
             ai_gateway.set_active_provider(provider, model, item.get("section_code"))
             logger.warning(
-                "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: %s | %s | %s",
-                item.get("section_code"), provider, model,
+                "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=%s | %s | %s | %s",
+                editorial_round, item.get("section_code"), provider, model,
             )
             try:
                 process_once(item)
@@ -57,9 +57,9 @@ def process_with_provider_fallback(item, process_once, primary_model, fallback_m
                 if isinstance(error, QualityGateError):
                     mark_last_usage_outcome("rejected_by_quality_gate", error)
                     logger.exception(
-                        "A rovat minőségi kapun bukott el (%s / %s); "
-                        "nem indítunk teljes újragenerálást másik szolgáltatóval.",
-                        provider, model,
+                        "A rovat minőségi kapun bukott el (%s / %s, teljes kör %s); "
+                        "azonos körben nem indítunk szolgáltatói failovert.",
+                        provider, model, editorial_round,
                     )
                     raise
                 last_error = error

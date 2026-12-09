@@ -21,12 +21,12 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         self.assertFalse(edition_processor.editorial_quality_passes({"severity": "MAJOR"}))
         self.assertFalse(edition_processor.editorial_quality_passes({"severity": "CRITICAL"}))
 
-    def test_quality_rejection_does_not_trigger_provider_failover(self):
+    def test_quality_rejection_starts_one_second_complete_round_without_provider_failover(self):
         seen = []
 
         def reject(_supabase, _item):
             seen.append(ai_gateway.get_active_provider())
-            raise edition_processor.QualityGateError("Major content error after one repair")
+            raise edition_processor.QualityGateError("Major content error after local repair")
 
         with (
             patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
@@ -37,8 +37,46 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             with self.assertRaises(edition_processor.QualityGateError):
                 edition_processor.process_item(None, {"section_code": "battlefield"})
 
-        self.assertEqual(seen, ["gemini_primary"])
+        # A quality rejection restarts the full section flow once, but never
+        # treats the same content rejection as a provider outage/failover.
+        self.assertEqual(seen, ["gemini_primary", "gemini_primary"])
         self.assertEqual(ai_gateway.get_active_provider(), "gemini_primary")
+
+    def test_second_complete_round_can_recover_after_first_round_quality_rejection(self):
+        seen = []
+
+        def reject_then_accept(_supabase, _item):
+            seen.append(ai_gateway.get_active_provider())
+            if len(seen) == 1:
+                raise edition_processor.QualityGateError("First editorial round rejected")
+
+        with (
+            patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
+            patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
+            patch.object(edition_processor, "_process_item_once", side_effect=reject_then_accept),
+            patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
+        ):
+            edition_processor.process_item(None, {"section_code": "battlefield"})
+
+        self.assertEqual(seen, ["gemini_primary", "gemini_primary"])
+
+    def test_agora_keeps_its_separate_single_round_contract(self):
+        seen = []
+
+        def reject(_supabase, _item):
+            seen.append(ai_gateway.get_active_provider())
+            raise edition_processor.QualityGateError("AGORA rejection")
+
+        with (
+            patch.object(edition_processor, "MODEL_NAME", "gemini-primary"),
+            patch.object(edition_processor, "FALLBACK_MODEL_NAME", "gemini-secondary"),
+            patch.object(edition_processor, "_process_item_once", side_effect=reject),
+            patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
+        ):
+            with self.assertRaises(edition_processor.QualityGateError):
+                edition_processor.process_item(None, {"section_code": "agora"})
+
+        self.assertEqual(seen, ["gemini_primary"])
 
     def test_groq_fundamentals_fallback_requires_the_full_teaching_structure(self):
         paragraphs = [
@@ -70,6 +108,83 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             "body": "\n\n".join(paragraphs),
         }
         self.assertTrue(edition_processor.fundamentals_groq_fallback_passes(generated))
+
+    def test_research_frontier_relaxes_sentence_shape_but_keeps_substance(self):
+        from world_shards.section_handlers.research_frontier import validate
+        source = {}
+        generated = {
+            "summary": "A kutatás új eredményt mutat be.",
+            "novelty": "A módszer új összehasonlítást tesz lehetővé a minták között.",
+            "challenge": "A minta korlátozott.",
+            "synthesis": "Az eredmény további vizsgálatot indokol.",
+        }
+        with self.assertRaises(edition_processor.SectionFormatError):
+            validate(source, generated)
+        self.assertTrue(validate(source, generated, allow_format_deviation=True))
+        with self.assertRaises(edition_processor.QualityGateError):
+            validate(source, {"summary": "hiányos"}, allow_format_deviation=True)
+
+    def test_world_explorer_relaxes_article_length_but_keeps_place_identity(self):
+        from world_shards.section_handlers.world_explorer import validate
+        source = {"title": "Cusco Peru", "metadata": {"world_explorer_type": "place"}}
+        generated = {
+            "title": "Cusco történelmi városa",
+            "summary": "Cusco különleges andoki város.",
+            "body": ("Cusco történelmi központja és környezete fontos kulturális helyszín. " * 7),
+        }
+        with self.assertRaises(edition_processor.SectionFormatError):
+            validate(source, generated)
+        self.assertTrue(validate(source, generated, allow_format_deviation=True))
+        generated["title"] = "Egy általános utazási cikk"
+        generated["body"] = "A helyszínről szóló szöveg. " * 30
+        with self.assertRaises(edition_processor.QualityGateError):
+            validate(source, generated, allow_format_deviation=True)
+
+    def test_music_relaxes_recommendation_length_but_keeps_catalogue_identity(self):
+        from world_shards.section_handlers.music_of_the_day import validate
+        source = {
+            "source_url": "https://music.apple.com/us/album/example/123",
+            "metadata": {"track_name": "Blue in Green", "artist_name": "Miles Davis"},
+        }
+        generated = {
+            "title": "Miles Davis – Blue in Green",
+            "summary": "A dal visszafogott jazzhangulatot teremt.",
+            "body": "A felvétel finom hangszínekkel és lassú építkezéssel dolgozik.",
+        }
+        with self.assertRaises(edition_processor.SectionFormatError):
+            validate(source, generated)
+        generated["body"] += " " + ("A zenei tér nyugodt és árnyalt. " * 3)
+        self.assertTrue(validate(source, generated, allow_format_deviation=True))
+
+    def test_unsolved_relaxes_only_length_and_paragraph_gates_on_second_generation(self):
+        from world_shards.section_handlers.unsolved import validate
+        source = {"title": "Mary Celeste"}
+        generated = {
+            "title": "Mary Celeste",
+            "summary": "A legénység eltűnésének rejtélye.",
+            "body": "Mi történhetett a legénységgel? " * 5,
+        }
+        with self.assertRaises(edition_processor.SectionFormatError):
+            validate(source, generated, edition_processor.logger)
+        self.assertIsNone(
+            validate(
+                source, generated, edition_processor.logger,
+                allow_format_deviation=True,
+            )
+        )
+
+    def test_unsolved_never_relaxes_case_identity_or_open_question(self):
+        from world_shards.section_handlers.unsolved import validate
+        generated = {
+            "title": "Másik történet",
+            "summary": "Egy rövid összefoglaló.",
+            "body": "Ez a szöveg nem nevezi meg a konkrét esetet. " * 30,
+        }
+        with self.assertRaises(edition_processor.QualityGateError):
+            validate(
+                {"title": "Mary Celeste"}, generated,
+                edition_processor.logger, allow_format_deviation=True,
+            )
 
     def test_unsolved_repair_can_override_groq_model(self):
         with patch.object(ai_gateway, "groq_generate_text", return_value='{"title":"x","summary":"y","body":"z"}') as mocked:

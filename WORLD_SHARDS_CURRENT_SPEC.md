@@ -312,10 +312,13 @@ A közös severity-normalizálás ötfokozatú:
 - MID: elfogadás; a kisebb tartalmi egyenetlenség nem blokkolhatja a kiadást.
 - HIGH (régi review-kban: MAJOR): súlyos, érdemi tartalmi kifogás; célzott javítás szükséges.
 - CRITICAL: súlyos ténybeli, logikai vagy rovat-specifikus szabálysértés; célzott javítás szükséges.
-- Egyetlen korlátozott második generálás után is HIGH vagy CRITICAL maradó tartalom blokkolja az adott rovatot.
+- A nem-AGORA AI-generált rovatok legfeljebb két teljes szerkesztői feldolgozási kört kapnak. Mindkét körben lefut a rovat első generálása, a rovat saját minőségkapuja és – ahol a rovat saját helyreállítási ága ezt támogatja – a második, lazább generálás.
+- Ha az első teljes kör végén a rovat még mindig HIGH/CRITICAL hibával elutasított, egyszer újraindul a teljes rovatfolyamat: új első generálás, majd szükség esetén új második generálás. Ez legfeljebb négy tartalomgenerálást jelenthet; a szolgáltatói technikai fallback hívások ezen felüliek és külön telemetriázandók.
+- A második teljes kör után is HIGH vagy CRITICAL maradó tartalom blokkolja az adott rovatot.
 - A NON besorolás és bármely false kritérium közötti ellentmondás biztonsági okból HIGH-ként kezelendő.
 - A régi MAJOR érték HIGH-ként marad blokkoló; a régi NONE NON-ként kompatibilisen elfogadható.
-- A tartalmi minőségkapu elutasítása nem szolgáltatói hiba, ezért nem indít automatikus provider-failovert.
+- A tartalmi minőségkapu elutasítása nem szolgáltatói hiba, ezért ugyanazon teljes körön belül nem indít automatikus provider-failovert. A következő teljes szerkesztői kör külön, azonos provider-sorrenddel indul.
+- Az AGORA külön, szigorú szerkesztői útvonala nem kapja meg ezt az általános kétkörös retry-t.
 
 ### 6.2 WatchDog-esemény és helyreállítás
 
@@ -325,16 +328,20 @@ A közös severity-normalizálás ötfokozatú:
 - Egy rovat helyreállítása nem írhatja felül a többi, már elfogadott rovatot.
 - Az AGORA determinisztikus szerkesztői és szemantikai kapuja külön eseményt naplóz; a kiadásba ténylegesen bekerülő két rekordot az offline exportkapu is ellenőrzi.
 
-### 6.3 Rugalmas második generálás – WHAT IF / VS. / Napi szörnyvadászat
+### 6.3 Rugalmas második generálás és két teljes helyreállítási kör
 
-- Az első generálás a rovat eredeti promptjának formai céljait követi.
-- A szerkezeti minimum, a kötelező mezők, a forrás-/karakterazonosság és a játékmechanikai tiltások determinisztikusan is ellenőrzendők.
-- Ha csak a formai követelmény sérül, egyetlen második generálás indulhat. Ekkor a szószám, bekezdésszám, tagolás és kötött szerkezet elengedhető.
-- HIGH/CRITICAL tartalmi bírálat esetén szintén legfeljebb egy célzott második generálás indulhat, ha még nem történt formai helyreállítás.
-- A második generálás után a tartalmi review ismét lefut. NON/MINOR/MID elfogadott; HIGH/CRITICAL blokkol.
-- Egy rovat legfeljebb egy második generálást kaphat. A már jó tartalmi részeket meg kell őrizni; a javítás csak a kifogásolt részeket érintse.
-- WHAT IF: egyetlen hihető fordulat és követhető oksági lánc; VS.: kiegyensúlyozott ellenlépések és győztes nélküli lezárás; Monster Hunt: eredeti történet, a napi lénytípus megőrzése, játékmechanikai spoiler nélkül.
-- A formai eltérés önmagában nem minősül tartalmi hibának, és nem emelhető MID fölé pusztán a terjedelem vagy tagolás miatt.
+- Az első generálás minden rovatnál a saját eredeti promptját és első körös formai céljait követi.
+- A második generálásnál a stilisztikai és szerkezeti elvárások megnyílnak: a kötött szószám, bekezdésszám, alcímek, tagolás és pontos sorrend önmagukban nem blokkolhatnak.
+- A lazítás nem érinti a tartalmi minimumot: forrás- és entitásazonosság, ténybeli pontosság, logikai koherencia, kötelező mezők, játékmechanikai korlátok, válaszkulcsok és biztonsági szabályok továbbra is kötelezők.
+- A második generálás a formai eltérés vagy HIGH/CRITICAL tartalmi review után indulhat. A második generálás után a rovat saját minőségkapuja és – ahol van – tartalmi review ismét lefut.
+- NON/MINOR/MID elfogadott. HIGH/CRITICAL blokkolja az aktuális teljes kört.
+- Ha az első teljes kör elbukik, a rovat egyszer újraindul az elejétől: új első generálás, saját ellenőrzések, majd szükség esetén új második generálás. Második teljes kör után nincs harmadik kör.
+- Ez legfeljebb négy rovatgenerálást jelenthet (első kör első/második + második kör első/második). A provider technikai retry-k különállóak, és a tokenmérésben külön események.
+- A már elfogadott más rovatokhoz nem nyúlhatunk; a retry kizárólag az aktuálisan hibás rovat tartalmát érintheti.
+- WHAT IF: hihető fordulat és oksági lánc; VS.: pontos karakterverziók, képességek és korlátok, győztes nélküli lezárás; Monster Hunt: napi lénytípus és játékmeneti spoiler kizárása.
+- Fundamentals, Battlefield, The Thinker és Art of the Day célzott javító promptjai a második generálásban kifejezetten elengedik a pusztán stilisztikai/tagolási kötöttségeket.
+- Unsolved esetén a második generálásban a hossz és bekezdésszám lazítható, de a konkrét eset felismerhetősége és a valódi nyitott kérdés kötelező marad.
+- AGORA külön, szigorú feldolgozási útvonal, nem része az általános kétkörös retry-nak. Az előreszerkesztett rekordokat (pl. Team UP, Language of the Day, CISA) nem szabad AI-val újraíratni vagy tartalmi szerződésüket lazítani.
 
 ### 6.4 Tesztlefedettség – ellenőrzött állapot
 
