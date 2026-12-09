@@ -155,6 +155,9 @@ def _review_and_repair_flexible_preedited_section(section_code, source, generate
     fields = editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS[section_code]
     verdict = reviewer(source, generated_content)
     _record_review_quality(section_code, gate_names[section_code], verdict, fields, attempt=1)
+    if str(verdict.get("severity") or "").upper() == "UNKNOWN":
+        logger.warning("%s AI-review unknown; a determinisztikus integritáskapu sikeres, a kiadás nem áll meg pusztán a reviewer szolgáltatói hibája miatt.", section_code)
+        return generated_content
     if editorial_quality_passes(verdict):
         logger.info("%s tartalmi minőségkapu elfogadta az első változatot (%s).", section_code, verdict.get("severity"))
         return generated_content
