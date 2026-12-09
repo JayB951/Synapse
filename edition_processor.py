@@ -112,16 +112,23 @@ def _record_review_quality(section_code, gate_name, verdict, fields, attempt=1):
         )
         for field in fields
     }
+    severity = str(verdict.get("severity") or "").upper() if isinstance(verdict, dict) else ""
+    # A missing boolean must never be silently treated as a pass. However, the
+    # reviewer severity is still a usable aggregate decision when it is explicit.
+    checks["reviewer_decision"] = (
+        False if severity in {"MAJOR", "CRITICAL"} else
+        True if severity in {"NONE", "MINOR"} else None
+    )
     reason = verdict.get("reason") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat"
     diagnostics = verdict.get("criterion_diagnostics") if isinstance(verdict, dict) else {}
     details = {
         field: diagnostics.get(field)
-        for field, value in checks.items()
-        if value is False and isinstance(diagnostics, dict) and diagnostics.get(field)
+        for field in fields
+        if isinstance(diagnostics, dict) and diagnostics.get(field)
     }
     record_quality_gate(
         section_code, gate_name, checks, attempt=attempt,
-        reason=reason if any(v is False for v in checks.values()) else None,
+        reason=reason or "A bíráló nem adott értékelhető indoklást.",
         details=details,
     )
 
