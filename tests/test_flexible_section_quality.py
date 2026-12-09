@@ -60,7 +60,7 @@ class FlexibleFirstPassFormatTests(unittest.TestCase):
         self.assertTrue(vs.validate(source, source, allow_editorial_rewrite=True))
 
     def test_monster_story_word_range_is_recoverable(self):
-        body = "A lény a ködben él. " * 20
+        body = "A lény a ködben él. " * 15
         source = {
             "title": "Napi szörnyvadászat: Ködlény",
             "summary": "Egy különös lény.",
