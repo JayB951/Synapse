@@ -236,8 +236,8 @@ def aggregate_section_provider_usage(rows):
 
 
 def quality_gate_status_by_section(events, date):
-    """Give every active rovat an explicit passed/failed/unknown/not-run status."""
-    grouped = defaultdict(list)
+    """Give every active rovat the latest status of each gate, or an explicit not-run state."""
+    grouped = defaultdict(dict)
     for event in events or []:
         code = str(event.get("section_code") or "unknown")
         checks = event.get("checks") or {}
@@ -246,13 +246,21 @@ def quality_gate_status_by_section(events, date):
             and any(str(key).startswith(("hungary_", "international_")) for key in checks)
         ):
             code = "agora"
-        grouped[code].append(str(event.get("status") or "unknown").lower())
+        gate_name = str(event.get("gate_name") or event.get("gate") or "default")
+        try:
+            attempt = int(event.get("attempt", 1))
+        except (TypeError, ValueError):
+            attempt = 1
+        status = str(event.get("status") or "unknown").lower()
+        previous = grouped[code].get(gate_name)
+        if previous is None or attempt >= previous[0]:
+            grouped[code][gate_name] = (attempt, status)
 
     codes = active_logical_sections(date)
     codes.extend(code for code in grouped if code not in codes)
     result = []
     for code in codes:
-        statuses = grouped.get(code, [])
+        statuses = [value[1] for value in grouped.get(code, {}).values()]
         if not statuses:
             status = "not_run"
         elif "failed" in statuses:
@@ -643,6 +651,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
             value = section_provider_usage.get(code, {}).get(provider, {})
             cell = format(value.get("tokens", 0), ",") + " / " + str(value.get("calls", 0))
             if value.get("unknown"): cell += " · ismeretlen: " + str(value["unknown"])
+            if value.get("estimated"): cell += " · becsült: " + str(value["estimated"])
             if value.get("errors"): cell += " · hiba: " + str(value["errors"])
             cells.append(cell)
         unknown = section_provider_usage.get(code, {}).get("unknown", {})
@@ -658,7 +667,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     for item in provider_attempts:
         rounds = ", ".join(str(value) for value in item["rounds"]) if item["rounds"] else "nem indult"
         providers_used = ", ".join(provider_labels.get(value,value) for value in item["providers"]) if item["providers"] else "nem mérhető"
-        fallback_used = ", ".join(provider_labels.get(value,value) for value in item["fallback"]) if item["fallback"] else "nem volt / nem mérhető"
+        fallback_used = ", ".join(provider_labels.get(value,value) for value in item["fallback"]) if item["fallback"] else ("nem volt" if item["attempts"] else "nem mérhető")
         out.append('<tr><td>'+esc(NAMES.get(item["section_code"],item["section_code"]))+'</td><td>'+esc(rounds)+'</td><td>'+esc(providers_used)+'</td><td>'+esc(fallback_used)+'</td></tr>')
     out.append('</table><h2>Minőségi kapuk – rovatonként, ellenőrzésenként</h2>')
     if quality_events:
