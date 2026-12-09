@@ -89,7 +89,7 @@ class MonsterHuntTests(unittest.TestCase):
         result = {
             "title": "Ködjáró",
             "summary": "A ködben különös alak figyel.",
-            "story": "A lény a hegygerincen él. A Néma tű legendája minden faluban ismert.",
+            "story": "A lény a hegygerincen él, ahol az éjszakai köd lassan körbezárja a régi őrtornyot. A Néma tű legendája minden faluban ismert, de a történet valójában egy elfeledett vándorról szól, aki soha nem tért vissza a völgyből.",
             "image_prompt": "A solitary fantasy creature on a misty mountain ridge.",
         }
         with self.assertRaisesRegex(RuntimeError, "támadásnevet"):
