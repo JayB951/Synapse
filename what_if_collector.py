@@ -233,15 +233,14 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
         raise error
     if cloudflare_configured():
         try:
-            result = cloudflare_generate_json(prompt, system_prompt="A WORLD SHARDS WHAT IF magyar szerzője vagy. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.95, timeout=90)
-            point = str(result.get("turning_point") or "").strip()
-            story = str(result.get("story") or "").strip()
-            words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
-            total_words = len(re.findall(r"\S+", point + " " + story))
-            if point and len(words) >= 120 and total_words <= 420:
-                LOGGER.warning("WHAT IF Cloudflare fallback sikeres.")
-                return point, story
-            raise RuntimeError(f"Cloudflare WHAT IF szöveg érvénytelen: {total_words} szó.")
+            result = cloudflare_generate_json(prompt, system_prompt="A WORLD SHARDS WHAT IF magyar szerzője vagy. Elsőre tartsd a 300–360 szavas célt; második próbánál a tartalmi minőség fontosabb a hossznál. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.95, timeout=90)
+            try:
+                point, story = _validate_story_result(result, strict_length=True)
+            except RuntimeError as first_error:
+                result = cloudflare_generate_json(_flexible_repair_prompt(prompt, first_error), system_prompt="Javítsd a WHAT IF történetet; tartalmi minőség elsődleges, hossz rugalmas. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.85, timeout=90)
+                point, story = _validate_story_result(result, strict_length=False)
+            LOGGER.warning("WHAT IF Cloudflare fallback sikeres.")
+            return point, story
         except Exception as cloudflare_error:
             LOGGER.warning("WHAT IF Cloudflare fallback sikertelen; Groq következik: %s", cloudflare_error)
     if groq_configured() and not groq_quota_exhausted():
