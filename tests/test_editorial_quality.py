@@ -60,6 +60,60 @@ class EditorialQualityModuleTests(unittest.TestCase):
         self.assertEqual(result, verdict)
         mocked.assert_called_once()
 
+    def test_fundamentals_incomplete_cloudflare_review_uses_structured_groq_review(self):
+        source = {"title": "Access control", "body": "Documented source facts about access control."}
+        generated = {
+            "title": "Access control",
+            "summary": "A hozzáférés-vezérlés lényege.",
+            "body": "A hozzáférés-vezérlés definíciója a jogosultságok szabályozása. "
+                    "A működés lépésekből áll. Például egy felhasználó csak jóváhagyott adatot érhet el. "
+                    "Gyakori tévhit, hogy minden belső felhasználó mindent láthat. "
+                    "A gyakorlatban a korlátokat is figyelembe kell venni.",
+        }
+        verdict = {
+            "one_specific_concept": True, "definition_accurate": True,
+            "mechanism_explained": True, "worked_example_present": True,
+            "misconception_addressed": True, "limits_and_applications_explained": True,
+            "no_unsupported_specifics": True, "severity": "NONE",
+            "reason": "A fogalom, a működés és a példa is megfelelő.",
+        }
+        with patch.object(editorial_quality, "call_gemini", return_value="{}"), \
+             patch("groq_text.configured", return_value=True), \
+             patch("groq_text.quota_exhausted", return_value=False), \
+             patch("groq_text.generate_json", return_value=verdict) as groq:
+            result = editorial_quality.review_fundamentals_content(source, generated)
+        self.assertEqual(result, verdict)
+        groq.assert_called_once()
+
+    def test_battlefield_incomplete_cloudflare_review_uses_groq_with_each_diagnostic(self):
+        source = {"title": "Pedestal hadművelet", "body": "Documented source facts about the operation."}
+        generated = {
+            "title": "A Pedestal hadművelet",
+            "summary": "A máltai konvoj hadműveletének elemzése.",
+            "body": "A cikk a konkrét hadműveletet, a feleket, a célokat és a fordulópontot elemzi.",
+        }
+        fields = (
+            "specific_historical_event", "date_and_location_grounded",
+            "belligerents_and_objectives_clear", "military_analysis_substantive",
+            "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+            "uncertainty_and_source_limits_respected", "no_invented_facts",
+            "substantive_hungarian_article",
+        )
+        verdict = {field: True for field in fields}
+        verdict.update({
+            "severity": "NONE",
+            "reason": "A cikk mind a kilenc hadtörténeti szempontnak megfelel.",
+            "criterion_diagnostics": {field: "A cikk konkrét, ellenőrizhető részletekkel alátámasztja ezt a feltételt." for field in fields},
+        })
+        with patch.object(editorial_quality, "call_gemini", return_value="{}"), \
+             patch("groq_text.configured", return_value=True), \
+             patch("groq_text.quota_exhausted", return_value=False), \
+             patch("groq_text.generate_json", return_value=verdict) as groq:
+            result = editorial_quality.review_battlefield_content(source, generated)
+        self.assertEqual(result, verdict)
+        self.assertEqual(set(result["criterion_diagnostics"]), set(fields))
+        groq.assert_called_once()
+
     def test_manual_recovery_accepts_shorter_content_without_style_requirements(self):
         self.assertTrue(validate_manual_recovery_content("battlefield", {
             "title": "A csata",
