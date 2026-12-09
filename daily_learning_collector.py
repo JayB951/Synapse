@@ -14,7 +14,7 @@ from edition_schedule import edition_manifest, CISA_DOMAIN_WEIGHTS, CISA_DOMAIN_
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from world_shards.ai_gateway import generate_cloudflare_text, cloudflare_quota_exhausted, mark_cloudflare_quota_exhausted
 from ai_usage_telemetry import set_usage_context, record_usage
-from gemini_budget import quota_exhausted as gemini_quota_exhausted, mark_quota_exhausted
+from gemini_budget import gemini_unavailable, mark_http_429
 
 LOG = logging.getLogger("daily-learning")
 TZ = ZoneInfo("Europe/Budapest")
@@ -333,13 +333,13 @@ def gemini_json(prompt, temperature=0.2):
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY nincs beállítva.")
-    if gemini_quota_exhausted():
+    if gemini_gemini_unavailable():
         raise RuntimeError("A Gemini napi kvótája ebben a budapesti kiadási napon már kimerült.")
     last = None
     for model in (GEMINI_MODEL, GEMINI_FALLBACK):
         if not model:
             continue
-        if gemini_quota_exhausted():
+        if gemini_unavailable():
             break
         started = time.monotonic()
         recorded = False
@@ -368,7 +368,7 @@ def gemini_json(prompt, temperature=0.2):
                 )
                 recorded = True
                 if response.status_code == 429:
-                    mark_quota_exhausted("Gemini HTTP 429 (%s): %s" % (model, detail))
+                    mark_http_429("Gemini HTTP 429 (%s): %s" % (model, detail))
                     raise RuntimeError("Gemini HTTP 429; a második Gemini-modell kihagyva, Cloudflare következik.")
                 response.raise_for_status()
             data = response.json()
