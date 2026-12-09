@@ -17,7 +17,8 @@ class PublishEditionSafetyTests(unittest.TestCase):
         self.assertEqual(counts["world_explorer"], 1)
         self.assertEqual(counts["what_if"], 1)
         self.assertEqual(counts["vs"], 1)
-        self.assertEqual(counts["captain_bridge"], 1)
+        self.assertEqual(counts["team_up"], 1)
+        self.assertNotIn("captain_bridge", counts)
         self.assertIn("language_of_the_day", counts)
         self.assertIn("cisa_daily_challenge", counts)
         self.assertNotIn("agora", counts)
@@ -97,7 +98,7 @@ class PublishEditionSafetyTests(unittest.TestCase):
         self.assertEqual(missing, {"agora": 1})
         publish_edition.validate_full_edition(items, "2026-12-08")
 
-    def test_builder_accepts_manifest_defined_nineteen_item_composition(self):
+    def test_builder_accepts_manifest_defined_seventeen_item_composition(self):
         items = []
         for section, count in edition_builder.expected_edition_section_counts("2026-12-08").items():
             for index in range(count):
@@ -115,7 +116,7 @@ class PublishEditionSafetyTests(unittest.TestCase):
     def test_builder_rejects_more_than_three_missing_sections(self):
         items = [
             item for item in self._full_edition_items("2026-12-09")
-            if item["section_code"] not in {"fundamentals", "battlefield", "monster_hunt", "closing"}
+            if item["section_code"] not in {"fundamentals", "battlefield", "captain_bridge", "closing"}
         ]
         with self.assertRaisesRegex(RuntimeError, "legfeljebb 3"):
             edition_builder.validate_edition_selection(items, "2026-12-09")
