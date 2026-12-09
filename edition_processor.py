@@ -178,7 +178,7 @@ A történet maradjon hű a film szereplőihez, korszakához, világához és m�
 Az ok-okozati lánc legyen követhető: azonnali következmény, szereplői reakciók,
 erőviszonyok változása, új egyensúly és új konfliktus. Ne legyen abszurd,
 ne keverjen más univerzumot, és ne foglalja össze egyszerűen az eredeti filmet.
-A body őrizze meg a MI VÁLTOZIK MEG? és MI LETT VOLNA, HA…? tartalmi elemeket.
+A történetben legyen felismerhető a megváltoztatott fordulat és annak következménye; külön fejezetcímek nem szükségesek.
 """
     elif section_code == "vs":
         identity = (
@@ -191,7 +191,7 @@ VS.: mindkét résztvevő saját verziójának tényleges képességeit és korl
 használd. Mindkét fél kapjon érdemi kezdeményezést és ellenlépést; a terepnek
 legyen taktikai szerepe. Ne adj hozzá nem engedélyezett felszerelést vagy képességet.
 A kimenetel maradjon nyitott: ne nevezz meg győztest, ne adj győztesindoklást.
-A body tartalmazza a párosítás feltételeit, az összecsapás menetét és nyitott kérdést.
+A szöveg tegye világossá, kik és milyen korlátok között küzdenek; a kimenetel maradjon nyitott, és a végén legyen kérdés. Nem szükséges külön fejezetcím vagy kötött sorrend.
 """
     else:
         identity = (
