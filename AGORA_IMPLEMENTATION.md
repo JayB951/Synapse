@@ -95,6 +95,19 @@ A szemantikai bírálat kezelése:
 
 A publikáció után külön audit ellenőrzi, hogy a két AGORA-rekord és mindkét rekord egyetlen forráshivatkozása a tényleges kiadásban is megjelent-e. Az AGORA a napi kiadásban egyetlen logikai rovat, noha két tartalmi blokkja van.
 
+### 6.1 A 2026-12-09-i éles futás tanulságai
+
+A 48336470004 azonosítójú AGORA-helyreállítási futásban a Gemini többször timeout/503 hibát adott, a Cloudflare és a Groq pedig több alkalommal érvényes JSON-t, de üres véleménymezőt szolgáltatott. A motor helyi vélemény- és VITA-pótlásra váltott; a nemzetközi hír teljes magyar fordítása sem készült el, ezért a mentés helyesen blokkolódott.
+
+A PR #77 javítási szerződése:
+- A helyi determinisztikus vélemény-, kérdés- és VITA-pótlás nem publikálható; a valódi Gemini/Cloudflare/Groq tartalékmodell-kimenet továbbra is használható, ha teljesíti a minőségi kapukat.
+- A személy- és eseményazonosság, a két álláspont különbözősége, a négy kérdés egyedisége és a VITA mindkét érvhez való érdemi kapcsolódása külön determinisztikus ellenőrzést kap.
+- A source_preserving_fallback nem fordítás, ezért nem fogadható el magyar nemzetközi hírként.
+- Ha a provider lánc már Groq-választ adott, egy újabb, azonos Groq-kérés nem ismételhető meg pusztán azért, mert a tartalommező üres.
+- Ha a provider lánc nem tud teljes és minőségileg elfogadható tartalmat adni, az AGORA blokkol; a többi elfogadott rovatot nem generálja újra.
+
+A javítás csak PR-ágon fut; merge előtt a teljes AGORA és Reliability Regression tesztcsomagnak sikeresnek kell lennie. Production DB/Edge Function változtatás nem része ennek a módosításnak.
+
 ## 7. WORLD SHARDS-integráció és megjelenítés
 
 - A Magyar AGORA és a World AGORA a kiadás legelején, két hasábban jelenik meg.
