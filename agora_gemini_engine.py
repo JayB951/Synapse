@@ -79,6 +79,45 @@ def _extract_first_object(raw):
     return text[start:]
 
 
+def _schema_contract_text(system_instruction, response_schema):
+    """Make Gemini's structured-output contract explicit for OpenAI-compatible fallbacks."""
+    if not isinstance(response_schema, dict):
+        return system_instruction
+    return (
+        str(system_instruction or "").rstrip()
+        + "\n\nKÖTELEZŐ VÁLASZSZERZŐDÉS: pontosan az alábbi JSON-sémának megfelelő objektumot adj vissza. "
+        "Minden required mező kötelező, nem lehet üres vagy kihagyott. Ne használj más mezőnevet, "
+        "ne csomagold át sections/data/result objektumba. A JSON-on kívül ne írj semmit.\n"
+        + _safe_json(response_schema)
+    )
+
+
+def _validate_response_schema(value, schema, path="$"):
+    """Validate required keys and nested JSON types consistently across all providers."""
+    if not isinstance(schema, dict):
+        return
+    expected = str(schema.get("type") or "").upper()
+    type_map = {
+        "OBJECT": dict, "ARRAY": list, "STRING": str, "BOOLEAN": bool,
+        "INTEGER": int, "NUMBER": (int, float),
+    }
+    expected_type = type_map.get(expected)
+    if expected_type and (not isinstance(value, expected_type) or
+                          (expected == "INTEGER" and isinstance(value, bool)) or
+                          (expected == "NUMBER" and isinstance(value, bool))):
+        raise GeminiError(f"{path}: a válasz típusa nem felel meg a sémának (elvárt: {expected}).")
+    if expected == "OBJECT":
+        for key in schema.get("required") or []:
+            if key not in value:
+                raise GeminiError(f"{path}: hiányzik a kötelező '{key}' mező.")
+        for key, child_schema in (schema.get("properties") or {}).items():
+            if key in value:
+                _validate_response_schema(value[key], child_schema, f"{path}.{key}")
+    elif expected == "ARRAY" and schema.get("items"):
+        for index, item in enumerate(value):
+            _validate_response_schema(item, schema["items"], f"{path}[{index}]")
+
+
 def _parse_json_object(raw, provider_name):
     """Parse strict JSON, then safely recover common Python-literal model output."""
     candidate = _extract_first_object(raw)
@@ -138,7 +177,7 @@ class GeminiClient:
                 "Sem Gemini-, sem Cloudflare-, sem Groq-hitelesítés nincs beállítva."
             )
 
-    def _generate_cloudflare_json(self, system_instruction, payload):
+    def _generate_cloudflare_json(self, system_instruction, payload, response_schema=None):
         if not self.cloudflare_account_id or not self.cloudflare_api_token:
             raise GeminiError(
                 "A Gemini nem használható, és a Cloudflare Workers AI tartalék-hitelesítése hiányzik."
@@ -152,7 +191,7 @@ class GeminiClient:
                 {
                     "role": "system",
                     "content": (
-                        system_instruction
+                        _schema_contract_text(system_instruction, response_schema)
                 + "\n\nReturn exactly one valid JSON object. "
                         "Do not use Markdown fences or add commentary."
                     ),
@@ -225,27 +264,33 @@ class GeminiClient:
             request_id=getattr(response, "headers", {}).get("cf-ray"),
         )
         parsed = _parse_json_object(raw, "Cloudflare Workers AI")
-        mark_last_usage_outcome("accepted_by_json_parser")
+        _validate_response_schema(parsed, response_schema)
+        mark_last_usage_outcome("accepted_by_json_parser_and_schema")
+        self.last_attempted_model = f"cloudflare:{self.cloudflare_model}"
         self.last_used_model = f"cloudflare:{self.cloudflare_model}"
         LOGGER.warning("AGORA Cloudflare Workers AI tartalékmodellre váltott: %s", self.cloudflare_model)
         return parsed
 
-    def _generate_groq_json(self, system_instruction, payload):
+    def _generate_groq_json(self, system_instruction, payload, response_schema=None):
         if not groq_configured() or groq_quota_exhausted():
             raise GeminiError("A Groq tartalékmodell nincs konfigurálva vagy a napi kvótája kimerült.")
+        model_name = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+        self.last_attempted_model = "groq:" + model_name
         parsed = groq_generate_json(
             _safe_json(payload),
             system_prompt=(
-                system_instruction
+                _schema_contract_text(system_instruction, response_schema)
                 + "\\n\\nReturn exactly one valid JSON object. "
                 "Do not use Markdown fences or add commentary."
             ),
-            model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip(),
+            model=model_name,
             max_tokens=8192,
             temperature=0.25,
             timeout=TIMEOUT_SECONDS,
         )
-        self.last_used_model = "groq:" + os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+        _validate_response_schema(parsed, response_schema)
+        self.last_used_model = "groq:" + model_name
+        mark_last_usage_outcome("accepted_by_json_parser_and_schema")
         LOGGER.warning("AGORA GroqCloud tartalékmodellre váltott: %s", self.last_used_model)
         return parsed
 
@@ -254,12 +299,12 @@ class GeminiClient:
             LOGGER.warning("AGORA: Gemini nem használható; Cloudflare Workers AI tartalékmodell indul.")
             if self.cloudflare_account_id and self.cloudflare_api_token and not cloudflare_quota_exhausted():
                 try:
-                    return self._generate_cloudflare_json(system_instruction, payload)
+                    return self._generate_cloudflare_json(system_instruction, payload, response_schema)
                 except Exception as cloudflare_error:
                     LOGGER.warning("AGORA Cloudflare fallback hiba; Groq következik: %s", cloudflare_error)
             elif cloudflare_quota_exhausted():
                 LOGGER.warning("AGORA: Cloudflare napi kvótája már kimerült; közvetlen Groq failover indul.")
-            return self._generate_groq_json(system_instruction, payload)
+            return self._generate_groq_json(system_instruction, payload, response_schema)
         models = [self.model]
         if self.fallback_model and self.fallback_model not in models:
             models.append(self.fallback_model)
@@ -306,12 +351,12 @@ class GeminiClient:
                             )
                             if self.cloudflare_account_id and self.cloudflare_api_token and not cloudflare_quota_exhausted():
                                 try:
-                                    return self._generate_cloudflare_json(system_instruction, payload)
+                                    return self._generate_cloudflare_json(system_instruction, payload, response_schema)
                                 except Exception as cloudflare_error:
                                     LOGGER.warning("AGORA Cloudflare quota-fallback hiba; Groq következik: %s", cloudflare_error)
                             else:
                                 LOGGER.warning("AGORA: Cloudflare napi kvótája már kimerült vagy nincs konfigurálva; Groq következik.")
-                            return self._generate_groq_json(system_instruction, payload)
+                            return self._generate_groq_json(system_instruction, payload, response_schema)
                         if model_index == 0 and len(models) > 1 and status in (429, 503, 504):
                             LOGGER.warning(
                                 "Gemini primary model %s unavailable (HTTP %s); switching to %s.",
@@ -342,7 +387,8 @@ class GeminiClient:
                     if not raw:
                         raise GeminiError("A Gemini válasza üres.")
                     parsed = _parse_json_object(raw, "Gemini")
-                    mark_last_usage_outcome("accepted_by_json_parser")
+                    _validate_response_schema(parsed, response_schema)
+                    mark_last_usage_outcome("accepted_by_json_parser_and_schema")
                     self.last_used_model = model
                     if model != self.model:
                         LOGGER.warning("Gemini fallback model used successfully: %s", model)
@@ -376,12 +422,12 @@ class GeminiClient:
                 last_error or "ismeretlen Gemini-hiba",
             )
             try:
-                return self._generate_cloudflare_json(system_instruction, payload)
+                return self._generate_cloudflare_json(system_instruction, payload, response_schema)
             except Exception as cloudflare_error:
                 LOGGER.warning("AGORA Cloudflare fallback sikertelen; Groq következik: %s", cloudflare_error)
         elif cloudflare_quota_exhausted():
             LOGGER.warning("AGORA: Cloudflare napi kvótája már kimerült; közvetlen Groq failover indul.")
-        return self._generate_groq_json(system_instruction, payload)
+        return self._generate_groq_json(system_instruction, payload, response_schema)
 
 
 SELECTION_SCHEMA = {
@@ -399,31 +445,17 @@ SELECTION_SCHEMA = {
 SIMULATION_SCHEMA = {
     "type": "OBJECT",
     "properties": {
-        "sections": {
-            "type": "ARRAY",
-            "items": {
-                "type": "OBJECT",
-                "properties": {
-                    "id": {"type": "STRING"},
-                    "draft_text": {"type": "STRING"},
-                    "evidence_notes": {
-                        "type": "ARRAY",
-                        "items": {"type": "STRING"},
-                    },
-                    "source_titles": {
-                        "type": "ARRAY",
-                        "items": {"type": "STRING"},
-                    },
-                    "provocative_question": {"type": "STRING"},
-                },
-                "required": ["id", "draft_text", "evidence_notes", "source_titles", "provocative_question"],
-            },
-        },
-        "historical_disclosure": {"type": "STRING"},
+        "position": {"type": "STRING"},
+        "evidence_notes": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "source_titles": {"type": "ARRAY", "items": {"type": "STRING"}},
         "provocative_question": {"type": "STRING"},
+        "historical_disclosure": {"type": "STRING"},
         "direct_quote_used": {"type": "BOOLEAN"},
     },
-    "required": ["sections", "historical_disclosure", "provocative_question", "direct_quote_used"],
+    "required": [
+        "position", "evidence_notes", "source_titles", "provocative_question",
+        "historical_disclosure", "direct_quote_used",
+    ],
 }
 
 
@@ -560,11 +592,13 @@ def translate_event_to_hungarian(event, client):
         return row, translated_headline, translated_abstract
 
     translated_article, translated_title, translated_summary = unpack_translation(result)
-    if translated_article is None and hasattr(client, "_generate_groq_json"):
+    if (translated_article is None and hasattr(client, "_generate_groq_json")
+            and not str(getattr(client, "last_attempted_model", "")).startswith("groq:")
+            and not str(getattr(client, "last_used_model", "")).startswith("groq:")):
         LOGGER.warning(
             "AGORA: a fordítási válasz szerkezetileg hiányos; közvetlen Groq szemantikai failover indul."
         )
-        result = client._generate_groq_json(system, payload)
+        result = client._generate_groq_json(system, payload, TRANSLATION_SCHEMA)
         translation_failover_used = True
         translated_article, translated_title, translated_summary = unpack_translation(result)
     if translated_article is None:
@@ -589,11 +623,13 @@ def translate_event_to_hungarian(event, client):
     translation_review = client.generate_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
     review_fields = ("approved", "factual_fidelity", "natural_hungarian", "complete_translation")
     if any((translation_review or {}).get(field) is not True for field in review_fields):
-        if hasattr(client, "_generate_groq_json"):
+        if (hasattr(client, "_generate_groq_json")
+                and not str(getattr(client, "last_attempted_model", "")).startswith("groq:")
+                and not str(getattr(client, "last_used_model", "")).startswith("groq:")):
             LOGGER.warning(
                 "AGORA: a fordítás független nyelvi/tényhűségi ellenőrzése nem fogadható el; Groq ellenőrző failover indul."
             )
-            translation_review = client._generate_groq_json(review_system, review_payload)
+            translation_review = client._generate_groq_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
             translation_failover_used = True
     if any((translation_review or {}).get(field) is not True for field in review_fields):
         raise GeminiError(
@@ -960,7 +996,8 @@ def simulate_historical_figure(event, profile, client):
         profile.get("name") or "történelmi személy",
     )
     if (not valid and client and hasattr(client, "_generate_groq_json")
-            and not str(getattr(client, "last_used_model", "")).startswith("groq:")):
+            and not str(getattr(client, "last_used_model", "")).startswith("groq:")
+            and not str(getattr(client, "last_attempted_model", "")).startswith("groq:")):
         LOGGER.warning(
             "AGORA %s: az elsődleges szolgáltató üres/hibás véleményt adott; "
             "közvetlen Groq failover indul.",
@@ -971,7 +1008,7 @@ def simulate_historical_figure(event, profile, client):
                 system + " A JSON objektumban a position mező kötelező és nem lehet üres. "
                 "A provocative_question mező legalább négy szavas kérdés legyen."
             )
-            groq_result = client._generate_groq_json(groq_system, payload)
+            groq_result = client._generate_groq_json(groq_system, payload, SIMULATION_SCHEMA)
             groq_position, groq_question = _extract_opinion_fields(groq_result)
             groq_position = _clean_news_context(groq_position)
             groq_question = _clean_news_context(groq_question)
@@ -1186,9 +1223,11 @@ def _assign_distinct_provocative_questions(event, briefs, profiles, client):
             ]
         except Exception as exc:
             LOGGER.warning("AGORA: különböző provokatív kérdések generálása nem sikerült: %s", exc)
-            if hasattr(client, "_generate_groq_json"):
+            if (hasattr(client, "_generate_groq_json")
+                    and not str(getattr(client, "last_attempted_model", "")).startswith("groq:")
+                    and not str(getattr(client, "last_used_model", "")).startswith("groq:")):
                 try:
-                    result = client._generate_groq_json(system, payload)
+                    result = client._generate_groq_json(system, payload, QUESTION_PAIR_SCHEMA)
                     questions = [
                         str((result or {}).get("first_question") or "").strip(),
                         str((result or {}).get("second_question") or "").strip(),
