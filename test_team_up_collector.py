@@ -16,6 +16,8 @@ class TeamUpCollectorTests(unittest.TestCase):
                         "continuity": universe["continuity"],
                     },
                     "threat": {**universe["threats"][0], "universe_id": universe["id"]},
+                    "variant": dict(team_up.CHALLENGE_VARIANTS[0]),
+                    "challenge_id": f"test:{universe['id']}",
                     "characters": [
                         {**character, "universe_id": universe["id"]}
                         for character in universe["characters"]
@@ -49,6 +51,19 @@ class TeamUpCollectorTests(unittest.TestCase):
         self.assertEqual(first["token_budget"], 10)
         self.assertEqual(first["team_size"], 5)
         self.assertNotIn("solution", first)
+
+    def test_144_distinct_challenges_prevent_a_repeat_within_365_days(self):
+        start = date(2026, 12, 8)
+        titles = [
+            team_up.build_record(start + timedelta(days=3 * index))["title"]
+            for index in range(144)
+        ]
+        self.assertEqual(len(set(titles)), 144)
+        # A challenge repeats only after 144 Team UP editions (432 calendar days).
+        self.assertEqual(
+            team_up.build_record(start)["title"],
+            team_up.build_record(start + timedelta(days=432))["title"],
+        )
 
     def test_rejects_mixed_universes_duplicate_characters_and_wrong_budget(self):
         day = next(
