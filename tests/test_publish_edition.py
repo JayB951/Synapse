@@ -90,7 +90,9 @@ class PublishEditionSafetyTests(unittest.TestCase):
             item for item in self._full_edition_items()
             if item["editor_note"] not in {"MAGYAR AGORA", "WORLD AGORA"}
         ]
-        missing = publish_edition.missing_logical_sections(items)
+        # Keep the fixture date explicit: the default now follows the
+        # current Budapest date and would change the expected odd/even roster.
+        missing = publish_edition.missing_logical_sections(items, "2026-12-08")
         self.assertEqual(missing, {"agora": 1})
         publish_edition.validate_full_edition(items, "2026-12-08")
 
