@@ -231,7 +231,13 @@ A specifikáció nem vezet be új, párhuzamos AGORA-kaput: a meglévő `agora_e
 - blokkonként 2–3 mondatos, 25–70 szavas VITA;
 - a VITA mindkét állásponttal érdemi szöveges kapcsolatot mutat és kifejezett ellentétet/ellenérvet jelez;
 - a csomag metaadatai szerint két személyes vélemény és egy VITA-zárás készült;
-- a magyar és nemzetközi hír nem lehet ugyanaz az esemény.
+- mind a négy vélemény személyazonosítója és eseményazonosítója egyezik a saját kiválasztott személlyel és hírrel;
+- blokkonként a két vélemény tartalmilag különbözik, nem lehet azonos vagy közel azonos sablonszöveg;
+- a négy provokatív kérdés egymástól különbözik, és az adott személy tényleges álláspontjához kapcsolódik;
+- a VITA legalább két érdemi tartalmi elemmel reagál mindkét álláspontra; egyetlen közös szó és egy kontrasztkötőszó nem elegendő;
+- helyi determinisztikus vélemény-, kérdés- vagy VITA-pótlás nem publikálható; a Gemini/Cloudflare/Groq közül bármelyik által ténylegesen előállított teljes tartalom elfogadható, ha a további kapukon átmegy;
+- a nemzetközi eredeti szöveg megőrzése fordítás helyett nem fogadható el; a source_preserving_fallback nem magyar fordítás;
+- a magyar és a nemzetközi hír nem lehet ugyanaz az esemény.
 
 **Közös offline export QA (`agora_offline_qa.py`):**
 - a minőségkapu az adapter által ténylegesen publikálásra előkészített két rekordot is ellenőrzi, még a Supabase-mentés előtt;
