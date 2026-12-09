@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 from resilient_storage import create_resilient_client
-from gemini_budget import mark_quota_exhausted, quota_exhausted
+from gemini_budget import mark_http_429, gemini_unavailable
 from ai_usage_telemetry import record_usage, set_usage_context
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from ai_provider_fallback import configured as cloudflare_configured, generate_json as cloudflare_generate_json
@@ -134,7 +134,7 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.95},
     }
     error = None
-    for attempt in (range(2) if api_key and not quota_exhausted() else []):
+    for attempt in (range(2) if api_key and not gemini_unavailable() else []):
         try:
             started = time.monotonic()
             recorded = False
@@ -151,7 +151,7 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
                     metadata={"http_status": 429, "quota_or_rate_limit": True, "attempt": attempt + 1},
                 )
                 recorded = True
-                mark_quota_exhausted(f"Gemini HTTP 429 ({model}): {detail}")
+                mark_http_429(f"Gemini HTTP 429 ({model}): {detail}")
                 LOGGER.warning("WHAT IF Gemini 429; Cloudflare tartalék következik, Gemini retry nincs.")
                 break
             if response.status_code in (500, 502, 503, 504) and attempt < 1:
