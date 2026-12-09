@@ -231,7 +231,7 @@ class GeminiClient:
         return parsed
 
     def _generate_groq_json(self, system_instruction, payload):
-        if not groq_configured() or groq_gemini_unavailable():
+        if not groq_configured() or groq_quota_exhausted():
             raise GeminiError("A Groq tartalékmodell nincs konfigurálva vagy a napi kvótája kimerült.")
         parsed = groq_generate_json(
             _safe_json(payload),
