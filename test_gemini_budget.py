@@ -27,7 +27,7 @@ class GeminiBudgetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             marker = Path(directory) / "quota.json"
             with patch.dict(os.environ, {"WORLD_SHARDS_GEMINI_QUOTA_FLAG": str(marker)}):
-                gemini_budget.mark_http_429("HTTP 429: too many requests per minute")
+                gemini_budget.mark_http_429("HTTP 429: quota exceeded for requests per minute")
                 self.assertTrue(gemini_budget.gemini_unavailable())
                 self.assertFalse(gemini_budget.quota_exhausted())
                 payload = json.loads(marker.read_text(encoding="utf-8"))
