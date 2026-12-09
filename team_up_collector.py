@@ -370,6 +370,8 @@ def validate_payload(payload):
         raise ValueError("A Team UP küldetésleírás hiányzik.")
     if payload.get("token_budget") != TOKEN_BUDGET or payload.get("team_size") != TEAM_SIZE:
         raise ValueError("A Team UP költségkerete vagy csapatlétszáma hibás.")
+    if payload.get("no_solution") is not True:
+        raise ValueError("A Team UP nyitott játékszabálya szerint a megoldás tiltott.")
     if payload.get("solution") or payload.get("winning_team") or payload.get("recommended_team"):
         raise ValueError("A Team UP nem tartalmazhat megoldást vagy ajánlott győztes csapatot.")
     return True
