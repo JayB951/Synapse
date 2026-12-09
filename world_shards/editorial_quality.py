@@ -15,6 +15,45 @@ from world_shards.quality_policy import editorial_quality_passes
 
 logger = logging.getLogger("world_shards_processor")
 
+def _groq_structured_review(prompt, section_code, boolean_fields, max_tokens=1600):
+    """Retry an incomplete structured editorial verdict with the configured free Groq model."""
+    from groq_text import configured, quota_exhausted, generate_json
+
+    if not configured() or quota_exhausted():
+        raise RuntimeError(
+            f"{section_code}: az első AI-bírálat hiányos volt, és a Groq ellenőrző nem érhető el."
+        )
+    fields = ", ".join(boolean_fields)
+    system = (
+        f"Independent strict Hungarian editorial reviewer for {section_code}. "
+        f"Return exactly one JSON object. Include every boolean field: {fields}. "
+        "Also include severity as exactly NONE, MINOR, MAJOR, or CRITICAL, and a concise reason. "
+        "Never return null, omit a field, or add Markdown."
+    )
+    try:
+        verdict = generate_json(
+            prompt,
+            system_prompt=system,
+            max_tokens=max_tokens,
+            temperature=0.1,
+            timeout=90,
+        )
+    except Exception as error:
+        raise RuntimeError(
+            f"{section_code}: a hiányos első bírálat után a Groq ellenőrző is hibázott: {error}"
+        ) from error
+    if (
+        not isinstance(verdict, dict)
+        or any(not isinstance(verdict.get(field), bool) for field in boolean_fields)
+        or str(verdict.get("severity") or "").upper() not in {"NONE", "MINOR", "MAJOR", "CRITICAL"}
+        or not str(verdict.get("reason") or "").strip()
+    ):
+        raise RuntimeError(
+            f"{section_code}: a Groq ellenőrző sem adott teljes, értékelhető minőségkapu-választ."
+        )
+    logger.warning("%s: hiányos első bírálat után sikeres közvetlen Groq ellenőrző failover.", section_code)
+    return verdict
+
 
 def call_gemini(prompt, response_schema=None, max_output_tokens=None, model_override=None):
     """Late-bound compatibility bridge to the central AI gateway adapter."""
@@ -329,9 +368,20 @@ diagnosztikai mezőben nevezd meg, és különítsd el a cikk hibáját a forrá
 """
     raw = call_gemini(prompt, response_schema=schema)
     try:
-        return parse_ai_json_object(raw, "AI-szerkesztői bírálat")
+        verdict = parse_ai_json_object(raw, "AI-szerkesztői bírálat")
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"A Battlefield AI-szerkesztői bírálata nem értelmezhető: {error}")
+    required = (
+        "specific_historical_event", "date_and_location_grounded",
+        "belligerents_and_objectives_clear", "military_analysis_substantive",
+        "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+        "uncertainty_and_source_limits_respected", "no_invented_facts",
+        "substantive_hungarian_article",
+    )
+    if any(not isinstance(verdict.get(field), bool) for field in required):
+        logger.warning("Battlefield: a fő AI-bírálat nem adott teljes logikai értékelést; közvetlen Groq ellenőrző következik.")
+        verdict = _groq_structured_review(prompt, "battlefield", required, max_tokens=2200)
+    return verdict
 
 
 def reconcile_positive_review_contradiction(section_code, source, generated, verdict, boolean_fields):
@@ -596,6 +646,14 @@ A reason mezőben röviden indokold az esetleges elutasítást.
         verdict = parse_ai_json_object(raw, "AI-szerkesztői bírálat")
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"A Fundamentals AI-bírálat nem értelmezhető: {error}")
+    required = (
+        "one_specific_concept", "definition_accurate", "mechanism_explained",
+        "worked_example_present", "misconception_addressed",
+        "limits_and_applications_explained", "no_unsupported_specifics",
+    )
+    if any(not isinstance(verdict.get(field), bool) for field in required):
+        logger.warning("Fundamentals: a fő AI-bírálat nem adott teljes logikai értékelést; közvetlen Groq ellenőrző következik.")
+        verdict = _groq_structured_review(prompt, "fundamentals", required, max_tokens=1400)
     return verdict
 
 
