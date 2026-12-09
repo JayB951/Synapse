@@ -142,6 +142,7 @@ def restore_today_archive():
     )
     sqlite_restored = False
     archive_restored = False
+    archive_processed = False
     delivery_sent = False
 
     try:
@@ -193,7 +194,7 @@ def restore_today_archive():
                                         run["id"],
                                     )
 
-                        if run_date == today and not force_regenerate and not archive_restored:
+                        if run_date == today and not force_regenerate and not archive_processed:
                             archive_member = next(
                                 (
                                     name for name in bundle.namelist()
@@ -222,7 +223,13 @@ def restore_today_archive():
                                         json.dumps(archive, ensure_ascii=False, indent=2) + "\n",
                                         encoding="utf-8",
                                     )
-                                    archive_restored = True
+                                    archive_processed = True
+                                    archive_restored = edition.get("status") == "published"
+                                    if not archive_restored:
+                                        LOGGER.warning(
+                                            "Mai archívum visszaállítva, de nincs Supabase-ban igazolt published státusza; "
+                                            "helyreállítási példányként megmarad, nem blokkolhatja az újrapróbálkozást és e-mailt sem alapozhat meg."
+                                        )
 
                                     receipt_member = next(
                                         (
@@ -231,7 +238,7 @@ def restore_today_archive():
                                         ),
                                         None,
                                     )
-                                    if receipt_member:
+                                    if receipt_member and archive_restored:
                                         receipt = json.loads(
                                             decrypt_bytes(bundle.read(receipt_member), encryption_key)
                                         )

@@ -525,8 +525,9 @@ def load_local_archive():
     source_by_id = archive.get("source_by_id") or {}
     if edition.get("edition_date") != target_date:
         raise RuntimeError("A helyi archívum dátuma nem egyezik a mai budapesti dátummal.")
-    validate_edition(edition, items, require_published=False)
-    logger.info("A teljes napi kiadás a helyi archívumból töltve: %s", archive_path)
+    # A local archive is deliverable only when it records a Supabase-verified publication.
+    validate_edition(edition, items, require_published=True)
+    logger.info("A Supabase-ban publikált napi kiadás helyi archívumból töltve: %s", archive_path)
     return edition, items, source_by_id
 
 
@@ -641,7 +642,17 @@ def save_delivery_receipt(edition):
 
 def main():
     section_code = os.getenv("EMAIL_SECTION_CODE", "").strip()
-    archived = None if section_code else load_local_archive()
+    archived = None
+    if not section_code:
+        try:
+            archived = load_local_archive()
+        except RuntimeError as error:
+            # Older or failed-publication archives may be drafts. Fall back to a
+            # fresh Supabase published-status read; never deliver the draft copy.
+            logger.warning(
+                "A helyi archívum nem igazolt published kiadás; Supabase-visszaellenőrzés következik: %s",
+                error,
+            )
     if archived:
         edition, items, source_by_id = archived
     else:

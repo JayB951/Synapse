@@ -14,12 +14,12 @@ from urllib.request import Request
 
 
 class RestoreEditionArchiveTests(unittest.TestCase):
-    def _artifact_zip(self, include_receipt):
+    def _artifact_zip(self, include_receipt, status="published"):
         today = datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
         archive = {
             "schema_version": 1,
             "archive_type": "world_shards_edition",
-            "edition": {"edition_date": today, "status": "draft"},
+            "edition": {"edition_date": today, "status": status},
             "items": [],
             "source_by_id": {},
         }
@@ -156,6 +156,43 @@ class RestoreEditionArchiveTests(unittest.TestCase):
         self.assertIn("sqlite_found=true", outputs)
 
 
+
+    def test_draft_archive_is_restored_for_recovery_but_not_reported_as_deliverable(self):
+        today, zip_bytes = self._artifact_zip(include_receipt=True, status="draft")
+        runs_response = json.dumps({
+            "workflow_runs": [{"id": 100, "created_at": f"{today}T07:00:00Z"}]
+        }).encode("utf-8")
+        artifacts_response = json.dumps({
+            "artifacts": [{
+                "name": "world-shards-edition-100",
+                "expired": False,
+                "archive_download_url": "https://example.test/artifact.zip",
+            }]
+        }).encode("utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = os.path.join(directory, "github-output.txt")
+            with patch.dict(os.environ, {
+                "GH_TOKEN": "test-token",
+                "SUPABASE_SECRET_KEY": "test-secret",
+                "GITHUB_REPOSITORY": "JayB951/Synapse",
+                "GITHUB_REF_NAME": "main",
+                "GITHUB_RUN_ID": "101",
+                "WORLD_SHARDS_FORCE_REGENERATE": "false",
+                "WORLD_SHARDS_ARCHIVE_DIR": directory,
+                "WORLD_SHARDS_SQLITE_PATH": os.path.join(directory, "world-shards-fallback.sqlite3"),
+                "GITHUB_OUTPUT": output_path,
+            }), patch.object(
+                restore_edition_archive,
+                "api_get",
+                side_effect=[runs_response, artifacts_response, zip_bytes],
+            ):
+                result = restore_edition_archive.restore_today_archive()
+            self.assertTrue(os.path.isfile(os.path.join(directory, f"edition-{today}.json")))
+            with open(output_path, encoding="utf-8") as handle:
+                outputs = handle.read()
+        self.assertFalse(result)
+        self.assertIn("archive_found=false", outputs)
+        self.assertIn("delivery_sent=false", outputs)
 
     def test_force_regeneration_skips_old_archive_and_sqlite_restore(self):
         with tempfile.TemporaryDirectory() as directory:

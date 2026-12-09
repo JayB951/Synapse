@@ -590,12 +590,16 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
     run=find_run()
     date=(datetime.fromisoformat((run.get("run_started_at") or run.get("created_at")).replace("Z","+00:00")).astimezone(TZ).date().isoformat() if run else datetime.now(TZ).date().isoformat())
     event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+    if event_name == "workflow_run":
+        print("A workflow_run esemény nem küldhet WatchDog-jelentést; a végső ellenőrzés kizárólag 06:05-kor fut.")
+        return
+    if event_name == "workflow_dispatch" and not test_mode:
+        print("Kézi indítás csak TESZT módban engedélyezett; éles jelentés kizárólag a 06:05-ös ütemezésből küldhető.")
+        return
     if not test_mode and has_report_receipt(date):
         print("A napi WatchDog-jelentéshez már létezik tartós kézbesítési nyugta; ismétlés kihagyva.")
         return
-    if event_name == "schedule" and run and run.get("status") != "completed":
-        print("A napi kiadás még fut; a WatchDog a workflow_run befejezési eseményére vagy a következő ütemezett egyeztetésre vár.")
-        return
+    # At 06:05 report the latest run as it actually stands, including an in-progress run.
     jobs=run_jobs(run)
     logtext=logs_for(jobs) if jobs else ""
     related_logs=related_diagnostic_workflow_logs(date)
@@ -608,8 +612,11 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
         plain="[TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése]\n\n"+plain
         body=body.replace("<h1>WatchDog</h1>", '<h1>WatchDog</h1><p style="font-weight:bold;color:#b45309">TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése</p>')
     send(subject,plain,body)
-    # This file is uploaded as a GitHub Actions artifact after SMTP accepts the report.
-    # A repository-wide workflow concurrency group serializes both trigger paths.
+    if test_mode:
+        # A diagnostic test email must never consume the real 06:05 daily receipt.
+        print("WatchDog tesztlevél elküldve; napi kézbesítési nyugta nem készült.")
+        return
+    # This file is uploaded as a GitHub Actions artifact only after the real daily report is accepted.
     with open("watchdog-report-receipt.txt", "w", encoding="utf-8") as receipt:
         receipt.write(date + "\\n")
     output = os.environ.get("GITHUB_OUTPUT")

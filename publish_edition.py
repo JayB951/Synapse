@@ -292,7 +292,8 @@ def main():
     # A validált teljes vagy részleges kiadás előbb helyi archívumba kerül.
     # Így a DB-státuszváltás hibája nem semmisíti meg a kész magazint.
     archive_path = save_local_archive(edition, items, supabase)
-    write_github_output(archive_ready=True, archive_path=archive_path)
+    # The archive is a recovery artifact, not proof of online publication.
+    write_github_output(archive_path=archive_path)
 
     try:
         update_response = (
@@ -316,29 +317,21 @@ def main():
             raise RuntimeError("A publikálás utáni visszaellenőrzés sikertelen.")
 
         mark_linked_content_published(supabase, items)
+        if getattr(supabase, "local_fallback_used", False):
+            raise RuntimeError("A Supabase-kliens helyi fallbackot használt; az online publikáció nem igazolható.")
+        # Persist a published archive only after Supabase status is read back as published.
+        edition["status"] = "published"
+        edition["published_at"] = datetime.now(timezone.utc).isoformat()
+        save_local_archive(edition, items, supabase)
     except Exception as exc:
         logger.exception(
             "A Supabase publikációs státuszváltása nem sikerült; "
-            "a teljes helyi archívum megmaradt, e-mailes tartalék útvonal használható: %s",
+            "a helyi archívum megmaradt, de online publikáció hiányában e-mail nem küldhető: %s",
             exc,
         )
-        write_github_output(archive_ready=True, archive_path=archive_path, published=False)
-        # Keep the archive-email fallback available, but make the workflow expose
-        # the failed database publication so the 06:05 watchdog can alert.
+        write_github_output(archive_path=archive_path, published=False)
+        # Keep the recovery archive, but never treat it as a deliverable publication.
         raise RuntimeError("A kiadás archívumban megőrződött, de az online publikáció nem igazolható.")
-
-    if getattr(supabase, "local_fallback_used", False):
-        logger.warning(
-            "A kiadás helyben megőrződött, "
-            "de a Supabase szinkron még függőben van; a frontend publikáció később áll helyre."
-        )
-        write_github_output(
-            archive_ready=True,
-            archive_path=archive_path,
-            published=False,
-            db_degraded=True,
-        )
-        raise RuntimeError("A kiadás archívumban megőrződött, de a Supabase-szinkron függőben maradt.")
 
     logger.info(
         "AUTOMATIKUS PUBLIKÁLÁS SIKERES: %s – %s (%s/%s elem).",

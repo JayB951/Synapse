@@ -4,15 +4,10 @@ on:
   pull_request:
     branches:
       - main
-  workflow_run:
-    workflows:
-      - "WORLD SHARDS - Daily Automatic Edition"
-    types: [completed]
   schedule:
+    # Europe/Budapest 06:05: UTC 04:05 in summer, 05:05 in winter.
     - cron: "5 4 * * *"
-    - cron: "15 4 * * *"
     - cron: "5 5 * * *"
-    - cron: "15 5 * * *"
   workflow_dispatch:
     inputs:
       test_mode:
@@ -26,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  # Serialize workflow_run and scheduled reconciliation so receipt checks cannot race.
+  # Serialize the scheduled final report and manual test runs so receipt checks cannot race.
   group: world-shards-watchdog-report
   cancel-in-progress: false
 
@@ -38,23 +33,13 @@ jobs:
       - name: Repository letöltése
         uses: actions/checkout@v4
 
-      - name: 06:05 időzóna-kapu
+      - name: 06:05 Europe/Budapest időzóna-kapu
         if: github.event_name == 'schedule'
         id: gate
         env:
           SCHEDULE_CRON: ${{ github.event.schedule }}
-        run: |
-          python - <<'PY'
-          from datetime import datetime
-          from zoneinfo import ZoneInfo
-          import os
-          now = datetime.now(ZoneInfo("Europe/Budapest"))
-          hour = int(now.utcoffset().total_seconds() // 3600)
-          expected = 6 - hour
-          actual = int(os.environ.get("SCHEDULE_CRON", "0 0 * * *").split()[1])
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("run=" + ("true" if actual == expected else "false") + "\n")
-          PY
+          EVENT_NAME: ${{ github.event_name }}
+        run: python publication_timing.py watchdog --github-output "$GITHUB_OUTPUT"
 
       - name: Python beállítása
         uses: actions/setup-python@v5
@@ -64,12 +49,12 @@ jobs:
       - name: WatchDog kódellenőrzés
         if: github.event_name == 'pull_request'
         run: |
-          python -m py_compile watchdog_report.py
-          python -m unittest test_watchdog_report.py -v
+          python -m py_compile watchdog_report.py publication_timing.py
+          python -m unittest test_watchdog_report.py test_publication_timing.py -v
 
       - name: WatchDog napi jelentés
         id: report
-        if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || steps.gate.outputs.run == 'true'
+        if: (github.event_name == 'workflow_dispatch' && inputs.test_mode == true) || (github.event_name == 'schedule' && steps.gate.outputs.run == 'true')
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
