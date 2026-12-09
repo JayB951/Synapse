@@ -36,6 +36,8 @@ on:
       - "edition_builder.py"
       - "edition_schedule.py"
       - "test_edition_schedule.py"
+      - "editorial_oracle_collector.py"
+      - "test_editorial_oracle_collector.py"
       - "daily_learning_collector.py"
       - "test_daily_learning_collector.py"
       - "manual_section_recovery.py"
@@ -287,6 +289,9 @@ jobs:
 
       - name: Date-based edition roster and daily learning tests
         run: python -m unittest test_edition_schedule.py test_daily_learning_collector.py -v
+
+      - name: Sigastra Editorial Oracle offline collector tests
+        run: python -m unittest test_editorial_oracle_collector.py -v
 
       - name: Email archive and delivery tests
         run: python -m unittest test_send_edition_email.py -v
