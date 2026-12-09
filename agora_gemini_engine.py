@@ -19,7 +19,7 @@ import requests
 
 from ai_usage_telemetry import record_usage, set_usage_context, mark_last_usage_outcome
 
-from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
+from gemini_budget import mark_http_429, gemini_unavailable
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from agora_historical_matching import match_figure
 from world_shards.ai_gateway import cloudflare_quota_exhausted, mark_cloudflare_quota_exhausted
@@ -250,7 +250,7 @@ class GeminiClient:
         return parsed
 
     def generate_json(self, system_instruction, payload, response_schema):
-        if not self.api_key or gemini_quota_exhausted():
+        if not self.api_key or gemini_unavailable():
             LOGGER.warning("AGORA: Gemini nem használható; Cloudflare Workers AI tartalékmodell indul.")
             if self.cloudflare_account_id and self.cloudflare_api_token and not cloudflare_quota_exhausted():
                 try:
@@ -287,14 +287,20 @@ class GeminiClient:
                     status = response.status_code
                     if status in (429, 500, 502, 503, 504):
                         detail = (response.text or "")[:1200]
-                        record_usage("gemini", model, status="provider_error", error=detail)
-                        last_error = f"Gemini átmeneti HTTP-hiba: {status}: {detail}"
-                        quota_exhausted = status == 429 and any(
-                            marker in detail.lower()
-                            for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
+                        record_usage(
+                            "gemini", model, status="provider_error", error=detail,
+                            metadata={
+                                "http_status": status,
+                                "retryable": status in (408, 500, 502, 503, 504),
+                                "quota_or_rate_limit": status == 429,
+                            },
                         )
+                        last_error = f"Gemini átmeneti HTTP-hiba: {status}: {detail}"
+                        # AGORA must obey the same per-edition 429 circuit breaker:
+                        # no retry and no second Gemini model after a rate-limit response.
+                        quota_exhausted = status == 429
                         if quota_exhausted:
-                            mark_quota_exhausted(detail)
+                            mark_http_429(f"Gemini HTTP 429 ({model}): {detail}")
                             LOGGER.warning(
                                 "AGORA: Gemini napi kvóta kimerült; Cloudflare Workers AI tartalékmodell indul."
                             )

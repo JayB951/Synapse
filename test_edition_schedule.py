@@ -6,7 +6,8 @@ from datetime import date, timedelta
 from edition_schedule import (
     edition_manifest, expected_counts, expected_item_count,
     WORLD_EXPLORER_ROTATION, LANGUAGE_ROTATION, THREE_DAY_ROTATION,
-    ALWAYS_COUNTS, EVEN_COUNTS, ODD_COUNTS,
+    ALWAYS_COUNTS, EVEN_COUNTS, ODD_COUNTS, LOGICAL_SECTION_CODES,
+    active_logical_section_codes,
 )
 
 
@@ -38,18 +39,19 @@ class EditionScheduleTests(unittest.TestCase):
             for other in set(THREE_DAY_ROTATION) - {code}:
                 self.assertNotIn(other, manifest["counts"])
 
-    def test_full_manifest_contains_eighteen_distinct_logical_sections(self):
-        # The two AGORA content blocks count as one logical section.
-        logical_sections = (
-            set(ALWAYS_COUNTS) | set(EVEN_COUNTS) | set(ODD_COUNTS)
-            | set(THREE_DAY_ROTATION) | {"closing", "agora"}
-        )
-        self.assertEqual(len(logical_sections), 18)
+    def test_full_manifest_contains_sixteen_distinct_logical_sections(self):
+        self.assertEqual(len(LOGICAL_SECTION_CODES), 16)
+        self.assertEqual(len(set(LOGICAL_SECTION_CODES)), 16)
+        self.assertEqual(len(active_logical_section_codes(date(2026, 12, 9))), 14)
+        self.assertEqual(len(active_logical_section_codes(date(2026, 12, 8))), 14)
 
     def test_daily_item_count_is_seventeen_and_agora_is_two(self):
         for offset in range(12):
             day = date(2026, 12, 8) + timedelta(days=offset)
+            manifest = edition_manifest(day)
             self.assertEqual(expected_item_count(day), 17)
+            self.assertEqual(manifest["logical_section_count"], 16)
+            self.assertEqual(manifest["active_logical_section_count"], 14)
             counts = expected_counts(day)
             self.assertEqual(counts["research_frontier"], 5)
             self.assertEqual(counts["editorial_oracle"], 1)
@@ -65,6 +67,7 @@ class EditionScheduleTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["world_explorer_type"], WORLD_EXPLORER_ROTATION[day.toordinal() % 3])
         self.assertEqual(first["language"], LANGUAGE_ROTATION[day.toordinal() % 3])
+        self.assertEqual(set(LANGUAGE_ROTATION), {"egyptian", "klingon", "elf"})
         self.assertEqual(first["three_day_section"], THREE_DAY_ROTATION[day.toordinal() % 3])
 
     def test_github_output_uses_one_key_per_line(self):

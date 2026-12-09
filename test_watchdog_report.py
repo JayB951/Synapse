@@ -114,8 +114,23 @@ class WatchDogReportTests(unittest.TestCase):
             "details": {"gemini": "429 free_tier_requests limit 20 per day"}
         }
         _, _, body = watchdog_report.build(None, [], "", [], quota, None, "2026-12-08")
-        self.assertIn("Szolgáltatói kvótakimerülés", body)
+        self.assertIn("Szolgáltatói kvóta- és hibadiagnosztika", body)
         self.assertIn("limit 20 per day", body)
+
+    def test_gemini_rate_limit_is_not_reported_as_daily_quota_exhaustion(self):
+        quota = {
+            "gemini_exhausted": False, "cloudflare_exhausted": False, "groq_exhausted": False,
+            "details": {
+                "gemini": "HTTP 429: quota exceeded for requests per minute",
+                "gemini_blocked": True,
+                "gemini_exhausted": False,
+            },
+        }
+        _, _, body = watchdog_report.build(None, [], "", [], quota, None, "2026-12-09")
+        self.assertIn("HTTP 429 miatt letiltva", body)
+        self.assertIn("Rögzített Gemini HTTP 429 korlátozás (nem napi kvóta)", body)
+        self.assertIn("nem bizonyított napi kvótakimerülés", body)
+        self.assertIn("requests per minute", body)
 
     def test_failure_is_not_reported_as_success(self):
         jobs = [{"steps":[{"name":"Napi kiadás e-mailben","conclusion":"failure"}]}]

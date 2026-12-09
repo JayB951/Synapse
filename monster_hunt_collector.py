@@ -5,12 +5,14 @@ import json
 import logging
 import os
 import random
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import requests
 from resilient_storage import create_resilient_client
-from gemini_budget import mark_quota_exhausted, quota_exhausted
+from gemini_budget import mark_http_429, gemini_unavailable
+from ai_usage_telemetry import record_usage, set_usage_context
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from ai_provider_fallback import configured as cloudflare_configured, generate_json as cloudflare_generate_json
 
@@ -166,6 +168,7 @@ def _offline_monster_story(edition_date):
     }
 
 def generate_monster_story(edition_date):
+    set_usage_context(section_code="monster_hunt", edition_date=edition_date, operation="monster_story_generation")
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     archetype_index = datetime.strptime(edition_date, "%Y-%m-%d").date().toordinal() % len(MONSTER_ARCHETYPES)
     required_monster_type = MONSTER_ARCHETYPES[archetype_index]["type"]
@@ -194,30 +197,65 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
     models = list(dict.fromkeys(
         model.strip() for model in (MODEL, os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"))
         if model and model.strip()
-    )) if api_key and not quota_exhausted() else []
+    )) if api_key and not gemini_unavailable() else []
     for model in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         payload = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": 0.9, "responseMimeType": "application/json", "responseSchema": schema},
         }
+        started = time.monotonic()
+        recorded = False
         try:
-            response = _request_json(url, headers={"Content-Type": "application/json", "x-goog-api-key": api_key}, payload=payload)
-            raw = "".join(part.get("text", "") for part in response["candidates"][0]["content"]["parts"] if part.get("text")).strip()
+            response = requests.post(
+                url, headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                json=payload, timeout=90,
+            )
+            if response.status_code >= 400:
+                detail = (response.text or "")[:1200]
+                record_usage(
+                    "gemini", model, status="provider_error", error=detail,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    request_id=getattr(response, "headers", {}).get("x-request-id"),
+                    metadata={
+                        "http_status": response.status_code,
+                        "retryable": response.status_code in (408, 500, 502, 503, 504),
+                        "quota_or_rate_limit": response.status_code == 429,
+                    },
+                )
+                recorded = True
+                if response.status_code == 429:
+                    mark_http_429("Gemini HTTP 429 (%s): %s" % (model, detail))
+                    LOGGER.warning("Napi szörnyvadászat: Gemini HTTP 429; a második Gemini-modell kihagyva.")
+                    break
+                response.raise_for_status()
+            response_data = response.json()
+            raw = "".join(part.get("text", "") for part in response_data["candidates"][0]["content"]["parts"] if part.get("text")).strip()
             result = json.loads(raw)
             if not isinstance(result, dict):
                 raise RuntimeError("A Gemini szörnyadata nem JSON objektum.")
             for field in ("title", "summary", "story", "image_prompt"):
                 if not isinstance(result.get(field), str) or not result[field].strip():
                     raise RuntimeError(f"A Gemini szörnyadata hiányos: {field}")
+            record_usage(
+                "gemini", model, usage=response_data.get("usageMetadata") or {},
+                prompt=prompt, output=raw,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                request_id=getattr(response, "headers", {}).get("x-request-id"),
+            )
+            recorded = True
             LOGGER.info("Napi szörnyvadászat: Gemini modell sikeres: %s", model)
             return result
         except Exception as error:
             detail = str(error)
             errors.append(f"Gemini {model}: {detail}")
-            if "429" in detail and any(marker in detail.lower() for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")):
-                mark_quota_exhausted(detail)
-                LOGGER.warning("Napi szörnyvadászat: Gemini napi kvóta kimerült.")
+            if not recorded:
+                record_usage(
+                    "gemini", model, status="provider_error", error=error,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    metadata={"token_usage": "unknown"},
+                )
+            if gemini_unavailable():
                 break
             LOGGER.warning("Napi szörnyvadászat: Gemini-hiba (%s): %s", model, error)
 
@@ -248,7 +286,11 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
     LOGGER.error("Napi szörnyvadászat: minden AI-szolgáltató sikertelen: %s", " | ".join(errors[-3:]))
     return _offline_monster_story(edition_date)
 
-def generate_monster_image(prompt):
+def generate_monster_image(prompt, edition_date=None):
+    set_usage_context(
+        section_code="monster_hunt", edition_date=edition_date,
+        operation="monster_image_generation",
+    )
     account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
     token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
     if not account_id or not token:
@@ -256,27 +298,48 @@ def generate_monster_image(prompt):
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{CLOUDFLARE_MODEL}"
     last_error = None
     for attempt in range(2):
+        started = time.monotonic()
+        response = None
         try:
-            result = _request_json(
+            response = requests.post(
                 url,
                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                payload={"prompt": prompt, "steps": 4},
+                json={"prompt": prompt, "steps": 4},
                 timeout=60,
             )
+            if response.status_code >= 400:
+                raise RuntimeError(f"Cloudflare FLUX HTTP {response.status_code}: {(response.text or '')[:1000]}")
+            result = response.json()
+            if result.get("success") is False:
+                raise RuntimeError("Cloudflare FLUX hiba: " + json.dumps(result.get("errors") or result, ensure_ascii=False)[:1000])
             encoded = (result.get("result") or {}).get("image")
             if not encoded:
                 raise RuntimeError("A Cloudflare FLUX nem adott vissza képadatot.")
             image_bytes = base64.b64decode(encoded, validate=True)
             if not image_bytes.startswith(b"\xff\xd8"):
                 raise RuntimeError("A Cloudflare válasza nem érvényes JPEG-kép.")
+            record_usage(
+                "cloudflare", CLOUDFLARE_MODEL, status="response_received",
+                duration_ms=int((time.monotonic() - started) * 1000),
+                request_id=getattr(response, "headers", {}).get("cf-ray"),
+                metadata={"modality": "image", "token_usage": "not_applicable", "attempt": attempt + 1},
+            )
             return image_bytes
         except Exception as error:
             last_error = error
+            record_usage(
+                "cloudflare", CLOUDFLARE_MODEL, status="provider_error", error=error,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                request_id=getattr(response, "headers", {}).get("cf-ray") if response is not None else None,
+                metadata={
+                    "modality": "image", "token_usage": "not_applicable",
+                    "attempt": attempt + 1,
+                    "http_status": getattr(response, "status_code", None) if response is not None else None,
+                },
+            )
             if attempt < 1:
-                import time
                 time.sleep(2)
     raise RuntimeError(f"A napi szörnykép generálása sikertelen: {last_error}")
-
 
 def upload_image_to_github(image_bytes, edition_date):
     token = os.getenv("GITHUB_TOKEN", "").strip()
@@ -361,7 +424,7 @@ def main():
     story = generate_monster_story(edition_date)
     image_url = None
     try:
-        image_bytes = generate_monster_image(story["image_prompt"])
+        image_bytes = generate_monster_image(story["image_prompt"], edition_date)
         image_url = upload_image_to_github(image_bytes, edition_date)
     except Exception as error:
         # The game and its daily story are publishable without artwork.

@@ -277,13 +277,19 @@ def generate_gemini_text(
 
     if response.status_code >= 400:
         detail = (response.text or "")[:1500]
-        record_usage("gemini", model_name, status="provider_error", error=detail)
-        if response.status_code == 429 and any(
-            marker in detail.lower()
-            for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
-        ):
-            if quota_marker is not None:
-                quota_marker(detail)
+        record_usage(
+            "gemini", model_name, status="provider_error", error=detail,
+            metadata={
+                "http_status": response.status_code,
+                "retryable": response.status_code in (408, 500, 502, 503, 504),
+                "quota_or_rate_limit": response.status_code == 429,
+            },
+        )
+        if response.status_code == 429 and quota_marker is not None:
+            # Do not retry the same prompt against Gemini's secondary model after
+            # a 429. The per-day breaker skips both Gemini tiers for this edition
+            # and lets the orchestrator continue with Cloudflare, then Groq.
+            quota_marker(f"Gemini HTTP 429 ({model_name}): {detail}")
         raise RuntimeError(
             f"Gemini API hiba ({response.status_code}, {model_name}): {detail}"
         )
@@ -367,7 +373,7 @@ def generate_groq_text(
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from gemini_budget import quota_exhausted as gemini_quota_exhausted, mark_quota_exhausted
+from gemini_budget import gemini_unavailable, quota_exhausted as gemini_quota_exhausted, mark_http_429
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_text as groq_generate_text
 CLOUDFLARE_QUOTA_MARKER = Path(".world-shards-cloudflare-quota-exhausted")
 _ACTIVE_PROVIDER = "gemini_primary"
@@ -403,9 +409,13 @@ def mark_cloudflare_quota_exhausted(detail=""):
     except OSError as error: LOGGER.warning("Cloudflare kvótajelző nem menthető: %s", error)
 
 def provider_available(provider, model=None):
+    # Gemini 429 blocks both Gemini tiers for this Budapest-local edition day.
+    # The quota marker still distinguishes per-minute limits from daily exhaustion.
     if provider in ("gemini_primary", "gemini_secondary"):
         if provider == "gemini_secondary" and not (model or _FALLBACK_MODEL): return False, "A második Gemini-modell nincs konfigurálva."
-        if gemini_quota_exhausted(): return False, "A Gemini napi kvótája kimerült."
+        if gemini_unavailable():
+            if gemini_quota_exhausted(): return False, "A Gemini napi kvótája kimerült."
+            return False, "A Gemini HTTP 429 miatt a mai kiadásban letiltva."
         return True, ""
     if provider == "cloudflare":
         if not (os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()): return False, "Cloudflare tartalék hitelesítése hiányzik."
@@ -419,8 +429,8 @@ def provider_available(provider, model=None):
 
 def generate_active_text(prompt, *, response_schema=None, max_output_tokens=4096, model_override=None, gemini_timeout=60, cloudflare_timeout=(15, 180)):
     provider = _ACTIVE_PROVIDER
-    if provider in ("gemini_primary", "gemini_secondary") and gemini_quota_exhausted():
-        raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
+    if provider in ("gemini_primary", "gemini_secondary") and gemini_unavailable():
+        raise RuntimeError("A Gemini ebben a budapesti kiadási napon HTTP 429 után letiltva; a Cloudflare/Groq fallback következik.")
     if provider == "cloudflare":
         return generate_cloudflare_text(prompt, max_output_tokens=max_output_tokens, temperature=0.2, timeout=cloudflare_timeout, quota_marker=mark_cloudflare_quota_exhausted)
     if provider == "groq":
@@ -432,4 +442,4 @@ def generate_active_text(prompt, *, response_schema=None, max_output_tokens=4096
             temperature=0.2, json_mode=not unsolved, timeout=120)
     model_name = _ACTIVE_MODEL or (os.getenv("GEMINI_MODEL", "gemini-3.8-flash") if provider == "gemini_primary" else _FALLBACK_MODEL)
     return generate_gemini_text(prompt, api_key=os.getenv("GEMINI_API_KEY", "").strip(), model_name=model_override or model_name,
-        response_schema=response_schema, max_output_tokens=max_output_tokens, timeout=gemini_timeout, quota_marker=mark_quota_exhausted)
+        response_schema=response_schema, max_output_tokens=max_output_tokens, timeout=gemini_timeout, quota_marker=mark_http_429)

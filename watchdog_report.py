@@ -480,13 +480,19 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
         out.append('<h2>Azonos napi kiegészítő diagnosztikai workflow</h2><p>Ez a publikálás utáni offline AGORA-audit nem hív AI-szolgáltatót és nem fogyaszt AI-kvótát.</p>')
         for item in related_workflows:
             out.append("<p>"+esc(item["name"])+" · run "+esc(item["run_id"])+" · "+esc(item["conclusion"])+"</p>")
-    out.append('<h2>Szolgáltatói kvótakimerülés – okfeltárás</h2>')
+    out.append('<h2>Szolgáltatói kvóta- és hibadiagnosztika – okfeltárás</h2>')
+    quota_details = (quota or {}).get("details") or {}
     for provider in ("gemini","cloudflare","groq"):
         detail = quota_detail(quota, provider)
         failure = provider_failures.get(provider)
         if detail or failure:
             out.append("<p><b>"+esc(provider.title())+"</b>")
-            if detail: out.append("<br>Rögzített kvótahiba: "+esc(detail))
+            if detail:
+                if provider == "gemini" and quota_details.get("gemini_blocked") and not quota.get("gemini_exhausted"):
+                    label = "Rögzített Gemini HTTP 429 korlátozás (nem napi kvóta): "
+                else:
+                    label = "Rögzített kvótahiba: "
+                out.append("<br>"+label+esc(detail))
             if failure:
                 categories = ", ".join(esc(k.replace("_"," "))+": "+str(v) for k,v in failure["categories"].items())
                 out.append("<br>Naplózott/telemetria-hibajelzések: "+str(failure["count"])+" ("+categories+")")
@@ -556,6 +562,9 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     if dberror: out.append('<p>'+esc(dberror)+'</p>')
     if quota:
         out.append('<p>Kimerült keretek: '+esc(", ".join(p for p in ("gemini","cloudflare","groq") if quota.get(p+"_exhausted")) or "egyik sem jelzett kimerülést")+'</p>')
+        quota_details = quota.get("details") or {}
+        if quota_details.get("gemini_blocked") and not quota.get("gemini_exhausted"):
+            out.append('<p>Gemini állapot: HTTP 429 miatt letiltva a mai kiadásban; ez nem bizonyított napi kvótakimerülés. '+esc(quota_details.get("gemini") or "")+'</p>')
     out.append('<h2>7 napos eltérésfigyelés</h2><ul>'+("".join('<li>'+esc(x)+'</li>' for x in anomalies) if anomalies else '<li>Nem észleltünk kiugró eltérést a rendelkezésre álló adatokban.</li>')+'</ul>')
     body='<!doctype html><html lang="hu"><meta charset="utf-8"><body style="font-family:Arial,sans-serif;color:#243044;background:#f3f5f7"><main style="max-width:820px;margin:20px auto;background:white;padding:28px"><header style="border-bottom:3px solid #263b55"><small>WORLD SHARDS · NAPI ÜZEMELTETÉSI JELENTÉS</small><h1>WatchDog</h1><p>'+date+'</p></header>'+''.join(out)+'<footer style="border-top:1px solid #ddd;padding-top:12px;color:#778;font-size:12px">Automatikus jelentés. Nem mérhető adatot nem helyettesítünk becsléssel.</footer></main></body></html>'
     return state,"WORLD SHARDS WatchDog "+date+" "+state,body
