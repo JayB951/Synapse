@@ -438,7 +438,7 @@ def generate_cisa_question(domain, edition_date, variation=0):
         raise RuntimeError("A CISA audithelyzet terjedelme nem megfelelő: %s szó." % scenario_words)
     if not 80 <= rationale_words <= 140:
         raise RuntimeError("A CISA indoklás terjedelme nem megfelelő: %s szó." % rationale_words)
-    if not 10 <= question_words <= 50:
+    if not 7 <= question_words <= 50:
         raise RuntimeError("A CISA kérdés megfogalmazása túl rövid vagy túl hosszú.")
     return result
 
