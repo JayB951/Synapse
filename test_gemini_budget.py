@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 import gemini_budget
+import record_ai_quota_status
 from world_shards import ai_gateway
 
 
@@ -30,6 +31,24 @@ class GeminiBudgetTests(unittest.TestCase):
             }), encoding="utf-8")
             with patch.dict(os.environ, {"WORLD_SHARDS_GEMINI_QUOTA_FLAG": str(marker)}):
                 self.assertFalse(gemini_budget.quota_exhausted())
+
+    def test_quota_status_writer_ignores_legacy_undated_gemini_marker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "quota.txt"
+            marker.write_text("Gemini quota exhausted", encoding="utf-8")
+            env = {
+                "WORLD_SHARDS_GEMINI_QUOTA_FLAG": str(marker),
+                "SUPABASE_URL": "https://example.supabase.co",
+                "SUPABASE_SECRET_KEY": "test-key",
+            }
+            with patch.dict(os.environ, env), \
+                 patch("record_ai_quota_status.requests.get") as get, \
+                 patch("record_ai_quota_status.requests.post") as post:
+                get.return_value.ok = True
+                get.return_value.json.return_value = []
+                post.return_value.ok = True
+                record_ai_quota_status.main()
+            self.assertFalse(post.call_args.kwargs["json"]["gemini_exhausted"])
 
     def test_legacy_undated_marker_does_not_disable_gemini_forever(self):
         with tempfile.TemporaryDirectory() as directory:
