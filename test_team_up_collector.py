@@ -83,6 +83,13 @@ class TeamUpCollectorTests(unittest.TestCase):
         self.assertTrue(record["metadata"]["preedited_record"])
         self.assertNotIn("solution", record["metadata"]["team_up"])
         self.assertIn("Nincs előre megadott vagy ajánlott megoldás", record["body"])
+        for character in record["metadata"]["team_up"]["characters"]:
+            self.assertIn(character["name"], record["body"])
+        self.assertIn("5 ZSETON", record["body"])
+        self.assertIn("1 ZSETON", record["body"])
+        invalid_open_rule = dict(record["metadata"]["team_up"], no_solution=False)
+        with self.assertRaises(ValueError):
+            team_up.validate_payload(invalid_open_rule)
 
 
 if __name__ == "__main__":
