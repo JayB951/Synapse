@@ -94,6 +94,35 @@ def _offline_story(title, year):
     return turning_point, story
 
 
+def _validate_story_result(result, strict_length=True):
+    if not isinstance(result, dict):
+        raise RuntimeError("WHAT IF válasza nem JSON objektum.")
+    point = str(result.get("turning_point") or "").strip()
+    story = str(result.get("story") or "").strip()
+    if not point or len(story) < 80:
+        raise RuntimeError("WHAT IF tartalmi minimum nem teljesült: hiányzó fordulat vagy érdemi történet.")
+    words = re.findall(r"\\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\\b", story, flags=re.UNICODE)
+    total_words = len(re.findall(r"\\S+", point + " " + story))
+    if strict_length and (len(words) < 300 or total_words > 420):
+        raise RuntimeError(f"WHAT IF első generálás formai eltérése: történet={len(words)} szó, teljes szószám={total_words}.")
+    return point, story
+
+
+def _flexible_repair_prompt(prompt, error):
+    return prompt + f"""
+
+MÁSODIK, RUGALMAS HELYREÁLLÍTÓ GENERÁLÁS:
+Az első változat ellenőrzési hibája: {error}
+A 300–360 szavas cél, a bekezdések száma és a pontos szerkezet MOST MÁR NEM KÖTELEZŐ.
+Lehet rövidebb vagy hosszabb, ha a történet ettől koherensebb és jobb.
+A minőségi alapkövetelmények változatlanok: pontosan egy hihető fordulópontot változtass meg;
+maradj hű a film világához, szereplőihez és korszakához; minden fontos következménynek
+legyen világos oka; ne legyen abszurd, ne keverj más univerzumot, és ne találj ki
+a film világával ellentétes tényt. A történet legyen önmagában teljes és élvezetes.
+Kizárólag JSON objektumot adj vissza a turning_point és story mezőkkel.
+"""
+
+
 def generate_story(title, year):
     set_usage_context(section_code="what_if", edition_date=os.getenv("EDITION_DATE"), operation="what_if_story_generation")
     api_key = os.getenv("GEMINI_API_KEY")
@@ -134,13 +163,19 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.95},
     }
     error = None
+    previous_error = "az első generálás formai ellenőrzése nem sikerült"
     for attempt in (range(2) if api_key and not gemini_unavailable() else []):
+        attempt_prompt = prompt if attempt == 0 else _flexible_repair_prompt(prompt, previous_error)
+        attempt_payload = {
+            "contents": [{"parts": [{"text": attempt_prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.95},
+        }
         try:
             started = time.monotonic()
             recorded = False
             response = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                params={"key": api_key}, json=payload, headers=HEADERS, timeout=90,
+                params={"key": api_key}, json=attempt_payload, headers=HEADERS, timeout=90,
             )
             if response.status_code == 429:
                 detail = (response.text or "")[:1200]
@@ -171,15 +206,10 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             result = json.loads(raw)
             if not isinstance(result, dict):
                 raise RuntimeError("A Gemini válasza nem JSON objektum.")
-            point = str(result.get("turning_point") or "").strip()
-            story = str(result.get("story") or "").strip()
-            words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
-            total_words = len(re.findall(r"\S+", point + " " + story))
-            if not point or len(words) < 120 or total_words > 420:
-                raise RuntimeError(f"WHAT IF szöveg érvénytelen: fordulat={bool(point)}, teljes szószám={total_words}.")
+            point, story = _validate_story_result(result, strict_length=(attempt == 0))
             record_usage(
                 "gemini", model, usage=data.get("usageMetadata") or {},
-                prompt=prompt, output=raw,
+                prompt=attempt_prompt, output=raw,
                 duration_ms=int((time.monotonic() - started) * 1000),
                 request_id=getattr(response, "headers", {}).get("x-request-id"),
                 metadata={"http_status": response.status_code, "attempt": attempt + 1},
@@ -188,6 +218,7 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             return point, story
         except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
             error = exc
+            previous_error = str(exc)
             if not recorded:
                 record_usage(
                     "gemini", model, status="provider_error", error=exc,
@@ -221,12 +252,9 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             )
             point = str(result.get("turning_point") or "").strip()
             story = str(result.get("story") or "").strip()
-            words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúű\'-]+\b", story, flags=re.UNICODE)
-            total_words = len(re.findall(r"\S+", point + " " + story))
-            if point and len(words) >= 120 and total_words <= 420:
-                LOGGER.warning("WHAT IF Groq fallback sikeres.")
-                return point, story
-            raise RuntimeError(f"Groq WHAT IF szöveg érvénytelen: {total_words} szó.")
+            point, story = _validate_story_result(result, strict_length=False)
+            LOGGER.warning("WHAT IF Groq fallback sikeres (rugalmas formai ellenőrzés).")
+            return point, story
         except Exception as groq_error:
             LOGGER.warning("WHAT IF Groq fallback sikertelen: %s", groq_error)
     return _offline_story(title, year)
