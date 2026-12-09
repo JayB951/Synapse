@@ -608,7 +608,7 @@ A PR #57 és a ráépülő PR #58 a WatchDog-javítás mellett tévesen visszaho
 
 ## 15. 2026-12-09-i teljes végponttól végpontig tartó audit
 
-**Audit alap:** main 9af4f22a1b2e77ffdf6c655faa26ab27aefaee08; Supabase production projekt kfihibtnjymrfskygrcy (Synapse, ACTIVE_HEALTHY, eu-west-1); időzóna Europe/Budapest. Az audit read-only adatbázis-lekérdezéseket használt. A PR #72 már merge-ölve van; a PR #73 időzítési kimenetjavítása és dokumentációs pontosítása audit közben készült.
+**Audit alap:** main 9af4f22a1b2e77ffdf6c655faa26ab27aefaee08; Supabase production projekt kfihibtnjymrfskygrcy (Synapse, ACTIVE_HEALTHY, eu-west-1); időzóna Europe/Budapest. Az audit read-only adatbázis-lekérdezéseket használt. A PR #72, #73, #74 és #75 mainre került. A PR #72/#73 a publikációs és kézbesítési útvonalat, a PR #74 a dokumentumhierarchiát, a PR #75 a WatchDog diagnosztikát és a valós napi cron parserét rendezte.
 
 ### 15.1 Napi manifest – elvárás és éles bizonyíték
 
