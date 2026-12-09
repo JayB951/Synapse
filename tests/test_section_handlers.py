@@ -133,7 +133,9 @@ class SectionHandlerTests(unittest.TestCase):
             music_of_the_day.validate(source, {"title": "Unknown", "summary": "A general recommendation.", "body": "A long but unrelated editorial text. " * 5})
 
     def test_preedited_sections_are_immutable(self):
-        source = {"title": "Film", "summary": "Summary", "body": "Story",
+        story = " ".join(["alternatív"] * 300)
+        body = "MI VÁLTOZIK MEG?\nA döntő fordulat.\n\nMI LETT VOLNA, HA…?\n" + story
+        source = {"title": "Film", "summary": "Summary", "body": body,
                   "metadata": {"what_if_film_title": "Film", "what_if_film_year": 2000}}
         self.assertTrue(what_if.validate(source, dict(source)))
         with self.assertRaises(QualityGateError):
@@ -141,9 +143,19 @@ class SectionHandlerTests(unittest.TestCase):
 
     def test_vs_captain_bridge_and_monster_hunt_contracts(self):
         base = {"title": "Title", "summary": "Summary", "body": "Body"}
-        self.assertTrue(vs.validate(dict(base, metadata={"fighter_a":"A","fighter_b":"B","arena":"Earth"}), base))
+        vs_body = (
+            "AZ ÖSSZECSAPÁS\nElső taktikai fordulat.\n\nMásodik taktikai fordulat."
+            "\n\nHarmadik taktikai fordulat.\n\nNegyedik taktikai fordulat."
+            "\n\nNYITOTT KÉRDÉS\nKi nyerne?"
+        )
+        vs_source = {"title": "VS.", "summary": "Nyitott párosítás.", "body": vs_body,
+                     "metadata": {"fighter_a":"A","fighter_b":"B","arena":"Earth"}}
+        self.assertTrue(vs.validate(vs_source, dict(vs_source)))
         self.assertTrue(captain_bridge.validate(dict(base, metadata={"scenario_key":"x","vessel_or_station":"Ship"}), base))
-        self.assertTrue(monster_hunt.validate(dict(base, metadata={"content_type":"monster_hunt"}), base))
+        monster_body = " ".join(["A lény a ködben figyel és lassan közeledik."] * 12)
+        monster_source = {"title": "Szörny", "summary": "Egy különös lény.", "body": monster_body,
+                          "metadata": {"content_type":"monster_hunt"}}
+        self.assertTrue(monster_hunt.validate(monster_source, dict(monster_source)))
         from datetime import date, timedelta
         from edition_schedule import edition_manifest
         import team_up_collector

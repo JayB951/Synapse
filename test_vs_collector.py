@@ -6,6 +6,12 @@ class VSCollectorTests(unittest.TestCase):
  def test_requires_four_beats(self):
   x={"why_interesting":"Taktikai eltérés.","encounter_beats":["A","B","C","D"],"closing_question":"Ki nyerne?"}; self.assertIs(vs_collector.validate_duel_result(x),x)
   with self.assertRaises(RuntimeError): vs_collector.validate_duel_result({**x,"encounter_beats":["A","B"]})
+ def test_short_first_pass_reaches_section_quality_recovery(self):
+  x={"why_interesting":"Taktikai eltérés.","encounter_beats":["Első lépés.","Ellenlépés."],"closing_question":"Ki nyerne?"}
+  with self.assertRaises(RuntimeError): vs_collector.validate_duel_result(x)
+  self.assertIs(vs_collector.validate_duel_result(x, allow_format_deviation=True),x)
+  record=vs_collector.build_record("2026-12-03",vs_collector.DUELS[0],x,{"provider":"gemini"})
+  self.assertIn("Ellenlépés.",record["body"])
  def test_rejects_winner(self):
   x={"why_interesting":"Érdekes.","encounter_beats":["A","B","C","D"],"closing_question":"Ki nyerne?","winner":"Batman"}
   with self.assertRaisesRegex(RuntimeError,"győztest"): vs_collector.validate_duel_result(x)

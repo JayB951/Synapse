@@ -375,6 +375,9 @@ jobs:
       - name: Edition processor Cloudflare fallback tests
         run: python -m unittest discover -s tests -p "test_edition_processor_fallback.py" -v
 
+      - name: Flexible section quality and second-generation tests
+        run: python -m unittest discover -s tests -p "test_flexible_section_quality.py" -v
+
       - name: Source content adapter tests
         run: python -m unittest discover -s tests -p "test_source_content.py" -v
 

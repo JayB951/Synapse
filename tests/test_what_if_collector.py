@@ -9,7 +9,7 @@ class WhatIfCollectorTests(unittest.TestCase):
         self.assertTrue(what_if_collector.FILMS)
         self.assertTrue(all(1990 <= year <= 2026 for _, year in what_if_collector.FILMS))
 
-    def test_generated_story_is_limited_to_420_words(self):
+    def test_overlong_first_generation_is_passed_to_relaxed_quality_recovery(self):
         story = " ".join(["szó"] * 421)
         with patch.dict("os.environ", {"GEMINI_API_KEY": "test"}), patch.object(
             what_if_collector.requests, "post"
@@ -23,8 +23,9 @@ class WhatIfCollectorTests(unittest.TestCase):
                 })
             }]}}]}
             with patch.object(what_if_collector.time, "sleep"):
-                with self.assertRaisesRegex(RuntimeError, "teljes szószám=425"):
-                    what_if_collector.generate_story("The Matrix", 1999)
+                turning_point, generated_story = what_if_collector.generate_story("The Matrix", 1999)
+        self.assertEqual(turning_point, "A hős másként dönt.")
+        self.assertEqual(generated_story, story)
 
     def test_record_can_be_published_without_optional_wikipedia_image(self):
         with patch.object(
