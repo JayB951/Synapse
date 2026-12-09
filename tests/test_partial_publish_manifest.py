@@ -7,20 +7,20 @@ from publish_partial_edition import validate_ready_positions
 
 class PartialPublicationManifestTests(unittest.TestCase):
     def test_manifest_is_authoritative_for_daily_item_count(self):
-        self.assertEqual(expected_item_count("2026-12-08"), 19)
-        self.assertEqual(expected_item_count("2026-12-09"), 19)
+        self.assertEqual(expected_item_count("2026-12-08"), 17)
+        self.assertEqual(expected_item_count("2026-12-09"), 17)
 
     def test_accepts_unique_positions_within_manifest(self):
-        ready = [{"position": 1}, {"position": 7}, {"position": 19}]
-        self.assertEqual(validate_ready_positions(ready, 19), [1, 7, 19])
+        ready = [{"position": 1}, {"position": 7}, {"position": 17}]
+        self.assertEqual(validate_ready_positions(ready, 17), [1, 7, 17])
 
     def test_rejects_position_outside_manifest(self):
         with self.assertRaisesRegex(RuntimeError, "napi manifesten"):
-            validate_ready_positions([{"position": 20}], 19)
+            validate_ready_positions([{"position": 18}], 17)
 
     def test_rejects_duplicate_positions(self):
         with self.assertRaisesRegex(RuntimeError, "ismétlődő kiadási pozíció"):
-            validate_ready_positions([{"position": 4}, {"position": 4}], 19)
+            validate_ready_positions([{"position": 4}, {"position": 4}], 17)
 
 
     def test_edge_functions_consume_manifest_snapshot_not_hardcoded_daily_counts(self):
@@ -41,7 +41,7 @@ class PartialPublicationManifestTests(unittest.TestCase):
         self.assertNotIn("expectedCountsForDate", recovery)
         self.assertNotRegex(recovery, r"\b19\b")
         self.assertIn('"edition_manifest": manifest', builder)
-        self.assertNotIn("EXPECTED_ITEMS = 19", builder)
+        self.assertNotIn("EXPECTED_ITEMS = 17", builder)
         self.assertNotIn("SECTION_LIMITS = {", builder)
 
     def test_manual_dispatch_edge_function_is_versioned_in_repository_config(self):
