@@ -334,7 +334,7 @@ def gemini_json(prompt, temperature=0.2):
     if not key:
         raise RuntimeError("GEMINI_API_KEY nincs beállítva.")
     if gemini_unavailable():
-        raise RuntimeError("A Gemini napi kvótája ebben a budapesti kiadási napon már kimerült.")
+        raise RuntimeError("A Gemini HTTP 429 után letiltva a mai budapesti kiadásban; Cloudflare/Groq fallback következik.")
     last = None
     for model in (GEMINI_MODEL, GEMINI_FALLBACK):
         if not model:
