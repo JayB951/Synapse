@@ -10,7 +10,7 @@ import requests
 from world_shards import ai_gateway, collector_gateway, editorial_quality, source_content
 # Compatibility re-exports: existing callers keep the same processor API.
 from world_shards.quality_policy import (
-    QualityGateError,
+    QualityGateError, SectionFormatError,
     editorial_quality_passes,
     editorial_quality_severity,
     record_quality_gate,
@@ -114,12 +114,12 @@ def _record_review_quality(section_code, gate_name, verdict, fields, attempt=1):
         )
         for field in fields
     }
-    severity = str(verdict.get("severity") or "").upper() if isinstance(verdict, dict) else ""
-    # A missing boolean must never be silently treated as a pass. However, the
-    # reviewer severity is still a usable aggregate decision when it is explicit.
+    severity = editorial_quality_severity(verdict)
+    # Aggregate severity is authoritative: NON/MINOR/MID pass; HIGH/CRITICAL block.
+    # Legacy MAJOR is normalized to HIGH by the shared policy.
     checks["reviewer_decision"] = (
-        False if severity in {"MAJOR", "CRITICAL"} else
-        True if severity in {"NONE", "MINOR"} else None
+        False if severity in {"HIGH", "CRITICAL"} else
+        True if severity in {"NON", "MINOR", "MID"} else None
     )
     reason = verdict.get("reason") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat"
     diagnostics = verdict.get("criterion_diagnostics") if isinstance(verdict, dict) else {}
@@ -137,6 +137,166 @@ def _record_review_quality(section_code, gate_name, verdict, fields, attempt=1):
 
 
 
+
+
+
+FLEXIBLE_SECTION_GATE_FIELDS = {
+    "what_if": ("film_metadata_present", "title_summary_body_present", "first_pass_word_range"),
+    "vs": ("participants_and_arena_present", "open_ending_present", "first_pass_scene_count"),
+    "monster_hunt": ("content_type_valid", "story_present", "first_pass_word_range"),
+}
+
+
+def _flexible_section_repair_prompt(section_code, source, generated, reason):
+    """Build the one allowed relaxed-form repair while retaining hard content rules."""
+    metadata = source.get("metadata") or {}
+    common = f"""
+A korábbi változat:
+CÍM: {generated.get("title", "")}
+ÖSSZEFOGLALÓ: {generated.get("summary", "")}
+TARTALOM:
+{generated.get("body", "")}
+
+Javítás oka:
+{reason}
+
+Kizárólag JSON objektumot adj vissza title, summary, body mezőkkel.
+A szószám, bekezdésszám, tagolás és a pontos szerkezet most már nem kötelező.
+A szöveg lehet rövidebb vagy hosszabb, ha így természetesebb és tartalmilag jobb.
+A minőségi és tartalmi korlátok továbbra is kötelezők. A már helyes részleteket
+őrizd meg, csak a tényleges hibát javítsd. Ne találj ki tényt vagy képességet.
+"""
+    if section_code == "what_if":
+        identity = (
+            f"Film: {metadata.get('what_if_film_title', '')} "
+            f"({metadata.get('what_if_film_year', '')})."
+        )
+        rules = """
+WHAT IF: egyetlen hihető, megváltoztatott filmes fordulatból indulj ki.
+A történet maradjon hű a film szereplőihez, korszakához, világához és műfajához.
+Az ok-okozati lánc legyen követhető: azonnali következmény, szereplői reakciók,
+erőviszonyok változása, új egyensúly és új konfliktus. Ne legyen abszurd,
+ne keverjen más univerzumot, és ne foglalja össze egyszerűen az eredeti filmet.
+A body őrizze meg a MI VÁLTOZIK MEG? és MI LETT VOLNA, HA…? tartalmi elemeket.
+"""
+    elif section_code == "vs":
+        identity = (
+            f"A fél: {metadata.get('fighter_a', '')} ({metadata.get('fighter_a_version', '')}); "
+            f"B fél: {metadata.get('fighter_b', '')} ({metadata.get('fighter_b_version', '')}); "
+            f"helyszín: {metadata.get('arena', '')}; felkészülés: {metadata.get('preparation_time', '')}."
+        )
+        rules = """
+VS.: mindkét résztvevő saját verziójának tényleges képességeit és korlátait
+használd. Mindkét fél kapjon érdemi kezdeményezést és ellenlépést; a terepnek
+legyen taktikai szerepe. Ne adj hozzá nem engedélyezett felszerelést vagy képességet.
+A kimenetel maradjon nyitott: ne nevezz meg győztest, ne adj győztesindoklást.
+A body tartalmazza a párosítás feltételeit, az összecsapás menetét és nyitott kérdést.
+"""
+    else:
+        identity = (
+            f"Napi lény: {source.get('title', '')}; dátum: {metadata.get('edition_date', '')}."
+        )
+        rules = """
+NAPI SZÖRNYVADÁSZAT: őrizd meg az eredeti lény nevét, típusát és hangulatát.
+A történet legyen önálló, eredeti, atmoszférikus bestiáriumi háttértörténet.
+Ne árulj el támadást, gyenge pontot, ellenállást, elemi besorolást, testrészt,
+fegyvert, dobásértéket vagy a Harcos/Mágus/Tolvaj játékosztályok taktikáját.
+A történet nem rejtvény és nem adhat játékmeneti előnyt.
+"""
+    return f"""
+A WORLD SHARDS {section_code.upper()} rovatának szerkesztője vagy.
+{identity}
+{rules}
+{common}
+"""
+
+
+def _parse_flexible_repair(raw, section_code):
+    repaired = editorial_quality.parse_ai_json_object(
+        raw, f"{section_code} második generálása"
+    )
+    result = {
+        key: str(repaired.get(key) or "").strip()
+        for key in ("title", "summary", "body")
+    }
+    missing = [key for key, value in result.items() if not value]
+    if missing:
+        raise RuntimeError(
+            f"{section_code} második generálása hiányos mezőket adott: {', '.join(missing)}"
+        )
+    return result
+
+
+def _process_flexible_section_quality(section_code, gate_name, validator, source, generated_content):
+    """One relaxed retry for format or HIGH/CRITICAL content findings; then decide by severity."""
+    fields = FLEXIBLE_SECTION_GATE_FIELDS[section_code]
+    repaired = False
+    try:
+        run_quality_gate(
+            section_code, gate_name, validator, source, generated_content,
+            fields=fields, attempt=1,
+        )
+    except SectionFormatError as error:
+        logger.warning("%s első generálása formai okból javítást kap: %s", section_code, error)
+        repair_prompt = _flexible_section_repair_prompt(
+            section_code, source, generated_content, str(error)
+        )
+        generated_content.clear()
+        generated_content.update(_parse_flexible_repair(
+            call_gemini(repair_prompt, max_output_tokens=MAX_OUTPUT_TOKENS), section_code
+        ))
+        run_quality_gate(
+            section_code, gate_name + " – rugalmas második generálás",
+            validator, source, generated_content,
+            fields=fields, attempt=2, allow_editorial_rewrite=True,
+        )
+        repaired = True
+
+    verdict = editorial_quality.review_flexible_section(
+        section_code, source, generated_content
+    )
+    review_fields = editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS[section_code]
+    _record_review_quality(
+        section_code, gate_name + " – tartalmi minőség",
+        verdict, review_fields, attempt=2 if repaired else 1,
+    )
+    if not editorial_quality_passes(verdict) and not repaired:
+        reason = (
+            f"{editorial_quality_severity(verdict)} tartalmi kifogás: "
+            f"{verdict.get('reason', 'A szerkesztői bírálat javítást kért.')}"
+        )
+        repair_prompt = _flexible_section_repair_prompt(
+            section_code, source, generated_content, reason
+        )
+        repaired_content = _parse_flexible_repair(
+            call_gemini(repair_prompt, max_output_tokens=MAX_OUTPUT_TOKENS),
+            section_code,
+        )
+        run_quality_gate(
+            section_code, gate_name + " – célzott második generálás",
+            validator, source, repaired_content,
+            fields=fields, attempt=2, allow_editorial_rewrite=True,
+        )
+        generated_content.clear()
+        generated_content.update(repaired_content)
+        repaired = True
+        verdict = editorial_quality.review_flexible_section(
+            section_code, source, generated_content
+        )
+        _record_review_quality(
+            section_code, gate_name + " – javítás utáni tartalmi minőség",
+            verdict, review_fields, attempt=2,
+        )
+
+    if not editorial_quality_passes(verdict):
+        raise QualityGateError(
+            f"A(z) {section_code} rovat HIGH/CRITICAL tartalmi hibával maradt a "
+            f"második generálás után is: {verdict.get('reason', 'Nincs részletes indoklás.')}"
+        )
+    logger.info(
+        "%s minőségi kapu elfogadta a tartalmat: severity=%s; second_generation=%s",
+        section_code, editorial_quality_severity(verdict), repaired,
+    )
 
 
 # ============================================================
@@ -1414,13 +1574,22 @@ def _process_item_legacy(
         )
         logger.info("Closing rovat forrás- és fordításteljességi kapuja sikeres.")
     elif section_code == "what_if":
-        run_quality_gate(section_code, "WHAT IF – előreszerkesztett tartalom megőrzése", what_if_gate.validate, source, generated_content, fields=("source_content_preserved", "film_metadata_present"))
+        _process_flexible_section_quality(
+            section_code, "WHAT IF – formai és tartalmi minőségkapu",
+            what_if_gate.validate, source, generated_content,
+        )
     elif section_code == "vs":
-        run_quality_gate(section_code, "VS. – párosítás és forgatókönyv megőrzése", vs_gate.validate, source, generated_content, fields=("participants_and_arena_present", "source_content_preserved"))
+        _process_flexible_section_quality(
+            section_code, "VS. – formai és tartalmi minőségkapu",
+            vs_gate.validate, source, generated_content,
+        )
     elif section_code == "captain_bridge":
         run_quality_gate(section_code, "Kapitány a hídon – forgatókönyv megőrzése", captain_bridge_gate.validate, source, generated_content, fields=("scenario_metadata_present", "source_content_preserved"))
     elif section_code == "monster_hunt":
-        run_quality_gate(section_code, "Napi szörnyvadászat – játékadat-integritás", monster_hunt_gate.validate, source, generated_content, fields=("content_type_valid", "source_content_preserved", "story_present"))
+        _process_flexible_section_quality(
+            section_code, "Napi szörnyvadászat – formai és tartalmi minőségkapu",
+            monster_hunt_gate.validate, source, generated_content,
+        )
     elif section_code == "team_up":
         run_quality_gate(section_code, "Team UP – univerzum- és csapatépítési szabályok", team_up_gate.validate, source, generated_content, fields=team_up_gate.QUALITY_FIELDS)
     elif section_code == "language_of_the_day":
