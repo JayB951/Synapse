@@ -66,10 +66,6 @@ def edition_manifest(edition_date=None):
     counts = dict(ALWAYS_COUNTS)
     counts.update(EVEN_COUNTS if parity == "even" else ODD_COUNTS)
     counts["closing"] = 1
-    # closing_comic and closing_joke are logical manifest keys backed by the
-    # legacy closing database code; only the selected subtype is active.
-    counts.pop("closing_comic", None)
-    counts.pop("closing_joke", None)
     total = sum(counts.values()) + sum(AGORA_COUNTS.values())
     return {
         "edition_date": day.isoformat(),
