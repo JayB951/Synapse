@@ -94,7 +94,7 @@ Csak JSON: {{"why_interesting":"2 mondat","encounter_beats":["4-6 konkrét jelen
  if groq_configured() and not groq_quota_exhausted():
   try:
    generated=groq_generate_json(prompt,system_prompt="A WORLD SHARDS VS. magyar szerkesztője vagy. Csak JSON objektumot adj vissza.",max_tokens=1200,temperature=0.85,timeout=60)
-   generated=validate_duel_result(generated)
+   generated=validate_duel_result(generated, allow_format_deviation=True)
    metrics={"provider":"groq","model":os.getenv("GROQ_MODEL","openai/gpt-oss-120b"),"prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
    LOGGER.warning("VS. Groq fallback sikeres.")
    return generated,metrics
