@@ -1,7 +1,7 @@
 """Send a complete, verified WORLD SHARDS edition by email.
 
-The validator preserves legacy archive counts and uses the date-specific roster
-for editions created from 2026-12-08 onward.
+The validator preserves legacy archive counts and uses the date-specific 17-item
+roster, including the three-day Captain / Monster Hunt / Team UP rotation.
 """
 import base64
 import hashlib
