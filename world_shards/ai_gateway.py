@@ -277,13 +277,19 @@ def generate_gemini_text(
 
     if response.status_code >= 400:
         detail = (response.text or "")[:1500]
-        record_usage("gemini", model_name, status="provider_error", error=detail)
-        if response.status_code == 429 and any(
-            marker in detail.lower()
-            for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
-        ):
-            if quota_marker is not None:
-                quota_marker(detail)
+        record_usage(
+            "gemini", model_name, status="provider_error", error=detail,
+            metadata={
+                "http_status": response.status_code,
+                "retryable": response.status_code in (408, 500, 502, 503, 504),
+                "quota_or_rate_limit": response.status_code == 429,
+            },
+        )
+        if response.status_code == 429 and quota_marker is not None:
+            # Do not retry the same prompt against Gemini's secondary model after
+            # a 429. The per-day breaker skips both Gemini tiers for this edition
+            # and lets the orchestrator continue with Cloudflare, then Groq.
+            quota_marker(f"Gemini HTTP 429 ({model_name}): {detail}")
         raise RuntimeError(
             f"Gemini API hiba ({response.status_code}, {model_name}): {detail}"
         )
