@@ -133,7 +133,7 @@ Csak JSON: {{"why_interesting":"2 mondat","encounter_beats":["4-6 konkrét jelen
  return offline_duel(d),{"provider":"offline","model":"deterministic-template","prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
 def build_record(date,duel,generated=None,usage=None):
  if generated is None: generated,usage=generate_duel(duel)
- generated=validate_duel_result(generated)
+ generated=validate_duel_result(generated,relaxed=True)
  body="MIÉRT ÉRDEKES A PÁROSÍTÁS?\n"+generated["why_interesting"].strip()+"\n\nFELTÉTELEK\n"+f"Helyszín: {duel['arena']}\nFelkészülés: {duel['prep']}\nKépességek és korlátok: {duel['limits']}"+"\n\nAZ ÖSSZECSAPÁS\n"+"\n\n".join(str(x).strip() for x in generated["encounter_beats"])+"\n\nNYITOTT KÉRDÉS\n"+generated["closing_question"].strip()
  return {"section_code":"vs","title":f"VS. — {duel['a']} vs. {duel['b']}","summary":f"{duel['av']} és {duel['bv']} összecsapása. A kimenetel nyitott.","body":body,"source_name":"WORLD SHARDS – VS.","source_url":None,"source_language":"hu","status":"candidate","relevance_score":100,
  "metadata":{"content_type":"vs","edition_date":date,"vs_pair_key":duel["key"],"fighter_a":duel["a"],"fighter_a_version":duel["av"],"fighter_b":duel["b"],"fighter_b_version":duel["bv"],"arena":duel["arena"],"preparation_time":duel["prep"],"win_condition":"Feladás vagy harcképtelenség; nincs előre kijelölt győztes.","ai_usage":usage or {"provider":"offline","model":"deterministic-template","prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}}}
