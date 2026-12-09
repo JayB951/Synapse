@@ -410,6 +410,7 @@ def mark_cloudflare_quota_exhausted(detail=""):
 
 def provider_available(provider, model=None):
     # Gemini 429 blocks both Gemini tiers for this Budapest-local edition day.
+    # The quota marker still distinguishes per-minute limits from daily exhaustion.
     if provider in ("gemini_primary", "gemini_secondary"):
         if provider == "gemini_secondary" and not (model or _FALLBACK_MODEL): return False, "A második Gemini-modell nincs konfigurálva."
         if gemini_unavailable():
