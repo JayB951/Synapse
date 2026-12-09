@@ -87,7 +87,7 @@ class EditionEmailTests(unittest.TestCase):
             ["research_frontier"] * 5
             + ["art_of_the_day", "what_if", "vs", "music_of_the_day",
                "world_explorer", "language_of_the_day", "cisa_daily_challenge",
-               "editorial_oracle", "the_thinker", "unsolved", "team_up", "closing"]
+               "the_thinker", "unsolved", "team_up", "closing", "editorial_oracle"]
         )
         items = []
         for position, section in enumerate(sections, start=1):
