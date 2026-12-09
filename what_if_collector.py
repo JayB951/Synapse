@@ -219,6 +219,16 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
         except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
             error = exc
             previous_error = str(exc)
+            if not recorded and isinstance(locals().get("data"), dict) and locals().get("raw"):
+                record_usage(
+                    "gemini", model, status="rejected_by_quality_gate", error=exc,
+                    usage=data.get("usageMetadata") or {},
+                    prompt=attempt_prompt, output=raw,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    request_id=getattr(response, "headers", {}).get("x-request-id"),
+                    metadata={"attempt": attempt + 1},
+                )
+                recorded = True
             if not recorded:
                 record_usage(
                     "gemini", model, status="provider_error", error=exc,
