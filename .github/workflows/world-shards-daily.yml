@@ -379,7 +379,7 @@ jobs:
 
       - name: Napi kiadás e-mailben (teljes vagy legfeljebb 3 hibás rovattal publikált kiadás)
         id: email
-        if: always() && steps.release_gate.outputs.release == 'true' && (steps.publish.outputs.published == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
+        if: always() && steps.release_gate.outputs.release == 'true' && (steps.restore.outputs.archive_found == 'true' || steps.publish.outputs.published == 'true' || steps.published_check.outputs.already_published == 'true' || steps.edition_builder.outputs.already_published == 'true') && steps.restore.outputs.delivery_sent != 'true'
         env:
           EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
