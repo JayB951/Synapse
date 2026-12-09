@@ -383,3 +383,6 @@
 @media (max-width: 420px) {
   .team-up-roster { grid-template-columns: 1fr; }
 }
+
+/* Napi Oracle – visszafogott Sigastra-inspirációs kredit */
+.oracle-inspiration{font:10px 'DM Sans',sans-serif;color:var(--muted);letter-spacing:.15px;opacity:.78}
