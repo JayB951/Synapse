@@ -12,7 +12,7 @@ class VSCollectorTests(unittest.TestCase):
  def test_second_pass_relaxes_beat_count_but_keeps_no_winner_rule(self):
   x={"why_interesting":"A terep és a képességek számítanak.","encounter_beats":["Batman felméri a fedezéket.","Black Panther ellenlépést választ."],"closing_question":"Ki nyerne?"}
   self.assertIs(vs_collector.validate_duel_result(x,relaxed=True),x)
-  with self.assertRaisesRegex(RuntimeError,"Legalább négy"):
+  with self.assertRaisesRegex(RuntimeError,"Legalább 4"):
    vs_collector.validate_duel_result(x,relaxed=False)
   with self.assertRaisesRegex(RuntimeError,"győztest"):
    vs_collector.validate_duel_result({**x,"winner":"Batman"},relaxed=True)
