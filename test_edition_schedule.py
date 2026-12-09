@@ -33,7 +33,7 @@ class EditionScheduleTests(unittest.TestCase):
             self.assertEqual(counts["research_frontier"], 5)
             self.assertEqual(counts["editorial_oracle"], 1)
             self.assertEqual(counts["closing"], 1)
-            self.assertEqual(sum(counts.values()) + 2, 17)
+            self.assertEqual(sum(counts.values()), 17)
             self.assertEqual(len(counts) + 1, 14)
             self.assertIn("editorial_oracle", counts)
 
