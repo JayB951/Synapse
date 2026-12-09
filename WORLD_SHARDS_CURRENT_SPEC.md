@@ -61,7 +61,7 @@ A háromnapos sorrend dátumhoz kötött és determinisztikus: `THREE_DAY_ROTATI
 - A Language of the Day naponta egy elemet ad: hieroglifa / tünde (Quenya) / Klingon rotációban.
 - A Szerkesztői jósda a Sigastra napi Bika-horoszkópjából készül; a forrás nyelve angol, a megjelenő szöveg önállóan átdolgozott, magyar és INTJ-hangú.
 - A Team UP a Kapitány a hídon és a Napi szörnyvadászat mellett a háromnapos rotáció harmadik eleme.
-- A Sigastra a felhasználó egyeztetése alapján kifejezetten jóváhagyta, hogy az átdolgozott magyar szerkesztői tartalom látható Sigastra-forráshivatkozás nélkül jelenjen meg. A frontend ezért nem jelenít meg Sigastra API-linket; más rovatok forráshivatkozásai változatlanok.
+- A Napi Oracle a Sigastra napi Bika-horoszkópjából készülő, önállóan átdolgozott magyar tartalom. A rovat végén kizárólag diszkrét, másodlagos szöveges kredit jelenik meg: `Inspiration: Sigastra`. Nincs logó, banner, partneri blokk, promóciós szöveg vagy Sigastra API-link; más rovatok forrásmegjelenítése változatlan.
 - Az API a magazin ellenőrzött GitHub Pages-címét küldi Referer fejlécben; a `SIGASTRA_REFERER` repository variable csak egyedi domain esetén írja ezt felül.
 
 ### 2.4 AGORA és számlálás
