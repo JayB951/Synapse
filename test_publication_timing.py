@@ -19,6 +19,12 @@ class PublicationTimingTests(unittest.TestCase):
         self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", before))
         self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", after))
 
+    def test_publication_email_window_closes_after_watchdog_deadline(self):
+        at_deadline = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
+        too_late = datetime(2026, 1, 15, 5, 6, tzinfo=timezone.utc)
+        self.assertTrue(publication_release_allowed("schedule", "0 5 * * *", at_deadline))
+        self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", too_late))
+
     def test_manual_and_wrong_cron_events_cannot_publish(self):
         now = datetime(2026, 1, 15, 5, 0, tzinfo=timezone.utc)
         self.assertFalse(publication_release_allowed("workflow_dispatch", "0 5 * * *", now))
