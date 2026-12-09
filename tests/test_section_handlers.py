@@ -132,15 +132,15 @@ class SectionHandlerTests(unittest.TestCase):
         with self.assertRaises(QualityGateError):
             music_of_the_day.validate(source, {"title": "Unknown", "summary": "A general recommendation.", "body": "A long but unrelated editorial text. " * 5})
 
-    def test_preedited_sections_are_immutable(self):
+    def test_preedited_what_if_content_can_be_repaired_without_losing_film_identity(self):
         source = {"title": "Film", "summary": "Summary", "body": "Story",
                   "metadata": {"what_if_film_title": "Film", "what_if_film_year": 2000}}
-        self.assertTrue(what_if.validate(source, dict(source)))
+        self.assertTrue(what_if.validate(source, dict(source, body="Repaired alternative story")))
         with self.assertRaises(QualityGateError):
-            what_if.validate(source, dict(source, body="Changed"))
+            what_if.validate(source, dict(source, body=""))
 
     def test_vs_captain_bridge_and_monster_hunt_contracts(self):
-        base = {"title": "Title", "summary": "Summary", "body": "Body"}
+        base = {"title": "Title", "summary": "Summary", "body": "A and B meet on Earth."}
         self.assertTrue(vs.validate(dict(base, metadata={"fighter_a":"A","fighter_b":"B","arena":"Earth"}), base))
         self.assertTrue(captain_bridge.validate(dict(base, metadata={"scenario_key":"x","vessel_or_station":"Ship"}), base))
         self.assertTrue(monster_hunt.validate(dict(base, metadata={"content_type":"monster_hunt"}), base))
@@ -273,19 +273,23 @@ class SectionHandlerTests(unittest.TestCase):
                 is_jokeapi=lambda _: False, validate_jokeapi=lambda *_: None,
             )
 
-    def test_preedited_game_and_scenario_handlers_reject_invalid_metadata_or_mutation(self):
+    def test_preedited_game_and_scenario_handlers_keep_hard_metadata_invariants(self):
         base = {"title": "Title", "summary": "Summary", "body": "Body"}
+        self.assertTrue(monster_hunt.validate(dict(base, metadata={"content_type": "monster_hunt"}),
+                                              dict(base, body="Repaired monster story")))
         with self.assertRaises(QualityGateError):
             monster_hunt.validate(dict(base, metadata={"content_type": "wrong"}), base)
         with self.assertRaises(QualityGateError):
             monster_hunt.validate(dict(base, metadata={"content_type": "monster_hunt"}),
-                                  dict(base, body="Changed"))
+                                  dict(base, body=""))
 
         with self.assertRaises(QualityGateError):
-            what_if.validate(dict(base, metadata={"what_if_film_title": "Film"}),
-                             base)
+            what_if.validate(dict(base, metadata={"what_if_film_title": "Film"}), base)
         with self.assertRaises(QualityGateError):
             vs.validate(dict(base, metadata={"fighter_a": "A", "fighter_b": "B"}), base)
+        with self.assertRaises(QualityGateError):
+            vs.validate(dict(base, metadata={"fighter_a": "A", "fighter_b": "B", "arena": "Earth"}),
+                        dict(base, body="Only A appears."))
         with self.assertRaises(QualityGateError):
             captain_bridge.validate(dict(base, metadata={"scenario_key": "x"}), base)
 
