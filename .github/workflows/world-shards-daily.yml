@@ -359,23 +359,23 @@ jobs:
           WORLD_SHARDS_SYNC_REQUIRED: "true"
         run: python sync_fallback_store.py
 
-      - name: 06:00 Europe/Budapest kiadási kapu
+      - name: Rovat-szintu teljességi ellenőrzés és automatikus publikáció (legfeljebb 3 hibás rovat)
+        id: publish
+        # Legfeljebb három hibás logikai rovat engedélyezett; az AGORA két része egy rovatnak számít.
+        if: always() && steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true' && steps.edition_builder.outcome == 'success'
+        env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python publish_edition.py
+
+      - name: 06:00–06:05 e-mailküldési kapu
         id: release_gate
         if: always()
         env:
           SCHEDULE_CRON: ${{ github.event.schedule }}
           EVENT_NAME: ${{ github.event_name }}
         run: python publication_timing.py publication --github-output "$GITHUB_OUTPUT"
-
-      - name: Rovat-szintu teljességi ellenőrzés és automatikus publikáció (legfeljebb 3 hibás rovat)
-        id: publish
-        # Legfeljebb három hibás logikai rovat engedélyezett; az AGORA két része egy rovatnak számít.
-        if: always() && steps.release_gate.outputs.release == 'true' && steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.edition_builder.outputs.already_published != 'true' && steps.edition_builder.outcome == 'success'
-        env:
-          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-        run: python publish_edition.py
 
       - name: Napi kiadás e-mailben (teljes vagy legfeljebb 3 hibás rovattal publikált kiadás)
         id: email
