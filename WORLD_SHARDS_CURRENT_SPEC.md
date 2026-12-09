@@ -52,7 +52,9 @@ A záró blokk adatbázis-kódja a jelenlegi implementációban `closing`; a man
 - A Szerkesztői jósda naponta egy külön elem, a kiadás legvégén, közvetlenül a Closing után.
 - A World Explorer naponta egy elemet ad: földi helyszín / élőlény / exobolygó rotációban.
 - A Language of the Day naponta egy elemet ad: hieroglifa / tünde (Quenya) / Klingon rotációban.
-- A Szerkesztői jósda a Sigastra napi Bika-horoszkópjából készül; a forrás nyelve angol, a megjelenő szöveg magyar és INTJ-hangú. Az API a magazin ellenőrzött GitHub Pages-címét küldi Referer fejlécben; a `SIGASTRA_REFERER` repository variable csak egyedi domain esetén írja ezt felül.
+- A Szerkesztői jósda a Sigastra napi Bika-horoszkópjából készül; a forrás nyelve angol, a megjelenő szöveg önállóan átdolgozott, magyar és INTJ-hangú.
+- A Sigastra a felhasználó egyeztetése alapján kifejezetten jóváhagyta, hogy az átdolgozott magyar szerkesztői tartalom látható Sigastra-forráshivatkozás nélkül jelenjen meg. A frontend ezért nem jelenít meg Sigastra API-linket; más rovatok forráshivatkozásai változatlanok.
+- Az API a magazin ellenőrzött GitHub Pages-címét küldi Referer fejlécben; a `SIGASTRA_REFERER` repository variable csak egyedi domain esetén írja ezt felül.
 
 ### 2.4 AGORA és számlálás
 
