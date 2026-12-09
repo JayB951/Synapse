@@ -79,6 +79,14 @@ Az AGORA három, egymástól elkülönített minőségellenőrzési szintet hasz
 2. **Független szemantikai bírálat:** a két AGORA-blokk tartalmi relevanciáját és a vélemények hírhez való kötődését vizsgálja.
 3. **Offline exportkapu:** a publikációra előkészített két rekordot ellenőrzi. Külön validálja, hogy a belső forrásrekord és a publikált hivatkozás is pontosan ugyanazt az egy ellenőrzött forrást tartalmazza. Hibás vagy hiányos export nem publikálható.
 
+A determinisztikus kapu további, tartalmi integritási feltételei:
+- A négy vélemény mindegyike a saját kiválasztott személyazonosítójához és a saját hír eseményazonosítójához tartozik.
+- A két személy álláspontja egy blokkon belül tartalmilag különbözik; a pusztán névvel megkülönböztetett, azonos vagy közel azonos szöveg nem fogadható el.
+- A négy provokatív kérdés egymástól különbözik, és az adott személy tényleges érveléséhez kapcsolódik.
+- A VITA legalább két érdemi tartalmi elemmel kapcsolódik mindkét állásponthoz; egyetlen általános szó vagy puszta kontrasztkötőszó nem elegendő.
+- A helyi, determinisztikus sablonpótlás (deterministic_fallback, deterministic_question_fallback, deterministic_verdict_fallback) nem tekinthető AI-szolgáltatói failovernek és nem publikálható. A Gemini → Cloudflare → Groq szolgáltatói lánc bármelyikén ténylegesen elkészült, teljes tartalom továbbra is elfogadható, ha minden kapun átmegy.
+- A nemzetközi hír eredeti szövegét megőrző, de le nem fordító source_preserving_fallback nem magyar fordítás; nem helyettesítheti a teljes, függetlenül ellenőrzött fordítást.
+
 A szemantikai bírálat kezelése:
 - Ha a bírálat ténylegesen lefut és elutasít (approved=false), az AGORA blokkol.
 - Ha a Gemini, Cloudflare AI és Groq egyike sem tudja elvégezni a bírálatot, de a determinisztikus QA minden kötelező ellenőrzése sikeres, a kiadás publikálható.
