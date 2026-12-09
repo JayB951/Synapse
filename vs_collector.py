@@ -39,16 +39,37 @@ def _parse(raw):
  value=json.loads(text)
  if not isinstance(value,dict): raise RuntimeError("A VS. válasz nem JSON objektum.")
  return value
-def validate_duel_result(result):
+def validate_duel_result(result, relaxed=False, duel=None):
  if not isinstance(result,dict): raise RuntimeError("A VS. eredmény nem objektum.")
  if any(k in result for k in ("winner","winning_side","verdict","reasoning")): raise RuntimeError("A VS. kimenet nem tartalmazhat győztest vagy győztesindoklást.")
  if not all(str(result.get(k) or "").strip() for k in ("why_interesting","closing_question")): raise RuntimeError("Hiányzó VS. mező.")
  beats=result.get("encounter_beats")
- if not isinstance(beats,list) or len(beats)<4: raise RuntimeError("Legalább négy jelenetütem szükséges.")
+ minimum=2 if relaxed else 4
+ if not isinstance(beats,list) or len(beats)<minimum: raise RuntimeError(f"Legalább {minimum} jelenetütem szükséges.")
  text=" ".join([str(result["why_interesting"]),*map(str,beats),str(result["closing_question"])]).casefold()
- if re.search(r"\b(a győztes|a nyertes|egyértelműen nyer|legyőzi|legyőzte|győzelme)\b",text): raise RuntimeError("A VS. nem hirdethet győztest.")
+ if re.search(r"\\b(a győztes|a nyertes|egyértelműen nyer|legyőzi|legyőzte|győzelme)\\b",text): raise RuntimeError("A VS. nem hirdethet győztest.")
  if "?" not in str(result["closing_question"]): raise RuntimeError("A VS. zárása kérdés legyen.")
+ if duel:
+  beats_text=" ".join(map(str,beats)).casefold()
+  if str(duel["a"]).casefold() not in beats_text or str(duel["b"]).casefold() not in beats_text:
+   raise RuntimeError("A VS. jelenetütemeknek mindkét résztvevőt konkrétan szerepeltetniük kell.")
  return result
+
+
+def _flexible_vs_prompt(prompt, error):
+ return prompt + f"""
+
+MÁSODIK, RUGALMAS HELYREÁLLÍTÓ GENERÁLÁS:
+Az első változat ellenőrzési hibája: {error}
+A jelenetütemek száma és a pontos terjedelem már nem merev követelmény;
+kevesebb, de tartalmilag erős jelenet is elfogadható. A minőségi alapok kötelezők:
+mindkét résztvevő képességei és korlátai jelenjenek meg, legyen köztük konkrét
+ellenlépés és taktikai alkalmazkodás, a helyszín számítson, a változatok ne keveredjenek,
+és semmilyen formában ne hirdess győztest. A kimenetel maradjon nyitott.
+Kizárólag JSON objektumot adj vissza.
+"""
+
+
 def offline_duel(d):
  return {"why_interesting":f"{d['a']} és {d['b']} eltérő képességekkel és taktikai ösztönökkel érkezik. A környezet és a korlátozott felkészülés legalább annyit számít, mint a nyers erő.",
  "encounter_beats":[f"{d['a']} a saját ismert erősségeire és a terep gyors felmérésére támaszkodik, miközben {d['b']} megpróbálja megtörni ezt a ritmust.","A fedezékek, a látótávolság és a mozgástér mindkét fél számára lehetőséget és kockázatot teremtenek.",f"{d['b']} olyan ellenlépést választ, amely kihasználja a saját eszköztárát, de közben egy új sebezhető pontot is feltár.",f"{d['a']} alkalmazkodik; a következő pillanatban már az információ és a kockázatvállalás kerül előtérbe.","A jelenet nyitva marad: mindkét félnek van még használható eszköze, és egyik következő döntés sem következmények nélküli."],
@@ -60,40 +81,50 @@ A fél: {d['a']} — {d['av']}; B fél: {d['b']} — {d['bv']}.
 Helyszín: {d['arena']}; felkészülés: {d['prep']}; korlátok: {d['limits']}.
 A verziókat ne keverd. Minden prózai szöveg magyarul készüljön. A korlátok mezőben felsorolt felszerelést kezeld szigorú engedélyezett listaként: ne találj ki más fegyvert, technológiát vagy képességet. Ha valamely eszköz nem szerepel biztosan az adott változatban, ne említsd. Mindkét félnek adj reális esélyt, legalább négy konkrét taktikai fordulattal. Ne hirdess győztest, ne adj valószínűségi ítéletet, ne zárd le a vitát. Ne másolj ismert jelenetet vagy párbeszédet. A zárókérdés hagyja az olvasóra, ki nyerne.
 Csak JSON: {{"why_interesting":"2 mondat","encounter_beats":["4-6 konkrét jelenetütem"],"closing_question":"egy kérdés"}}"""
- models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])) if os.getenv("GEMINI_API_KEY","").strip() and not gemini_unavailable() else []; errors=[]
+ models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])) if os.getenv("GEMINI_API_KEY","").strip() and not gemini_unavailable() else []
+ errors=[]
  for model in models:
   if not model: continue
-  started=time.monotonic(); recorded=False
-  try:
-   r=requests.post(URL.format(model=model),params={"key":os.environ["GEMINI_API_KEY"]},json={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseMimeType":"application/json","temperature":0.85,"maxOutputTokens":1200}},headers=HEADERS,timeout=55)
-   if r.status_code==429:
-    detail=(r.text or "")[:1000]
-    record_usage("gemini",model,status="provider_error",error=detail,duration_ms=int((time.monotonic()-started)*1000),metadata={"http_status":429,"quota_or_rate_limit":True})
-    recorded=True; mark_http_429("Gemini HTTP 429 (%s): %s"%(model,detail)); errors.append(model+":429"); break
-   r.raise_for_status(); data=r.json(); raw="".join(p.get("text","") for p in data["candidates"][0]["content"]["parts"] if p.get("text"))
-   u=data.get("usageMetadata") or {}
-   record_usage("gemini",model,usage=u,prompt=prompt,output=raw,duration_ms=int((time.monotonic()-started)*1000),request_id=getattr(r,"headers",{}).get("x-request-id"))
-   recorded=True
-   result=validate_duel_result(_parse(raw))
-   metrics={"provider":"gemini","model":model,"prompt_tokens":int(u.get("promptTokenCount") or 0),"output_tokens":int(u.get("candidatesTokenCount") or 0),"total_tokens":int(u.get("totalTokenCount") or 0),"duration_seconds":round(time.monotonic()-started,2)}
-   LOGGER.info("VS Gemini metrics model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s duration_seconds=%s",model,metrics["prompt_tokens"],metrics["output_tokens"],metrics["total_tokens"],metrics["duration_seconds"])
-   return result,metrics
-  except Exception as exc:
-   if not recorded: record_usage("gemini",model,status="provider_error",error=exc,duration_ms=int((time.monotonic()-started)*1000),metadata={"token_usage":"unknown"})
-   errors.append(f"{model}:{type(exc).__name__}:{exc}"); LOGGER.warning("VS. modellhiba (%s): %s",model,exc)
+  for attempt in range(2):
+   attempt_prompt=prompt if attempt==0 else _flexible_vs_prompt(prompt,errors[-1] if errors else "az első generálás formai vagy tartalmi ellenőrzése")
+   started=time.monotonic(); recorded=False
+   try:
+    r=requests.post(URL.format(model=model),params={"key":os.environ["GEMINI_API_KEY"]},json={"contents":[{"parts":[{"text":attempt_prompt}]}],"generationConfig":{"responseMimeType":"application/json","temperature":0.85,"maxOutputTokens":1200}},headers=HEADERS,timeout=55)
+    if r.status_code==429:
+     detail=(r.text or "")[:1000]
+     record_usage("gemini",model,status="provider_error",error=detail,duration_ms=int((time.monotonic()-started)*1000),metadata={"http_status":429,"quota_or_rate_limit":True,"attempt":attempt+1})
+     recorded=True; mark_http_429("Gemini HTTP 429 (%s): %s"%(model,detail)); errors.append(model+":429"); break
+    r.raise_for_status(); data=r.json(); raw="".join(p.get("text","") for p in data["candidates"][0]["content"]["parts"] if p.get("text"))
+    u=data.get("usageMetadata") or {}
+    record_usage("gemini",model,usage=u,prompt=attempt_prompt,output=raw,duration_ms=int((time.monotonic()-started)*1000),request_id=getattr(r,"headers",{}).get("x-request-id"),metadata={"attempt":attempt+1})
+    recorded=True
+    result=validate_duel_result(_parse(raw),relaxed=(attempt==1),duel=d)
+    metrics={"provider":"gemini","model":model,"prompt_tokens":int(u.get("promptTokenCount") or 0),"output_tokens":int(u.get("candidatesTokenCount") or 0),"total_tokens":int(u.get("totalTokenCount") or 0),"duration_seconds":round(time.monotonic()-started,2)}
+    LOGGER.info("VS Gemini metrics model=%s attempt=%s total_tokens=%s",model,attempt+1,metrics["total_tokens"])
+    return result,metrics
+   except Exception as exc:
+    if not recorded: record_usage("gemini",model,status="provider_error",error=exc,duration_ms=int((time.monotonic()-started)*1000),metadata={"token_usage":"unknown","attempt":attempt+1})
+    errors.append(f"{model}:{type(exc).__name__}:{exc}"); LOGGER.warning("VS. modellhiba (%s, %s. próba): %s",model,attempt+1,exc)
+   if gemini_unavailable(): break
+  if gemini_unavailable(): break
  if cloudflare_configured():
   try:
-   generated=cloudflare_generate_json(prompt,system_prompt="A WORLD SHARDS VS. magyar szerkesztője vagy. Csak JSON objektumot adj vissza.",max_tokens=1200,temperature=0.85,timeout=90)
-   generated=validate_duel_result(generated)
+   generated=cloudflare_generate_json(prompt,system_prompt="A WORLD SHARDS VS. magyar szerkesztője vagy. Elsőre legalább négy konkrét taktikai jelenetütemet adj; második próbánál a tartalmi minőség fontosabb a darabszámnál. Győztest soha ne hirdess. Csak JSON objektumot adj vissza.",max_tokens=1200,temperature=0.85,timeout=90)
+   try: generated=validate_duel_result(generated,duel=d)
+   except RuntimeError as first_error:
+    generated=cloudflare_generate_json(_flexible_vs_prompt(prompt,first_error),system_prompt="Javítsd a VS. összecsapást; a tartalmi minőség elsődleges, a forma rugalmas. Győztest ne hirdess.",max_tokens=1200,temperature=0.75,timeout=90)
+    generated=validate_duel_result(generated,relaxed=True,duel=d)
    metrics={"provider":"cloudflare","model":os.getenv("CLOUDFLARE_TEXT_MODEL","@cf/meta/llama-3.3-70b-instruct-fp8-fast"),"prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
    LOGGER.warning("VS. Cloudflare fallback sikeres.")
    return generated,metrics
-  except Exception as exc:
-   errors.append("cloudflare:"+str(exc)); LOGGER.warning("VS. Cloudflare fallback sikertelen; Groq következik: %s",exc)
+  except Exception as exc: errors.append("cloudflare:"+str(exc)); LOGGER.warning("VS. Cloudflare fallback sikertelen; Groq következik: %s",exc)
  if groq_configured() and not groq_quota_exhausted():
   try:
-   generated=groq_generate_json(prompt,system_prompt="A WORLD SHARDS VS. magyar szerkesztője vagy. Csak JSON objektumot adj vissza.",max_tokens=1200,temperature=0.85,timeout=60)
-   generated=validate_duel_result(generated)
+   generated=groq_generate_json(prompt,system_prompt="A WORLD SHARDS VS. magyar szerkesztője vagy. Elsőre legalább négy konkrét taktikai jelenetütemet adj; második próbánál a tartalmi minőség fontosabb a darabszámnál. Győztest soha ne hirdess. Csak JSON objektumot adj vissza.",max_tokens=1200,temperature=0.85,timeout=60)
+   try: generated=validate_duel_result(generated,duel=d)
+   except RuntimeError as first_error:
+    generated=groq_generate_json(_flexible_vs_prompt(prompt,first_error),system_prompt="Javítsd a VS. összecsapást; a tartalmi minőség elsődleges, a forma rugalmas. Győztest ne hirdess.",max_tokens=1200,temperature=0.75,timeout=60)
+    generated=validate_duel_result(generated,relaxed=True,duel=d)
    metrics={"provider":"groq","model":os.getenv("GROQ_MODEL","openai/gpt-oss-120b"),"prompt_tokens":0,"output_tokens":0,"total_tokens":0,"duration_seconds":0}
    LOGGER.warning("VS. Groq fallback sikeres.")
    return generated,metrics
