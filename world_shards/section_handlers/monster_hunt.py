@@ -10,7 +10,7 @@ def validate(source, generated, allow_editorial_rewrite=False):
         value = str(generated.get(field) or "").strip()
         if not value:
             raise QualityGateError("Napi szörnyvadászat generált tartalma üres: " + field)
-        if not allow_editorial_rewrite and value != str(source.get(field) or ""):
+        if not allow_editorial_rewrite and value != str(source.get(field) or "").strip():
             raise QualityGateError("Napi szörnyvadászat játékadata módosult: " + field)
     if not allow_editorial_rewrite:
         words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", str(generated.get("body") or ""), flags=re.UNICODE)
