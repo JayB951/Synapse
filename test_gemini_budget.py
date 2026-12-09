@@ -67,7 +67,9 @@ class GeminiBudgetTests(unittest.TestCase):
                     record_ai_quota_status.main()
             payload = post.call_args.kwargs["json"]
             self.assertFalse(payload["gemini_exhausted"])
-            self.assertIn("too many requests", payload["details"]["gemini"])
+            self.assertTrue(payload["details"]["gemini_blocked"])
+            self.assertFalse(payload["details"]["gemini_exhausted"])
+            self.assertIn("quota exceeded", payload["details"]["gemini"])
 
     def test_quota_status_writer_ignores_legacy_undated_gemini_marker(self):
         with tempfile.TemporaryDirectory() as directory:
