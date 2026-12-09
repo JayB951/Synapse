@@ -247,6 +247,14 @@ A jelenlegi AI-szolgáltatói sorrend a normál rovatfeldolgozásban:
 
 Az AGORA külön motorral fut, de ugyanezt a sorrendet követi; ha a Gemini kvóta kimerült vagy nincs Gemini-hitelesítés, közvetlenül a Cloudflare, majd a Groq következik.
 
+**Gemini HTTP 429 circuit breaker:**
+- Bármely Gemini HTTP 429 után az adott budapesti kiadási napon mindkét Gemini-modell letiltandó; ugyanaz a kérés nem ismételhető meg a második Gemini-modellen.
+- A következő szolgáltató a Cloudflare Workers AI, utána a Groq. Ez minden közvetlen Gemini-transportot használó rovatra is kötelező.
+- A 429 önmagában nem bizonyít napi kvótakimerülést. A jelző különböztesse meg a rate_limited és daily_quota állapotot; a gemini_exhausted státusz csak napi kvótát egyértelműen igazoló válasz esetén legyen igaz.
+- A blokkolás Budapest helyi dátumához kötött, a workflow-artifactokkal a napi újrafutások között megőrzendő; korábbi nap dátumjelzője nem tilthatja le a mai Gemini-hívásokat.
+- A CISA, What If, VS, Kapitány a hídon, World Explorer és Napi szörnyvadászat közvetlen Gemini-hívásai ugyanabba a rovatonkénti telemetriába kerüljenek, mint az AGORA és a közös AI gateway hívásai.
+
+
 Elvárások:
 - közös AI gateway/router és szolgáltatói fallback;
 - kvóták figyelése és a kvótakimerülés naplózása;
