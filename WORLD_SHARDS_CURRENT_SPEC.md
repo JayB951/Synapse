@@ -325,7 +325,7 @@ A közös severity-normalizálás ötfokozatú:
 - Egy rovat helyreállítása nem írhatja felül a többi, már elfogadott rovatot.
 - Az AGORA determinisztikus szerkesztői és szemantikai kapuja külön eseményt naplóz; a kiadásba ténylegesen bekerülő két rekordot az offline exportkapu is ellenőrzi.
 
-### 6.2 Rugalmas második generálás – WHAT IF / VS. / Napi szörnyvadászat
+### 6.3 Rugalmas második generálás – WHAT IF / VS. / Napi szörnyvadászat
 
 - Az első generálás a rovat eredeti promptjának formai céljait követi.
 - A szerkezeti minimum, a kötelező mezők, a forrás-/karakterazonosság és a játékmechanikai tiltások determinisztikusan is ellenőrzendők.
@@ -336,7 +336,7 @@ A közös severity-normalizálás ötfokozatú:
 - WHAT IF: egyetlen hihető fordulat és követhető oksági lánc; VS.: kiegyensúlyozott ellenlépések és győztes nélküli lezárás; Monster Hunt: eredeti történet, a napi lénytípus megőrzése, játékmechanikai spoiler nélkül.
 - A formai eltérés önmagában nem minősül tartalmi hibának, és nem emelhető MID fölé pusztán a terjedelem vagy tagolás miatt.
 
-### 6.3 Tesztlefedettség – ellenőrzött állapot
+### 6.4 Tesztlefedettség – ellenőrzött állapot
 
 A korábban hiányzó közvetlen regressziós esetekhez ezen a javítóágon tesztek készültek:
 - Language of the Day: előzetes ellenőrzött rekord, kép megléte és tartalommegőrzés.
