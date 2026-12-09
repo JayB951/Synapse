@@ -50,14 +50,15 @@ class CloudflareProviderTests(unittest.TestCase):
 
     @patch.dict(os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": "test-groq"}, clear=False)
     def test_monster_hunt_tries_cloudflare_before_groq(self):
-        generated = {"title": "Ködjáró", "summary": "Rövid felvezetés.", "story": "Történet.", "image_prompt": "A creature."}
+        generated = {"title": "Ködjáró", "summary": "Rövid felvezetés.", "story": " ".join(["A ködben élő lény éjszakánként különös fényeket gyújt a hegygerincen, és az elhagyott ösvényeket őrzi."] * 10), "image_prompt": "A creature."}
         with patch.object(monster_hunt_collector, "gemini_unavailable", return_value=True), \
              patch.object(monster_hunt_collector, "cloudflare_configured", return_value=True), \
              patch.object(monster_hunt_collector, "cloudflare_generate_json", return_value=generated), \
              patch.object(monster_hunt_collector, "groq_configured", return_value=True), \
              patch.object(monster_hunt_collector, "groq_generate_json", side_effect=AssertionError("Groq must be later")):
             result = monster_hunt_collector.generate_monster_story("2026-12-03")
-        self.assertEqual(result, generated)
+        self.assertEqual(result["title"], generated["title"])
+        self.assertTrue(result["monster_type"])
 
     @patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False)
     def test_what_if_tries_cloudflare_before_groq(self):
@@ -93,7 +94,12 @@ class CloudflareProviderTests(unittest.TestCase):
         duel = vs_collector.DUELS[0]
         generated = {
             "why_interesting": "Két eltérő stratégia találkozik.",
-            "encounter_beats": ["Fordulat. " * 8] * 4,
+            "encounter_beats": [
+                "Batman felméri a fedezékeket és a menekülési útvonalakat.",
+                "Black Panther a vibrániumruháját használva lezárja a közvetlen megközelítést.",
+                "Batman csellel megváltoztatja a harc helyszínét.",
+                "Black Panther ellenlépéssel alkalmazkodik az új terephez.",
+            ],
             "closing_question": "Ki nyerne?",
         }
         with patch.object(vs_collector, "cloudflare_configured", return_value=True), \
