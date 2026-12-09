@@ -40,26 +40,61 @@ def _argument_terms(text):
     }
 
 
+def _matching_terms(source_terms, target_terms):
+    return {
+        left for left in source_terms
+        if any(
+            left == right or (
+                len(left) >= 7 and len(right) >= 7 and left[:7] == right[:7]
+            )
+            for right in target_terms
+        )
+    }
+
+
 def _debate_engages_both(verdict, briefs):
+    """Require the debate to engage at least two substantive terms from each position."""
     if len(briefs) != 2:
         return False
     verdict_terms = _argument_terms(verdict)
     first_terms = _argument_terms(briefs[0].get("position"))
     second_terms = _argument_terms(briefs[1].get("position"))
-    def overlaps(position_terms):
-        return any(
-            left == right or (
-                len(left) >= 7 and len(right) >= 7 and left[:7] == right[:7]
-            )
-            for left in position_terms for right in verdict_terms
-        )
-    first_overlap = overlaps(first_terms)
-    second_overlap = overlaps(second_terms)
+    first_overlap = _matching_terms(first_terms, verdict_terms)
+    second_overlap = _matching_terms(second_terms, verdict_terms)
     contrast = re.search(
         r"\b(viszont|ugyanakkor|ezzel szemben|csakhogy|ám|noha|miközben|ellentét|ellenvetés|ellentmond|ütközik)\b",
         str(verdict or ""), flags=re.IGNORECASE,
     )
-    return bool(first_overlap) and bool(second_overlap) and bool(contrast)
+    return len(first_overlap) >= 2 and len(second_overlap) >= 2 and bool(contrast)
+
+
+def _positions_are_distinct(briefs):
+    if len(briefs) != 2:
+        return False
+    first = _argument_terms(briefs[0].get("position"))
+    second = _argument_terms(briefs[1].get("position"))
+    if not first or not second:
+        return False
+    similarity = len(first & second) / max(1, len(first | second))
+    return similarity < 0.82
+
+
+def _question_is_specific(question, position):
+    question_terms = _argument_terms(question)
+    position_terms = _argument_terms(position)
+    return bool(_matching_terms(question_terms, position_terms))
+
+
+def _questions_are_distinct(questions):
+    normalized = [re.sub(r"\s+", " ", str(item or "").strip().casefold()) for item in questions]
+    if len(normalized) != len(set(normalized)):
+        return False
+    token_sets = [_argument_terms(item) for item in normalized]
+    for index, first in enumerate(token_sets):
+        for second in token_sets[index + 1:]:
+            if first and second and len(first & second) / max(1, len(first | second)) >= 0.82:
+                return False
+    return True
 
 
 def evaluate_quality(pipeline, editorial, review=None, now=None):
@@ -70,6 +105,7 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
     errors = []
     summaries = {}
     seen_figures = set()
+    seen_questions = []
 
     def check(code, passed, message, scope=None):
         row = {"code": code, "passed": bool(passed), "severity": "error",
@@ -109,6 +145,7 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
             translated_articles = translated.get("articles") or []
             check("international_hungarian_translation",
                   translated.get("language") == "hu"
+                  and translated.get("translation_mode") != "source_preserving_fallback"
                   and bool(translated.get("event_title"))
                   and primary_source_index is not None
                   and len(translated_articles) > primary_source_index
@@ -138,17 +175,34 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
                   "A személy nem ismétlődhet a magyar és nemzetközi AGORA között.", scope)
             if fid:
                 seen_figures.add(fid)
+        selected_figure_ids = {str(figure.get("figure_id") or "") for figure in figures}
         for brief in briefs:
             name = brief.get("figure_name") or brief.get("figure_id") or "Ismeretlen"
-            check(f"{scope}_{name}_position", _position_ok(brief.get("position")),
-                  f"{name}: 4–5 mondatos, legalább 60 szavas, konkrét és összefüggő álláspont szükséges.", scope)
+            figure_id = str(brief.get("figure_id") or "")
+            check(f"{scope}_{name}_identity",
+                  bool(figure_id and figure_id in selected_figure_ids
+                       and brief.get("event_id") == event_id),
+                  f"{name}: a véleménynek a kiválasztott személyhez és a saját hírhez kell tartoznia.", scope)
+            check(f"{scope}_{name}_position",
+                  _position_ok(brief.get("position")) and brief.get("deterministic_fallback") is not True,
+                  f"{name}: 4–5 mondatos, legalább 60 szavas, valódi szerkesztői vélemény szükséges; helyi sablonpótlás nem publikálható.", scope)
             question = str(brief.get("provocative_question") or "").strip()
-            check(f"{scope}_{name}_question", question.endswith("?") and len(question.split()) >= 6,
-                  f"{name}: személyre szabott, konkrét kérdés szükséges.", scope)
+            check(f"{scope}_{name}_question",
+                  question.endswith("?") and len(question.split()) >= 6
+                  and _question_is_specific(question, brief.get("position"))
+                  and brief.get("deterministic_question_fallback") is not True,
+                  f"{name}: egyedi, az adott személy tényleges érveléséhez kapcsolódó kérdés szükséges.", scope)
+            seen_questions.append(question)
             check(f"{scope}_{name}_evidence",
                   bool(brief.get("evidence_notes") and brief.get("historical_source_urls")
                        and brief.get("news_source_urls")),
                   f"{name}: történeti és hírforrás-alap szükséges.", scope)
+        check(f"{scope}_positions_are_distinct", _positions_are_distinct(briefs),
+              "A két személy álláspontja tartalmilag különbözzön, ne ugyanazt a sablonszöveget ismételje.", scope)
+        check(f"{scope}_debate_not_fallback",
+              package.get("deterministic_verdict_fallback") is not True
+              and package.get("status") != "generated_with_fallback",
+              "A VITA nem lehet automatikus helyettesítő összefoglaló; valódi, a két érvet ütköztető szöveg szükséges.", scope)
         verdict = str(package.get("verdict") or "").strip()
         verdict_sentences = [x for x in _sentences(verdict)]
         verdict_words = len(verdict.split())
@@ -166,6 +220,8 @@ def evaluate_quality(pipeline, editorial, review=None, now=None):
                             "source_count": 1 if primary_source else 0, "figure_count": len(figures),
                             "position_count": len(briefs)}
 
+    check("four_unique_personalized_questions", len(seen_questions) == 4 and _questions_are_distinct(seen_questions),
+          "A négy provokatív kérdés legyen egymástól különböző és személyre szabott.")
     hu_id = (editorial.get("daily_editorial", {}).get("hungary", {}).get("historical_selection") or {}).get("event_id")
     world_id = (editorial.get("daily_editorial", {}).get("international", {}).get("historical_selection") or {}).get("event_id")
     check("distinct_hungarian_and_world_events", bool(hu_id and world_id and hu_id != world_id),
