@@ -35,8 +35,8 @@ class DailyLearningTests(unittest.TestCase):
         response.status_code = 429
         response.text = '{"error":{"message":"Too many requests"}}'
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}), \
-             patch("daily_learning_collector.gemini_quota_exhausted", side_effect=[False, False, True]), \
-             patch("daily_learning_collector.mark_quota_exhausted") as mark_quota, \
+             patch("daily_learning_collector.gemini_unavailable", side_effect=[False, False, True]), \
+             patch("daily_learning_collector.mark_http_429") as mark_quota, \
              patch("daily_learning_collector.requests.post", return_value=response) as post, \
              patch("daily_learning_collector.record_usage") as record_usage:
             with self.assertRaises(RuntimeError):
@@ -52,7 +52,7 @@ class DailyLearningTests(unittest.TestCase):
              patch.object(daily_learning, "cloudflare_json", return_value={"ok": True}) as cloudflare, \
              patch.object(daily_learning, "groq_json") as groq, \
              patch.object(daily_learning, "cloudflare_quota_exhausted", return_value=False), \
-             patch.object(daily_learning, "gemini_quota_exhausted", return_value=False):
+             patch.object(daily_learning, "gemini_unavailable", return_value=False):
             result, provider = daily_learning.generate_json("test prompt")
         self.assertEqual(result, {"ok": True})
         self.assertEqual(provider, "cloudflare")
