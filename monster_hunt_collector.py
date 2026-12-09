@@ -255,7 +255,7 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
                     duration_ms=int((time.monotonic() - started) * 1000),
                     metadata={"token_usage": "unknown"},
                 )
-            if quota_exhausted():
+            if gemini_unavailable():
                 break
             LOGGER.warning("Napi szörnyvadászat: Gemini-hiba (%s): %s", model, error)
 
