@@ -34,7 +34,7 @@ class PartialPublicationManifestTests(unittest.TestCase):
         self.assertIn('metadata.edition_manifest', spec)
         self.assertIn("planned_item_count", spec)
         self.assertIn("items.length", frontend)
-        self.assertNotRegex(frontend, r"planned_item_count\\s*\\|\\|\\s*\\d+")
+        self.assertNotRegex(frontend, r"planned_item_count\s*\|\|\s*\d+")
         self.assertIn('Number(edition?.metadata?.planned_item_count || 0)', partial)
         self.assertNotRegex(partial, r"\b19\b")
         self.assertIn("edition.metadata?.edition_manifest", recovery)
