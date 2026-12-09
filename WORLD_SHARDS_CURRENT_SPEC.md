@@ -251,7 +251,7 @@ A provider-sorrend kódforrása a `world_shards/processing_orchestrator.py`; a t
 
 ## 6. Minőségkapuk
 
-Minden rovat saját, elkülönített validátort vagy minőségellenőrzési útvonalat használ. Az alábbi lista a 2026-12-08-i main kód tényleges ellenőrzési szerződése; nem új termékkövetelmény.
+Minden rovat saját, elkülönített validátort vagy minőségellenőrzési útvonalat használ. Az alábbi lista a 2026-12-09-i mainre épülő Team UP-fejlesztési ág tényleges ellenőrzési szerződése; nem új termékkövetelmény.
 
 | Rovat | Tényleges elfogadási kritérium |
 |---|---|
