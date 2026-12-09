@@ -49,8 +49,8 @@ jobs:
       - name: WatchDog kódellenőrzés
         if: github.event_name == 'pull_request'
         run: |
-          python -m py_compile watchdog_report.py
-          python -m unittest test_watchdog_report.py -v
+          python -m py_compile watchdog_report.py publication_timing.py
+          python -m unittest test_watchdog_report.py test_publication_timing.py -v
 
       - name: WatchDog napi jelentés
         id: report
