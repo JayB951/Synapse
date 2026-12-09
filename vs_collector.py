@@ -4,7 +4,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 import requests
 from resilient_storage import create_resilient_client
-from gemini_budget import mark_quota_exhausted, quota_exhausted
+from gemini_budget import mark_http_429, gemini_unavailable
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from ai_provider_fallback import configured as cloudflare_configured, generate_json as cloudflare_generate_json
 from ai_usage_telemetry import record_usage, set_usage_context
@@ -60,7 +60,7 @@ A fél: {d['a']} — {d['av']}; B fél: {d['b']} — {d['bv']}.
 Helyszín: {d['arena']}; felkészülés: {d['prep']}; korlátok: {d['limits']}.
 A verziókat ne keverd. Minden prózai szöveg magyarul készüljön. A korlátok mezőben felsorolt felszerelést kezeld szigorú engedélyezett listaként: ne találj ki más fegyvert, technológiát vagy képességet. Ha valamely eszköz nem szerepel biztosan az adott változatban, ne említsd. Mindkét félnek adj reális esélyt, legalább négy konkrét taktikai fordulattal. Ne hirdess győztest, ne adj valószínűségi ítéletet, ne zárd le a vitát. Ne másolj ismert jelenetet vagy párbeszédet. A zárókérdés hagyja az olvasóra, ki nyerne.
 Csak JSON: {{"why_interesting":"2 mondat","encounter_beats":["4-6 konkrét jelenetütem"],"closing_question":"egy kérdés"}}"""
- models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])) if os.getenv("GEMINI_API_KEY","").strip() and not quota_exhausted() else []; errors=[]
+ models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])) if os.getenv("GEMINI_API_KEY","").strip() and not gemini_unavailable() else []; errors=[]
  for model in models:
   if not model: continue
   started=time.monotonic(); recorded=False
@@ -69,7 +69,7 @@ Csak JSON: {{"why_interesting":"2 mondat","encounter_beats":["4-6 konkrét jelen
    if r.status_code==429:
     detail=(r.text or "")[:1000]
     record_usage("gemini",model,status="provider_error",error=detail,duration_ms=int((time.monotonic()-started)*1000),metadata={"http_status":429,"quota_or_rate_limit":True})
-    recorded=True; mark_quota_exhausted("Gemini HTTP 429 (%s): %s"%(model,detail)); errors.append(model+":429"); break
+    recorded=True; mark_http_429("Gemini HTTP 429 (%s): %s"%(model,detail)); errors.append(model+":429"); break
    r.raise_for_status(); data=r.json(); raw="".join(p.get("text","") for p in data["candidates"][0]["content"]["parts"] if p.get("text"))
    u=data.get("usageMetadata") or {}
    record_usage("gemini",model,usage=u,prompt=prompt,output=raw,duration_ms=int((time.monotonic()-started)*1000),request_id=getattr(r,"headers",{}).get("x-request-id"))
