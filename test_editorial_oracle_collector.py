@@ -27,10 +27,19 @@ class EditorialOracleCollectorTests(unittest.TestCase):
         self.assertEqual(calls[0][1]["params"], {"lang": "en", "sign": "taurus", "full": "1"})
         self.assertEqual(calls[0][1]["headers"]["Referer"], "https://example.test/")
 
-    def test_missing_referer_fails_explicitly(self):
+    def test_default_referer_uses_world_shards_pages_origin(self):
+        class Response:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"items": [{"text": "Daily forecast"}]}
+        calls = []
+        def fake_get(url, **kwargs):
+            calls.append(kwargs)
+            return Response()
         with patch.dict("os.environ", {}, clear=True):
-            with self.assertRaisesRegex(RuntimeError, "SIGASTRA_REFERER"):
-                fetch_taurus_horoscope(http_get=lambda *args, **kwargs: None)
+            fetch_taurus_horoscope(http_get=fake_get)
+        self.assertEqual(calls[0]["headers"]["Referer"], "https://jayb951.github.io/Synapse/")
 
     def test_record_is_date_scoped_and_uses_dedicated_section(self):
         manifest = edition_manifest("2026-12-09")
