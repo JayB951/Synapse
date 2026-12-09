@@ -187,6 +187,15 @@ class EditorialQualityModuleTests(unittest.TestCase):
         call.assert_called_once()
         self.assertIn("szószám", call.call_args.args[0])
 
+    def test_flexible_preedited_reviewer_reports_unknown_when_gemini_and_groq_are_unavailable(self):
+        source = {"title": "Film", "summary": "Summary", "body": "Story", "metadata": {}}
+        generated = {"title": "Film", "summary": "Summary", "body": "Short but coherent story."}
+        with patch.object(editorial_quality, "call_gemini", side_effect=RuntimeError("Gemini quota")), \\
+             patch("groq_text.configured", return_value=False):
+            verdict = editorial_quality.review_what_if_content(source, generated)
+        self.assertEqual(verdict["severity"], "UNKNOWN")
+        self.assertIn("review", verdict["reason"].lower())
+
     def test_flexible_preedited_processor_repairs_high_once_and_accepts_mid(self):
         fields = editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS["what_if"]
         rejected = {field: True for field in fields}
