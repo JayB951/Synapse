@@ -245,11 +245,12 @@ def _process_flexible_section_quality(section_code, gate_name, validator, source
         repair_prompt = _flexible_section_repair_prompt(
             section_code, source, generated_content, str(error)
         )
-        generated_content.clear()
-        generated_content.update(_parse_flexible_repair(
+        repaired_content = _parse_flexible_repair(
             call_gemini(repair_prompt, max_output_tokens=MAX_OUTPUT_TOKENS),
             section_code, preserve_title=generated_content.get("title"),
-        ))
+        )
+        generated_content.clear()
+        generated_content.update(repaired_content)
         run_quality_gate(
             section_code, gate_name + " – rugalmas második generálás",
             validator, source, generated_content,
