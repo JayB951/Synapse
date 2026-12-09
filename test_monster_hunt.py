@@ -67,6 +67,34 @@ class MonsterHuntTests(unittest.TestCase):
             winner = game["winners"][key]
             self.assertIn({"roll": winner["roll"], "attack_id": winner["attack_id"]}, mapping)
 
+    def test_second_pass_relaxes_story_length_but_keeps_game_integrity(self):
+        import monster_hunt_collector as collector
+
+        short = {
+            "title": "Ködjáró",
+            "summary": "A ködben különös alak figyel.",
+            "story": "A lény a hegygerincen él. Éjszaka fényeket gyújt a kövek között, és elhagyott ösvényeket őriz.",
+            "image_prompt": "A solitary fantasy creature on a misty mountain ridge.",
+        }
+        with self.assertRaisesRegex(RuntimeError, "90–130 szó"):
+            collector._validate_monster_story(dict(short), "erdei bestia", strict_length=True)
+        self.assertEqual(
+            collector._validate_monster_story(dict(short), "erdei bestia", strict_length=False)["monster_type"],
+            "erdei bestia",
+        )
+
+    def test_monster_story_never_leaks_game_attack_names(self):
+        import monster_hunt_collector as collector
+
+        result = {
+            "title": "Ködjáró",
+            "summary": "A ködben különös alak figyel.",
+            "story": "A lény a hegygerincen él. A Néma tű legendája minden faluban ismert.",
+            "image_prompt": "A solitary fantasy creature on a misty mountain ridge.",
+        }
+        with self.assertRaisesRegex(RuntimeError, "támadásnevet"):
+            collector._validate_monster_story(result, "erdei bestia", strict_length=False)
+
     def test_offline_monsters_rotate_through_distinct_archetypes(self):
         from datetime import date, timedelta
 
