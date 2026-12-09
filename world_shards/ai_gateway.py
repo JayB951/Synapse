@@ -373,7 +373,7 @@ def generate_groq_text(
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from gemini_budget import quota_exhausted as gemini_quota_exhausted, mark_quota_exhausted
+from gemini_budget import gemini_unavailable, mark_http_429
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_text as groq_generate_text
 CLOUDFLARE_QUOTA_MARKER = Path(".world-shards-cloudflare-quota-exhausted")
 _ACTIVE_PROVIDER = "gemini_primary"
@@ -397,7 +397,7 @@ def get_active_provider(): return _ACTIVE_PROVIDER
 def get_active_model(): return _ACTIVE_MODEL
 def get_active_context(): return {"provider": _ACTIVE_PROVIDER, "model": _ACTIVE_MODEL, "section": _ACTIVE_SECTION}
 
-def cloudflare_quota_exhausted():
+def cloudflare_gemini_unavailable():
     try:
         marker = json.loads(CLOUDFLARE_QUOTA_MARKER.read_text(encoding="utf-8"))
         return marker.get("date") == datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
@@ -411,7 +411,7 @@ def mark_cloudflare_quota_exhausted(detail=""):
 def provider_available(provider, model=None):
     if provider in ("gemini_primary", "gemini_secondary"):
         if provider == "gemini_secondary" and not (model or _FALLBACK_MODEL): return False, "A második Gemini-modell nincs konfigurálva."
-        if gemini_quota_exhausted(): return False, "A Gemini napi kvótája kimerült."
+        if gemini_unavailable(): return False, "A Gemini napi kvótája kimerült."
         return True, ""
     if provider == "cloudflare":
         if not (os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()): return False, "Cloudflare tartalék hitelesítése hiányzik."
