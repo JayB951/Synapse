@@ -248,6 +248,51 @@ ellentmondás továbbra sem fogadható el.
 """
 
 
+def _run_relaxed_format_retry(section_code, gate_name, validator, source, generated_content, fields):
+    """Retry one presentation-only failure while keeping the section's hard invariants."""
+    try:
+        run_quality_gate(
+            section_code, gate_name, validator, source, generated_content,
+            fields=fields, attempt=1,
+        )
+        return
+    except SectionFormatError as error:
+        logger.warning(
+            "%s első generálása csak formai okból javítást kap: %s",
+            section_code, error,
+        )
+    repair_prompt = build_prompt(section_code, source) + f"""
+
+A korábbi generálás:
+{json.dumps(generated_content, ensure_ascii=False)}
+
+Formai eltérés:
+{error}
+
+Készíts új változatot a rovat eredeti JSON-mezőivel. A stilisztikai, szószám-,
+bekezdésszám- és tagolási célértékek most nem kötelezők; a természetes,
+tartalmilag teljes megfogalmazás az elsődleges. A rovat tartalmi invariánsai,
+a forrás/entitás azonossága és a ténybeli pontosság kötelező marad.
+"""
+    repaired_text = call_gemini(
+        _relax_editorial_repair_prompt(repair_prompt, section_code),
+        max_output_tokens=MAX_OUTPUT_TOKENS,
+    )
+    repaired_content = parse_generated_content(
+        repaired_text, section_code=section_code
+    )
+    # Keep any section metadata/fields not emitted by a reduced JSON response.
+    merged = dict(generated_content)
+    merged.update(repaired_content)
+    run_quality_gate(
+        section_code, gate_name + " – rugalmas második generálás",
+        validator, source, merged,
+        fields=fields, attempt=2, allow_format_deviation=True,
+    )
+    generated_content.clear()
+    generated_content.update(merged)
+
+
 def _process_flexible_section_quality(section_code, gate_name, validator, source, generated_content):
     """One relaxed retry for format or HIGH/CRITICAL content findings; then decide by severity."""
     fields = FLEXIBLE_SECTION_GATE_FIELDS[section_code]
@@ -1581,11 +1626,20 @@ def _process_item_legacy(
         cisa_daily_challenge as cisa_gate,
     )
     if section_code == "research_frontier" and should_apply_non_agora_quality_gate(section_code, source):
-        run_quality_gate(section_code, "Research Frontier – szerkezeti és tartalmi kapu", research_gate.validate, source, generated_content, fields=research_gate.QUALITY_FIELDS)
+        _run_relaxed_format_retry(
+            section_code, "Research Frontier – szerkezeti és tartalmi kapu",
+            research_gate.validate, source, generated_content, research_gate.QUALITY_FIELDS,
+        )
     elif section_code == "world_explorer":
-        run_quality_gate(section_code, "World Explorer – forráshűség és leírás", world_explorer_gate.validate, source, generated_content, fields=world_explorer_gate.QUALITY_FIELDS)
+        _run_relaxed_format_retry(
+            section_code, "World Explorer – forráshűség és leírás",
+            world_explorer_gate.validate, source, generated_content, world_explorer_gate.QUALITY_FIELDS,
+        )
     elif section_code == "music_of_the_day":
-        run_quality_gate(section_code, "Music of the Day – katalógus és ajánló", music_gate.validate, source, generated_content, fields=music_gate.QUALITY_FIELDS)
+        _run_relaxed_format_retry(
+            section_code, "Music of the Day – katalógus és ajánló",
+            music_gate.validate, source, generated_content, music_gate.QUALITY_FIELDS,
+        )
     elif section_code in {"closing", "joke", "xkcd"}:
         run_quality_gate(
             section_code, "Closing – forrás és fordítás teljessége", closing_gate.validate,
