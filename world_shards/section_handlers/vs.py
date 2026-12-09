@@ -14,8 +14,13 @@ def validate(source, generated, allow_editorial_rewrite=False):
         if not allow_editorial_rewrite and value != str(source.get(field) or "").strip():
             raise QualityGateError("VS. előállított tartalma módosult: " + field)
     body = str(generated.get("body") or "")
-    if "NYITOTT KÉRDÉS" not in body or re.search(r"\b(a győztes|a nyertes|egyértelműen nyer|legyőzi|legyőzte|győzelme)\b", body.casefold()):
-        raise QualityGateError("VS. kimenetből hiányzik a nyitott lezárás vagy győztest nevez meg.")
+    winner_claim = re.search(r"\b(a győztes|a nyertes|egyértelműen nyer|legyőzi|legyőzte|győzelme)\b", body.casefold())
+    if winner_claim:
+        raise QualityGateError("VS. kimenet győztest nevez meg.")
+    if not allow_editorial_rewrite and "NYITOTT KÉRDÉS" not in body:
+        raise QualityGateError("VS. első generálásából hiányzik a NYITOTT KÉRDÉS lezárás.")
+    if allow_editorial_rewrite and "?" not in body:
+        raise QualityGateError("VS. második generálása nem hagyja nyitva a kimenetelt.")
     if not allow_editorial_rewrite:
         encounter = body.split("AZ ÖSSZECSAPÁS", 1)[-1].split("NYITOTT KÉRDÉS", 1)[0]
         beats = [part for part in encounter.split("\n\n") if part.strip()]
