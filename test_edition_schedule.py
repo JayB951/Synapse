@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from edition_schedule import (
     edition_manifest, expected_counts, expected_item_count,
     WORLD_EXPLORER_ROTATION, LANGUAGE_ROTATION, THREE_DAY_ROTATION,
+    ALWAYS_COUNTS, EVEN_COUNTS, ODD_COUNTS,
 )
 
 
@@ -40,6 +41,14 @@ class EditionScheduleTests(unittest.TestCase):
             self.assertEqual(manifest["counts"].get(code), 1)
             for other in set(THREE_DAY_ROTATION) - {code}:
                 self.assertNotIn(other, manifest["counts"])
+
+    def test_full_manifest_contains_eighteen_distinct_logical_sections(self):
+        # The two AGORA content blocks count as one logical section.
+        logical_sections = (
+            set(ALWAYS_COUNTS) | set(EVEN_COUNTS) | set(ODD_COUNTS)
+            | set(THREE_DAY_ROTATION) | {"closing", "agora"}
+        )
+        self.assertEqual(len(logical_sections), 18)
 
     def test_daily_item_count_is_seventeen_and_agora_is_two(self):
         for offset in range(12):
