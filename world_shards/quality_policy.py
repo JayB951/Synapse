@@ -12,24 +12,29 @@ class QualityGateError(RuntimeError):
 
 
 def editorial_quality_severity(verdict):
-    """Normalize review severity with a conservative fallback for legacy verdicts."""
+    """Normalize the five-level editorial scale; legacy MAJOR remains blocking."""
     if not isinstance(verdict, dict):
-        return "MAJOR"
+        return "HIGH"
     severity = str(verdict.get("severity") or "").strip().upper()
-    if severity in {"NONE", "MINOR", "MAJOR", "CRITICAL"}:
+    aliases = {
+        "NONE": "NON", "NO_ISSUE": "NON", "MAJOR": "HIGH",
+        "MODERATE": "MID", "MEDIUM": "MID",
+    }
+    severity = aliases.get(severity, severity)
+    if severity in {"NON", "MINOR", "MID", "HIGH", "CRITICAL"}:
         failed = [key for key, value in verdict.items()
                   if isinstance(value, bool) and value is False]
-        if severity == "NONE" and failed:
-            return "MAJOR"
+        if severity == "NON" and failed:
+            return "HIGH"
         return severity
     failed = [key for key, value in verdict.items()
               if isinstance(value, bool) and value is False]
-    return "MAJOR" if failed else "NONE"
+    return "HIGH" if failed else "NON"
 
 
 def editorial_quality_passes(verdict):
-    """Accept harmless presentation/minor issues; repair only major or critical defects."""
-    return editorial_quality_severity(verdict) in {"NONE", "MINOR"}
+    """Only HIGH and CRITICAL substantive defects block publication."""
+    return editorial_quality_severity(verdict) in {"NON", "MINOR", "MID"}
 
 
 
