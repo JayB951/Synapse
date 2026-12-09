@@ -614,6 +614,65 @@ class DeterministicPersonaSelectionTests(unittest.TestCase):
         self.assertFalse(result["selection_policy"]["quality_gate"])
 
 
+class ProviderSchemaContractTests(unittest.TestCase):
+    def test_simulation_schema_matches_the_position_field_consumed_by_agora(self):
+        from agora_gemini_engine import SIMULATION_SCHEMA
+        self.assertIn("position", SIMULATION_SCHEMA["required"])
+        self.assertIn("position", SIMULATION_SCHEMA["properties"])
+        self.assertNotIn("sections", SIMULATION_SCHEMA["properties"])
+
+    def test_nested_required_translation_fields_are_validated(self):
+        from agora_gemini_engine import _validate_response_schema
+        from agora_gemini_engine import TRANSLATION_SCHEMA
+        valid = {
+            "event_title_hu": "Világesemény",
+            "articles": [{"title_hu": "Magyar cím", "summary_hu": "Magyar összefoglaló"}],
+        }
+        _validate_response_schema(valid, TRANSLATION_SCHEMA)
+        invalid = {
+            "event_title_hu": "Világesemény",
+            "articles": [{"title_hu": "Magyar cím"}],
+        }
+        with self.assertRaises(GeminiError):
+            _validate_response_schema(invalid, TRANSLATION_SCHEMA)
+
+    def test_fallback_provider_prompt_contains_the_same_required_schema(self):
+        from agora_gemini_engine import _schema_contract_text, SIMULATION_SCHEMA
+        prompt = _schema_contract_text("Írj hírspecifikus véleményt.", SIMULATION_SCHEMA)
+        self.assertIn("KÖTELEZŐ VÁLASZSZERZŐDÉS", prompt)
+        self.assertIn('"position"', prompt)
+        self.assertIn('"required"', prompt)
+
+    def test_cloudflare_rejects_a_json_object_missing_required_opinion_fields(self):
+        class Response:
+            headers = {}
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"success": True, "result": {"response": '{"provocative_question":"Ki felel?"}'}}
+
+        class Session:
+            def post(self, url, **kwargs):
+                self.kwargs = kwargs
+                return Response()
+
+        session = Session()
+        with patch.dict("os.environ", {
+            "CLOUDFLARE_ACCOUNT_ID": "test-account",
+            "CLOUDFLARE_API_TOKEN": "test-token",
+        }):
+            client = GeminiClient(api_key="test-key", session=session)
+            with self.assertRaises(GeminiError):
+                client._generate_cloudflare_json(
+                    "Írj véleményt.", {}, {
+                        "type": "OBJECT",
+                        "properties": {"position": {"type": "STRING"}},
+                        "required": ["position"],
+                    }
+                )
+        self.assertIn('"position"', session.kwargs["json"]["messages"][0]["content"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
