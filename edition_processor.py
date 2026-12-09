@@ -1331,7 +1331,7 @@ def _process_item_legacy(
         generated_content = preserve_approved_content(source)
         logger.info("Jóváhagyott AGORA-csomag változtatás nélkül átadva a kiadványnak.")
     elif (
-        metadata.get("content_type") in {"monster_hunt", "vs", "captain_bridge"}
+        metadata.get("content_type") in {"monster_hunt", "vs", "captain_bridge", "team_up"}
         or metadata.get("world_explorer_type") in {"life", "exoplanet"}
         or (metadata.get("preedited_record") is True and item["section_code"] in {"language_of_the_day", "cisa_daily_challenge"})
         or item["section_code"] in {"what_if", "vs", "captain_bridge"}
@@ -1374,6 +1374,7 @@ def _process_item_legacy(
         vs as vs_gate,
         captain_bridge as captain_bridge_gate,
         monster_hunt as monster_hunt_gate,
+        team_up as team_up_gate,
         language_of_the_day as language_gate,
         cisa_daily_challenge as cisa_gate,
     )
@@ -1401,6 +1402,8 @@ def _process_item_legacy(
         run_quality_gate(section_code, "Kapitány a hídon – forgatókönyv megőrzése", captain_bridge_gate.validate, source, generated_content, fields=("scenario_metadata_present", "source_content_preserved"))
     elif section_code == "monster_hunt":
         run_quality_gate(section_code, "Napi szörnyvadászat – játékadat-integritás", monster_hunt_gate.validate, source, generated_content, fields=("content_type_valid", "source_content_preserved", "story_present"))
+    elif section_code == "team_up":
+        run_quality_gate(section_code, "Team UP – univerzum- és csapatépítési szabályok", team_up_gate.validate, source, generated_content, fields=team_up_gate.QUALITY_FIELDS)
     elif section_code == "language_of_the_day":
         run_quality_gate(section_code, "Language of the Day – ellenőrzött rekord megőrzése", language_gate.validate, source, generated_content, fields=("preedited_record", "source_content_preserved", "language_and_image_present"))
     elif section_code == "cisa_daily_challenge":
