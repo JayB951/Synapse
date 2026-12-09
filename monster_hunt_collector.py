@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 from resilient_storage import create_resilient_client
-from gemini_budget import mark_quota_exhausted, quota_exhausted
+from gemini_budget import mark_http_429, gemini_unavailable
 from ai_usage_telemetry import record_usage, set_usage_context
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from ai_provider_fallback import configured as cloudflare_configured, generate_json as cloudflare_generate_json
@@ -197,7 +197,7 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
     models = list(dict.fromkeys(
         model.strip() for model in (MODEL, os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"))
         if model and model.strip()
-    )) if api_key and not quota_exhausted() else []
+    )) if api_key and not gemini_unavailable() else []
     for model in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         payload = {
@@ -225,7 +225,7 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
                 )
                 recorded = True
                 if response.status_code == 429:
-                    mark_quota_exhausted("Gemini HTTP 429 (%s): %s" % (model, detail))
+                    mark_http_429("Gemini HTTP 429 (%s): %s" % (model, detail))
                     LOGGER.warning("Napi szörnyvadászat: Gemini HTTP 429; a második Gemini-modell kihagyva.")
                     break
                 response.raise_for_status()
