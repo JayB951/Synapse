@@ -84,8 +84,10 @@ JOKE_TWOPART_SCHEMA = {
 }
 
 
-# Maximum active roster size for the date-specific edition manifest.
-EXPECTED_ITEMS = 17
+from edition_schedule import expected_item_count
+
+# Maximum active roster size is derived from the canonical date-specific manifest.
+EXPECTED_ITEMS = expected_item_count()
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
