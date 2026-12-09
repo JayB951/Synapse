@@ -757,11 +757,14 @@ function openArticle(item, sectionName) {
           }
         } catch (_) {}
       }
-      if (source.source_url) {
+      // Sigastra explicitly approved publishing our transformed Hungarian
+      // editorial adaptation without a visible source link. Do not render
+      // its API URL as a reader-facing source link.
+      if (source.source_url && source.source_name !== "Sigastra") {
         try {
           const url = new URL(source.source_url);
           if (url.protocol === "https:" || url.protocol === "http:") {
-            const link = makeElement("a", "source-link", source.source_name === "Sigastra" ? "Powered by Sigastra ↗" : "Eredeti forrás megnyitása ↗");
+            const link = makeElement("a", "source-link", "Eredeti forrás megnyitása ↗");
             link.href = url.href;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
