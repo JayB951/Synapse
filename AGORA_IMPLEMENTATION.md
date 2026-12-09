@@ -65,11 +65,26 @@ Az AGORA külön motorral fut, de a WORLD SHARDS közös szolgáltatói készlet
 
 A Cloudflare napi keretének kimerülését a HTTP 4006 hibakód és a napi kvótát jelző válaszszövegek alapján is fel kell ismerni. A napi kvótakimerülés esetén a Cloudflare az adott budapesti naptári napon kihagyandó, és a Groq következik.
 
-A nemzetközi hír fordításánál hiányos vagy szerkezetileg érvénytelen Cloudflare-válasz esetén a motor közvetlen Groq szemantikai fordítási tartalékot próbál. A fordítás külön független nyelvi/tényhűségi QA-n megy át; elutasítás esetén Groq ellenőrző failover indul, és csak a sikeres QA fogadható el. Ha a fordítás vagy a QA továbbra is hiányos, az AGORA helyesen blokkol; nyers idegen nyelvű forrás nem helyettesítheti a magyar fordítást.
+A Gemini, Cloudflare Workers AI és Groq ugyanazt a műveletspecifikus JSON-válaszsémát kapja meg; a fallback szolgáltató nem dolgozhat eltérő vagy implicit mezőszerződés alapján. A válasz a következő lépés előtt minden kötelező mezőre és beágyazott objektumra validálódik. Hiányzó mező esetén a rendszer a következő szolgáltatóra lép, de ugyanarra a hibás kérésre nem indít második Groq-hívást, ha a Groq már részt vett a provider-láncban. A fordítás és az attól különálló fordítás-QA önálló művelet, mindkettő külön szolgáltatói hívást és telemetriaeseményt kaphat. A fordítás csak akkor fogadható el, ha teljes, és a független nyelvi/tényhűségi QA mind a négy feltétele igaz; ha ez nem teljesül, az AGORA blokkol. Nyers idegen nyelvű forrás nem helyettesítheti a magyar fordítást.
 
 A 2026-12-09-i teljes audit egy korábbi, ac2cebb commiton futott kézi helyreállításban hiányos fordítást talált. A jelenlegi main kód már tartalmazza a Groq fordítási és ellenőrzési tartalékot; ennek tényleges éles sikerét a következő AGORA-kiadásnak kell igazolnia.
 
 Minden tényleges API-próbálkozás külön tokenmérési esemény. A sikertelen szolgáltatói hívás, a retry és a JSON-validációs újrapróbálkozás is külön esemény. Ha a szolgáltató nem ad tokenhasználati adatot, a mérés ismeretlenként jelölendő; becsült érték nem tüntethető fel mért adatként.
+
+
+
+### 5.1 Egységes provider-válaszszerződés és regressziós tanulság
+
+A 2026-12-09-i éles helyreállítás feltárta, hogy a vélemény promptja `position` mezőt kért, miközben a Gemini `responseSchema` egy régi `sections` objektumot írt elő. A Cloudflare és Groq fallback promptja pedig nem kapta meg a Gemini strukturált válaszsémáját. Ezért a szolgáltatók ugyanarra a műveletre eltérő JSON-szerződés szerint válaszolhattak.
+
+A javított szerződés:
+- a véleménygenerálás sémája közvetlenül a fogyasztott `position`, `provocative_question`, `evidence_notes`, `source_titles`, `historical_disclosure` és `direct_quote_used` mezőket írja elő;
+- a Gemini, Cloudflare és Groq ugyanazt a sémát kapja meg, és a kliens minden provider-választ validál a kötelező mezők és a beágyazott típusok szerint;
+- a hiányos Cloudflare-válasz Groq-failovert indít; a hiányos Groq-válasz hibának számít, nem alakítható publikálható tartalommá;
+- egyetlen provider-hívás sem tekinthető elfogadottnak pusztán attól, hogy szintaktikailag érvényes JSON-t adott;
+- a helyi determinisztikus vélemény-, kérdés- vagy VITA-pótlás továbbra sem publikálható.
+
+A regressziós teszteknek külön ellenőrizniük kell a Gemini-séma és a fogyasztott mezők azonosságát, a fallback promptban megjelenő sémát, a beágyazott kötelező mezők validációját és a Groq-duplikáció elkerülését.
 
 ## 6. Minőségkapuk
 
