@@ -23,7 +23,7 @@ def links_for_even_day():
         ["research_frontier"] * 5
         + ["art_of_the_day", "what_if", "vs", "music_of_the_day",
            "world_explorer", "language_of_the_day", "cisa_daily_challenge",
-           "the_thinker", "unsolved", "captain_bridge", "closing", "editorial_oracle"]
+           "the_thinker", "unsolved", "team_up", "closing", "editorial_oracle"]
     )
     links = [
         {"section_code": section, "editor_note": "Automatikusan kiválasztva.", "position": index,
@@ -86,7 +86,7 @@ class EditionStageCheckpointTests(unittest.TestCase):
             + [record("research_frontier", {"edition_date": "2026-12-08", "content_type": "agora_world"})]
             + [record("what_if", {"edition_date": "2026-12-08"})]
             + [record("vs", {"edition_date": "2026-12-08"})]
-            + [record("captain_bridge", {"edition_date": "2026-12-08"})]
+            + [record("team_up", {"edition_date": "2026-12-08", "content_type": "team_up"})]
         )
         readiness = readiness_from_rows(rows, "2026-12-08")
         self.assertTrue(readiness["core"])
