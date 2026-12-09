@@ -191,6 +191,129 @@ def telemetry(run,date):
     except Exception as e: error=(error+"; " if error else "")+"kvóta: "+type(e).__name__
     return rows,quota,error
 
+def active_logical_sections(date):
+    """Return every logical section expected by the date-anchored manifest."""
+    manifest = edition_manifest(date)
+    sections = [
+        str(code) for code, count in (manifest.get("counts") or {}).items()
+        if int(count or 0) > 0
+    ]
+    if any(int(count or 0) > 0 for count in (manifest.get("agora_counts") or {}).values()):
+        sections.append("agora")
+    return sections
+
+
+def normalize_provider_name(provider):
+    value = str(provider or "unknown").strip().lower()
+    if value.startswith("gemini"):
+        return "gemini"
+    if "cloudflare" in value or value == "cf":
+        return "cloudflare"
+    if "groq" in value:
+        return "groq"
+    return "unknown"
+
+
+def aggregate_section_provider_usage(rows):
+    """Aggregate provider token usage per logical rovat without inventing unknown tokens."""
+    result = defaultdict(lambda: defaultdict(lambda: {
+        "tokens": 0, "calls": 0, "estimated": 0, "unknown": 0, "errors": 0
+    }))
+    for row in rows or []:
+        section = str(row.get("section_code") or "unclassified")
+        provider = normalize_provider_name(row.get("provider"))
+        bucket = result[section][provider]
+        bucket["calls"] += 1
+        if row.get("total_tokens") is None:
+            bucket["unknown"] += 1
+        else:
+            bucket["tokens"] += int(row["total_tokens"])
+            if row.get("tokens_estimated"):
+                bucket["estimated"] += 1
+        if row.get("status") == "provider_error":
+            bucket["errors"] += 1
+    return result
+
+
+def quality_gate_status_by_section(events, date):
+    """Give every active rovat an explicit passed/failed/unknown/not-run status."""
+    grouped = defaultdict(list)
+    for event in events or []:
+        code = str(event.get("section_code") or "unknown")
+        checks = event.get("checks") or {}
+        if code in {"agora_hungary", "agora_world", "agora_editorial"} or (
+            code == "research_frontier"
+            and any(str(key).startswith(("hungary_", "international_")) for key in checks)
+        ):
+            code = "agora"
+        grouped[code].append(str(event.get("status") or "unknown").lower())
+
+    codes = active_logical_sections(date)
+    codes.extend(code for code in grouped if code not in codes)
+    result = []
+    for code in codes:
+        statuses = grouped.get(code, [])
+        if not statuses:
+            status = "not_run"
+        elif "failed" in statuses:
+            status = "failed"
+        elif all(value == "passed" for value in statuses):
+            status = "passed"
+        else:
+            status = "unknown"
+        result.append({"section_code": code, "status": status, "checks": len(statuses)})
+    return result
+
+
+def parse_provider_attempts(logtext):
+    """Parse per-section provider attempts and editorial rounds from workflow logs."""
+    attempts = []
+    pattern = re.compile(
+        r"ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS:\s*round=(\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*(.+)",
+        re.IGNORECASE,
+    )
+    for line in (logtext or "").splitlines():
+        match = pattern.search(line)
+        if not match:
+            continue
+        try:
+            round_number = int(match.group(1))
+        except (TypeError, ValueError):
+            continue
+        code = match.group(2).strip()
+        if code in {"agora_hungary", "agora_world", "agora_editorial"}:
+            code = "agora"
+        attempts.append({
+            "section_code": code,
+            "round": round_number,
+            "provider": match.group(3).strip().lower(),
+            "model": match.group(4).strip(),
+        })
+    return attempts
+
+
+def summarize_provider_attempts(attempts, date):
+    grouped = defaultdict(list)
+    for attempt in attempts or []:
+        grouped[attempt["section_code"]].append(attempt)
+    codes = active_logical_sections(date)
+    codes.extend(code for code in grouped if code not in codes)
+    result = []
+    for code in codes:
+        values = grouped.get(code, [])
+        providers = list(dict.fromkeys(item["provider"] for item in values))
+        fallback = [provider for provider in providers if provider != "gemini_primary"]
+        rounds = sorted({item["round"] for item in values})
+        result.append({
+            "section_code": code,
+            "attempts": len(values),
+            "rounds": rounds,
+            "providers": providers,
+            "fallback": fallback,
+        })
+    return result
+
+
 def section_health(date, logtext):
     """Detect missing logical sections from the stored manifest, edition metadata and logs."""
     missing = set()
@@ -266,6 +389,9 @@ def section_health(date, logtext):
                     continue
                 if agora_notes.get(note, 0) < expected_count:
                     missing.add("agora")
+        else:
+            # No edition row means no expected rovat is yet confirmed as generated/stored.
+            missing.update(active_logical_sections(date))
     except Exception:
         # Keep log-based recovery available if Supabase cannot be queried.
         pass
@@ -432,7 +558,8 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     providers=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0,"errors":0})
     sections=defaultdict(lambda:{"tokens":0,"calls":0,"estimated":0,"unknown":0})
     for r in usage_rows:
-        p=providers[r.get("provider") or "ismeretlen"]; s=sections[r.get("section_code") or "ismeretlen"]
+        p=providers[normalize_provider_name(r.get("provider"))]
+        s=sections[r.get("section_code") or "unclassified"]
         for bucket in (p,s):
             bucket["calls"]+=1
             if r.get("total_tokens") is None: bucket["unknown"]+=1
@@ -440,15 +567,18 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
                 bucket["tokens"]+=int(r["total_tokens"])
                 if r.get("tokens_estimated"): bucket["estimated"]+=1
         if r.get("status")=="provider_error": p["errors"]+=1
+    section_provider_usage = aggregate_section_provider_usage(usage_rows)
+    provider_attempts = summarize_provider_attempts(parse_provider_attempts(logtext), date)
+    quality_statuses = quality_gate_status_by_section(quality_events, date)
     total=sum(x["tokens"] for x in providers.values())
     estimated_total=sum(int(r.get("total_tokens") or 0) for r in usage_rows if r.get("tokens_estimated"))
     aux_from_events=[
         NAMES.get(r.get("section_code"),r.get("section_code") or "Ismeretlen rovat")
         + " – " + str(r.get("operation"))
         for r in usage_rows
-        if any(k in (r.get("operation") or "").lower() for k in ("auxiliary","retry","second","repair","regener"))
+        if any(k in (r.get("operation") or "").lower() for k in ("auxiliary","retry","second","repair","regener","fallback","failover","degraded"))
     ]
-    aux_from_logs=[x.strip() for x in logtext.splitlines() if any(k in x.lower() for k in ("auxiliary","második generál","másodlagos generál","second generation","retry generation"))]
+    aux_from_logs=[x.strip() for x in logtext.splitlines() if any(k in x.lower() for k in ("auxiliary","második generál","másodlagos generál","second generation","retry generation","fallback","failover","degraded","rovat-szintű generálási próbálkozás"))]
     aux=list(dict.fromkeys(aux_from_events+aux_from_logs))[-10:]
     anomalies=[]
     try:
@@ -504,6 +634,32 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     for code,x in sorted(sections.items()):
         out.append('<tr><td>'+esc(NAMES.get(code,code))+'</td><td>'+format(x["tokens"],",")+'</td><td>'+str(x["calls"])+'</td><td>'+str(x["estimated"])+'</td><td>'+str(x["unknown"])+'</td></tr>')
     if not usage_rows: out.append('<tr><td colspan="5">Ehhez a kiadáshoz nem érkezett AI-token mérési adat.</td></tr>')
+    out.append('</table><h2>Rovatonkénti provider-fogyasztás</h2><p>A tokenértékek provider és logikai rovat szerint szerepelnek. Az ismeretlen token nem nulla; a hívásszám ettől függetlenül látható.</p><table><tr><th>Rovat</th><th>Gemini token / hívás</th><th>Cloudflare token / hívás</th><th>Groq token / hívás</th><th>Ismeretlen provider</th></tr>')
+    provider_sections = active_logical_sections(date)
+    provider_sections.extend(code for code in section_provider_usage if code not in provider_sections)
+    for code in provider_sections:
+        cells = []
+        for provider in ("gemini", "cloudflare", "groq"):
+            value = section_provider_usage.get(code, {}).get(provider, {})
+            cell = format(value.get("tokens", 0), ",") + " / " + str(value.get("calls", 0))
+            if value.get("unknown"): cell += " · ismeretlen: " + str(value["unknown"])
+            if value.get("errors"): cell += " · hiba: " + str(value["errors"])
+            cells.append(cell)
+        unknown = section_provider_usage.get(code, {}).get("unknown", {})
+        unknown_cell = str(unknown.get("calls", 0)) + " hívás"
+        if unknown.get("tokens"): unknown_cell += ", " + format(unknown["tokens"], ",") + " token"
+        out.append('<tr><td>'+esc(NAMES.get(code,code))+'</td>'+''.join('<td>'+esc(cell)+'</td>' for cell in cells)+'<td>'+esc(unknown_cell)+'</td></tr>')
+    out.append('</table><h2>Minőségkapu-állapot rovatonként</h2><table><tr><th>Rovat</th><th>Állapot</th><th>Kapuesemény</th></tr>')
+    status_labels = {"passed":"ÁTMENETT","failed":"ELBUKOTT","unknown":"NEM MÉRHETŐ","not_run":"NEM FUTOTT"}
+    for item in quality_statuses:
+        out.append('<tr><td>'+esc(NAMES.get(item["section_code"],item["section_code"]))+'</td><td>'+status_labels.get(item["status"],"NEM MÉRHETŐ")+'</td><td>'+str(item["checks"])+'</td></tr>')
+    out.append('</table><h2>Provider-failover és szerkesztői körök rovatonként</h2><table><tr><th>Rovat</th><th>Generálási kör</th><th>Használt provider</th><th>Tartalék útvonal</th></tr>')
+    provider_labels = {"gemini_primary":"Gemini elsődleges","gemini_secondary":"Gemini tartalék","cloudflare":"Cloudflare","groq":"Groq"}
+    for item in provider_attempts:
+        rounds = ", ".join(str(value) for value in item["rounds"]) if item["rounds"] else "nem indult"
+        providers_used = ", ".join(provider_labels.get(value,value) for value in item["providers"]) if item["providers"] else "nem mérhető"
+        fallback_used = ", ".join(provider_labels.get(value,value) for value in item["fallback"]) if item["fallback"] else "nem volt / nem mérhető"
+        out.append('<tr><td>'+esc(NAMES.get(item["section_code"],item["section_code"]))+'</td><td>'+esc(rounds)+'</td><td>'+esc(providers_used)+'</td><td>'+esc(fallback_used)+'</td></tr>')
     out.append('</table><h2>Minőségi kapuk – rovatonként, ellenőrzésenként</h2>')
     if quality_events:
         out.append('<p>Minden sor a ténylegesen lefutott ellenőrzés eredménye. A „nem mérhető” jelölés nem számít sikeresnek.</p>')
