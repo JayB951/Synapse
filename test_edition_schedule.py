@@ -5,29 +5,45 @@ from datetime import date, timedelta
 
 from edition_schedule import (
     edition_manifest, expected_counts, expected_item_count,
-    WORLD_EXPLORER_ROTATION, LANGUAGE_ROTATION,
+    WORLD_EXPLORER_ROTATION, LANGUAGE_ROTATION, THREE_DAY_ROTATION,
 )
 
 
 class EditionScheduleTests(unittest.TestCase):
-    def test_even_and_odd_rosters_are_mutually_exclusive(self):
+    def test_even_and_odd_rosters_keep_their_parity_sections(self):
         even = edition_manifest(date(2026, 12, 8))
         odd = edition_manifest(date(2026, 12, 9))
         self.assertEqual(even["parity"], "even")
         self.assertEqual(odd["parity"], "odd")
-        for code in ("the_thinker", "unsolved", "captain_bridge"):
+        for code in ("the_thinker", "unsolved"):
             self.assertIn(code, even["counts"])
             self.assertNotIn(code, odd["counts"])
-        for code in ("fundamentals", "battlefield", "monster_hunt"):
+        for code in ("fundamentals", "battlefield"):
             self.assertIn(code, odd["counts"])
             self.assertNotIn(code, even["counts"])
         self.assertEqual(even["closing_type"], "comic")
         self.assertEqual(odd["closing_type"], "joke")
-        self.assertEqual(len([c for c in even["counts"] if c not in {"closing"}]), 12)
-        self.assertEqual(len([c for c in odd["counts"] if c not in {"closing"}]), 12)
+
+    def test_three_day_rotation_uses_captain_monster_and_team_up(self):
+        start = date(2026, 12, 8)
+        active = [
+            edition_manifest(start + timedelta(days=offset))["three_day_section"]
+            for offset in range(3)
+        ]
+        self.assertEqual(set(active), set(THREE_DAY_ROTATION))
+        self.assertEqual(active, [
+            edition_manifest(start + timedelta(days=offset))["three_day_section"]
+            for offset in range(3)
+        ])
+        for offset, code in enumerate(active):
+            manifest = edition_manifest(start + timedelta(days=offset))
+            self.assertEqual(manifest["counts"].get(code), 1)
+            for other in set(THREE_DAY_ROTATION) - {code}:
+                self.assertNotIn(other, manifest["counts"])
 
     def test_daily_item_count_is_seventeen_and_agora_is_two(self):
-        for day in (date(2026, 12, 8), date(2026, 12, 9)):
+        for offset in range(12):
+            day = date(2026, 12, 8) + timedelta(days=offset)
             self.assertEqual(expected_item_count(day), 17)
             counts = expected_counts(day)
             self.assertEqual(counts["research_frontier"], 5)
@@ -35,7 +51,7 @@ class EditionScheduleTests(unittest.TestCase):
             self.assertEqual(counts["closing"], 1)
             self.assertEqual(sum(counts.values()), 17)
             self.assertEqual(len(counts) + 1, 14)
-            self.assertIn("editorial_oracle", counts)
+            self.assertIn(edition_manifest(day)["three_day_section"], counts)
 
     def test_rotations_are_date_anchored_and_repeat_on_rerun(self):
         day = date(2026, 12, 8)
@@ -44,6 +60,7 @@ class EditionScheduleTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["world_explorer_type"], WORLD_EXPLORER_ROTATION[day.toordinal() % 3])
         self.assertEqual(first["language"], LANGUAGE_ROTATION[day.toordinal() % 3])
+        self.assertEqual(first["three_day_section"], THREE_DAY_ROTATION[day.toordinal() % 3])
 
     def test_github_output_uses_one_key_per_line(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -51,10 +68,11 @@ class EditionScheduleTests(unittest.TestCase):
             from edition_schedule import write_github_outputs
             write_github_outputs(str(path))
             lines = path.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(lines), 6)
+            self.assertEqual(len(lines), 7)
             self.assertTrue(all("=" in line and "\\\\n" not in line for line in lines))
+            self.assertTrue(any(line.startswith("three_day_section=") for line in lines))
 
-    def test_rotation_advances_one_step_per_calendar_day(self):
+    def test_daily_world_and_language_rotations_advance_one_step(self):
         day = date(2026, 12, 8)
         a = edition_manifest(day)
         b = edition_manifest(day + timedelta(days=1))
