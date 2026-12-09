@@ -213,7 +213,7 @@ A WORLD SHARDS {section_code.upper()} rovatának szerkesztője vagy.
 """
 
 
-def _parse_flexible_repair(raw, section_code):
+def _parse_flexible_repair(raw, section_code, preserve_title=None):
     repaired = editorial_quality.parse_ai_json_object(
         raw, f"{section_code} második generálása"
     )
@@ -226,6 +226,8 @@ def _parse_flexible_repair(raw, section_code):
         raise RuntimeError(
             f"{section_code} második generálása hiányos mezőket adott: {', '.join(missing)}"
         )
+    if preserve_title:
+        result["title"] = str(preserve_title).strip()
     return result
 
 
@@ -245,7 +247,8 @@ def _process_flexible_section_quality(section_code, gate_name, validator, source
         )
         generated_content.clear()
         generated_content.update(_parse_flexible_repair(
-            call_gemini(repair_prompt, max_output_tokens=MAX_OUTPUT_TOKENS), section_code
+            call_gemini(repair_prompt, max_output_tokens=MAX_OUTPUT_TOKENS),
+            section_code, preserve_title=generated_content.get("title"),
         ))
         run_quality_gate(
             section_code, gate_name + " – rugalmas második generálás",
@@ -272,7 +275,7 @@ def _process_flexible_section_quality(section_code, gate_name, validator, source
         )
         repaired_content = _parse_flexible_repair(
             call_gemini(repair_prompt, max_output_tokens=MAX_OUTPUT_TOKENS),
-            section_code,
+            section_code, preserve_title=generated_content.get("title"),
         )
         run_quality_gate(
             section_code, gate_name + " – célzott második generálás",
