@@ -391,10 +391,10 @@ A handler-regiszter tesztje a regiszterben való jelenlétet és a validációs 
 
 - A WatchDog napi jelentésének cron célidőpontja 06:05 Budapest: nyári időszámításkor 04:05 UTC, téli időszámításkor 05:05 UTC.
 - A workflow-ban nincs workflow_run trigger, nincs 06:15-ös második jelentési időpont; az éjszakai workflow befejezése önmagában nem küldhet és nem használhat el napi WatchDog-nyugtát.
-- A jelentés a napi workflow legfrissebb releváns futását vizsgálja, annak aktuális állapotával együtt. Ha a napi futás 06:05-kor még folyamatban van, ezt tényszerűen jelenti, nem állítja automatikusan sikertelennek.
+- A jelentés a napi workflow legfrissebb releváns futását vizsgálja, annak aktuális állapotával együtt. Ha a napi futás 06:05-kor még folyamatban van, ezt tényszerűen jelenti, nem állítja automatikusan sikertelennek. A GitHub runner késői indulása esetén ugyanaz a 06:05-ös schedule esemény 06:05–06:15 között fogadható el; ez türelmi ablak, nem külön 06:15-ös cron vagy második jelentés.
 - A napi WatchDog-jelentés saját, dátumhoz kötött GitHub Actions artifact-nyugtát használ a duplikált levélküldés megakadályozására. A kézi [TESZT] küldés nem fogyaszthatja el a napi nyugtát.
 - A kiadás e-mailjének sikeressége nem helyettesíti a WatchDog-jelentést; a két levél külön feladat.
-- A GitHub Actions cron célidőpont, nem valós idejű garancia: a tényleges runner-indulás késhet. A kapu a megfelelő cron-eseményt és Budapest-időzónát ellenőrzi; a tényleges 06:05-ös kézbesítést csak éles futás és nyugta bizonyítja.
+- A GitHub Actions cron célidőpont, nem valós idejű garancia: a tényleges runner-indulás késhet. A kapu a megfelelő cron-eseményt, Budapest-időzónát és a 06:05–06:15 közötti indulási türelmi ablakot ellenőrzi; a tényleges 06:05 körüli kézbesítést csak éles futás és nyugta bizonyítja.
 
 ### 7.4 Diagnosztika és AI-kvóták
 
