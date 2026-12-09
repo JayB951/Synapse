@@ -472,7 +472,7 @@ function renderTeamUp(container, item, source) {
   }
   container.replaceChildren();
   const articleText = String(item.display_body || source?.body || "")
-    .replace(/\\n\\nA 15 BEVETHETŐ KARAKTER\\n[\\s\\S]*?\\n\\nCSAPATÉPÍTÉS/, "\\n\\nCSAPATÉPÍTÉS");
+    .replace(/\n\nA 15 BEVETHETŐ KARAKTER\n[\s\S]*?\n\nCSAPATÉPÍTÉS/, "\n\nCSAPATÉPÍTÉS");
   renderArticleBody(container, articleText);
 
   const panel = makeElement("section", "team-up-panel");
