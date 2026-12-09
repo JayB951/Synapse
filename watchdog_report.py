@@ -586,7 +586,7 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
         for r in usage_rows
         if any(k in (r.get("operation") or "").lower() for k in ("auxiliary","retry","second","repair","regener","fallback","failover","degraded"))
     ]
-    aux_from_logs=[x.strip() for x in logtext.splitlines() if any(k in x.lower() for k in ("auxiliary","második generál","másodlagos generál","second generation","retry generation","fallback","failover","degraded","rovat-szintű generálási próbálkozás"))]
+    aux_from_logs=[x.strip() for x in logtext.splitlines() if any(k in x.lower() for k in ("auxiliary","második generál","másodlagos generál","second generation","retry generation","fallback","failover","degraded"))]
     aux=list(dict.fromkeys(aux_from_events+aux_from_logs))[-10:]
     anomalies=[]
     try:
