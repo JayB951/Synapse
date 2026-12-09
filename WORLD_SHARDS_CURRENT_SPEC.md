@@ -294,8 +294,8 @@ Minden rovat saját, elkülönített validátort vagy minőségellenőrzési út
 | Unsolved | Felismerhető konkrét eset, valódi nyitott kérdés, 1–4 bekezdés és 80–200 szó. |
 | Music of the Day | Ellenőrzött Apple/iTunes katalóguslink, az előadó és a szám azonosíthatósága, legalább 120 karakteres ajánló. |
 | Closing – Joke / XKCD | Forrásspecifikus teljesség- és fordításellenőrzés; az általános tartalékágon legalább 20 karakteres törzsszöveg. |
-| WHAT IF | Az előreszerkesztett történet változatlan megőrzése és az eredeti filmazonosítók megléte. |
-| VS. | Két résztvevő és az aréna azonosítása; az előreszerkesztett forgatókönyv változatlan megőrzése. |
+| WHAT IF | Filmazonosítók megőrzése; első generálásnál 300–360 szó (420 abszolút maximum), egy hihető fordulat és oksági lánc. Második generálásnál a terjedelem/tagolás rugalmas; független AI-review ellenőrzi a filmhűséget és a történetlogikát. |
+| VS. | Két résztvevő és az aréna azonosítása; első generálásnál 4–6 jelenetütem és legfeljebb 220 szó. Második generálásnál a jelenetszám és terjedelem rugalmas, de mindkét fél, a változathű képességek, az ellenlépések és a győztes nélküli lezárás kötelező. |
 | Kapitány a hídon | Forgatókönyv-azonosító, hajó vagy állomás megadása, az előreszerkesztett tartalom változatlansága. |
 | Napi szörnyvadászat | Helyes tartalomtípus és napi lénytípus; első generálásnál 90–130 szó. Második generálásnál a hossz rugalmas, de az eredeti bestiárium-történet, a koherencia és a játékmechanikai titkok védelme kötelező. |
 | Team UP | Pontosan 15 egyedi karakter; mind azonos univerzumból; 1–5 zseton, szintenként három karakter; az ellenfél/fenyegetés ugyanabból az univerzumból; 5 fős csapat és 10 zsetonos keret; nincs megoldás vagy ajánlott győztes csapat. |
@@ -332,8 +332,9 @@ A korábban hiányzó közvetlen regressziós esetekhez ezen a javítóágon tes
 - CISA Daily Challenge: független válaszkulcs, négy egyedi opció és változatlan kérdésszöveg.
 - World Explorer: helyszíncikk 900 karakteres minimuma és a konkrét helyszínhez kötöttség; az előreszerkesztett exobolygó-ág korábban is tesztelt volt.
 - Closing: XKCD, JokeAPI és általános tartalékág.
-- Monster Hunt: hibás tartalomtípus és módosított játékadat elutasítása.
-- WHAT IF / VS. / Kapitány a hídon: hibás metaadat és tartalommódosítás elutasítása.
+- Monster Hunt: hibás tartalomtípus és üres történet elutasítása; tartalmi javítás megengedett a játékadatok sértetlensége mellett.
+- WHAT IF / VS.: hibás metaadat és tartalmi minimum elutasítása; a célzott tartalmi javítás utáni változat elfogadható, ha a független review átmegy.
+- Kapitány a hídon: hibás metaadat és az előreszerkesztett tartalom módosításának elutasítása.
 
 A handler-regiszter teszt neve pontosítva lett: a regiszterben való jelenlétet ellenőrzi, nem önálló feldolgozási útvonalat. A section_processors.py jelenlegi kompatibilitási adaptere továbbra is a legacy feldolgozót hívja; a moduláris átállás nincs kész.
 
