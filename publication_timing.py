@@ -69,8 +69,8 @@ def write_github_outputs(path: str, mode: str, allowed: bool, now: datetime) -> 
     """Write valid line-oriented GitHub Actions outputs using real newline separators."""
     key = "release" if mode == "publication" else "run"
     with open(path, "a", encoding="utf-8") as output:
-        output.write(f"{key}={'true' if allowed else 'false'}\\n")
-        output.write(f"local_time={now.isoformat()}\\n")
+        output.write(f"{key}={'true' if allowed else 'false'}\n")
+        output.write(f"local_time={now.isoformat()}\n")
 
 if __name__ == "__main__":
     main()
