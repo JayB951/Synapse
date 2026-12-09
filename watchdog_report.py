@@ -612,8 +612,11 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
         plain="[TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése]\n\n"+plain
         body=body.replace("<h1>WatchDog</h1>", '<h1>WatchDog</h1><p style="font-weight:bold;color:#b45309">TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése</p>')
     send(subject,plain,body)
-    # This file is uploaded as a GitHub Actions artifact after SMTP accepts the report.
-    # A repository-wide workflow concurrency group serializes both trigger paths.
+    if test_mode:
+        # A diagnostic test email must never consume the real 06:05 daily receipt.
+        print("WatchDog tesztlevél elküldve; napi kézbesítési nyugta nem készült.")
+        return
+    # This file is uploaded as a GitHub Actions artifact only after the real daily report is accepted.
     with open("watchdog-report-receipt.txt", "w", encoding="utf-8") as receipt:
         receipt.write(date + "\\n")
     output = os.environ.get("GITHUB_OUTPUT")
