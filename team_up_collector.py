@@ -359,7 +359,7 @@ def validate_payload(payload):
         if character.get("universe_id") != universe_id:
             raise ValueError("A Team UP karakter másik univerzumból származik.")
         tier = character.get("tokens")
-        if isinstance(tier, bool) or tier not in tier_counts:
+        if type(tier) is not int or tier not in tier_counts:
             raise ValueError("A Team UP karakter zsetonértéke csak 1 és 5 közötti egész lehet.")
         tier_counts[tier] += 1
     if any(count != 3 for count in tier_counts.values()):
@@ -412,6 +412,8 @@ def choose_daily_challenge(edition_date):
 
 def build_record(edition_date, payload=None):
     day = normalize_date(edition_date).isoformat()
+    if edition_manifest(day).get("three_day_section") != "team_up":
+        raise ValueError("Team UP tartalom csak a háromnapos rotáció Team UP-napján készülhet.")
     payload = payload or choose_daily_challenge(day)
     validate_payload(payload)
     universe = payload["universe"]
