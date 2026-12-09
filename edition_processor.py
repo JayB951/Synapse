@@ -1351,8 +1351,18 @@ def _process_item_legacy(
 
     section_code = item["section_code"]
     if os.getenv("WORLD_SHARDS_MANUAL_RECOVERY", "").lower() == "true":
-        from world_shards.quality_policy import validate_manual_recovery_content
-        run_quality_gate(section_code, "Kézi helyreállítás – szerkezeti minimum", validate_manual_recovery_content, section_code, generated_content, fields=("title", "summary", "body", "no_placeholders"))
+        if section_code == "team_up":
+            # The manual path may relax editorial style, but must never bypass
+            # Team UP's hard game-integrity and same-universe invariants.
+            from world_shards.section_handlers import team_up as team_up_gate
+            run_quality_gate(
+                section_code, "Team UP – kötelező játékadat-integritás",
+                team_up_gate.validate, source, generated_content,
+                fields=team_up_gate.QUALITY_FIELDS,
+            )
+        else:
+            from world_shards.quality_policy import validate_manual_recovery_content
+            run_quality_gate(section_code, "Kézi helyreállítás – szerkezeti minimum", validate_manual_recovery_content, section_code, generated_content, fields=("title", "summary", "body", "no_placeholders"))
         logger.warning(
             "KÉZI ROVAT-HELYREÁLLÍTÁS: stilisztikai kapuk kihagyva; "
             "alapvető szerkezeti/tartalmi minimum sikeres (%s).",
