@@ -317,6 +317,8 @@ def main():
             raise RuntimeError("A publikálás utáni visszaellenőrzés sikertelen.")
 
         mark_linked_content_published(supabase, items)
+        if getattr(supabase, "local_fallback_used", False):
+            raise RuntimeError("A Supabase-kliens helyi fallbackot használt; az online publikáció nem igazolható.")
         # Persist a published archive only after Supabase status is read back as published.
         edition["status"] = "published"
         edition["published_at"] = datetime.now(timezone.utc).isoformat()
@@ -331,19 +333,6 @@ def main():
         # Keep the archive-email fallback available, but make the workflow expose
         # the failed database publication so the 06:05 watchdog can alert.
         raise RuntimeError("A kiadás archívumban megőrződött, de az online publikáció nem igazolható.")
-
-    if getattr(supabase, "local_fallback_used", False):
-        logger.warning(
-            "A kiadás helyben megőrződött, "
-            "de a Supabase szinkron még függőben van; a frontend publikáció később áll helyre."
-        )
-        write_github_output(
-            archive_ready=True,
-            archive_path=archive_path,
-            published=False,
-            db_degraded=True,
-        )
-        raise RuntimeError("A kiadás archívumban megőrződött, de a Supabase-szinkron függőben maradt.")
 
     logger.info(
         "AUTOMATIKUS PUBLIKÁLÁS SIKERES: %s – %s (%s/%s elem).",
