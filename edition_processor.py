@@ -257,9 +257,10 @@ def _run_relaxed_format_retry(section_code, gate_name, validator, source, genera
         )
         return
     except SectionFormatError as error:
+        format_error = str(error)
         logger.warning(
             "%s első generálása csak formai okból javítást kap: %s",
-            section_code, error,
+            section_code, format_error,
         )
     repair_prompt = build_prompt(section_code, source) + f"""
 
@@ -267,7 +268,7 @@ A korábbi generálás:
 {json.dumps(generated_content, ensure_ascii=False)}
 
 Formai eltérés:
-{error}
+{format_error}
 
 Készíts új változatot a rovat eredeti JSON-mezőivel. A stilisztikai, szószám-,
 bekezdésszám- és tagolási célértékek most nem kötelezők; a természetes,
