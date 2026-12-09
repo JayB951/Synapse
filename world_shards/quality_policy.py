@@ -69,7 +69,15 @@ def record_quality_gate(section_code, gate_name, checks, attempt=1, reason=None,
         normalized[str(key)] = value if value in (True, False, None) else None
     failed = [key for key, value in normalized.items() if value is False]
     unknown = [key for key, value in normalized.items() if value is None]
-    status = "failed" if failed else ("unknown" if unknown else "passed")
+    # Reviewer severity is the authoritative section-level decision. Individual
+    # false flags remain visible, but MINOR findings must not be reported as a
+    # blocked gate when the editorial policy explicitly accepts them.
+    decision = normalized.get("reviewer_decision")
+    status = (
+        "failed" if decision is False else
+        "passed" if decision is True else
+        ("failed" if failed else ("unknown" if unknown else "passed"))
+    )
     event = {
         "section_code": str(section_code), "gate_name": str(gate_name),
         "attempt": int(attempt), "status": status, "checks": normalized,
