@@ -101,8 +101,8 @@ def _validate_story_result(result, strict_length=True):
     story = str(result.get("story") or "").strip()
     if not point or len(story) < 80:
         raise RuntimeError("WHAT IF tartalmi minimum nem teljesült: hiányzó fordulat vagy érdemi történet.")
-    words = re.findall(r"\\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\\b", story, flags=re.UNICODE)
-    total_words = len(re.findall(r"\\S+", point + " " + story))
+    words = re.findall(r"\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\\b", story, flags=re.UNICODE)
+    total_words = len(re.findall(r"\S+", point + " " + story))
     if strict_length and (len(words) < 300 or total_words > 420):
         raise RuntimeError(f"WHAT IF első generálás formai eltérése: történet={len(words)} szó, teljes szószám={total_words}.")
     return point, story
