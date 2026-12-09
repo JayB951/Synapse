@@ -709,7 +709,7 @@ A PR #75 ezeket javítja:
 
 A hátralévő tokenkeret továbbra is „nem lekérdezhető”, ha a provider API nem ad hiteles maradékértéket; a WatchDog nem becsül kvótát.
 
-### 15.6 Javítási sorrend és elfogadási bizonyíték
+### 15.7 Javítási sorrend és elfogadási bizonyíték
 
 1. **P0 – 06:00/06:05 kimeneti és kézbesítési útvonal:** PR #73 merge, majd egy valós ütemezett 06:00-s napi futás és 06:05-ös WatchDog-futás. Elvárt bizonyíték: külön release=true / run=true output, a teljes napi e-mail kizárólag a napi workflowból megy ki, a kézi recovery csak egy rovat e-mailjét küldheti, és egyetlen WatchDog-nyugta készül.
 2. **P1 – AI telemetria-hozzárendelés:** a régi 7 unclassified Groq-hívás forrása azonosítva: az ac2cebb commiton futó WHAT IF, VS, Monster Hunt és CISA gyűjtők. A jelenlegi mainben a kontextusbeállítás már szerepel; elfogadás: a következő éles futásban nulla unclassified esemény.
