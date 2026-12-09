@@ -46,7 +46,8 @@ alter table public.shard_edition_items
     'vs',
     'captain_bridge',
     'language_of_the_day',
-    'cisa_daily_challenge'
+    'cisa_daily_challenge',
+    'editorial_oracle'
   ]::text[]));
 
 commit;
