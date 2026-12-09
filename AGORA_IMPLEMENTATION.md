@@ -4,7 +4,7 @@
 Projekt: WORLD SHARDS / SYNAPSE  
 Normatív termékszabály: WORLD_SHARDS_CURRENT_SPEC.md
 
- > Ez a dokumentum az AGORA implementációs melléklete, nem önálló termékszerződés. A teljes projekt normatív követelményeit és az elfogadási állapotot a WORLD_SHARDS_CURRENT_SPEC.md tartalmazza; ellentmondás esetén az a mérvadó. Hírenként pontosan egy ellenőrzött hírforrás szükséges, és a publikált cikkben pontosan ennek az egy forrásnak a hivatkozása jelenik meg.
+> Ez a dokumentum az AGORA implementációs melléklete, nem önálló termékszerződés. A teljes projekt normatív követelményeit és az elfogadási állapotot a WORLD_SHARDS_CURRENT_SPEC.md tartalmazza; ellentmondás esetén az a mérvadó. Hírenként pontosan egy ellenőrzött hírforrás szükséges, és a publikált cikkben pontosan ennek az egy forrásnak a hivatkozása jelenik meg.
 
 ## 1. Napi tartalmi szerkezet
 
