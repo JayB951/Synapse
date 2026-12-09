@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from collections import Counter
 
 from edition_schedule import edition_manifest
-from daily_learning_collector import LANGUAGE_ENTRIES, LANGUAGE_VARIANTS, LANGUAGE_MEDIA, choose_domain, make_language_record, make_cisa_record
+from daily_learning_collector import LANGUAGE_ENTRIES, LANGUAGE_VARIANTS, LANGUAGE_MEDIA, choose_domain, make_language_record, make_cisa_record, generate_cisa_question
 from world_shards.section_handlers import language_of_the_day, cisa_daily_challenge
 
 
@@ -66,6 +66,26 @@ class DailyLearningTests(unittest.TestCase):
         self.assertIn("AUDITHELYZET", record["body"])
         self.assertNotIn(question["scenario"][:100], record["summary"])
         self.assertEqual(record["title"], question["title"])
+
+    def test_cisa_accepts_concise_72_word_audit_scenario(self):
+        question = {
+            "topic": "Access management",
+            "title": "Jogosultságkezelési kivétel",
+            "scenario": "Egy auditor megvizsgálja a kiemelt fiókok hozzáféréseit. A felülvizsgálat dokumentációja hiányzik. A vezető szerint minden jogosultság indokolt, de ezt bizonyíték nem támasztja alá. Az auditor mintát választ, összeveti a jóváhagyásokat a tényleges hozzáférésekkel, majd egyeztet a kontroll felelősével. A vizsgálat célja annak megállapítása, hogy a kontroll működött-e.",
+            "question": "Mi legyen az auditor legmegfelelőbb első intézkedése?",
+            "options": {
+                "A": "Bizonyítékot kérni a felülvizsgálat végrehajtásáról",
+                "B": "Azonnal letiltani minden kiemelt fiókot",
+                "C": "A rendszertanúsítványt visszavonni",
+                "D": "A felülvizsgálatot saját maga elvégezni",
+            },
+            "answer": "A",
+            "rationale": "A dokumentált bizonyíték alapján értékelhető, hogy a kontrollt valóban végrehajtották-e. Az auditor először a felülvizsgálati nyomot, a jóváhagyásokat és a kivételek kezelését vizsgálja. A B válasz aránytalan beavatkozás lenne bizonyíték nélkül. A C válasz nem kapcsolódik közvetlenül a jogosultságok ellenőrzéséhez. A D válasz összekeverné az auditor értékelő szerepét a kontroll végrehajtásával. A mintavétel és az egyeztetés segít megállapítani a kontroll működését.",
+        }
+        with patch("daily_learning_collector.generate_json", return_value=(question, "groq")):
+            result = generate_cisa_question("1", "2026-12-09")
+        self.assertEqual(result["title"], question["title"])
+        self.assertLessEqual(len(question["scenario"].split()), 120)
 
     def test_cisa_gate_requires_independent_review_and_matching_key(self):
         source = {
