@@ -132,6 +132,7 @@ if __name__ == "__main__":
             "world_explorer_type": manifest["world_explorer_type"],
             "language_of_day": manifest["language"],
             "closing_type": manifest["closing_type"],
+            "three_day_section": manifest["three_day_section"],
         }
         with open(args.github_output, "a", encoding="utf-8") as output:
             for key, value in values.items():
