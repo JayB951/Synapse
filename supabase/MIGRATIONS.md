@@ -42,7 +42,7 @@ The two repository files are later source artifacts for logical changes that alr
 
 ## Subsequent forward migration
 
-`20261209100000_team_up_section_code.sql` adds `team_up` to the allowed section codes in both `shard_content_items` and `shard_edition_items`. It is committed as repository source only and **has not been applied to production**. A separate approval and live-schema check are required before execution.
+`20261209100000_team_up_section_code.sql` adds `team_up` to the allowed section codes in both `shard_content_items` and `shard_edition_items`. This exact repository version identifier does not appear in the live ledger. However, the production ledger already contains the logical entry `20261209093544_team_up_section_code`. Treat this as a source/ledger identity reconciliation item, not as an unapplied production change. **Do not execute the repository file again** until its SQL is compared with the live schema and the earlier ledger entry.
 
 ## Reconciliation backlog
 
