@@ -480,13 +480,19 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
         out.append('<h2>Azonos napi kiegészítő diagnosztikai workflow</h2><p>Ez a publikálás utáni offline AGORA-audit nem hív AI-szolgáltatót és nem fogyaszt AI-kvótát.</p>')
         for item in related_workflows:
             out.append("<p>"+esc(item["name"])+" · run "+esc(item["run_id"])+" · "+esc(item["conclusion"])+"</p>")
-    out.append('<h2>Szolgáltatói kvótakimerülés – okfeltárás</h2>')
+    out.append('<h2>Szolgáltatói kvóta- és hibadiagnosztika – okfeltárás</h2>')
+    quota_details = (quota or {}).get("details") or {}
     for provider in ("gemini","cloudflare","groq"):
         detail = quota_detail(quota, provider)
         failure = provider_failures.get(provider)
         if detail or failure:
             out.append("<p><b>"+esc(provider.title())+"</b>")
-            if detail: out.append("<br>Rögzített kvótahiba: "+esc(detail))
+            if detail:
+                if provider == "gemini" and quota_details.get("gemini_blocked") and not quota.get("gemini_exhausted"):
+                    label = "Rögzített Gemini HTTP 429 korlátozás (nem napi kvóta): "
+                else:
+                    label = "Rögzített kvótahiba: "
+                out.append("<br>"+label+esc(detail))
             if failure:
                 categories = ", ".join(esc(k.replace("_"," "))+": "+str(v) for k,v in failure["categories"].items())
                 out.append("<br>Naplózott/telemetria-hibajelzések: "+str(failure["count"])+" ("+categories+")")
