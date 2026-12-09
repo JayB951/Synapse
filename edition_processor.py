@@ -184,7 +184,8 @@ A történetben legyen felismerhető a megváltoztatott fordulat és annak köve
         identity = (
             f"A fél: {metadata.get('fighter_a', '')} ({metadata.get('fighter_a_version', '')}); "
             f"B fél: {metadata.get('fighter_b', '')} ({metadata.get('fighter_b_version', '')}); "
-            f"helyszín: {metadata.get('arena', '')}; felkészülés: {metadata.get('preparation_time', '')}."
+            f"helyszín: {metadata.get('arena', '')}; felkészülés: {metadata.get('preparation_time', '')}; "
+            f"kötelező korlátok: {metadata.get('limits', '')}."
         )
         rules = """
 VS.: mindkét résztvevő saját verziójának tényleges képességeit és korlátait
