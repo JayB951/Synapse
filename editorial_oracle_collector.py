@@ -18,6 +18,7 @@ LOG = logging.getLogger("editorial-oracle")
 TZ = ZoneInfo("Europe/Budapest")
 API_URL = "https://sigastra.com/api/v1/daily"
 TIMEOUT = 25
+DEFAULT_REFERER = "https://jayb951.github.io/Synapse/"
 
 
 def get_client():
@@ -28,12 +29,7 @@ def get_client():
 
 
 def fetch_taurus_horoscope(http_get=requests.get):
-    referer = (os.getenv("SIGASTRA_REFERER") or "").strip()
-    if not referer:
-        raise RuntimeError(
-            "Hiányzik a SIGASTRA_REFERER GitHub Actions repository variable. "
-            "A Sigastra API hívásához engedélyezett Referer szükséges."
-        )
+    referer = (os.getenv("SIGASTRA_REFERER") or DEFAULT_REFERER).strip()
     response = http_get(
         API_URL,
         params={"lang": "en", "sign": "taurus", "full": "1"},
