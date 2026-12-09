@@ -100,6 +100,9 @@ def main():
                     daily_learning_collector.main()
                 except Exception:
                     logger.exception("A napi tanulási gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
+            elif section_code == "editorial_oracle":
+                import editorial_oracle_collector
+                editorial_oracle_collector.main()
             elif section_code == "world_explorer":
                 if manifest["world_explorer_type"] == "destination":
                     import shards_collector_m13
