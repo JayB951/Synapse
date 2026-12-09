@@ -79,6 +79,13 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn("Supabase-visszaellenőrzés következik", email)
         self.assertIn("steps.restore.outputs.archive_found == 'true'", workflow)
 
+    def test_manual_recovery_cannot_send_full_edition_email_outside_daily_gate(self):
+        workflow = (ROOT / ".github/workflows/world-shards-manual-section-recovery.yml").read_text(encoding="utf-8")
+        self.assertNotIn("Teljes vagy részleges napi kiadás e-mailben", workflow)
+        self.assertNotIn("python send_edition_email.py", workflow.split("Csak a helyreállított rovat e-mailben", 1)[0])
+        self.assertIn("Csak a helyreállított rovat e-mailben", workflow)
+        self.assertIn("EMAIL_SECTION_CODE", workflow)
+
     def test_world_explorer_receives_cloudflare_fallback_credentials(self):
         workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
         start = workflow.index("World Explorer – a manifest által kijelölt egyetlen forrás")
