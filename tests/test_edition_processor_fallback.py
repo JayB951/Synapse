@@ -109,6 +109,36 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         }
         self.assertTrue(edition_processor.fundamentals_groq_fallback_passes(generated))
 
+    def test_unsolved_relaxes_only_length_and_paragraph_gates_on_second_generation(self):
+        from world_shards.section_handlers.unsolved import validate
+        source = {"title": "Mary Celeste"}
+        generated = {
+            "title": "Mary Celeste",
+            "summary": "A legénység eltűnésének rejtélye.",
+            "body": "Mi történhetett a legénységgel? " * 35,
+        }
+        with self.assertRaises(edition_processor.SectionFormatError):
+            validate(source, generated, edition_processor.logger)
+        self.assertTrue(
+            validate(
+                source, generated, edition_processor.logger,
+                allow_format_deviation=True,
+            )
+        )
+
+    def test_unsolved_never_relaxes_case_identity_or_open_question(self):
+        from world_shards.section_handlers.unsolved import validate
+        generated = {
+            "title": "Másik történet",
+            "summary": "Egy rövid összefoglaló.",
+            "body": "Ez a szöveg nem nevezi meg a konkrét esetet. " * 30,
+        }
+        with self.assertRaises(edition_processor.QualityGateError):
+            validate(
+                {"title": "Mary Celeste"}, generated,
+                edition_processor.logger, allow_format_deviation=True,
+            )
+
     def test_unsolved_repair_can_override_groq_model(self):
         with patch.object(ai_gateway, "groq_generate_text", return_value='{"title":"x","summary":"y","body":"z"}') as mocked:
             ai_gateway.set_active_provider("groq", "openai/gpt-oss-120b", "unsolved")
