@@ -103,6 +103,9 @@ def main():
             elif section_code == "editorial_oracle":
                 import editorial_oracle_collector
                 editorial_oracle_collector.main()
+            elif section_code == "team_up":
+                import team_up_collector
+                team_up_collector.main()
             elif section_code == "world_explorer":
                 if manifest["world_explorer_type"] == "destination":
                     import shards_collector_m13
@@ -146,12 +149,12 @@ def main():
                     edition_builder.get_candidates(supabase, section_code, limit=25, edition_date=None), limit=needed
                 )
             else:
-                scoped_date = edition_date if section_code in {"music_of_the_day", "monster_hunt", "vs", "captain_bridge", "language_of_the_day", "cisa_daily_challenge"} else None
+                scoped_date = edition_date if section_code in {"music_of_the_day", "monster_hunt", "vs", "captain_bridge", "team_up", "language_of_the_day", "cisa_daily_challenge"} else None
                 if section_code == "world_explorer" and manifest["world_explorer_type"] != "destination":
                     scoped_date = edition_date
                 candidates = edition_builder.get_candidates(
                     supabase, section_code, limit=20, edition_date=scoped_date,
-                    content_type="monster_hunt" if section_code == "monster_hunt" else None,
+                    content_type=section_code if section_code in {"monster_hunt", "team_up"} else None,
                 )
                 if section_code == "world_explorer":
                     if manifest["world_explorer_type"] == "destination":
