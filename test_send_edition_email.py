@@ -7,7 +7,7 @@ import tempfile
 from unittest.mock import patch, MagicMock
 from datetime import datetime, timezone
 import send_edition_email
-from send_edition_email import build_email_bodies, build_rating_links, validate_edition, send_email, load_local_archive, load_published_edition, save_delivery_receipt
+from send_edition_email import build_email_bodies, build_rating_links, validate_edition, send_email, load_local_archive, load_published_edition, save_delivery_receipt, email_content_status
 
 class EditionEmailTests(unittest.TestCase):
     def setUp(self):
@@ -50,6 +50,17 @@ class EditionEmailTests(unittest.TestCase):
                     "display_body": f"Teljes szöveg {position}",
                 })
                 position += 1
+
+    def test_email_content_status_reports_missing_agora_blocks_truthfully(self):
+        items = [{"section_code": "research_frontier", "editor_note": "MAGYAR AGORA"}]
+        self.assertEqual(email_content_status(items), "hiányzó AGORA-részek: WORLD AGORA")
+
+    def test_email_content_status_reports_both_agora_blocks_when_present(self):
+        items = [
+            {"section_code": "research_frontier", "editor_note": "MAGYAR AGORA"},
+            {"section_code": "research_frontier", "editor_note": "WORLD AGORA"},
+        ]
+        self.assertEqual(email_content_status(items), "mindkét AGORA-rovat benne")
 
     def test_world_explorer_exoplanet_email_renders_schematic_without_external_image(self):
         edition = {
