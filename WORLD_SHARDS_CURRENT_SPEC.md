@@ -3,10 +3,21 @@
 **Dokumentum státusza:** egyetlen kanonikus projekt-manifest és működési specifikáció; teljes rendszer-audit alapján frissítve 2026-12-09  
 **Alapág:** `main`  
 **Audit alapjául szolgáló main commit:** `9af4f22a1b2e77ffdf6c655faa26ab27aefaee08`  
-**Spec-verzió:** 1.9  
+**Auditjavítások main merge commitje:** `6f9b47463d135299a4e380b820069a8b46d093d7`  
+**Spec-verzió:** 1.10  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
+
+## 0. Dokumentumhierarchia és forrásigazság
+
+Ez a fájl, a WORLD_SHARDS_CURRENT_SPEC.md, a World Shards egyetlen normatív projekt-manifestje és teljes működési specifikációja. Ebben szerepelnek a jóváhagyott termékelvárások, az adat- és rovatmodell, az üzemeltetési folyamatok, az elfogadási feltételek, az auditmegállapítások és a javítási sorrend.
+
+- **Gépi napi manifest:** az edition_schedule.py kizárólag a dátumfüggő napi rovatösszetétel és számlálás végrehajtható forrása. A kód és e dokumentum nem térhet el egymástól.
+- **AGORA_IMPLEMENTATION.md:** AGORA implementációs melléklet; részletezheti a kód működését, de nem vezethet be ettől eltérő termékszabályt.
+- **supabase/MIGRATIONS.md:** technikai migrációs és visszaállítási runbook; nem írhatja felül a manifest adatmodelljét vagy production állapotát.
+- **supabase/EMAIL_RATINGS_SETUP.md:** egyszeri telepítési runbook; nem írhatja felül az aktuális e-mail- és értékelési működési szerződést.
+- A fenti kiegészítő dokumentumok csak végrehajtási részleteket tartalmazhatnak. Ha eltérés van, a konfliktust ebben a manifestben kell rögzíteni, és a terméktulajdonos döntése után itt kell átvezetni a végleges szabályt. A kiegészítő dokumentumokat ezután hozzá kell igazítani.
 
 ## 1. Elsődleges szabályok
 
