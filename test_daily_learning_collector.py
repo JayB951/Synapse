@@ -25,7 +25,7 @@ class DailyLearningTests(unittest.TestCase):
             self.assertEqual(len({entry["title"] for entry in LANGUAGE_VARIANTS[language]}), 3)
             self.assertTrue(all(len(entry["body"]) > 500 for entry in LANGUAGE_VARIANTS[language]))
         records = [make_language_record(edition_manifest(date(2026, 12, day))) for day in range(8, 17)]
-        for language in ("egyptian", "quenya", "klingon"):
+        for language in ("egyptian", "klingon", "elf"):
             titles = [r["title"] for r in records if r["metadata"]["language_of_day"] == language]
             self.assertEqual(len(set(titles)), 3)
 
