@@ -851,9 +851,12 @@ alkotót vagy a mű fő jellemzőit súlyosan tévesen azonosítja. Csak MAJOR v
 CRITICAL esetén kérj javítást. A reason mező konkrét bizonyítékot tartalmazzon.
 A forrásban hiányzó információ nem pótolható kitalált dátummal, történettel, megrendelővel,
 ikonográfiai jelentéssel vagy művészettörténeti besorolással. Az értelmezés lehet önálló,
-de világosan értelmezésként jelenjen meg. Kétség esetén a megfelelő ellenőrzést jelöld false-ra.
+de világosan értelmezésként jelenjen meg.
+FONTOS: ha a forrás nem közöl technikát vagy anyagot, és a cikk ezt világosan jelzi,
+akkor a creation_and_technique_grounded értéke TRUE. A hiányzó múzeumi adat önmagában
+nem hiba; csak a kitalált vagy a forrásnak ellentmondó konkrét állítás legyen FALSE.
 FORRÁS:
-{build_source_text(source)}
+{source_content.build_source_text(source, max_length=7000)}
 GENERÁLT CÍM: {generated.get("title", "")}
 ÖSSZEFOGLALÓ: {generated.get("summary", "")}
 CIKK:
