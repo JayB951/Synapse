@@ -19,6 +19,16 @@ def validate(source, generated, allow_editorial_rewrite=False):
     if not allow_editorial_rewrite:
         encounter = body.split("AZ ÖSSZECSAPÁS", 1)[-1].split("NYITOTT KÉRDÉS", 1)[0]
         beats = [part for part in encounter.split("\n\n") if part.strip()]
-        if len(beats) < 4:
-            raise SectionFormatError(f"VS. első generálásában csak {len(beats)} konkrét jelenetütem található; legalább négy szükséges.")
+        if len(beats) < 4 or len(beats) > 6:
+            raise SectionFormatError(
+                f"VS. első generálásában {len(beats)} jelenetütem található; az elvárás 4–6."
+            )
+        opening = body.split("FELTÉTELEK", 1)[0]
+        closing = body.split("NYITOTT KÉRDÉS", 1)[-1]
+        narrative = opening + " " + encounter + " " + closing
+        word_count = len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", narrative, flags=re.UNICODE))
+        if word_count > 220:
+            raise SectionFormatError(
+                f"VS. első generálásának prózája {word_count} szó; a cél legfeljebb 220."
+            )
     return True
