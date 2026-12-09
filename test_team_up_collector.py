@@ -12,8 +12,8 @@ class TeamUpCollectorTests(unittest.TestCase):
             with self.subTest(universe=universe["id"]):
                 payload = {
                     "universe": {
-                        "id": universe["id"], "label": universe["label"],
-                        "continuity": universe["continuity"],
+                        "id": universe["id"], "franchise": universe["franchise"],
+                        "label": universe["label"], "continuity": universe["continuity"],
                     },
                     "threat": {**universe["threats"][0], "universe_id": universe["id"]},
                     "variant": dict(team_up.CHALLENGE_VARIANTS[0]),
@@ -85,6 +85,9 @@ class TeamUpCollectorTests(unittest.TestCase):
         wrong_budget = dict(payload, token_budget=11)
         with self.assertRaises(ValueError):
             team_up.validate_payload(wrong_budget)
+        wrong_threat = dict(payload, threat=dict(payload["threat"], name="Másik univerzum fenyegetése"))
+        with self.assertRaises(ValueError):
+            team_up.validate_payload(wrong_threat)
 
     def test_build_record_is_open_ended_and_has_no_solution(self):
         with self.assertRaises(ValueError):
