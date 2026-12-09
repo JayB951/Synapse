@@ -10,11 +10,11 @@ from world_shards.section_handlers import language_of_the_day, cisa_daily_challe
 
 class DailyLearningTests(unittest.TestCase):
     def test_language_rotation_has_three_documented_entries_and_media(self):
-        for language in ("egyptian", "quenya", "klingon"):
+        for language in ("egyptian", "klingon", "elf"):
             self.assertTrue(LANGUAGE_ENTRIES[language]["body"])
             self.assertTrue(LANGUAGE_MEDIA[language].startswith("https://"))
         self.assertIn("fonogram", LANGUAGE_ENTRIES["egyptian"]["body"])
-        self.assertIn("Tengwar", LANGUAGE_ENTRIES["quenya"]["body"])
+        self.assertIn("Tengwar", LANGUAGE_ENTRIES["elf"]["body"])
         self.assertIn("pIqaD", LANGUAGE_ENTRIES["klingon"]["body"])
 
     def test_each_language_has_three_date_rotated_words(self):
@@ -35,7 +35,7 @@ class DailyLearningTests(unittest.TestCase):
     def test_language_gate_rejects_modified_preedited_content(self):
         source = {
             "title": "word", "summary": "summary", "body": "body", "image_url": "https://example.test/a.png",
-            "metadata": {"preedited_record": True, "language_of_day": "quenya"},
+            "metadata": {"preedited_record": True, "language_of_day": "elf"},
         }
         self.assertTrue(language_of_the_day.validate(source, dict(source)))
         with self.assertRaises(Exception):
