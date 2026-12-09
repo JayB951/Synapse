@@ -267,6 +267,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         ]
         _assign_distinct_provocative_questions(EVENT, briefs, [PROFILE, PROFILE2], None)
         self.assertNotEqual(briefs[0]["provocative_question"], briefs[1]["provocative_question"])
+        self.assertTrue(all(item.get("deterministic_question_fallback") for item in briefs))
         self.assertIn("ellenőrizhető adat", briefs[0]["provocative_question"])
         self.assertIn("elszámoltatás", briefs[1]["provocative_question"])
 
@@ -306,7 +307,9 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             {"figure_name": "Machiavelli", "position": "A döntés a kereskedelmi láncok alkupozícióját növeli."},
             {"figure_name": "Montesquieu", "position": "A döntés hatását független ellenőrzéssel kell mérni."},
         ]
-        result = build_inter_persona_debate(EVENT, briefs, [PROFILE, PROFILE2], BrokenClient())
+        client = BrokenClient()
+        result = build_inter_persona_debate(EVENT, briefs, [PROFILE, PROFILE2], client)
+        self.assertTrue(client._last_agora_debate_fallback)
         self.assertIn("Machiavelli", result)
         self.assertIn("Montesquieu", result)
         self.assertIn(briefs[0]["position"], result)
