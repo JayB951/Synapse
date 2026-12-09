@@ -1,5 +1,5 @@
-"""VS. pre-edited scenario preservation gate."""
-from world_shards.quality_policy import QualityGateError
+"""VS. matchup identity and first-pass scene structure gate."""
+from world_shards.quality_policy import QualityGateError, SectionFormatError
 
 def validate(source, generated, allow_editorial_rewrite=False):
     metadata = source.get("metadata") or {}
@@ -12,4 +12,12 @@ def validate(source, generated, allow_editorial_rewrite=False):
             raise QualityGateError("VS. generált tartalma üres: " + field)
         if not allow_editorial_rewrite and value != str(source.get(field) or ""):
             raise QualityGateError("VS. előállított tartalma módosult: " + field)
+    body = str(generated.get("body") or "")
+    if "NYITOTT KÉRDÉS" not in body or "győztes" in body.casefold():
+        raise QualityGateError("VS. kimenetből hiányzik a nyitott lezárás vagy győztest nevez meg.")
+    if not allow_editorial_rewrite:
+        encounter = body.split("AZ ÖSSZECSAPÁS", 1)[-1].split("NYITOTT KÉRDÉS", 1)[0]
+        beats = [part for part in encounter.split("\\n\\n") if part.strip()]
+        if len(beats) < 4:
+            raise SectionFormatError(f"VS. első generálásában csak {len(beats)} konkrét jelenetütem található; legalább négy szükséges.")
     return True
