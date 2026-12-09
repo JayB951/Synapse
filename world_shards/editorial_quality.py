@@ -27,8 +27,8 @@ def call_gemini(prompt, response_schema=None, max_output_tokens=None, model_over
     )
 
 
-def build_source_text(source):
-    return source_content.build_source_text(source, max_length=12000)
+def build_source_text(source, max_length=12000):
+    return source_content.build_source_text(source, max_length=max_length)
 
 
 def build_prompt(*args, **kwargs):
@@ -313,11 +313,11 @@ Csak megalapozott MAJOR vagy CRITICAL hiba esetén kérj javítást; bizonytalan
 
 FORRÁSCÍM: {source.get("title", "")}
 FORRÁSANYAG:
-{build_source_text(source)}
+{build_source_text(source, max_length=7000)}
 GENERÁLT CÍM: {generated.get("title", "")}
 ÖSSZEFOGLALÓ: {generated.get("summary", "")}
 CIKK:
-{generated.get("body", "")}
+{str(generated.get("body", ""))[:5000]}
 A reason mezőben adj rövid összefoglaló indoklást.
 A criterion_diagnostics objektum MIND A KILENC mezőjét töltsd ki:
 - ha az adott feltétel true, egy rövid mondatban nevezd meg, mi támasztja alá;
@@ -585,10 +585,10 @@ magyarázata alapvetően téves. Csak MAJOR vagy CRITICAL esetén kérj javítá
 A reason mezőben konkrét tartalmi hibát nevezz meg. Ne követelj felesleges
 matematikai példát olyan fogalomtól, amelyhez az nem illik.
 Forráscím: {source.get("title", "")}
-Forrásanyag: {build_source_text(source)}
+Forrásanyag: {build_source_text(source, max_length=7000)}
 Generált cím: {generated.get("title", "")}
 Összefoglaló: {generated.get("summary", "")}
-Cikk: {generated.get("body", "")}
+Cikk: {str(generated.get("body", ""))[:5000]}
 A reason mezőben röviden indokold az esetleges elutasítást.
 """
     raw = call_gemini(prompt, response_schema=schema)
