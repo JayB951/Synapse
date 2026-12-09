@@ -34,7 +34,7 @@ class PartialPublicationManifestTests(unittest.TestCase):
         self.assertIn('metadata.edition_manifest', spec)
         self.assertIn("planned_item_count", spec)
         self.assertIn("items.length", frontend)
-        self.assertNotIn("planned_item_count || 19", frontend)
+        self.assertNotRegex(frontend, r"planned_item_count\\s*\\|\\|\\s*\\d+")
         self.assertIn('Number(edition?.metadata?.planned_item_count || 0)', partial)
         self.assertNotRegex(partial, r"\b19\b")
         self.assertIn("edition.metadata?.edition_manifest", recovery)
@@ -42,6 +42,8 @@ class PartialPublicationManifestTests(unittest.TestCase):
         self.assertNotRegex(recovery, r"\b19\b")
         self.assertIn('"edition_manifest": manifest', builder)
         self.assertNotIn("EXPECTED_ITEMS = 17", builder)
+        processor = (root / "edition_processor.py").read_text(encoding="utf-8")
+        self.assertIn("EXPECTED_ITEMS = expected_item_count()", processor)
         self.assertNotIn("SECTION_LIMITS = {", builder)
 
     def test_manual_dispatch_edge_function_is_versioned_in_repository_config(self):
