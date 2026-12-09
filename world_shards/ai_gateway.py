@@ -397,7 +397,7 @@ def get_active_provider(): return _ACTIVE_PROVIDER
 def get_active_model(): return _ACTIVE_MODEL
 def get_active_context(): return {"provider": _ACTIVE_PROVIDER, "model": _ACTIVE_MODEL, "section": _ACTIVE_SECTION}
 
-def cloudflare_gemini_unavailable():
+def cloudflare_quota_exhausted():
     try:
         marker = json.loads(CLOUDFLARE_QUOTA_MARKER.read_text(encoding="utf-8"))
         return marker.get("date") == datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
@@ -425,7 +425,7 @@ def provider_available(provider, model=None):
 
 def generate_active_text(prompt, *, response_schema=None, max_output_tokens=4096, model_override=None, gemini_timeout=60, cloudflare_timeout=(15, 180)):
     provider = _ACTIVE_PROVIDER
-    if provider in ("gemini_primary", "gemini_secondary") and gemini_quota_exhausted():
+    if provider in ("gemini_primary", "gemini_secondary") and gemini_unavailable()
         raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
     if provider == "cloudflare":
         return generate_cloudflare_text(prompt, max_output_tokens=max_output_tokens, temperature=0.2, timeout=cloudflare_timeout, quota_marker=mark_cloudflare_quota_exhausted)
@@ -438,4 +438,4 @@ def generate_active_text(prompt, *, response_schema=None, max_output_tokens=4096
             temperature=0.2, json_mode=not unsolved, timeout=120)
     model_name = _ACTIVE_MODEL or (os.getenv("GEMINI_MODEL", "gemini-3.8-flash") if provider == "gemini_primary" else _FALLBACK_MODEL)
     return generate_gemini_text(prompt, api_key=os.getenv("GEMINI_API_KEY", "").strip(), model_name=model_override or model_name,
-        response_schema=response_schema, max_output_tokens=max_output_tokens, timeout=gemini_timeout, quota_marker=mark_quota_exhausted)
+        response_schema=response_schema, max_output_tokens=max_output_tokens, timeout=gemini_timeout, quota_marker=mark_http_429)
