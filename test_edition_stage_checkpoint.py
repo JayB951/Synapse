@@ -20,10 +20,10 @@ def record(section, metadata=None, image_url=None, body="A saved daily item", so
 
 def links_for_even_day():
     sections = (
-        ["research_frontier"] * 8
+        ["research_frontier"] * 5
         + ["art_of_the_day", "what_if", "vs", "music_of_the_day",
            "world_explorer", "language_of_the_day", "cisa_daily_challenge",
-           "the_thinker", "unsolved", "captain_bridge", "closing"]
+           "the_thinker", "unsolved", "captain_bridge", "closing", "editorial_oracle"]
     )
     links = [
         {"section_code": section, "editor_note": "Automatikusan kiválasztva.", "position": index,
@@ -36,14 +36,16 @@ def links_for_even_day():
 
 
 class EditionStageCheckpointTests(unittest.TestCase):
-    def test_exact_even_day_nineteen_item_draft_is_complete(self):
+    def test_exact_even_day_seventeen_item_draft_is_complete(self):
         links = links_for_even_day()
-        self.assertEqual(len(links), 19)
+        self.assertEqual(len(links), 17)
         self.assertTrue(draft_is_complete(links, "2026-12-08"))
 
     def test_old_twenty_item_composition_is_not_treated_as_complete(self):
         links = links_for_even_day() + [
-            {"section_code": "closing", "editor_note": "Automatikusan kiválasztva.", "position": 20}
+            {"section_code": "closing", "editor_note": "Automatikusan kiválasztva.", "position": 18},
+            {"section_code": "closing", "editor_note": "Automatikusan kiválasztva.", "position": 19},
+            {"section_code": "closing", "editor_note": "Automatikusan kiválasztva.", "position": 20},
         ]
         self.assertFalse(draft_is_complete(links, "2026-12-08"))
 
@@ -73,7 +75,7 @@ class EditionStageCheckpointTests(unittest.TestCase):
 
     def test_even_day_candidate_readiness_uses_selected_world_explorer_source(self):
         rows = (
-            [record("research_frontier") for _ in range(6)]
+            [record("research_frontier") for _ in range(3)]
             + [record("art_of_the_day")]
             + [record("the_thinker")]
             + [record("unsolved")]

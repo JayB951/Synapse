@@ -23,13 +23,19 @@ class EditionScheduleTests(unittest.TestCase):
             self.assertNotIn(code, even["counts"])
         self.assertEqual(even["closing_type"], "comic")
         self.assertEqual(odd["closing_type"], "joke")
+        self.assertEqual(len([c for c in even["counts"] if c not in {"closing"}]), 12)
+        self.assertEqual(len([c for c in odd["counts"] if c not in {"closing"}]), 12)
 
-    def test_daily_item_count_is_nineteen_and_agora_is_two(self):
+    def test_daily_item_count_is_seventeen_and_agora_is_two(self):
         for day in (date(2026, 12, 8), date(2026, 12, 9)):
-            self.assertEqual(expected_item_count(day), 19)
+            self.assertEqual(expected_item_count(day), 17)
             counts = expected_counts(day)
-            self.assertEqual(counts["research_frontier"], 8)
+            self.assertEqual(counts["research_frontier"], 5)
+            self.assertEqual(counts["editorial_oracle"], 1)
             self.assertEqual(counts["closing"], 1)
+            self.assertEqual(sum(counts.values()), 17)
+            self.assertEqual(len(counts) + 1, 14)
+            self.assertIn("editorial_oracle", counts)
 
     def test_rotations_are_date_anchored_and_repeat_on_rerun(self):
         day = date(2026, 12, 8)

@@ -70,6 +70,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_TEXT_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+          SIGASTRA_REFERER: ${{ vars.SIGASTRA_REFERER }}
           EDITION_DATE: ${{ steps.request.outputs.edition_date }}
           RECOVERY_SECTIONS: ${{ steps.request.outputs.section_codes }}
         run: |

@@ -172,6 +172,17 @@ jobs:
           GEMINI_MODEL: gemini-3.8-flash
           GEMINI_FALLBACK_MODEL: gemini-3.5-flash-lite
         run: python daily_learning_collector.py
+      - name: Szerkesztői jósda – Bika napi horoszkóp
+        if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SIGASTRA_REFERER: ${{ vars.SIGASTRA_REFERER }}
+        run: python editorial_oracle_collector.py
+
       - name: Music of the Day gyujtese
         if: steps.restore.outputs.archive_found != 'true' && steps.published_check.outputs.already_published != 'true' && steps.restore.outputs.force_regenerate != 'true' && steps.checkpoint.outputs.skip_all_collectors != 'true' && steps.checkpoint.outputs.skip_music != 'true'
         continue-on-error: true

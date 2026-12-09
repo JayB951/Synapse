@@ -22,7 +22,8 @@ alter table public.shard_content_items
     'vs',
     'captain_bridge',
     'language_of_the_day',
-    'cisa_daily_challenge'
+    'cisa_daily_challenge',
+    'editorial_oracle'
   ]::text[]));
 
 alter table public.shard_edition_items
@@ -45,11 +46,12 @@ alter table public.shard_edition_items
     'vs',
     'captain_bridge',
     'language_of_the_day',
-    'cisa_daily_challenge'
+    'cisa_daily_challenge',
+    'editorial_oracle'
   ]::text[]));
 
 commit;
 
 
 -- The manual partial-publish request default follows the date-specific edition size.
-alter table public.shard_partial_publish_requests alter column expected_count set default 19;
+alter table public.shard_partial_publish_requests alter column expected_count set default 17;

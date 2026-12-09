@@ -505,11 +505,11 @@ def select_edition_items(supabase, edition_date):
         recent_history.extend(chosen)
 
     for section_code, limit in limits.items():
-        if section_code == "closing":
+        if section_code in {"closing", "editorial_oracle"}:
             continue
         scoped_date = edition_date if section_code in {
             "music_of_the_day", "monster_hunt", "vs", "captain_bridge",
-            "language_of_the_day", "cisa_daily_challenge",
+            "language_of_the_day", "cisa_daily_challenge", "editorial_oracle",
         } else None
         if section_code == "world_explorer" and manifest["world_explorer_type"] != "destination":
             scoped_date = edition_date
@@ -552,6 +552,13 @@ def select_edition_items(supabase, edition_date):
         supabase, edition_date, manifest["closing_type"], recent_history=recent_history
     )
     selected_items.extend(closing)
+    oracle_candidates = get_candidates(
+        supabase, "editorial_oracle", limit=1, edition_date=edition_date
+    )
+    oracle_candidates, oracle_duplicates = filter_recent_duplicates(oracle_candidates, recent_history)
+    for item in oracle_duplicates:
+        logger.info("365 napos globális duplikáció kizárva (editorial_oracle): %s", item.get("title"))
+    selected_items.extend(oracle_candidates[:1])
     validate_edition_selection(selected_items, edition_date)
     return selected_items
 
@@ -1038,7 +1045,8 @@ def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
     if edition.get("status") != "draft":
         raise RuntimeError("A két új rovat csak draft kiadáshoz illeszthető.")
     closing = [row["position"] for row in rows if row.get("section_code") == "closing"]
-    insert_at = min(closing) if closing else max((row["position"] for row in rows), default=0) + 1
+    oracle = [row["position"] for row in rows if row.get("section_code") == "editorial_oracle"]
+    insert_at = min(closing) if closing else min(oracle) if oracle else max((row["position"] for row in rows), default=0) + 1
     shifted, inserted_ids = [], []
     try:
         for row in sorted([x for x in rows if x["position"] >= insert_at], key=lambda x:x["position"], reverse=True):
@@ -1197,25 +1205,40 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
         row.get("position") for row in rows
         if row.get("section_code") == "closing" and row.get("position") is not None
     ]
+    pre_closing_additions = [
+        item for item in additions if item.get("section_code") != "editorial_oracle"
+    ]
+    oracle_additions = [
+        item for item in additions if item.get("section_code") == "editorial_oracle"
+    ]
+    oracle_positions = [
+        row.get("position") for row in rows
+        if row.get("section_code") == "editorial_oracle" and row.get("position") is not None
+    ]
     insert_position = (
         min(closing_positions)
         if closing_positions
+        else min(oracle_positions)
+        if oracle_positions
         else max((row.get("position", 0) for row in rows), default=0) + 1
     )
     shifted = []
+    inserted_ids = []
     try:
+        # All ordinary missing sections belong before Closing. Shift from the
+        # end backwards to preserve unique edition positions.
         for row in sorted(
             [row for row in rows if row.get("position", 0) >= insert_position],
             key=lambda row: row["position"],
             reverse=True,
         ):
             supabase.table("shard_edition_items").update(
-                {"position": row["position"] + len(additions)}
+                {"position": row["position"] + len(pre_closing_additions)}
             ).eq("id", row["id"]).execute()
             shifted.append((row["id"], row["position"]))
 
         links = []
-        for offset, item in enumerate(additions):
+        for offset, item in enumerate(pre_closing_additions):
             metadata = item.get("metadata") or {}
             links.append({
                 "edition_id": edition["id"],
@@ -1228,13 +1251,39 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
                 ),
                 "processing_status": "pending",
             })
-        inserted = supabase.table("shard_edition_items").insert(links).execute()
-        if len(inserted.data or []) != len(links):
-            raise RuntimeError("Nem minden hiányzó rovat került vissza a napi draftba.")
+        if links:
+            inserted = supabase.table("shard_edition_items").insert(links).execute()
+            inserted_ids.extend(row.get("id") for row in (inserted.data or []) if row.get("id"))
+            if len(inserted.data or []) != len(links):
+                raise RuntimeError("Nem minden hiányzó rovat került vissza a napi draftba.")
+
+        # The Editorial Oracle is always the final item, after Closing and all
+        # existing/backfilled sections.
+        if oracle_additions:
+            max_position = max(
+                [int(row.get("position") or 0) + (len(pre_closing_additions) if int(row.get("position") or 0) >= insert_position else 0)
+                 for row in rows] + [insert_position + len(pre_closing_additions) - 1],
+                default=0,
+            )
+            oracle_links = []
+            for offset, item in enumerate(oracle_additions):
+                metadata = item.get("metadata") or {}
+                oracle_links.append({
+                    "edition_id": edition["id"],
+                    "content_item_id": item["id"],
+                    "section_code": "editorial_oracle",
+                    "position": max_position + offset + 1,
+                    "editor_note": AGORA_EDITOR_NOTES.get(
+                        metadata.get("content_type"),
+                        "Automatikusan kiválasztva.",
+                    ),
+                    "processing_status": "pending",
+                })
+            oracle_inserted = supabase.table("shard_edition_items").insert(oracle_links).execute()
+            inserted_ids.extend(row.get("id") for row in (oracle_inserted.data or []) if row.get("id"))
+            if len(oracle_inserted.data or []) != len(oracle_links):
+                raise RuntimeError("A Szerkesztői jósda nem került a kiadás legvégére.")
     except Exception:
-        inserted_ids = [
-            row.get("id") for row in (inserted.data or [])
-        ] if "inserted" in locals() else []
         if inserted_ids:
             supabase.table("shard_edition_items").delete().in_("id", inserted_ids).execute()
         for row_id, old_position in sorted(shifted, key=lambda pair: pair[1]):

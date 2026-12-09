@@ -100,6 +100,9 @@ def main():
                     daily_learning_collector.main()
                 except Exception:
                     logger.exception("A napi tanulási gyűjtő részleges hibát adott; a meglévő jelöltet még ellenőrzöm.")
+            elif section_code == "editorial_oracle":
+                import editorial_oracle_collector
+                editorial_oracle_collector.main()
             elif section_code == "world_explorer":
                 if manifest["world_explorer_type"] == "destination":
                     import shards_collector_m13
@@ -165,15 +168,49 @@ def main():
             if not candidates:
                 raise RuntimeError("Nem található újra felhasználható forrástartalom a(z) %s rovat helyreállításához." % section_code)
             selected_candidates = candidates if section_code == "research_frontier" else [candidates[0]]
-            position = max((int(row.get("position") or 0) for row in all_rows), default=0) + 1
-            links = [{
-                "edition_id": edition["id"], "content_item_id": candidate["id"],
-                "section_code": section_code, "position": (replacement_position if replacement_position is not None else position) + offset,
-                "processing_status": "pending",
-            } for offset, candidate in enumerate(selected_candidates)]
-            inserted = supabase.table("shard_edition_items").insert(links).execute()
-            if len(inserted.data or []) != len(links):
-                raise RuntimeError("A helyreállított rovat nem kapcsolható a kiadáshoz.")
+            max_position = max((int(row.get("position") or 0) for row in all_rows), default=0)
+            oracle_positions = [
+                int(row.get("position") or 0) for row in all_rows
+                if row.get("section_code") == "editorial_oracle"
+            ]
+            if section_code == "editorial_oracle":
+                position = max_position + 1
+            elif replacement_position is not None:
+                position = replacement_position
+            else:
+                position = min(oracle_positions) if oracle_positions else max_position + 1
+
+            shifted = []
+            inserted_ids = []
+            try:
+                for existing in sorted(
+                    [row for row in all_rows if int(row.get("position") or 0) >= position],
+                    key=lambda row: int(row.get("position") or 0),
+                    reverse=True,
+                ):
+                    old_position = int(existing.get("position") or 0)
+                    supabase.table("shard_edition_items").update({
+                        "position": old_position + len(selected_candidates)
+                    }).eq("id", existing["id"]).execute()
+                    shifted.append((existing["id"], old_position))
+
+                links = [{
+                    "edition_id": edition["id"], "content_item_id": candidate["id"],
+                    "section_code": section_code, "position": position + offset,
+                    "processing_status": "pending",
+                } for offset, candidate in enumerate(selected_candidates)]
+                inserted = supabase.table("shard_edition_items").insert(links).execute()
+                inserted_ids.extend(row.get("id") for row in (inserted.data or []) if row.get("id"))
+                if len(inserted.data or []) != len(links):
+                    raise RuntimeError("A helyreállított rovat nem kapcsolható a kiadáshoz.")
+            except Exception:
+                if inserted_ids:
+                    supabase.table("shard_edition_items").delete().in_("id", inserted_ids).execute()
+                for row_id, old_position in sorted(shifted, key=lambda pair: pair[1]):
+                    supabase.table("shard_edition_items").update({
+                        "position": old_position
+                    }).eq("id", row_id).execute()
+                raise
             supabase.table("shard_content_items").update({"status": "selected"}).in_("id", [candidate["id"] for candidate in selected_candidates]).execute()
             targets = inserted.data
     if not targets:

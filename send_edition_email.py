@@ -40,7 +40,16 @@ LEGACY_expected_counts = {
     "captain_bridge": 1,
 }
 def expected_counts_for_edition(edition):
-    edition_date = str((edition or {}).get("edition_date") or "")
+    edition = edition or {}
+    metadata = edition.get("metadata") or {}
+    # Preserve the roster snapshot stored with historical editions. A later
+    # manifest change must not invalidate an already published issue.
+    snapshot = metadata.get("edition_manifest") if isinstance(metadata, dict) else None
+    if isinstance(snapshot, dict) and isinstance(snapshot.get("counts"), dict):
+        counts = dict(snapshot["counts"])
+        counts["research_frontier"] = int(counts.get("research_frontier", 0)) + 2
+        return counts
+    edition_date = str(edition.get("edition_date") or "")
     if edition_date >= ROSTER_START_DATE:
         return date_expected_counts(edition_date)
     return dict(LEGACY_expected_counts)
@@ -66,6 +75,7 @@ SECTION_NAMES = {
     "captain_bridge": "Kapitány a hídon",
     "language_of_the_day": "Language of the Day",
     "cisa_daily_challenge": "CISA Daily Challenge",
+    "editorial_oracle": "Szerkesztői jósda",
 }
 MAGAZINE_URL = "https://jayb951.github.io/Synapse/"
 
