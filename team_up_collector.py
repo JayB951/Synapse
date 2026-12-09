@@ -423,17 +423,17 @@ def build_record(edition_date, payload=None):
     for tier in range(5, 0, -1):
         names = [character["name"] for character in payload["characters"] if character["tokens"] == tier]
         roster_lines.append(f"{tier} ZSETON – " + ", ".join(names))
-    roster_text = "\\n".join(roster_lines)
+    roster_text = "\n".join(roster_lines)
     body = (
-        f"UNIVERZUM\\n{universe['label']} – {universe['continuity']}\\n\\n"
-        f"A FENYEGETÉS\\n{threat['description']}\\n\\n"
-        f"A KÜLDETÉS\\n{threat['mission']}\\n\\n"
-        f"A 15 BEVETHETŐ KARAKTER\\n{roster_text}\\n\\n"
-        "CSAPATÉPÍTÉS\\n"
+        f"UNIVERZUM\n{universe['label']} – {universe['continuity']}\n\n"
+        f"A FENYEGETÉS\n{threat['description']}\n\n"
+        f"A KÜLDETÉS\n{threat['mission']}\n\n"
+        f"A 15 BEVETHETŐ KARAKTER\n{roster_text}\n\n"
+        "CSAPATÉPÍTÉS\n"
         "A 15 felkínált karakterből pontosan ötöt válassz. A teljes csapatkeret 10 zseton; "
         "minden karakter 1–5 zsetont ér. A karakterek és a fenyegetés ugyanahhoz az "
-        "univerzumhoz tartoznak. Nincs előre megadott vagy ajánlott megoldás.\\n\\n"
-        "A DÖNTÉS A TIÉD\\n"
+        "univerzumhoz tartoznak. Nincs előre megadott vagy ajánlott megoldás.\n\n"
+        "A DÖNTÉS A TIÉD\n"
         "Milyen képességeket kombinálnál, kit bíznál meg az első feladattal, és hogyan "
         "osztanád el a csapat erőforrásait? A rovat nem árulja el, melyik összeállítás "
         "lenne sikeres."
