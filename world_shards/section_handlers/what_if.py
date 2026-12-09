@@ -15,7 +15,7 @@ def validate(source, generated, allow_editorial_rewrite=False):
     if not allow_editorial_rewrite:
         body = str(generated.get("body") or "")
         story = body.split("MI LETT VOLNA", 1)[-1]
-        words = re.findall(r"\\b[\\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\\b", story, flags=re.UNICODE)
+        words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
         if len(words) < 300 or len(words) > 420:
             raise SectionFormatError(
                 f"WHAT IF első generálásának története {len(words)} szó; az első kör célja 300–360, felső határa 420."
