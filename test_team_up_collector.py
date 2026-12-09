@@ -53,7 +53,7 @@ class TeamUpCollectorTests(unittest.TestCase):
         self.assertNotIn("solution", first)
 
     def test_144_distinct_challenges_prevent_a_repeat_within_365_days(self):
-        start = date(2026, 12, 8)
+        start = date(2026, 12, 11)
         titles = [
             team_up.build_record(start + timedelta(days=3 * index))["title"]
             for index in range(144)
