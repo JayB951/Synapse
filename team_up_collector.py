@@ -25,6 +25,16 @@ TIER_DESCRIPTIONS = {
     4: "Rendkívüli képességű vagy kiemelkedő harci potenciállal rendelkező szereplő.",
     5: "Az univerzum csúcskategóriájába tartozó erő; önmagában is meghatározó tényező.",
 }
+CHALLENGE_VARIANTS = (
+    {"id": "rescue", "label": "Mentés és evakuálás",
+     "focus": "A fenyegetés közben civileket és veszélyeztetett szövetségeseket is biztonságba kell juttatni."},
+    {"id": "defense", "label": "Védelmi vonal",
+     "focus": "Egy kritikus helyszínt kell megtartani, miközben a fenyegetés több irányból közelít."},
+    {"id": "containment", "label": "A láncreakció megállítása",
+     "focus": "A fenyegetést tápláló rendszert vagy folyamatot kell megállítani, mielőtt visszafordíthatatlanná válik."},
+    {"id": "two-fronts", "label": "Kétfrontos válság",
+     "focus": "A csapatnak két, egymással párhuzamosan zajló kritikus feladatot kell megoldania."},
+)
 
 
 def _characters(tier_5, tier_4, tier_3, tier_2, tier_1):
@@ -366,6 +376,11 @@ def validate_payload(payload):
         raise ValueError("A Team UP karakterpoolban minden zsetonszintből pontosan három kell.")
     if threat.get("universe_id") != universe_id or not threat.get("name") or not threat.get("description"):
         raise ValueError("A Team UP fenyegetés nem ugyanahhoz az univerzumhoz tartozik.")
+    variant = payload.get("variant") or {}
+    if not variant.get("id") or not variant.get("label") or not variant.get("focus"):
+        raise ValueError("A Team UP küldetésváltozata hiányzik.")
+    if not str(payload.get("challenge_id") or "").strip():
+        raise ValueError("A Team UP kihívásazonosítója hiányzik.")
     if not str(threat.get("mission") or "").strip():
         raise ValueError("A Team UP küldetésleírás hiányzik.")
     if payload.get("token_budget") != TOKEN_BUDGET or payload.get("team_size") != TEAM_SIZE:
@@ -385,7 +400,9 @@ def choose_daily_challenge(edition_date):
     cycle_number = day.toordinal() // 3
     universe = deepcopy(UNIVERSES[cycle_number % len(UNIVERSES)])
     threat_index = (cycle_number // len(UNIVERSES)) % len(universe["threats"])
+    variant_index = (cycle_number // (len(UNIVERSES) * len(universe["threats"]))) % len(CHALLENGE_VARIANTS)
     threat = deepcopy(universe["threats"][threat_index])
+    variant = deepcopy(CHALLENGE_VARIANTS[variant_index])
     universe_id = universe["id"]
     characters = [
         {**character, "universe_id": universe_id}
@@ -400,6 +417,8 @@ def choose_daily_challenge(edition_date):
             "continuity": universe["continuity"],
         },
         "threat": threat,
+        "variant": variant,
+        "challenge_id": f"{cycle_number}:{universe_id}:{threat['id']}:{variant['id']}",
         "characters": characters,
         "token_budget": TOKEN_BUDGET,
         "team_size": TEAM_SIZE,
@@ -418,10 +437,11 @@ def build_record(edition_date, payload=None):
     validate_payload(payload)
     universe = payload["universe"]
     threat = payload["threat"]
-    title = f"TEAM UP: {universe['label']} – {threat['name']}"
+    variant = payload["variant"]
+    title = f"TEAM UP: {universe['label']} – {threat['name']} – {variant['label']}"
     summary = (
         f"Állíts össze öt karakterből álló csapatot {universe['label']} világából, "
-        f"legfeljebb 10 zsetonért, és hárítsd el a fenyegetést: {threat['name']}."
+        f"legfeljebb 10 zsetonért. A küldetés fókusza: {variant['label']}."
     )
     roster_lines = []
     for tier in range(5, 0, -1):
@@ -432,6 +452,7 @@ def build_record(edition_date, payload=None):
         f"UNIVERZUM\n{universe['label']} – {universe['continuity']}\n\n"
         f"A FENYEGETÉS\n{threat['description']}\n\n"
         f"A KÜLDETÉS\n{threat['mission']}\n\n"
+        f"A KÜLDETÉS FÓKUSZA\n{variant['focus']}\n\n"
         f"A 15 BEVETHETŐ KARAKTER\n{roster_text}\n\n"
         "CSAPATÉPÍTÉS\n"
         "A 15 felkínált karakterből pontosan ötöt válassz. A teljes csapatkeret 10 zseton; "
