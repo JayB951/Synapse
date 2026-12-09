@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 from resilient_storage import create_resilient_client
-from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
+from gemini_budget import mark_http_429, gemini_unavailable
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from edition_schedule import edition_manifest
 from ai_provider_fallback import configured as cloudflare_configured, generate_json as cloudflare_generate_json
@@ -291,11 +291,11 @@ def _offline_editorial(kind, facts):
 def generate_editorial(kind, facts):
     set_usage_context(section_code="world_explorer", edition_date=os.getenv("EDITION_DATE"), operation=f"world_explorer_{kind}_generation")
     api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key or gemini_quota_exhausted():
+    if not api_key or gemini_gemini_unavailable():
         LOGGER.warning("Gemini nem használható; a World Explorer Cloudflare/Groq/Offline tartalékra készül.")
     model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
     fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
-    models = ([model] + ([fallback_model] if fallback_model and fallback_model != model else [])) if api_key and not gemini_quota_exhausted() else []
+    models = ([model] + ([fallback_model] if fallback_model and fallback_model != model else [])) if api_key and not gemini_unavailable() else []
     if kind == "life":
         instructions = (
             "Írj magyar, magazinszínvonalú fajbemutatót, ne találj ki biológiai tényt. "
@@ -339,7 +339,7 @@ def generate_editorial(kind, facts):
                     metadata={"http_status": 429, "quota_or_rate_limit": True},
                 )
                 recorded = True
-                mark_quota_exhausted(f"Gemini HTTP 429 ({active_model}): {detail}")
+                mark_http_429(f"Gemini HTTP 429 ({active_model}): {detail}")
                 last_error = RuntimeError(f"Gemini HTTP 429: {detail}")
                 LOGGER.warning("A Gemini HTTP 429 után a második modell kimarad; Cloudflare következik.")
                 break
