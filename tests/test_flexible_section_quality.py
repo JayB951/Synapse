@@ -72,6 +72,28 @@ class FlexibleFirstPassFormatTests(unittest.TestCase):
         self.assertTrue(monster_hunt.validate(source, source, allow_editorial_rewrite=True))
 
 
+class FlexibleReviewPromptTests(unittest.TestCase):
+    def test_review_prompt_never_rejects_length_or_paragraph_variance(self):
+        source = {
+            "title": "The Matrix",
+            "summary": "A film.",
+            "body": "Forrás.",
+            "metadata": {"what_if_film_title": "The Matrix", "what_if_film_year": 1999},
+        }
+        generated = {"title": "Rövid cím", "summary": "Rövid összefoglaló", "body": "Rövid, de koherens történet."}
+        response = {
+            **{field: True for field in edition_processor.editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS["what_if"]},
+            "severity": "MID",
+            "reason": "A történet tömör, de koherens.",
+        }
+        with patch.object(edition_processor.editorial_quality, "call_gemini", return_value=json.dumps(response)) as reviewer:
+            verdict = edition_processor.editorial_quality.review_flexible_section("what_if", source, generated)
+        prompt = reviewer.call_args.args[0]
+        self.assertIn("szószám", prompt)
+        self.assertIn("SOHA", prompt)
+        self.assertEqual(verdict["severity"], "MID")
+
+
 class FlexibleSecondGenerationTests(unittest.TestCase):
     def _verdict(self, severity):
         fields = edition_processor.editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS["what_if"]
