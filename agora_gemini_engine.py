@@ -959,7 +959,8 @@ def simulate_historical_figure(event, profile, client):
         {"position": position, "provocative_question": question},
         profile.get("name") or "történelmi személy",
     )
-    if not valid and client and hasattr(client, "_generate_groq_json"):
+    if (not valid and client and hasattr(client, "_generate_groq_json")
+            and not str(getattr(client, "last_used_model", "")).startswith("groq:")):
         LOGGER.warning(
             "AGORA %s: az elsődleges szolgáltató üres/hibás véleményt adott; "
             "közvetlen Groq failover indul.",
@@ -1022,7 +1023,12 @@ DEBATE_SCHEMA={"type":"OBJECT","properties":{"verdict":{"type":"STRING"}},"requi
 
 
 def build_inter_persona_debate(event, briefs, profiles, client):
-    """Generate a debate grounded in both actual opinions; preserve that substance on provider failure."""
+    """Generate a debate grounded in both actual opinions; mark every local fallback for QA rejection."""
+    if client is not None:
+        try:
+            client._last_agora_debate_fallback = False
+        except Exception:
+            pass
     names = [str(item.get("name") or item.get("figure_name") or "a vitapartner") for item in profiles]
     opinions = [str(item.get("position") or "").strip() for item in briefs]
     first = opinions[0] if len(opinions) > 0 else ""
@@ -1071,8 +1077,16 @@ def build_inter_persona_debate(event, briefs, profiles, client):
         words = len(re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű-]+\b", str(text or "")))
         return 2 <= len(sentences) <= 3 and 25 <= words <= 70
 
-    if not client:
+    def use_local_fallback():
+        if client is not None:
+            try:
+                client._last_agora_debate_fallback = True
+            except Exception:
+                pass
         return fallback
+
+    if not client:
+        return use_local_fallback()
     system = (
         "Írj magyarul valódi VITÁT, ne általános összefoglalót. Először azonosítsd mindkét megszólaló "
         "egy-egy konkrét fő állítását. A második megszólaló érve ténylegesen válaszoljon az első valamelyik "
@@ -1097,11 +1111,11 @@ def build_inter_persona_debate(event, briefs, profiles, client):
         verdict = str((result or {}).get("verdict") or "").strip()
         if verdict_is_valid(verdict):
             return verdict
-        LOGGER.warning("AGORA vitaösszegzés nem teljesíti a 2–3 mondatos / 25–70 szavas kaput; ellenőrzött tartalék készül.")
-        return fallback
+        LOGGER.warning("AGORA vitaösszegzés nem teljesíti a 2–3 mondatos / 25–70 szavas kaput; helyi tartalék készül.")
+        return use_local_fallback()
     except Exception as exc:
         LOGGER.warning("AGORA vitaösszegzés nem érhető el; helyi tartalék készül: %s", exc)
-        return fallback
+        return use_local_fallback()
 
 
 
@@ -1200,10 +1214,12 @@ def _assign_distinct_provocative_questions(event, briefs, profiles, client):
         and _question_similarity(*questions) < 0.48
         and not instruction_leaks
     )
-    if not valid:
+    used_deterministic_fallback = not valid
+    if used_deterministic_fallback:
         questions = _distinct_question_fallback(event, briefs)
     for brief, question in zip(briefs, questions):
         brief["provocative_question"] = question
+        brief["deterministic_question_fallback"] = used_deterministic_fallback
 
 
 def build_gemini_commentary_package(event, selection, client):
@@ -1248,11 +1264,14 @@ def build_gemini_commentary_package(event, selection, client):
     _assign_distinct_provocative_questions(event, briefs, profiles, client)
     force_debate = os.getenv("AGORA_REGENERATE_DEBATE", "").strip().casefold() == "true"
     saved_verdict = str(event.get("frozen_verdict") or "").strip()
+    deterministic_verdict_fallback = False
     if saved_verdict and not force_debate and not regenerated_any:
         verdict = saved_verdict
     else:
         verdict = build_inter_persona_debate(event, briefs, profiles, client)
+        deterministic_verdict_fallback = bool(getattr(client, "_last_agora_debate_fallback", False))
     return {"engine":"AGORA_GEMINI_TWO_POSITION_DEBATE_M2.0","event_id":event.get("event_id"),
       "event_title":event.get("representative_title") or event.get("title"),"figure_count":2,
       "commentary_count":2,"debate_count":1,"debate_enabled":True,"briefs":briefs,"verdict":verdict,
+      "deterministic_verdict_fallback":deterministic_verdict_fallback,
       "status":"awaiting_automated_quality_gate","publishing":False}
