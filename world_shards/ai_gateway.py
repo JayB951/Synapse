@@ -428,7 +428,7 @@ def provider_available(provider, model=None):
 def generate_active_text(prompt, *, response_schema=None, max_output_tokens=4096, model_override=None, gemini_timeout=60, cloudflare_timeout=(15, 180)):
     provider = _ACTIVE_PROVIDER
     if provider in ("gemini_primary", "gemini_secondary") and gemini_unavailable():
-        raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
+        raise RuntimeError("A Gemini ebben a budapesti kiadási napon HTTP 429 után letiltva; a Cloudflare/Groq fallback következik.")
     if provider == "cloudflare":
         return generate_cloudflare_text(prompt, max_output_tokens=max_output_tokens, temperature=0.2, timeout=cloudflare_timeout, quota_marker=mark_cloudflare_quota_exhausted)
     if provider == "groq":
