@@ -435,7 +435,7 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. A
 | DEC-006 | A Team UP rovat szabályai és háromnapos rotációja. | **Lezárva 2026-12-09:** a Kapitány a hídon → Napi szörnyvadászat → Team UP háromnapos ciklus érvényes; 15 karakterből pontosan 5 választható legfeljebb 10 zsetonért; a fenyegetés és minden választható karakter ugyanabból a megadott univerzumból származik; a rovat nem ad megoldást. |
 | DEC-007 | A korábbi éles kiadások 19/20 elemű manifest-pillanatképei és a jelenlegi 17 elemű gépi manifest közötti eltérés. | **Lezárva 2026-12-09:** a jelenlegi termékszerződés 17 tartalmi elem; a korábbi kiadások dátumhoz kötött snapshotjai történeti bizonyítékok, utólag nem írhatók át. |
 | DEC-008 | A 06:00 e-mail- és 06:05 WatchDog-kapu GITHUB_OUTPUT sorainak hibás escape-elése. | **Javítás alatt PR #73-ban:** a valódi sortörés és a regressziós teszt szükséges; az éles időzítési működés csak a merge és az első ütemezett futás után igazolt. |
-| DEC-009 | A 2026-12-09-i AI-telemetria 7 Groq-hívást unclassified rovatkóddal rögzített (8 880 token). | **Nyitott:** a hívási útvonalat vissza kell vezetni, és minden közvetlen provider-hívásnál kötelező a rovat-/műveletkontextus beállítása. |
+| DEC-009 | A 2026-12-09-i régi futás AI-telemetriája 7 Groq-hívást unclassified rovatkóddal rögzített (8 880 token). | **Kódszinten javítva:** a régi futás ac2cebb commiton futott, amelyben az érintett gyűjtők még nem állítottak usage contextet. A jelenlegi mainben a CISA, WHAT IF, VS és Monster Hunt gyűjtők már beállítják; a következő éles futás telemetriájával kell igazolni. |
 | DEC-010 | A production Supabase migrációs napló 7 bejegyzést tartalmaz, miközben a repository supabase/migrations/ mappájában 2 fájl található. | **Nyitott:** migrációs forrásigazság- és reprodukálhatósági audit szükséges; visszamenőleges vagy kitalált migráció nem készülhet. |
 
 ## 11. Karbantartási szabály
@@ -634,12 +634,18 @@ A shard_ai_usage_events táblában a 2026-12-09-i kiadáshoz 54 provider-esemén
 
 - A Gemini 8 naplózott hívásából 5 sikeres választ és 3 provider-hibát rögzített a telemetria. A napi kvótajelző a Gemini 20-as free-tier napi request limitjének kimerülését tartalmazta.
 - A World Shards által naplózott 8 Gemini-hívás önmagában nem magyarázza meg a 20-as napi limit elérését. Más, ugyanazt a Gemini API-kulcsot használó workflow vagy nem naplózott közvetlen hívás is fogyaszthatta a keretet; ezt még vissza kell vezetni.
-- 7 Groq-hívás unclassified rovatkóddal került be, összesen 8 880 tokennel. Ez telemetria-hozzárendelési hiba; a hívási útvonalat meg kell találni, és minden közvetlen provider-hívás előtt kötelező beállítani a set_usage_context értékeit.
+- 7 Groq-hívás unclassified rovatkóddal került be, összesen 8 880 tokennel. Ezek a 48244207371 napi futás és a 48248117181 kézi helyreállítás eseményei voltak; mindkettő az ac2cebb régi main commiton futott. Az érintett WHAT IF, VS, Monster Hunt és CISA collectorok jelenlegi main verziója már set_usage_context hívást tartalmaz. Ezért a régi telemetria történeti hibabizonyíték, nem bizonyított jelenlegi kódhiba; a következő éles futásnak kell igazolnia, hogy megszűnt.
 - A lekérdezésben a tokenértékek nem voltak becsültként jelölve; a sikertelen provider-hívások tényleges tokenfogyasztása ismeretlen maradhat. Az ismeretlen érték nem nulla fogyasztás.
 - A provider-sorrend a közös orchestratorban Gemini primary → Gemini secondary → Cloudflare → Groq; Gemini HTTP 429 után mindkét Gemini-modell letiltódik az adott Budapest-napra. Az AGORA külön motorja ugyanezt a 429 circuit breakert és Cloudflare/Groq sorrendet alkalmazza.
 - A Cloudflare 4006 / success=false napi kvótajelzés felismerése jelen van a közös gatewayben és az AGORA külön motorjában.
 
-**Javítás:** a unclassified Groq-hívások eredetét meg kell találni; a Gemini 20 request limit teljes felhasználását a teljes azonos kulcsot használó workflow-kra kell kiterjesztve auditálni. A szolgáltatói kvóta fennmaradó értékét nem szabad becsülni, ha nincs lekérdezhető API.
+**Javítás:** a rovatkontextus jelenlegi kódbeli beállítása megvan; a következő éles telemetriafutásban nulla unclassified esemény az elfogadási feltétel. A Gemini 20 request limit teljes felhasználását a teljes azonos kulcsot használó workflow-kra kell kiterjesztve auditálni. A szolgáltatói kvóta fennmaradó értékét nem szabad becsülni, ha nincs lekérdezhető API.
+
+**A régi futás rovat-szintű hibái:**
+- A 48244207371 napi futásban a CISA kérdésgenerálás több próbálkozás után is elbukott a régi szigorúbb szöveghossz-korlátokon; ezért nem került CISA rekord a 19-es kiadásba. A jelenlegi main már 60–120 szavas scenario, 80–140 szavas rationale és 7–50 szavas kérdés tartományt használ, és külön CISA-regressziós tesztekkel rendelkezik. A következő éles kiadásnak kell bizonyítania, hogy a rovat valóban elkészül.
+- A 48246561035 kézi AGORA-helyreállítás a Gemini napi kvótájának kimerülése után Cloudflare/Groq failoverrel próbálkozott, de a nemzetközi hír teljes magyar fordítása nem volt elérhető, ezért az AGORA szerkezeti kapuja helyesen blokkolta a mentést. A régi ac2cebb kód még nem próbált Groq szemantikai fordítási tartalékot hiányos Cloudflare-válasz esetén. A jelenlegi main már ellenőrzi a hiányos fordítást, Groq-fallbacket próbál, majd független nyelvi/tényhűségi QA-t futtat. Ezt a javítást éles AGORA-futással még igazolni kell.
+- A 48246635373 és 48249075801 kézi helyreállítások a Fundamentals és Battlefield rovatot sikeresen újragenerálták. A 48248117181 CISA-helyreállítás újra elbukott; nem talált újra felhasználható jelöltet.
+- A régi futásban a WHAT IF, Monster Hunt és VS Groq fallbackje működött, de a telemetria a fenti régi kód miatt unclassified értéket rögzített.
 
 ### 15.4 Minőségkapuk és modulhatárok
 
@@ -678,7 +684,7 @@ Mind a négy Edge Function verify_jwt=false beállítással fut. A manuális rec
 ### 15.6 Javítási sorrend és elfogadási bizonyíték
 
 1. **P0 – 06:00/06:05 kimeneti hiba:** PR #73 merge, majd egy valós ütemezett 06:00-s napi futás és 06:05-ös WatchDog-futás. Elvárt bizonyíték: külön release=true / run=true output, egyetlen e-mail és egyetlen WatchDog-nyugta.
-2. **P1 – AI telemetria-hozzárendelés:** a 7 unclassified Groq-hívás eredetének azonosítása és rovat/művelet kontextus javítása; regressziós teszt, hogy nincs provider-hívás unclassified értékkel.
+2. **P1 – AI telemetria-hozzárendelés:** a régi 7 unclassified Groq-hívás forrása azonosítva: az ac2cebb commiton futó WHAT IF, VS, Monster Hunt és CISA gyűjtők. A jelenlegi mainben a kontextusbeállítás már szerepel; elfogadás: a következő éles futásban nulla unclassified esemény.
 3. **P1 – Gemini kvóta okának feltárása:** az összes azonos API-kulcsot használó workflow és minden közvetlen Gemini-hívás leltára; a 20-as limitből felhasznált hívások és a World Shards 8 naplózott hívásának összevetése.
 4. **P1 – Manifest-számlálás egységesítése:** az edition_builder.validate_edition_selection() korábban a research_frontier és AGORA adatbáziskódot összevont kulcsként látta; a PR #73 ezt a validációt külön Research Frontier és AGORA logikai rovatra bontja, és teszteli a 4 hibás rovatot elfedő esetet. A fix merge és CI után tekinthető lezártnak.
 5. **P2 – Migrációs forrásigazság:** a 7 production ledger-bejegyzés és a 2 repository migrációs fájl eltérésének dokumentált egyeztetése; staging-visszaállítási próba nélkül nincs baselining.
