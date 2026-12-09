@@ -34,6 +34,7 @@ class EditionScheduleTests(unittest.TestCase):
             self.assertEqual(counts["editorial_oracle"], 1)
             self.assertEqual(counts["closing"], 1)
             self.assertEqual(sum(counts.values()) + 2, 17)
+            self.assertEqual(len(counts) + 1, 14)
             self.assertIn("editorial_oracle", counts)
 
     def test_rotations_are_date_anchored_and_repeat_on_rerun(self):
