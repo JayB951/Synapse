@@ -72,7 +72,7 @@ class DailyLearningTests(unittest.TestCase):
             "topic": "Access management",
             "title": "Jogosultságkezelési kivétel",
             "scenario": "Egy auditor megvizsgálja a kiemelt fiókok hozzáféréseit. A felülvizsgálat dokumentációja hiányzik. A vezető szerint minden jogosultság indokolt, de ezt bizonyíték nem támasztja alá. Az auditor mintát választ, összeveti a jóváhagyásokat a tényleges hozzáférésekkel, majd egyeztet a kontroll felelősével. A vizsgálat célja annak megállapítása, hogy a kontroll működött-e. A mintában több olyan fiók is szerepel, amelynek tulajdonosa időközben munkakört váltott. Az auditor azt is ellenőrzi, hogy a változásokat időben átvezették-e, és a vezetői jóváhagyás visszakereshető-e. A hiányzó dokumentáció miatt a kontroll hatékonysága egyelőre nem igazolható.",
-            "question": "Mi legyen az auditor legmegfelelőbb első intézkedése a hiányzó felülvizsgálati bizonyíték ügyében?",
+            "question": "Mi legyen az auditor legmegfelelőbb első intézkedése?",
             "options": {
                 "A": "Bizonyítékot kérni a felülvizsgálat végrehajtásáról",
                 "B": "Azonnal letiltani minden kiemelt fiókot",
@@ -86,6 +86,7 @@ class DailyLearningTests(unittest.TestCase):
             result = generate_cisa_question("1", "2026-12-09")
         self.assertEqual(result["title"], question["title"])
         self.assertLessEqual(len(question["scenario"].split()), 90)
+        self.assertGreaterEqual(len(question["question"].split()), 7)
 
     def test_cisa_gate_requires_independent_review_and_matching_key(self):
         source = {
