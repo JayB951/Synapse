@@ -297,7 +297,7 @@ Minden rovat saját, elkülönített validátort vagy minőségellenőrzési út
 | WHAT IF | Az előreszerkesztett történet változatlan megőrzése és az eredeti filmazonosítók megléte. |
 | VS. | Két résztvevő és az aréna azonosítása; az előreszerkesztett forgatókönyv változatlan megőrzése. |
 | Kapitány a hídon | Forgatókönyv-azonosító, hajó vagy állomás megadása, az előreszerkesztett tartalom változatlansága. |
-| Napi szörnyvadászat | Helyes tartalomtípus, a játékadatok változatlansága és nem üres történet. |
+| Napi szörnyvadászat | Helyes tartalomtípus és napi lénytípus; első generálásnál 90–130 szó. Második generálásnál a hossz rugalmas, de az eredeti bestiárium-történet, a koherencia és a játékmechanikai titkok védelme kötelező. |
 | Team UP | Pontosan 15 egyedi karakter; mind azonos univerzumból; 1–5 zseton, szintenként három karakter; az ellenfél/fenyegetés ugyanabból az univerzumból; 5 fős csapat és 10 zsetonos keret; nincs megoldás vagy ajánlott győztes csapat. |
 | Language of the Day | Előzetesen ellenőrzött rekord, nyelvazonosító és írásrendszer-kép; a tartalom változatlan megőrzése. |
 | CISA Daily Challenge | Független válaszkulcs-ellenőrzés, négy egyedi válasz, helyes domain és téma, egyező megjelenített válasz és magyarázat; a kérdés változatlan megőrzése. |
@@ -305,12 +305,15 @@ Minden rovat saját, elkülönített validátort vagy minőségellenőrzési út
 
 ### 6.1 AI-alapú szerkesztői review severity
 
-Az Art of the Day, The Thinker, Battlefield és Fundamentals AI-alapú szerkesztői review-jában a közös severity-szerződés:
+A nem-AGORA AI-alapú szerkesztői review-k közös, öt szintű severity-szerződése:
 
-- NONE: elfogadás.
+- NON (a régi NONE megfelelője): elfogadás.
 - MINOR: elfogadás; nem indít javítást.
-- MAJOR: célzott javítás.
-- CRITICAL: célzott javítás; ha a korlátozott javítási próbálkozások után sem teljesül, a rovat blokkolandó.
+- MID: elfogadás; kisebb tartalmi hiányosság vagy következetlenség megengedett, ha a fő tartalom használható.
+- HIGH (a régi MAJOR megfelelője): egyetlen célzott, rugalmas javítás.
+- CRITICAL: egyetlen célzott, rugalmas javítás; ha az új bírálat is HIGH/CRITICAL, a rovat blokkolandó.
+- A HIGH/CRITICAL javítás második körében a szószám, terjedelem, bekezdésszám és formai tagolás nem merev követelmény. A rovat saját tartalmi, ténybeli, karakter-/világhűségi és játékszabály-korlátai változatlanok.
+- A WHAT IF, VS. és Napi szörnyvadászat külön AI-review-t kap: a formai eltérés önmagában nem emelhető HIGH/CRITICAL szintre.
 - A Battlefield egy ellentmondásos első bírálatot még egyszer ellenőriz, de a tartalmi követelményeket nem enyhíti.
 - A tartalmi minőségkapu elutasítása nem szolgáltatói hiba, ezért nem indít automatikus provider-failovert.
 
