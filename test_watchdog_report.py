@@ -348,7 +348,7 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertEqual(statuses["battlefield"], "not_run")
 
     def test_provider_attempt_parser_reports_rounds_and_fallback_providers(self):
-        log = "\\n".join([
+        log = "\n".join([
             "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=1 | battlefield | gemini_primary | gemini-3.8-flash",
             "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=1 | battlefield | cloudflare | model-cf",
             "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=2 | battlefield | groq | gpt-oss-120b",
@@ -375,7 +375,7 @@ class WatchDogReportTests(unittest.TestCase):
         events = [
             {"section_code":"research_frontier","gate_name":"Research Frontier QA","attempt":1,"status":"passed","checks":{}},
         ]
-        log = "\\n".join(
+        log = "\n".join([
             ["WATCHDOG_QUALITY_GATE " + __import__("json").dumps(event, ensure_ascii=False) for event in events]
             + [
                 "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=1 | battlefield | gemini_primary | gemini-3.8-flash",
