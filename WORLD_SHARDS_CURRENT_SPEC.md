@@ -366,7 +366,7 @@ A Reliability Regression Tests külön lépésben lefuttatta többek között:
 
 **Fontos korlát:** a sikeres regressziós teszt nem bizonyítja az ütemezett 06:00-s e-mail vagy a 06:05-ös WatchDog tényleges kézbesítését. A publication_timing.py GitHub Actions kimeneti sorainak hibás escape-elése a teljes audit során külön hibaként azonosítva lett; a javítás és az erre vonatkozó regressziós teszt a PR #73-ban készül. A 06:00/06:05 működés csak a javítás mainre kerülése és egy valódi ütemezett futás után minősíthető élesben igazoltnak.
 
-A handler-regiszter tesztje a regiszterben való jelenlétet és a validációs szerződést ellenőrzi, nem önálló feldolgozási útvonalat. A world_shards/section_processors.py jelenlegi kompatibilitási adaptere továbbra is a legacy edition_processor.py feldolgozót hívja; a rovatfeldolgozók teljes moduláris szétválasztása **nincs kész**.
+A handler-regiszter tesztje a regiszterben való jelenlétet és a validációs szerződést ellenőrzi, nem önálló feldolgozási útvonalat. A PR #73 külön regressziós tesztet ad a builder AGORA/Research Frontier logikai számlálásához. A world_shards/section_processors.py jelenlegi kompatibilitási adaptere továbbra is a legacy edition_processor.py feldolgozót hívja; a rovatfeldolgozók teljes moduláris szétválasztása **nincs kész**.
 ## 7. WatchDog és napi működés
 
 ### 7.1 Éjszakai generálás és publikáció
@@ -680,7 +680,7 @@ Mind a négy Edge Function verify_jwt=false beállítással fut. A manuális rec
 1. **P0 – 06:00/06:05 kimeneti hiba:** PR #73 merge, majd egy valós ütemezett 06:00-s napi futás és 06:05-ös WatchDog-futás. Elvárt bizonyíték: külön release=true / run=true output, egyetlen e-mail és egyetlen WatchDog-nyugta.
 2. **P1 – AI telemetria-hozzárendelés:** a 7 unclassified Groq-hívás eredetének azonosítása és rovat/művelet kontextus javítása; regressziós teszt, hogy nincs provider-hívás unclassified értékkel.
 3. **P1 – Gemini kvóta okának feltárása:** az összes azonos API-kulcsot használó workflow és minden közvetlen Gemini-hívás leltára; a 20-as limitből felhasznált hívások és a World Shards 8 naplózott hívásának összevetése.
-4. **P1 – Manifest-számlálás egységesítése:** az edition_builder.validate_edition_selection() jelenleg a research_frontier és AGORA adatbáziskódot összevont kulcsként látja; a végső publish_edition.py már külön logikai rovatként számol. A korai builder-validációt is a publisher logikai rovatmodelljéhez kell igazítani, és tesztelni, hogy a Research Frontier és AGORA külön hibának számítson.
+4. **P1 – Manifest-számlálás egységesítése:** az edition_builder.validate_edition_selection() korábban a research_frontier és AGORA adatbáziskódot összevont kulcsként látta; a PR #73 ezt a validációt külön Research Frontier és AGORA logikai rovatra bontja, és teszteli a 4 hibás rovatot elfedő esetet. A fix merge és CI után tekinthető lezártnak.
 5. **P2 – Migrációs forrásigazság:** a 7 production ledger-bejegyzés és a 2 repository migrációs fájl eltérésének dokumentált egyeztetése; staging-visszaállítási próba nélkül nincs baselining.
 6. **P2 – Supabase hozzáférési audit:** a három publikus SECURITY DEFINER RPC és a trigger search_path célzott felülvizsgálata. Módosítás csak külön, konkrét hozzáférési és visszaállítási tervvel.
 7. **P2 – Edge Function runtime smoke:** GET státuszlekérdezés, hibás dátum, hiányzó rovat, nem aktív rovat és sikeres GitHub dispatch ellenőrzése tesztkiadáson; valós rovat-helyreállítás csak jóváhagyott éles helyzetben.
