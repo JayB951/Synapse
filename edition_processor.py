@@ -341,6 +341,15 @@ SECTION_STYLES = {
             "új támadást vagy dobásértéket."
         )
     },
+    "team_up": {
+        "name": "Team UP",
+        "description": (
+            "Előre összeállított, univerzumon belül konzisztens csapatépítő játék. "
+            "A 15 karaktert, zsetonértékeket, fenyegetést és küldetést változtatás "
+            "nélkül őrizd meg. Pontosan öt karakter választható legfeljebb 10 zsetonért. "
+            "Ne adj meg ajánlott csapatot, győztest vagy megoldást."
+        )
+    },
 
     "music_of_the_day": {
         "name": "A nap zenéje",
