@@ -112,6 +112,7 @@ class MonsterHuntTests(unittest.TestCase):
         self.assertIsNone(record["image_url"])
         self.assertEqual(record["metadata"]["image_provider"], "Kép nélkül – a történet és a játék elérhető")
         self.assertEqual(record["metadata"]["monster_hunt"]["monster_name"], "Vörös Hold pikkelyőre")
+        self.assertEqual(record["metadata"]["monster_hunt"]["monster_type"], "űrbéli hüllő")
 
     def test_daily_mapping_changes_with_date_and_is_repeatable(self):
         first = build_daily_game("2026-12-02")
