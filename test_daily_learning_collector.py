@@ -35,7 +35,7 @@ class DailyLearningTests(unittest.TestCase):
         response.status_code = 429
         response.text = '{"error":{"message":"Too many requests"}}'
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}), \
-             patch("daily_learning_collector.gemini_quota_exhausted", side_effect=[False, True]), \
+             patch("daily_learning_collector.gemini_quota_exhausted", side_effect=[False, False, True]), \
              patch("daily_learning_collector.mark_quota_exhausted") as mark_quota, \
              patch("daily_learning_collector.requests.post", return_value=response) as post, \
              patch("daily_learning_collector.record_usage") as record_usage:
