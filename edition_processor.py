@@ -85,7 +85,7 @@ JOKE_TWOPART_SCHEMA = {
 
 
 # Maximum active roster size for the date-specific edition manifest.
-EXPECTED_ITEMS = 19
+EXPECTED_ITEMS = 17
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
