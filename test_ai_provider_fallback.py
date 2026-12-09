@@ -131,7 +131,7 @@ class CloudflareProviderTests(unittest.TestCase):
 
         client = GeminiClient(api_key="test-gemini", model="gemini-primary", fallback_model="", session=Session())
         cloudflare_result = {"provider": "cloudflare"}
-        with patch("agora_gemini_engine.gemini_quota_exhausted", return_value=False), \
+        with patch("agora_gemini_engine.gemini_unavailable", return_value=False), \
              patch.object(client, "_generate_cloudflare_json", return_value=cloudflare_result) as cloudflare, \
              patch.object(client, "_generate_groq_json", side_effect=AssertionError("Cloudflare must be tried first")):
             result = client.generate_json("system", {"input": "test"}, {"type": "OBJECT"})
