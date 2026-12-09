@@ -468,7 +468,7 @@ class CloudflareQuotaFallbackTests(unittest.TestCase):
             "CLOUDFLARE_ACCOUNT_ID": "test-account",
             "CLOUDFLARE_API_TOKEN": "test-token",
             "CLOUDFLARE_TEXT_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        }), patch("agora_gemini_engine.gemini_quota_exhausted", return_value=True):
+        }), patch("agora_gemini_engine.gemini_unavailable", return_value=True):
             client = GeminiClient(api_key="test-gemini-key", session=session)
             result = client.generate_json("Return JSON.", {"topic": "test"}, {"type": "OBJECT"})
 
@@ -508,7 +508,7 @@ class CloudflareQuotaFallbackTests(unittest.TestCase):
             "CLOUDFLARE_ACCOUNT_ID": "test-account",
             "CLOUDFLARE_API_TOKEN": "test-token",
             "CLOUDFLARE_TEXT_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        }), patch("agora_gemini_engine.gemini_quota_exhausted", return_value=False), patch(
+        }), patch("agora_gemini_engine.gemini_unavailable", return_value=False), patch(
             "agora_gemini_engine.MAX_ATTEMPTS", 1
         ):
             client = GeminiClient(
@@ -559,7 +559,7 @@ class CloudflareJsonRecoveryTests(unittest.TestCase):
         with patch.dict("os.environ", {
             "CLOUDFLARE_ACCOUNT_ID": "test-account",
             "CLOUDFLARE_API_TOKEN": "test-token",
-        }), patch("agora_gemini_engine.gemini_quota_exhausted", return_value=True):
+        }), patch("agora_gemini_engine.gemini_unavailable", return_value=True):
             client = GeminiClient(api_key="test-gemini-key", session=Session())
             return client.generate_json("Return one JSON object.", {}, {"type": "OBJECT"})
 
