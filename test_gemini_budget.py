@@ -51,6 +51,24 @@ class GeminiBudgetTests(unittest.TestCase):
             with patch.dict(os.environ, {"WORLD_SHARDS_GEMINI_QUOTA_FLAG": str(marker)}):
                 self.assertFalse(gemini_budget.quota_exhausted())
 
+    def test_quota_status_writer_does_not_mislabel_rate_limit_as_daily_quota(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "quota.json"
+            with patch.dict(os.environ, {"WORLD_SHARDS_GEMINI_QUOTA_FLAG": str(marker)}):
+                gemini_budget.mark_http_429("HTTP 429: too many requests per minute")
+                with patch.dict(os.environ, {
+                    "SUPABASE_URL": "https://example.supabase.co",
+                    "SUPABASE_SECRET_KEY": "test-key",
+                }), patch("record_ai_quota_status.requests.get") as get, \
+                     patch("record_ai_quota_status.requests.post") as post:
+                    get.return_value.ok = True
+                    get.return_value.json.return_value = []
+                    post.return_value.ok = True
+                    record_ai_quota_status.main()
+            payload = post.call_args.kwargs["json"]
+            self.assertFalse(payload["gemini_exhausted"])
+            self.assertIn("too many requests", payload["details"]["gemini"])
+
     def test_quota_status_writer_ignores_legacy_undated_gemini_marker(self):
         with tempfile.TemporaryDirectory() as directory:
             marker = Path(directory) / "quota.txt"
