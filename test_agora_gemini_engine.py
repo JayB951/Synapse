@@ -193,6 +193,20 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertFalse(result["deterministic_fallback"])
         self.assertIn("átvilágítás szabályait", result["position"])
 
+    def test_does_not_repeat_groq_when_provider_chain_already_used_groq(self):
+        class AlreadyGroqClient:
+            last_used_model = "groq:openai/gpt-oss-120b"
+            groq_calls = 0
+            def generate_json(self, *args, **kwargs):
+                return {"position": "", "provocative_question": ""}
+            def _generate_groq_json(self, system, payload):
+                self.groq_calls += 1
+                raise AssertionError("Groq must not be called twice for the same invalid response")
+        client = AlreadyGroqClient()
+        result = simulate_historical_figure(EVENT, PROFILE, client)
+        self.assertTrue(result["deterministic_fallback"])
+        self.assertEqual(client.groq_calls, 0)
+
     def test_missing_opinion_uses_real_event_specific_fallback_not_prompt_text(self):
         result = simulate_historical_figure(EVENT, PROFILE, FakeClient([{}]))
         self.assertTrue(result["position"])
