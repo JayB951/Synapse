@@ -109,6 +109,53 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         }
         self.assertTrue(edition_processor.fundamentals_groq_fallback_passes(generated))
 
+    def test_research_frontier_relaxes_sentence_shape_but_keeps_substance(self):
+        from world_shards.section_handlers.research_frontier import validate
+        source = {}
+        generated = {
+            "summary": "A kutatás új eredményt mutat be.",
+            "novelty": "A módszer új összehasonlítást tesz lehetővé a minták között.",
+            "challenge": "A minta korlátozott.",
+            "synthesis": "Az eredmény további vizsgálatot indokol.",
+        }
+        with self.assertRaises(edition_processor.SectionFormatError):
+            validate(source, generated)
+        self.assertTrue(validate(source, generated, allow_format_deviation=True))
+        with self.assertRaises(edition_processor.QualityGateError):
+            validate(source, {"summary": "hiányos"}, allow_format_deviation=True)
+
+    def test_world_explorer_relaxes_article_length_but_keeps_place_identity(self):
+        from world_shards.section_handlers.world_explorer import validate
+        source = {"title": "Cusco Peru", "metadata": {"world_explorer_type": "place"}}
+        generated = {
+            "title": "Cusco történelmi városa",
+            "summary": "Cusco különleges andoki város.",
+            "body": ("Cusco történelmi központja és környezete fontos kulturális helyszín. " * 7),
+        }
+        with self.assertRaises(edition_processor.SectionFormatError):
+            validate(source, generated)
+        self.assertTrue(validate(source, generated, allow_format_deviation=True))
+        generated["title"] = "Egy általános utazási cikk"
+        generated["body"] = "A helyszínről szóló szöveg. " * 30
+        with self.assertRaises(edition_processor.QualityGateError):
+            validate(source, generated, allow_format_deviation=True)
+
+    def test_music_relaxes_recommendation_length_but_keeps_catalogue_identity(self):
+        from world_shards.section_handlers.music_of_the_day import validate
+        source = {
+            "source_url": "https://music.apple.com/us/album/example/123",
+            "metadata": {"track_name": "Blue in Green", "artist_name": "Miles Davis"},
+        }
+        generated = {
+            "title": "Miles Davis – Blue in Green",
+            "summary": "A dal visszafogott jazzhangulatot teremt.",
+            "body": "A felvétel finom hangszínekkel és lassú építkezéssel dolgozik.",
+        }
+        with self.assertRaises(edition_processor.SectionFormatError):
+            validate(source, generated)
+        generated["body"] += " " + ("A zenei tér nyugodt és árnyalt. " * 3)
+        self.assertTrue(validate(source, generated, allow_format_deviation=True))
+
     def test_unsolved_relaxes_only_length_and_paragraph_gates_on_second_generation(self):
         from world_shards.section_handlers.unsolved import validate
         source = {"title": "Mary Celeste"}
