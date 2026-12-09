@@ -78,6 +78,7 @@ Minden tényleges API-próbálkozás külön tokenmérési esemény. A sikertele
 A 2026-12-09-i éles helyreállítás feltárta, hogy a vélemény promptja `position` mezőt kért, miközben a Gemini `responseSchema` egy régi `sections` objektumot írt elő. A Cloudflare és Groq fallback promptja pedig nem kapta meg a Gemini strukturált válaszsémáját. Ezért a szolgáltatók ugyanarra a műveletre eltérő JSON-szerződés szerint válaszolhattak.
 
 A javított szerződés:
+- a normál napi workflow és a kézi rovat-helyreállítás ugyanazt a Gemini elsődleges modellt (`gemini-3.8-flash`) és tartalékmodellt (`gemini-3.5-flash-lite`) állítja be; a helyreállítási workflow korábban csak az API-kulcsot adta át, ezért kimaradt a Gemini második modellje;
 - a véleménygenerálás sémája közvetlenül a fogyasztott `position`, `provocative_question`, `evidence_notes`, `source_titles`, `historical_disclosure` és `direct_quote_used` mezőket írja elő;
 - a Gemini, Cloudflare és Groq ugyanazt a sémát kapja meg, és a kliens minden provider-választ validál a kötelező mezők és a beágyazott típusok szerint;
 - a hiányos Cloudflare-válasz Groq-failovert indít; a hiányos Groq-válasz hibának számít, nem alakítható publikálható tartalommá;
