@@ -14,11 +14,11 @@ def validate(source, generated, allow_editorial_rewrite=False):
         if not allow_editorial_rewrite and value != str(source.get(field) or ""):
             raise QualityGateError("VS. előállított tartalma módosult: " + field)
     body = str(generated.get("body") or "")
-    if "NYITOTT KÉRDÉS" not in body or re.search(r"\\b(a győztes|a nyertes|egyértelműen nyer|legyőzi|legyőzte|győzelme)\\b", body.casefold()):
+    if "NYITOTT KÉRDÉS" not in body or re.search(r"\b(a győztes|a nyertes|egyértelműen nyer|legyőzi|legyőzte|győzelme)\b", body.casefold()):
         raise QualityGateError("VS. kimenetből hiányzik a nyitott lezárás vagy győztest nevez meg.")
     if not allow_editorial_rewrite:
         encounter = body.split("AZ ÖSSZECSAPÁS", 1)[-1].split("NYITOTT KÉRDÉS", 1)[0]
-        beats = [part for part in encounter.split("\\n\\n") if part.strip()]
+        beats = [part for part in encounter.split("\n\n") if part.strip()]
         if len(beats) < 4:
             raise SectionFormatError(f"VS. első generálásában csak {len(beats)} konkrét jelenetütem található; legalább négy szükséges.")
     return True
