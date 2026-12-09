@@ -175,5 +175,50 @@ class EditorialQualityModuleTests(unittest.TestCase):
         self.assertFalse(editorial_quality_passes(verdict))
 
 
+    def test_flexible_what_if_reviewer_accepts_mid_and_ignores_format(self):
+        fields = editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS["what_if"]
+        verdict = {field: True for field in fields}
+        verdict.update({"severity": "MID", "reason": "A történet rövidebb, de koherens és filmhű."})
+        source = {"title": "The Matrix (1999)", "summary": "A film", "body": "Eredeti történet."}
+        generated = {"title": "The Matrix – Mi lett volna, ha?", "summary": "Fordulat", "body": "Rövid, de teljes alternatív történet."}
+        with patch.object(editorial_quality, "call_gemini", return_value=json.dumps(verdict)) as call:
+            result = editorial_quality.review_what_if_content(source, generated)
+        self.assertEqual(result["severity"], "MID")
+        call.assert_called_once()
+        self.assertIn("szószám", call.call_args.args[0])
+
+    def test_flexible_preedited_processor_repairs_high_once_and_accepts_mid(self):
+        fields = editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS["what_if"]
+        rejected = {field: True for field in fields}
+        rejected.update({"film_world_consistent": False, "severity": "HIGH", "reason": "A történet idegen technológiát hoz be."})
+        accepted = {field: True for field in fields}
+        accepted.update({"severity": "MID", "reason": "A rövidebb változat koherens."})
+        source = {"title": "Film", "summary": "Filmösszefoglaló", "body": "Forrás történet.",
+                  "metadata": {"what_if_film_title": "Film", "what_if_film_year": 2000}}
+        initial = {"title": "Film", "summary": "Fordulat", "body": "Hibás történet."}
+        repaired = {"title": "Film", "summary": "Fordulat", "body": "Javított, rövidebb történet."}
+        with patch.object(editorial_processor := edition_processor, "call_gemini", return_value='{"title":"Film","summary":"Fordulat","body":"Javított történet."}') as generate, \\
+             patch.object(edition_processor, "parse_generated_content", return_value=repaired), \\
+             patch.object(edition_processor, "_record_review_quality"), \\
+             patch.object(editorial_quality, "review_what_if_content", side_effect=[rejected, accepted]):
+            result = edition_processor._review_and_repair_flexible_preedited_section("what_if", source, initial)
+        self.assertEqual(result, repaired)
+        generate.assert_called_once()
+
+    def test_flexible_preedited_processor_does_not_repair_mid(self):
+        fields = editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS["vs"]
+        accepted = {field: True for field in fields}
+        accepted.update({"severity": "MID", "reason": "Kisebb hiányosság, de publikálható."})
+        with patch.object(edition_processor, "_record_review_quality"), \\
+             patch.object(editorial_quality, "review_vs_content", return_value=accepted), \\
+             patch.object(edition_processor, "call_gemini") as generate:
+            result = edition_processor._review_and_repair_flexible_preedited_section(
+                "vs", {"title": "A", "summary": "B", "body": "C"},
+                {"title": "A", "summary": "B", "body": "C"},
+            )
+        self.assertEqual(result["body"], "C")
+        generate.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
