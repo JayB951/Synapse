@@ -292,7 +292,8 @@ def main():
     # A validált teljes vagy részleges kiadás előbb helyi archívumba kerül.
     # Így a DB-státuszváltás hibája nem semmisíti meg a kész magazint.
     archive_path = save_local_archive(edition, items, supabase)
-    write_github_output(archive_ready=True, archive_path=archive_path)
+    # The archive is a recovery artifact, not proof of online publication.
+    write_github_output(archive_path=archive_path)
 
     try:
         update_response = (
@@ -316,13 +317,17 @@ def main():
             raise RuntimeError("A publikálás utáni visszaellenőrzés sikertelen.")
 
         mark_linked_content_published(supabase, items)
+        # Persist a published archive only after Supabase status is read back as published.
+        edition["status"] = "published"
+        edition["published_at"] = datetime.now(timezone.utc).isoformat()
+        save_local_archive(edition, items, supabase)
     except Exception as exc:
         logger.exception(
             "A Supabase publikációs státuszváltása nem sikerült; "
             "a teljes helyi archívum megmaradt, e-mailes tartalék útvonal használható: %s",
             exc,
         )
-        write_github_output(archive_ready=True, archive_path=archive_path, published=False)
+        write_github_output(archive_path=archive_path, published=False)
         # Keep the archive-email fallback available, but make the workflow expose
         # the failed database publication so the 06:05 watchdog can alert.
         raise RuntimeError("A kiadás archívumban megőrződött, de az online publikáció nem igazolható.")
