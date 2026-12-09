@@ -1161,8 +1161,8 @@ def review_flexible_section(section_code, source, generated):
         )
         rules = (
             "A történet legyen eredeti, hangulatos, önálló bestiáriumi háttértörténet. "
-            "Ne áruljon el támadást, gyenge pontot, ellenállást, dobásértéket vagy "
-            "játékosztályhoz kötött taktikát."
+            "Ne áruljon el támadást, gyenge pontot, ellenállást, elemi besorolást, "
+            "testrészt, fegyvert, dobásértéket vagy játékosztályhoz kötött taktikát."
         )
 
     schema = {
