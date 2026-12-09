@@ -20,7 +20,7 @@ class DailyLearningTests(unittest.TestCase):
         self.assertIn("pIqaD", LANGUAGE_ENTRIES["klingon"]["body"])
 
     def test_each_language_has_three_date_rotated_words(self):
-        for language in ("egyptian", "quenya", "klingon"):
+        for language in ("egyptian", "klingon", "elf")
             self.assertEqual(len(LANGUAGE_VARIANTS[language]), 3)
             self.assertEqual(len({entry["title"] for entry in LANGUAGE_VARIANTS[language]}), 3)
             self.assertTrue(all(len(entry["body"]) > 500 for entry in LANGUAGE_VARIANTS[language]))
@@ -47,7 +47,8 @@ class DailyLearningTests(unittest.TestCase):
         self.assertEqual(record_usage.call_args.kwargs["metadata"]["http_status"], 429)
 
     def test_cisa_provider_order_uses_cloudflare_before_groq(self):
-        with patch.object(daily_learning, "gemini_json", side_effect=RuntimeError("Gemini unavailable")), \
+        with patch.dict(os.environ, {"CLOUDFLARE_ACCOUNT_ID": "test-account", "CLOUDFLARE_API_TOKEN": "test-token"}), \
+             patch.object(daily_learning, "gemini_json", side_effect=RuntimeError("Gemini unavailable")), \
              patch.object(daily_learning, "cloudflare_json", return_value={"ok": True}) as cloudflare, \
              patch.object(daily_learning, "groq_json") as groq, \
              patch.object(daily_learning, "cloudflare_quota_exhausted", return_value=False), \
