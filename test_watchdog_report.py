@@ -118,6 +118,21 @@ class WatchDogReportTests(unittest.TestCase):
                 watchdog_report.main()
         send_report.assert_not_called()
 
+    def test_manual_test_email_does_not_consume_daily_receipt(self):
+        run = {"id": 123, "status": "completed", "run_started_at": "2026-12-08T05:00:00Z"}
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_dispatch", "WATCHDOG_TEST_MODE": "true"}):
+            with patch.object(watchdog_report, "find_run", return_value=run), \
+                 patch.object(watchdog_report, "run_jobs", return_value=[]), \
+                 patch.object(watchdog_report, "logs_for", return_value=""), \
+                 patch.object(watchdog_report, "related_diagnostic_workflow_logs", return_value=""), \
+                 patch.object(watchdog_report, "telemetry", return_value=([], None, None)), \
+                 patch.object(watchdog_report, "build", return_value=("TESZT", "plain", "html")), \
+                 patch.object(watchdog_report, "send") as send_report, \
+                 patch("builtins.open") as open_file:
+                watchdog_report.main()
+        send_report.assert_called_once()
+        open_file.assert_not_called()
+
     def test_expired_receipt_does_not_suppress_daily_report(self):
         with patch.object(watchdog_report, "get", return_value={
             "artifacts": [
