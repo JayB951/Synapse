@@ -12,24 +12,35 @@ class QualityGateError(RuntimeError):
 
 
 def editorial_quality_severity(verdict):
-    """Normalize review severity with a conservative fallback for legacy verdicts."""
+    """Normalize current and legacy reviewer severity without weakening hard failures.
+
+    NON/NONE, MINOR and MID are publishable. HIGH/CRITICAL block publication.
+    Legacy MAJOR is deliberately mapped to HIGH, never silently downgraded.
+    """
     if not isinstance(verdict, dict):
-        return "MAJOR"
-    severity = str(verdict.get("severity") or "").strip().upper()
-    if severity in {"NONE", "MINOR", "MAJOR", "CRITICAL"}:
-        failed = [key for key, value in verdict.items()
-                  if isinstance(value, bool) and value is False]
-        if severity == "NONE" and failed:
-            return "MAJOR"
-        return severity
-    failed = [key for key, value in verdict.items()
-              if isinstance(value, bool) and value is False]
-    return "MAJOR" if failed else "NONE"
+        return "HIGH"
+    aliases = {
+        "NON": "NON", "NONE": "NON",
+        "MINOR": "MINOR", "MID": "MID",
+        "HIGH": "HIGH", "MAJOR": "HIGH",
+        "CRITICAL": "CRITICAL",
+    }
+    severity = aliases.get(str(verdict.get("severity") or "").strip().upper())
+    failed = [
+        key for key, value in verdict.items()
+        if isinstance(value, bool) and value is False
+    ]
+    if severity is None:
+        return "HIGH" if failed else "NON"
+    # An explicit NON/NONE verdict contradicting failed hard criteria is unsafe.
+    if severity == "NON" and failed:
+        return "HIGH"
+    return severity
 
 
 def editorial_quality_passes(verdict):
-    """Accept harmless presentation/minor issues; repair only major or critical defects."""
-    return editorial_quality_severity(verdict) in {"NONE", "MINOR"}
+    """Accept non/minor/mid findings; block only high or critical defects."""
+    return editorial_quality_severity(verdict) in {"NON", "MINOR", "MID"}
 
 
 
