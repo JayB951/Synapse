@@ -18,6 +18,8 @@ LOGGER = logging.getLogger("world-shards-team-up")
 TIMEZONE = ZoneInfo("Europe/Budapest")
 TOKEN_BUDGET = 10
 TEAM_SIZE = 5
+# The next Team UP slot after the feature rollout starts the universe cycle at Pokémon.
+TEAM_UP_EPOCH = date(2026, 12, 11)
 TIER_DESCRIPTIONS = {
     1: "Korlátozott közvetlen erő; szaktudással, eszközzel vagy helyzeti előnnyel lehet hasznos.",
     2: "Hasznos képesség vagy taktikai szerep, de jelentős korlátokkal.",
@@ -397,7 +399,7 @@ def choose_daily_challenge(edition_date):
     manifest = edition_manifest(day)
     if manifest.get("three_day_section") != "team_up":
         raise ValueError("A megadott napon nem aktív a Team UP rovat.")
-    cycle_number = day.toordinal() // 3
+    cycle_number = (day - TEAM_UP_EPOCH).days // 3
     universe = deepcopy(UNIVERSES[cycle_number % len(UNIVERSES)])
     threat_index = (cycle_number // len(UNIVERSES)) % len(universe["threats"])
     variant_index = (cycle_number // (len(UNIVERSES) * len(universe["threats"]))) % len(CHALLENGE_VARIANTS)
