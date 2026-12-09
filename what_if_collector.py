@@ -249,10 +249,16 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
                 prompt, system_prompt="A WORLD SHARDS WHAT IF magyar szerzője vagy. Csak JSON objektumot adj vissza.",
                 max_tokens=1200, temperature=0.95, timeout=90,
             )
-            point = str(result.get("turning_point") or "").strip()
-            story = str(result.get("story") or "").strip()
-            point, story = _validate_story_result(result, strict_length=False)
-            LOGGER.warning("WHAT IF Groq fallback sikeres (rugalmas formai ellenőrzés).")
+            try:
+                point, story = _validate_story_result(result, strict_length=True)
+            except RuntimeError as first_error:
+                result = groq_generate_json(
+                    _flexible_repair_prompt(prompt, first_error),
+                    system_prompt="Javítsd a WHAT IF történetet; tartalmi minőség elsődleges, hossz rugalmas. Csak JSON objektumot adj vissza.",
+                    max_tokens=1200, temperature=0.85, timeout=90,
+                )
+                point, story = _validate_story_result(result, strict_length=False)
+            LOGGER.warning("WHAT IF Groq fallback sikeres.")
             return point, story
         except Exception as groq_error:
             LOGGER.warning("WHAT IF Groq fallback sikertelen: %s", groq_error)
