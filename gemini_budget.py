@@ -12,8 +12,8 @@ from zoneinfo import ZoneInfo
 
 TIMEZONE = ZoneInfo("Europe/Budapest")
 DAILY_QUOTA_MARKERS = (
-    "free_tier_requests", "quota exceeded", "per day limit", "daily limit",
-    "daily quota", "requests per day",
+    "free_tier_requests", "per day limit", "daily limit",
+    "daily quota", "requests per day", "per day",
 )
 
 
@@ -69,6 +69,7 @@ def mark_rate_limited(reason="Gemini HTTP 429"):
 def mark_http_429(reason="Gemini HTTP 429"):
     """Block Gemini after any 429, but only label daily quota when evidenced."""
     lowered = str(reason or "").casefold()
-    daily_quota = any(marker in lowered for marker in DAILY_QUOTA_MARKERS)
+    per_minute_limit = "per minute" in lowered or "per-minute" in lowered
+    daily_quota = not per_minute_limit and any(marker in lowered for marker in DAILY_QUOTA_MARKERS)
     _write_marker(reason, daily_quota=daily_quota)
     return daily_quota
