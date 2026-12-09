@@ -197,9 +197,9 @@ class EditorialQualityModuleTests(unittest.TestCase):
                   "metadata": {"what_if_film_title": "Film", "what_if_film_year": 2000}}
         initial = {"title": "Film", "summary": "Fordulat", "body": "Hibás történet."}
         repaired = {"title": "Film", "summary": "Fordulat", "body": "Javított, rövidebb történet."}
-        with patch.object(editorial_processor := edition_processor, "call_gemini", return_value='{"title":"Film","summary":"Fordulat","body":"Javított történet."}') as generate, \\
-             patch.object(edition_processor, "parse_generated_content", return_value=repaired), \\
-             patch.object(edition_processor, "_record_review_quality"), \\
+        with patch.object(editorial_processor := edition_processor, "call_gemini", return_value='{"title":"Film","summary":"Fordulat","body":"Javított történet."}') as generate, \
+             patch.object(edition_processor, "parse_generated_content", return_value=repaired), \
+             patch.object(edition_processor, "_record_review_quality"), \
              patch.object(editorial_quality, "review_what_if_content", side_effect=[rejected, accepted]):
             result = edition_processor._review_and_repair_flexible_preedited_section("what_if", source, initial)
         self.assertEqual(result, repaired)
@@ -209,8 +209,8 @@ class EditorialQualityModuleTests(unittest.TestCase):
         fields = editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS["vs"]
         accepted = {field: True for field in fields}
         accepted.update({"severity": "MID", "reason": "Kisebb hiányosság, de publikálható."})
-        with patch.object(edition_processor, "_record_review_quality"), \\
-             patch.object(editorial_quality, "review_vs_content", return_value=accepted), \\
+        with patch.object(edition_processor, "_record_review_quality"), \
+             patch.object(editorial_quality, "review_vs_content", return_value=accepted), \
              patch.object(edition_processor, "call_gemini") as generate:
             result = edition_processor._review_and_repair_flexible_preedited_section(
                 "vs", {"title": "A", "summary": "B", "body": "C"},
