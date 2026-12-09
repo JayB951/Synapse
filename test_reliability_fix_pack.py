@@ -77,7 +77,7 @@ class CloudflareQuotaClassificationTests(unittest.TestCase):
     })
     def test_agora_skips_cloudflare_after_daily_quota_marker(self):
         client = GeminiClient(api_key="")
-        with patch("agora_gemini_engine.gemini_quota_exhausted", return_value=True):
+        with patch("agora_gemini_engine.gemini_unavailable", return_value=True):
             with patch("agora_gemini_engine.cloudflare_quota_exhausted", return_value=True):
                 with patch.object(client, "_generate_cloudflare_json", side_effect=AssertionError("exhausted Cloudflare must be skipped")):
                     with patch.object(client, "_generate_groq_json", return_value={"provider": "groq"}) as groq:
