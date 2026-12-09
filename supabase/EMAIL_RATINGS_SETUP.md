@@ -2,7 +2,7 @@
 
 > **Állapot 2026-12-09:** ez egyszeri telepítési runbook, nem napi működési utasítás. A production audit szerint az email-rating Edge Function v5 ACTIVE, és a forrása egyezik a repository verzióval. A teljes projekt normatív követelményeit a gyökérben lévő WORLD_SHARDS_CURRENT_SPEC.md tartalmazza. Meglévő production telepítésnél ne futtasd újra a SQL-t, és ne telepítsd újra az Edge Functiont pusztán e dokumentum alapján.
 
-A webes felület már az új `shard_article_ratings` táblát használja. Az e-mailes értékeléshez az Edge Function és a két titok beállítása is szükséges. A régi `shard_article_feedback` tábla változatlan marad.
+A webes felület már az új `shard_article_ratings` táblát használja. Új környezetben az e-mailes értékeléshez az Edge Function és a két titok beállítása is szükséges. A régi `shard_article_feedback` tábla változatlan marad.
 
 ## 1. Adatbázis
 
