@@ -317,6 +317,7 @@ LANGUAGE_VARIANTS = {
 
 # The manifest exposes the user-facing "Elf" rotation. The current curated
 # linguistic examples use Quenya, one of Tolkien's Elvish languages.
+LANGUAGE_ENTRIES["elf"] = LANGUAGE_ENTRIES["quenya"]
 LANGUAGE_MEDIA["elf"] = LANGUAGE_MEDIA["quenya"]
 LANGUAGE_IMAGE_ATTRIBUTION["elf"] = LANGUAGE_IMAGE_ATTRIBUTION["quenya"]
 LANGUAGE_SOURCE["elf"] = LANGUAGE_SOURCE["quenya"]
