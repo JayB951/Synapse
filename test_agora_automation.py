@@ -331,14 +331,15 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
                 "azonban csak akkor érték, ha a döntés célja és felelőse világosan azonosítható. "
                 "A központosítás akkor válik veszélyessé, ha az ellenőrzés hiánya miatt a hibás "
                 "intézkedés következményeit senki nem vállalja. A gyorsaság tehát nem helyettesíti "
-                "a döntéshozó elszámoltathatóságát."
+                "a döntéshozó elszámoltathatóságát. A hatékonyság csak ellenőrizhető eredmény esetén igazolható."
             )
             second_position = (
                 "A független ellenőrzés védi az érintettek jogait, és megakadályozza, hogy a végrehajtó "
                 "hatalom saját maga minősítse sikeresnek az intézkedését. A jogvédelem nem puszta "
                 "eljárási akadály, hanem annak biztosítéka, hogy a döntés következményei vitathatók "
-                "és korrigálhatók maradjanak. A túlzott kontroll ugyan lassíthatja a beavatkozást, "
-                "de ellenőrzés nélkül a hibás döntés tartóssá válhat."
+                "és korrigálhatók maradjanak. A független felügyeletnek ezért a bizonyítékokat és az "
+                "érintettek jogorvoslati lehetőségét is vizsgálnia kell. A túlzott kontroll ugyan lassíthatja "
+                "a beavatkozást, de ellenőrzés nélkül a hibás döntés tartóssá válhat."
             )
             briefs = [
                 {"figure_id": prefix + "_one", "event_id": event_id, "figure_name": "Történelmi személy A",
