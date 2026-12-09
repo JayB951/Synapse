@@ -9,7 +9,7 @@ from datetime import datetime
 TIMEZONE = ZoneInfo("Europe/Budapest")
 
 ALWAYS_COUNTS = {
-    "research_frontier": 6,
+    "research_frontier": 3,
     "art_of_the_day": 1,
     "what_if": 1,
     "vs": 1,
@@ -17,19 +17,18 @@ ALWAYS_COUNTS = {
     "world_explorer": 1,
     "language_of_the_day": 1,
     "cisa_daily_challenge": 1,
+    "editorial_oracle": 1,
 }
 AGORA_COUNTS = {"agora_hungary": 1, "agora_world": 1}
 EVEN_COUNTS = {
     "the_thinker": 1,
     "unsolved": 1,
     "captain_bridge": 1,
-    "closing_comic": 1,
 }
 ODD_COUNTS = {
     "fundamentals": 1,
     "battlefield": 1,
     "monster_hunt": 1,
-    "closing_joke": 1,
 }
 
 WORLD_EXPLORER_ROTATION = ("destination", "life", "exoplanet")
