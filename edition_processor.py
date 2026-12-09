@@ -139,6 +139,86 @@ def _record_review_quality(section_code, gate_name, verdict, fields, attempt=1):
 
 
 
+def _review_and_repair_flexible_preedited_section(section_code, source, generated_content):
+    """Apply one content-focused AI review and at most one flexible targeted repair."""
+    reviewer_map = {
+        "what_if": editorial_quality.review_what_if_content,
+        "vs": editorial_quality.review_vs_content,
+        "monster_hunt": editorial_quality.review_monster_hunt_content,
+    }
+    gate_names = {
+        "what_if": "WHAT IF – történetlogika és filmhűség",
+        "vs": "VS. – karakterhűség és taktikai egyensúly",
+        "monster_hunt": "Napi szörnyvadászat – bestiárium-minőség és játékintegritás",
+    }
+    reviewer = reviewer_map[section_code]
+    fields = editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS[section_code]
+    verdict = reviewer(source, generated_content)
+    _record_review_quality(section_code, gate_names[section_code], verdict, fields, attempt=1)
+    if editorial_quality_passes(verdict):
+        logger.info("%s tartalmi minőségkapu elfogadta az első változatot (%s).", section_code, verdict.get("severity"))
+        return generated_content
+
+    reason = str(verdict.get("reason") or "A tartalmi bíráló HIGH/CRITICAL hibát jelzett.")
+    repair_guidance = {
+        "what_if": (
+            "Javítsd az egyetlen megváltoztatott filmes fordulatot és az abból következő "
+            "oksági láncot. Maradj a film szereplőinél, korszakánál és világának szabályainál; "
+            "ne foglald újra a teljes eredeti cselekményt."
+        ),
+        "vs": (
+            "Javítsd a két megadott szereplő változathű, képességeikre épülő és kölcsönös "
+            "taktikai összecsapását. A helyszín és a korlátok számítsanak. Győztest semmilyen "
+            "formában ne hirdess, a zárás maradjon nyitott kérdés."
+        ),
+        "monster_hunt": (
+            "Javítsd a lény eredetiségét, a történet koherenciáját és a napi lénytípushoz "
+            "való illeszkedést. Ne szivárogjon ki támadásnév, gyenge pont, ellenállás, "
+            "taktikai tipp, dobásérték vagy a győzelem módja."
+        ),
+    }[section_code]
+    repair_prompt = f"""
+WORLD SHARDS – EGYETLEN CÉLZOTT, RUGALMAS TARTALMI JAVÍTÁS
+A független szerkesztői bírálat súlyossága: {verdict.get("severity")}
+Konkrét indok: {reason}
+
+A terjedelem, a szószám, a bekezdések száma és a pontos szerkezet nem kötelező.
+A tartalmi minőség és a rovat alapvető szabályai viszont kötelezők.
+{repair_guidance}
+
+A már helyes részeket őrizd meg; csak a valódi tartalmi hibákat javítsd.
+Ne találj ki tényt, képességet, filmes eseményt vagy játékmechanikai adatot.
+A cím, összefoglaló és szöveg legyen magyar. Kizárólag JSON objektumot adj vissza
+title, summary és body mezőkkel.
+
+ROVAT: {section_code}
+EREDETI ROVATKONTEXTUS:
+CÍM: {source.get("title", "")}
+ÖSSZEFOGLALÓ: {source.get("summary", "")}
+SZÖVEG:
+{str(source.get("body") or "")[:6500]}
+
+JAVÍTANDÓ VÁLTOZAT:
+CÍM: {generated_content.get("title", "")}
+ÖSSZEFOGLALÓ: {generated_content.get("summary", "")}
+SZÖVEG:
+{str(generated_content.get("body") or "")[:6500]}
+"""
+    repaired_text = call_gemini(repair_prompt)
+    repaired_content = parse_generated_content(
+        repaired_text, section_code=section_code, source=source
+    )
+    verdict = reviewer(source, repaired_content)
+    _record_review_quality(section_code, gate_names[section_code], verdict, fields, attempt=2)
+    if not editorial_quality_passes(verdict):
+        raise QualityGateError(
+            f"A(z) {section_code} rovat a rugalmas, célzott javítás után is HIGH/CRITICAL "
+            f"minősítést kapott: {verdict.get('reason') or 'a tartalmi feltételek nem teljesültek'}"
+        )
+    logger.info("%s tartalmi minőségkapu a második, rugalmas változatot elfogadta (%s).", section_code, verdict.get("severity"))
+    return repaired_content
+
+
 # ============================================================
 # SUPABASE
 # ============================================================
