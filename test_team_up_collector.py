@@ -72,6 +72,8 @@ class TeamUpCollectorTests(unittest.TestCase):
             team_up.validate_payload(wrong_budget)
 
     def test_build_record_is_open_ended_and_has_no_solution(self):
+        with self.assertRaises(ValueError):
+            team_up.build_record(date(2026, 12, 9))
         day = next(
             date(2026, 12, 8) + timedelta(days=i)
             for i in range(3)
