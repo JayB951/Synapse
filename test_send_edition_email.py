@@ -213,7 +213,7 @@ class EditionEmailTests(unittest.TestCase):
                     load_local_archive()
 
     def test_draft_local_archive_falls_back_to_published_supabase_edition(self):
-        with patch.dict(os.environ, {"EMAIL_SECTION_CODE": ""}, clear=False), \
+        with patch.dict(os.environ, {"EMAIL_SECTION_CODE": "", "GITHUB_OUTPUT": ""}, clear=False), \
              patch("send_edition_email.load_local_archive", side_effect=RuntimeError("draft archive is not deliverable")), \
              patch("send_edition_email.get_supabase_client", return_value=MagicMock()), \
              patch("send_edition_email.load_published_edition", return_value=(self.edition, self.items, {})) as load_published, \
