@@ -294,10 +294,10 @@ Minden rovat saját, elkülönített validátort vagy minőségellenőrzési út
 | Unsolved | Felismerhető konkrét eset, valódi nyitott kérdés, 1–4 bekezdés és 80–200 szó. |
 | Music of the Day | Ellenőrzött Apple/iTunes katalóguslink, az előadó és a szám azonosíthatósága, legalább 120 karakteres ajánló. |
 | Closing – Joke / XKCD | Forrásspecifikus teljesség- és fordításellenőrzés; az általános tartalékágon legalább 20 karakteres törzsszöveg. |
-| WHAT IF | Az előreszerkesztett történet változatlan megőrzése és az eredeti filmazonosítók megléte. |
-| VS. | Két résztvevő és az aréna azonosítása; az előreszerkesztett forgatókönyv változatlan megőrzése. |
+| WHAT IF | Első generálás: 300–360 szó, legfeljebb 420; film- és történetazonosság. Formai eltérés esetén egy rugalmas második generálás; tartalmi review: oksági lánc, filmhűség, tartós következmény és eredetiség. |
+| VS. | Első generálás: 4–6 taktikai jelenetütem, legfeljebb 220 szó; pontos karakterverziók, képességek és korlátok, nyitott kimenetel, győztes nélkül. Második generálásnál a forma és a terjedelem elengedhető, a no-winner szabály nem. |
 | Kapitány a hídon | Forgatókönyv-azonosító, hajó vagy állomás megadása, az előreszerkesztett tartalom változatlansága. |
-| Napi szörnyvadászat | Helyes tartalomtípus, a játékadatok változatlansága és nem üres történet. |
+| Napi szörnyvadászat | Első generálás: 90–130 szó; helyes napi lénytípus, eredeti bestiáriumi történet és spoilermentesség. Második generálásnál a terjedelem és a tagolás elengedhető, a játékszabályok kiszivárogtatása nem. |
 | Team UP | Pontosan 15 egyedi karakter; mind azonos univerzumból; 1–5 zseton, szintenként három karakter; az ellenfél/fenyegetés ugyanabból az univerzumból; 5 fős csapat és 10 zsetonos keret; nincs megoldás vagy ajánlott győztes csapat. |
 | Language of the Day | Előzetesen ellenőrzött rekord, nyelvazonosító és írásrendszer-kép; a tartalom változatlan megőrzése. |
 | CISA Daily Challenge | Független válaszkulcs-ellenőrzés, négy egyedi válasz, helyes domain és téma, egyező megjelenített válasz és magyarázat; a kérdés változatlan megőrzése. |
@@ -305,13 +305,16 @@ Minden rovat saját, elkülönített validátort vagy minőségellenőrzési út
 
 ### 6.1 AI-alapú szerkesztői review severity
 
-Az Art of the Day, The Thinker, Battlefield és Fundamentals AI-alapú szerkesztői review-jában a közös severity-szerződés:
+A közös severity-normalizálás ötfokozatú:
 
-- NONE: elfogadás.
+- NON (régi review-kban: NONE): elfogadás.
 - MINOR: elfogadás; nem indít javítást.
-- MAJOR: célzott javítás.
-- CRITICAL: célzott javítás; ha a korlátozott javítási próbálkozások után sem teljesül, a rovat blokkolandó.
-- A Battlefield egy ellentmondásos első bírálatot még egyszer ellenőriz, de a tartalmi követelményeket nem enyhíti.
+- MID: elfogadás; a kisebb tartalmi egyenetlenség nem blokkolhatja a kiadást.
+- HIGH (régi review-kban: MAJOR): súlyos, érdemi tartalmi kifogás; célzott javítás szükséges.
+- CRITICAL: súlyos ténybeli, logikai vagy rovat-specifikus szabálysértés; célzott javítás szükséges.
+- Egyetlen korlátozott második generálás után is HIGH vagy CRITICAL maradó tartalom blokkolja az adott rovatot.
+- A NON besorolás és bármely false kritérium közötti ellentmondás biztonsági okból HIGH-ként kezelendő.
+- A régi MAJOR érték HIGH-ként marad blokkoló; a régi NONE NON-ként kompatibilisen elfogadható.
 - A tartalmi minőségkapu elutasítása nem szolgáltatói hiba, ezért nem indít automatikus provider-failovert.
 
 ### 6.2 WatchDog-esemény és helyreállítás
@@ -322,6 +325,17 @@ Az Art of the Day, The Thinker, Battlefield és Fundamentals AI-alapú szerkeszt
 - Egy rovat helyreállítása nem írhatja felül a többi, már elfogadott rovatot.
 - Az AGORA determinisztikus szerkesztői és szemantikai kapuja külön eseményt naplóz; a kiadásba ténylegesen bekerülő két rekordot az offline exportkapu is ellenőrzi.
 
+### 6.2 Rugalmas második generálás – WHAT IF / VS. / Napi szörnyvadászat
+
+- Az első generálás a rovat eredeti promptjának formai céljait követi.
+- A szerkezeti minimum, a kötelező mezők, a forrás-/karakterazonosság és a játékmechanikai tiltások determinisztikusan is ellenőrzendők.
+- Ha csak a formai követelmény sérül, egyetlen második generálás indulhat. Ekkor a szószám, bekezdésszám, tagolás és kötött szerkezet elengedhető.
+- HIGH/CRITICAL tartalmi bírálat esetén szintén legfeljebb egy célzott második generálás indulhat, ha még nem történt formai helyreállítás.
+- A második generálás után a tartalmi review ismét lefut. NON/MINOR/MID elfogadott; HIGH/CRITICAL blokkol.
+- Egy rovat legfeljebb egy második generálást kaphat. A már jó tartalmi részeket meg kell őrizni; a javítás csak a kifogásolt részeket érintse.
+- WHAT IF: egyetlen hihető fordulat és követhető oksági lánc; VS.: kiegyensúlyozott ellenlépések és győztes nélküli lezárás; Monster Hunt: eredeti történet, a napi lénytípus megőrzése, játékmechanikai spoiler nélkül.
+- A formai eltérés önmagában nem minősül tartalmi hibának, és nem emelhető MID fölé pusztán a terjedelem vagy tagolás miatt.
+
 ### 6.3 Tesztlefedettség – ellenőrzött állapot
 
 A korábban hiányzó közvetlen regressziós esetekhez ezen a javítóágon tesztek készültek:
@@ -329,8 +343,9 @@ A korábban hiányzó közvetlen regressziós esetekhez ezen a javítóágon tes
 - CISA Daily Challenge: független válaszkulcs, négy egyedi opció és változatlan kérdésszöveg.
 - World Explorer: helyszíncikk 900 karakteres minimuma és a konkrét helyszínhez kötöttség; az előreszerkesztett exobolygó-ág korábban is tesztelt volt.
 - Closing: XKCD, JokeAPI és általános tartalékág.
-- Monster Hunt: hibás tartalomtípus és módosított játékadat elutasítása.
-- WHAT IF / VS. / Kapitány a hídon: hibás metaadat és tartalommódosítás elutasítása.
+- Monster Hunt: hibás tartalomtípus, első generálási 90–130 szavas cél, rugalmas második generálás és játékmeneti spoiler kizárása.
+- WHAT IF / VS.: első generálási formai szerződés, célzott második generálás, severity-alapú tartalmi elfogadás; VS. győztes nélküli kimenetelének megőrzése.
+- Kapitány a hídon: hibás metaadat és tartalommódosítás elutasítása.
 
 A handler-regiszter teszt neve pontosítva lett: a regiszterben való jelenlétet ellenőrzi, nem önálló feldolgozási útvonalat. A section_processors.py jelenlegi kompatibilitási adaptere továbbra is a legacy feldolgozót hívja; a moduláris átállás nincs kész.
 
