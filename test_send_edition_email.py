@@ -6,6 +6,7 @@ import json
 import tempfile
 from unittest.mock import patch, MagicMock
 from datetime import datetime, timezone
+import send_edition_email
 from send_edition_email import build_email_bodies, build_rating_links, validate_edition, send_email, load_local_archive, load_published_edition, save_delivery_receipt
 
 class EditionEmailTests(unittest.TestCase):
@@ -210,6 +211,18 @@ class EditionEmailTests(unittest.TestCase):
             with patch.dict(os.environ, {"WORLD_SHARDS_ARCHIVE_DIR": directory, "EDITION_DATE": today}):
                 with self.assertRaises(RuntimeError):
                     load_local_archive()
+
+    def test_draft_local_archive_falls_back_to_published_supabase_edition(self):
+        with patch.dict(os.environ, {"EMAIL_SECTION_CODE": ""}, clear=False), \
+             patch("send_edition_email.load_local_archive", side_effect=RuntimeError("draft archive is not deliverable")), \
+             patch("send_edition_email.get_supabase_client", return_value=MagicMock()), \
+             patch("send_edition_email.load_published_edition", return_value=(self.edition, self.items, {})) as load_published, \
+             patch("send_edition_email.build_email_bodies", return_value=("plain", "<p>html</p>", "2026. 11. 26.")), \
+             patch("send_edition_email.send_email", return_value=True) as send, \
+             patch("send_edition_email.save_delivery_receipt"):
+            send_edition_email.main()
+        load_published.assert_called_once()
+        send.assert_called_once()
 
     def test_delivery_receipt_is_written_after_success(self):
         from send_edition_email import TIMEZONE
