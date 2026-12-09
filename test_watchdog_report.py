@@ -367,7 +367,7 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertEqual(len(missing), 14)
 
     def test_watchdog_renders_per_section_provider_quality_and_fallback_tables(self):
-        rows = [
+        log = "\n".join(
             {"section_code":"research_frontier","provider":"gemini","total_tokens":100,"tokens_estimated":False,"status":"response_received"},
             {"section_code":"research_frontier","provider":"cloudflare","total_tokens":200,"tokens_estimated":False,"status":"response_received"},
             {"section_code":"battlefield","provider":"groq","total_tokens":300,"tokens_estimated":False,"status":"response_received"},
