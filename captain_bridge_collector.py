@@ -7,6 +7,7 @@ from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from ai_provider_fallback import configured as cloudflare_configured, generate_json as cloudflare_generate_json
+from ai_usage_telemetry import record_usage, set_usage_context
 LOGGER=logging.getLogger("world-shards-captain-bridge"); TZ=ZoneInfo("Europe/Budapest")
 URL="https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 HEADERS={"User-Agent":"WORLD-SHARDS/1.0 (https://github.com/JayB951/Synapse)"}
@@ -64,6 +65,7 @@ def offline_story(s):
  "second_decision":"A parancsnoknak most már nemcsak a mentés és a küldetés között kell választania. A személyzet bizalmát is meg kell őriznie, miközben a rendelkezésre álló idő és erőforrás egyre fogy.",
  "closing_question":"Ön a kapitány. Mi a parancsa?"}
 def generate_story(s):
+ set_usage_context(section_code="captain_bridge", edition_date=os.getenv("EDITION_DATE"), operation="captain_bridge_generation")
  prompt=f"""A WORLD SHARDS „Kapitány a hídon” rovatának eredeti sci-fi írója vagy.
 Világ: {s['universe']}; hajó/állomás: {s['vessel']}; olvasói szerep: {s['role']}.
 Kiinduló helyzet: {s['seed']}
@@ -77,16 +79,24 @@ Csak JSON: {{"title":"rövid cím","situation":"alaphelyzet","first_decision":"e
  models=list(dict.fromkeys([os.getenv("GEMINI_MODEL","gemini-3.8-flash").strip(),os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()])) if os.getenv("GEMINI_API_KEY","").strip() and not quota_exhausted() else []; errors=[]
  for model in models:
   if not model: continue
-  started=time.monotonic()
+  started=time.monotonic(); recorded=False
   try:
    r=requests.post(URL.format(model=model),params={"key":os.environ["GEMINI_API_KEY"]},json={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseMimeType":"application/json","temperature":0.95,"maxOutputTokens":1400}},headers=HEADERS,timeout=55)
-   if r.status_code==429: mark_quota_exhausted((r.text or "")[:1000]); errors.append(model+":429"); continue
+   if r.status_code==429:
+    detail=(r.text or "")[:1000]
+    record_usage("gemini",model,status="provider_error",error=detail,duration_ms=int((time.monotonic()-started)*1000),metadata={"http_status":429,"quota_or_rate_limit":True})
+    recorded=True; mark_quota_exhausted("Gemini HTTP 429 (%s): %s"%(model,detail)); errors.append(model+":429"); break
    r.raise_for_status(); data=r.json(); raw="".join(p.get("text","") for p in data["candidates"][0]["content"]["parts"] if p.get("text"))
-   result=validate_story(_parse(raw)); u=data.get("usageMetadata") or {}
+   u=data.get("usageMetadata") or {}
+   record_usage("gemini",model,usage=u,prompt=prompt,output=raw,duration_ms=int((time.monotonic()-started)*1000),request_id=getattr(r,"headers",{}).get("x-request-id"))
+   recorded=True
+   result=validate_story(_parse(raw))
    metrics={"provider":"gemini","model":model,"prompt_tokens":int(u.get("promptTokenCount") or 0),"output_tokens":int(u.get("candidatesTokenCount") or 0),"total_tokens":int(u.get("totalTokenCount") or 0),"duration_seconds":round(time.monotonic()-started,2)}
-   LOGGER.info("AI_USAGE section=captain_bridge provider=gemini model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s duration_seconds=%s",model,metrics["prompt_tokens"],metrics["output_tokens"],metrics["total_tokens"],metrics["duration_seconds"])
+   LOGGER.info("Captain Bridge Gemini metrics model=%s prompt_tokens=%s output_tokens=%s total_tokens=%s duration_seconds=%s",model,metrics["prompt_tokens"],metrics["output_tokens"],metrics["total_tokens"],metrics["duration_seconds"])
    return result,metrics
-  except Exception as exc: errors.append(f"{model}:{type(exc).__name__}:{exc}"); LOGGER.warning("Kapitány a hídon modellhiba (%s): %s",model,exc)
+  except Exception as exc:
+   if not recorded: record_usage("gemini",model,status="provider_error",error=exc,duration_ms=int((time.monotonic()-started)*1000),metadata={"token_usage":"unknown"})
+   errors.append(f"{model}:{type(exc).__name__}:{exc}"); LOGGER.warning("Kapitány a hídon modellhiba (%s): %s",model,exc)
  if cloudflare_configured():
   try:
    generated=cloudflare_generate_json(prompt,system_prompt="A WORLD SHARDS Kapitány a hídon magyar sci-fi szerzője vagy. Csak JSON objektumot adj vissza.",max_tokens=1400,temperature=0.95,timeout=90)
