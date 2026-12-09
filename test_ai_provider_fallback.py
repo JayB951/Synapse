@@ -51,7 +51,7 @@ class CloudflareProviderTests(unittest.TestCase):
     @patch.dict(os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": "test-groq"}, clear=False)
     def test_monster_hunt_tries_cloudflare_before_groq(self):
         generated = {"title": "Ködjáró", "summary": "Rövid felvezetés.", "story": "Történet.", "image_prompt": "A creature."}
-        with patch.object(monster_hunt_collector, "quota_exhausted", return_value=True), \
+        with patch.object(monster_hunt_collector, "gemini_unavailable", return_value=True), \
              patch.object(monster_hunt_collector, "cloudflare_configured", return_value=True), \
              patch.object(monster_hunt_collector, "cloudflare_generate_json", return_value=generated), \
              patch.object(monster_hunt_collector, "groq_configured", return_value=True), \
@@ -107,7 +107,7 @@ class CloudflareProviderTests(unittest.TestCase):
     @patch.dict(os.environ, {"GEMINI_API_KEY": "test-gemini", "GROQ_API_KEY": "test-groq"}, clear=False)
     def test_agora_quota_path_continues_to_groq_when_cloudflare_fails(self):
         client = GeminiClient(api_key="test-gemini")
-        with patch("agora_gemini_engine.gemini_quota_exhausted", return_value=True), \
+        with patch("agora_gemini_engine.gemini_unavailable", return_value=True), \
              patch.object(client, "_generate_cloudflare_json", side_effect=RuntimeError("Cloudflare down")), \
              patch.object(client, "_generate_groq_json", return_value={"provider": "groq"}) as groq:
             result = client.generate_json("system", {"input": "test"}, {"type": "OBJECT"})
