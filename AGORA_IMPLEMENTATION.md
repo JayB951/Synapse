@@ -1,10 +1,10 @@
 # AGORA – aktuális megvalósítási és minőségspecifikáció
 
-Állapot: működő WORLD SHARDS-rovat; a dokumentum a 2026-12-08-i kód- és termékellenőrzés alapján frissítve  
+Állapot: működő WORLD SHARDS-rovat; a dokumentum a 2026-12-09-i kód- és termékaudit alapján frissítve  
 Projekt: WORLD SHARDS / SYNAPSE  
 Normatív termékszabály: WORLD_SHARDS_CURRENT_SPEC.md
 
-> Ez a dokumentum az aktuális implementációt írja le. Hírenként pontosan egy ellenőrzött hírforrás szükséges, és a publikált cikkben pontosan ennek az egy forrásnak a hivatkozása jelenik meg.
+ > Ez a dokumentum az AGORA implementációs melléklete, nem önálló termékszerződés. A teljes projekt normatív követelményeit és az elfogadási állapotot a WORLD_SHARDS_CURRENT_SPEC.md tartalmazza; ellentmondás esetén az a mérvadó. Hírenként pontosan egy ellenőrzött hírforrás szükséges, és a publikált cikkben pontosan ennek az egy forrásnak a hivatkozása jelenik meg.
 
 ## 1. Napi tartalmi szerkezet
 
@@ -64,6 +64,10 @@ Az AGORA külön motorral fut, de a WORLD SHARDS közös szolgáltatói készlet
 4. Groq.
 
 A Cloudflare napi keretének kimerülését a HTTP 4006 hibakód és a napi kvótát jelző válaszszövegek alapján is fel kell ismerni. A napi kvótakimerülés esetén a Cloudflare az adott budapesti naptári napon kihagyandó, és a Groq következik.
+
+A nemzetközi hír fordításánál hiányos vagy szerkezetileg érvénytelen Cloudflare-válasz esetén a motor közvetlen Groq szemantikai fordítási tartalékot próbál. A fordítás külön független nyelvi/tényhűségi QA-n megy át; elutasítás esetén Groq ellenőrző failover indul, és csak a sikeres QA fogadható el. Ha a fordítás vagy a QA továbbra is hiányos, az AGORA helyesen blokkol; nyers idegen nyelvű forrás nem helyettesítheti a magyar fordítást.
+
+A 2026-12-09-i teljes audit egy korábbi, ac2cebb commiton futott kézi helyreállításban hiányos fordítást talált. A jelenlegi main kód már tartalmazza a Groq fordítási és ellenőrzési tartalékot; ennek tényleges éles sikerét a következő AGORA-kiadásnak kell igazolnia.
 
 Minden tényleges API-próbálkozás külön tokenmérési esemény. A sikertelen szolgáltatói hívás, a retry és a JSON-validációs újrapróbálkozás is külön esemény. Ha a szolgáltató nem ad tokenhasználati adatot, a mérés ismeretlenként jelölendő; becsült érték nem tüntethető fel mért adatként.
 
