@@ -12,6 +12,8 @@ from resilient_storage import create_resilient_client
 from gemini_budget import mark_quota_exhausted, quota_exhausted as gemini_quota_exhausted
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from edition_schedule import edition_manifest
+from ai_provider_fallback import configured as cloudflare_configured, generate_json as cloudflare_generate_json
+from ai_usage_telemetry import record_usage, set_usage_context
 
 LOGGER = logging.getLogger("world-explorer-space")
 GBIF = "https://api.gbif.org/v1"
@@ -287,9 +289,10 @@ def _offline_editorial(kind, facts):
 
 
 def generate_editorial(kind, facts):
+    set_usage_context(section_code="world_explorer", edition_date=os.getenv("EDITION_DATE"), operation=f"world_explorer_{kind}_generation")
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key or gemini_quota_exhausted():
-        LOGGER.warning("Gemini nem használható; a Világjáró Groq/Offline tartalékra készül.")
+        LOGGER.warning("Gemini nem használható; a World Explorer Cloudflare/Groq/Offline tartalékra készül.")
     model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
     fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
     models = ([model] + ([fallback_model] if fallback_model and fallback_model != model else [])) if api_key and not gemini_quota_exhausted() else []
@@ -312,14 +315,16 @@ def generate_editorial(kind, facts):
             "ne állítsd, hogy életet találtunk. JSON mezők: intro (3-4 mondat), facts (4-5), "
             "environment (3-4), inference (3), alien (4-5), uncertainty (2-3 mondat). A teljes szöveg legalább 1200 karakter legyen."
         )
+    generation_prompt = instructions + "\\nForrásadatok: " + json.dumps(facts, ensure_ascii=False)
     payload = {
-        "contents": [{"parts": [{"text": instructions + "\\nForrásadatok: " +
-                                  json.dumps(facts, ensure_ascii=False)}]}],
+        "contents": [{"parts": [{"text": generation_prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.5},
     }
     last_error = None
     quota_exhausted = False
     for model_index, active_model in enumerate(models):
+        started = time.monotonic()
+        recorded = False
         try:
             response = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{active_model}:generateContent",
@@ -327,21 +332,27 @@ def generate_editorial(kind, facts):
             )
             if response.status_code == 429:
                 detail = (response.text or "")[:1200]
-                quota_exhausted = any(
-                    marker in detail.lower()
-                    for marker in ("free_tier_requests", "quota exceeded", "per day limit", "daily limit")
+                record_usage(
+                    "gemini", active_model, status="provider_error", error=detail,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    request_id=getattr(response, "headers", {}).get("x-request-id"),
+                    metadata={"http_status": 429, "quota_or_rate_limit": True},
                 )
+                recorded = True
+                mark_quota_exhausted(f"Gemini HTTP 429 ({active_model}): {detail}")
                 last_error = RuntimeError(f"Gemini HTTP 429: {detail}")
-                if quota_exhausted:
-                    mark_quota_exhausted(detail)
-                    LOGGER.warning("A Gemini napi kvótája kimerült; további modellt nem hívok.")
-                    break
-                if model_index == 0 and len(models) > 1:
-                    LOGGER.warning("World Explorer Gemini 429; egyszeri fallback modellváltás.")
-                    continue
+                LOGGER.warning("A Gemini HTTP 429 után a második modell kimarad; Cloudflare következik.")
                 break
             if response.status_code in (500, 502, 503, 504):
-                last_error = RuntimeError(f"Gemini HTTP {response.status_code}: {response.text[:500]}")
+                detail = (response.text or "")[:1200]
+                record_usage(
+                    "gemini", active_model, status="provider_error", error=detail,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    request_id=getattr(response, "headers", {}).get("x-request-id"),
+                    metadata={"http_status": response.status_code},
+                )
+                recorded = True
+                last_error = RuntimeError(f"Gemini HTTP {response.status_code}: {detail}")
                 if model_index == 0 and len(models) > 1:
                     LOGGER.warning("World Explorer Gemini modell %s nem elérhető (HTTP %s); egyszeri fallback.", active_model, response.status_code)
                     continue
@@ -353,6 +364,13 @@ def generate_editorial(kind, facts):
                 for part in data["candidates"][0]["content"]["parts"]
                 if part.get("text")
             )
+            record_usage(
+                "gemini", active_model, usage=data.get("usageMetadata") or {},
+                prompt=generation_prompt, output=raw,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                request_id=getattr(response, "headers", {}).get("x-request-id"),
+            )
+            recorded = True
             result = json.loads(raw)
             if not isinstance(result, dict):
                 raise RuntimeError("A Gemini szerkesztői válasza nem JSON objektum.")
@@ -367,10 +385,33 @@ def generate_editorial(kind, facts):
             return result
         except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
             last_error = exc
+            if not recorded:
+                record_usage(
+                    "gemini", active_model, status="provider_error", error=exc,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    metadata={"token_usage": "unknown"},
+                )
             LOGGER.warning("World Explorer AI-generálás sikertelen (%s): %s", active_model, exc)
-            if model_index == 0 and len(models) > 1 and not quota_exhausted:
+            if gemini_quota_exhausted():
+                break
+            if model_index == 0 and len(models) > 1:
                 continue
             break
+    if cloudflare_configured():
+        try:
+            cloudflare_result = cloudflare_generate_json(
+                generation_prompt,
+                system_prompt="Írj pontos, tényalapú magyar magazinszöveget. Csak a kért JSON objektumot add vissza.",
+                max_tokens=3000, temperature=0.5, timeout=90,
+            )
+            required = (("intro", "special", "known", "uncertainty") if kind == "life" else ("intro", "facts", "environment", "inference", "alien", "uncertainty"))
+            missing = [field for field in required if not str(cloudflare_result.get(field) or "").strip()]
+            if not missing:
+                LOGGER.warning("World Explorer Cloudflare fallback sikeres.")
+                return cloudflare_result
+            LOGGER.warning("World Explorer Cloudflare válasza hiányos: %s", ", ".join(missing))
+        except Exception as error:
+            LOGGER.warning("World Explorer Cloudflare fallback sikertelen; Groq következik: %s", error)
     if groq_configured() and not groq_quota_exhausted():
         try:
             groq_result = groq_generate_json(
