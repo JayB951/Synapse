@@ -21,6 +21,17 @@ class PublicationTimingTests(unittest.TestCase):
         self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", before))
         self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", after))
 
+    def test_actual_daily_workflow_hour_range_is_accepted_for_local_0600(self):
+        winter_0600 = datetime(2026, 1, 15, 5, 0, tzinfo=timezone.utc)
+        summer_0600 = datetime(2026, 7, 15, 4, 0, tzinfo=timezone.utc)
+        winter_before = datetime(2026, 1, 15, 4, 59, tzinfo=timezone.utc)
+        winter_after = datetime(2026, 1, 15, 5, 6, tzinfo=timezone.utc)
+        actual_daily_cron = "0 22-23,0-5 * * *"
+        self.assertTrue(publication_release_allowed("schedule", actual_daily_cron, winter_0600))
+        self.assertTrue(publication_release_allowed("schedule", actual_daily_cron, summer_0600))
+        self.assertFalse(publication_release_allowed("schedule", actual_daily_cron, winter_before))
+        self.assertFalse(publication_release_allowed("schedule", actual_daily_cron, winter_after))
+
     def test_publication_email_window_closes_after_watchdog_deadline(self):
         at_deadline = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
         too_late = datetime(2026, 1, 15, 5, 6, tzinfo=timezone.utc)

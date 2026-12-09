@@ -13,10 +13,44 @@ def _cron_fields(schedule: str):
     fields = str(schedule or "").split()
     if len(fields) != 5:
         return None
-    try:
-        return int(fields[0]), int(fields[1])
-    except ValueError:
-        return None
+    return fields[0], fields[1]
+
+
+def _cron_field_matches(field: str, value: int, minimum: int, maximum: int) -> bool:
+    """Match the numeric cron forms used here: *, lists, ranges and stepped ranges."""
+    for part in str(field or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        step = 1
+        if "/" in part:
+            base, raw_step = part.split("/", 1)
+            try:
+                step = int(raw_step)
+            except ValueError:
+                continue
+            if step <= 0:
+                continue
+        else:
+            base = part
+
+        if base == "*":
+            start, end = minimum, maximum
+        elif "-" in base:
+            try:
+                start, end = (int(piece) for piece in base.split("-", 1))
+            except ValueError:
+                continue
+        else:
+            try:
+                start = end = int(base)
+            except ValueError:
+                continue
+
+        if minimum <= start <= maximum and minimum <= end <= maximum:
+            if start <= value <= end and (value - start) % step == 0:
+                return True
+    return False
 
 
 def _expected_utc_hour(now: datetime) -> int:
@@ -32,7 +66,7 @@ def publication_release_allowed(event_name: str, schedule: str, now: datetime) -
         return False
     minute, hour = fields
     local = now.astimezone(TIMEZONE)
-    return minute == 0 and hour == _expected_utc_hour(local) and local.hour == 6 and local.minute <= 5
+    return _cron_field_matches(minute, 0, 0, 59) and _cron_field_matches(hour, _expected_utc_hour(local), 0, 23) and local.hour == 6 and local.minute <= 5
 
 
 def watchdog_report_allowed(event_name: str, schedule: str, now: datetime) -> bool:
@@ -42,7 +76,7 @@ def watchdog_report_allowed(event_name: str, schedule: str, now: datetime) -> bo
         return False
     minute, hour = fields
     local = now.astimezone(TIMEZONE)
-    return minute == 5 and hour == _expected_utc_hour(local) and local.hour == 6 and 5 <= local.minute <= 15
+    return _cron_field_matches(minute, 5, 0, 59) and _cron_field_matches(hour, _expected_utc_hour(local), 0, 23) and local.hour == 6 and 5 <= local.minute <= 15
 
 
 def main() -> None:
