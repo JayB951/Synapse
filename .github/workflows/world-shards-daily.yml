@@ -365,25 +365,7 @@ jobs:
         env:
           SCHEDULE_CRON: ${{ github.event.schedule }}
           EVENT_NAME: ${{ github.event_name }}
-        run: |
-          python - <<'PY' >> "$GITHUB_OUTPUT"
-          from datetime import datetime
-          from zoneinfo import ZoneInfo
-          import os
-          now = datetime.now(ZoneInfo("Europe/Budapest"))
-          cron = os.environ.get("SCHEDULE_CRON", "").split()
-          allowed = False
-          if os.environ.get("EVENT_NAME") == "schedule" and len(cron) == 5:
-              try:
-                  scheduled_minute, scheduled_hour = int(cron[0]), int(cron[1])
-                  utc_offset_hours = int(now.utcoffset().total_seconds() // 3600)
-                  expected_utc_hour = (6 - utc_offset_hours) % 24
-                  allowed = scheduled_minute == 0 and scheduled_hour == expected_utc_hour and now.hour == 6
-              except (TypeError, ValueError):
-                  allowed = False
-          print(f"release={'true' if allowed else 'false'}")
-          print(f"local_time={now.isoformat()}")
-          PY
+        run: python publication_timing.py publication --github-output "$GITHUB_OUTPUT"
 
       - name: Rovat-szintu teljességi ellenőrzés és automatikus publikáció (legfeljebb 3 hibás rovat)
         id: publish
