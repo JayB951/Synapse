@@ -213,7 +213,7 @@ UNIVERSES = (
         "label": "Harry Potter",
         "continuity": "A Harry Potter-könyvek varázsvilága",
         "characters": _characters(
-            ["Albus Dumbledore", "Merlin", "Credence Barebone"],
+            ["Albus Dumbledore", "Merlin", "Salazar Slytherin"],
             ["Minerva McGalagony", "Perselus Piton", "Kingsley Shacklebolt"],
             ["Harry Potter", "Hermione Granger", "Sirius Black"],
             ["Ron Weasley", "Remus Lupin", "Nymphadora Tonks"],
@@ -289,7 +289,7 @@ UNIVERSES = (
             ["Jaina Proudmoore", "Tyrande Whisperwind", "Khadgar"],
             ["Uther the Lightbringer", "Anduin Wrynn", "Rexxar"],
             ["Valeera Sanguinar", "Muradin Bronzebeard", "Chen Stormstout"],
-            ["Azerothi peon", "Mankrik", "Hemet Nesingwary"],
+            ["Gamon", "Mankrik", "Hemet Nesingwary"],
         ),
         "threats": [
             {"id": "sargeras", "name": "Sargeras inváziója", "kind": "Kozmikus főellenség",
