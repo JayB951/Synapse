@@ -25,7 +25,7 @@ def main():
     gemini_path = gemini_quota_flag_path()
     gemini_ok = gemini_quota_exhausted()
     try:
-        gemini_marker = json.loads(gemini_path.read_text(encoding="utf-8")) if gemini_ok else {}
+        gemini_marker = json.loads(gemini_path.read_text(encoding="utf-8")) if gemini_path.is_file() else {}
     except (OSError, ValueError, TypeError):
         gemini_marker = {}
     gemini_detail = str(gemini_marker.get("reason") or "")[:500]
