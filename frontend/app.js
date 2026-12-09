@@ -761,7 +761,7 @@ function openArticle(item, sectionName) {
         try {
           const url = new URL(source.source_url);
           if (url.protocol === "https:" || url.protocol === "http:") {
-            const link = makeElement("a", "source-link", "Eredeti forrás megnyitása ↗");
+            const link = makeElement("a", "source-link", source.source_name === "Sigastra" ? "Powered by Sigastra ↗" : "Eredeti forrás megnyitása ↗");
             link.href = url.href;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
