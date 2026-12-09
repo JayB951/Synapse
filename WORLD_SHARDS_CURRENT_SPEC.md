@@ -315,7 +315,8 @@ A nem-AGORA AI-alapú szerkesztői review-k közös, öt szintű severity-szerz�
 - A HIGH/CRITICAL javítás második körében a szószám, terjedelem, bekezdésszám és formai tagolás nem merev követelmény. A rovat saját tartalmi, ténybeli, karakter-/világhűségi és játékszabály-korlátai változatlanok.
 - A WHAT IF, VS. és Napi szörnyvadászat külön AI-review-t kap: a formai eltérés önmagában nem emelhető HIGH/CRITICAL szintre.
 - A Battlefield egy ellentmondásos első bírálatot még egyszer ellenőriz, de a tartalmi követelményeket nem enyhíti.
-- A tartalmi minőségkapu elutasítása nem szolgáltatói hiba, ezért nem indít automatikus provider-failovert.
+- Ha a független AI-review szolgáltatói okból nem futtatható le, az eredmény `unknown` marad; sikeres determinisztikus integritáskapu mellett ez önmagában nem állítja meg a rovatot, és nem jelenhet meg sikeres AI-bírálatként. Ha egy korábbi HIGH/CRITICAL bírálat után a javított változat független ellenőrzése nem érhető el, a javítás nem tekinthető igazoltnak.
+- A tényleges tartalmi minőségkapu-elutasítás nem szolgáltatói hiba, ezért nem indít automatikus provider-failovert.
 
 ### 6.2 WatchDog-esemény és helyreállítás
 
