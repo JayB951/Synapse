@@ -6,6 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
+from gemini_budget import flag_path as gemini_quota_flag_path, quota_exhausted as gemini_quota_exhausted
 
 TZ = ZoneInfo("Europe/Budapest")
 TODAY = datetime.now(TZ).date().isoformat()
@@ -21,9 +22,13 @@ def read_json_marker(path, date_key="date"):
 
 def main():
     groq_ok, groq_detail = read_json_marker(".world-shards-groq-quota-exhausted")
-    gemini_path = Path(".world-shards-gemini-quota-exhausted")
-    gemini_ok = gemini_path.is_file()
-    gemini_detail = gemini_path.read_text(encoding="utf-8")[:500] if gemini_ok else ""
+    gemini_path = gemini_quota_flag_path()
+    gemini_ok = gemini_quota_exhausted()
+    try:
+        gemini_marker = json.loads(gemini_path.read_text(encoding="utf-8")) if gemini_ok else {}
+    except (OSError, ValueError, TypeError):
+        gemini_marker = {}
+    gemini_detail = str(gemini_marker.get("reason") or "")[:500]
     cloudflare_ok, cloudflare_detail = read_json_marker(".world-shards-cloudflare-quota-exhausted")
 
     base = os.getenv("SUPABASE_URL", "").rstrip("/")
