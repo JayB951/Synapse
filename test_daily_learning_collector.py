@@ -1,9 +1,11 @@
+import os
 import unittest
 from unittest.mock import patch
 from datetime import date, timedelta
 from collections import Counter
 
 from edition_schedule import edition_manifest
+import daily_learning_collector as daily_learning
 from daily_learning_collector import LANGUAGE_ENTRIES, LANGUAGE_VARIANTS, LANGUAGE_MEDIA, choose_domain, make_language_record, make_cisa_record, generate_cisa_question
 from world_shards.section_handlers import language_of_the_day, cisa_daily_challenge
 
@@ -26,6 +28,35 @@ class DailyLearningTests(unittest.TestCase):
         for language in ("egyptian", "quenya", "klingon"):
             titles = [r["title"] for r in records if r["metadata"]["language_of_day"] == language]
             self.assertEqual(len(set(titles)), 3)
+
+
+    def test_gemini_429_is_logged_once_and_does_not_try_secondary_model(self):
+        response = unittest.mock.Mock()
+        response.status_code = 429
+        response.text = '{"error":{"message":"Too many requests"}}'
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}), \
+             patch("daily_learning_collector.gemini_quota_exhausted", side_effect=[False, True]), \
+             patch("daily_learning_collector.mark_quota_exhausted") as mark_quota, \
+             patch("daily_learning_collector.requests.post", return_value=response) as post, \
+             patch("daily_learning_collector.record_usage") as record_usage:
+            with self.assertRaises(RuntimeError):
+                daily_learning.gemini_json("test prompt")
+        self.assertEqual(post.call_count, 1)
+        mark_quota.assert_called_once()
+        record_usage.assert_called_once()
+        self.assertEqual(record_usage.call_args.kwargs["metadata"]["http_status"], 429)
+
+    def test_cisa_provider_order_uses_cloudflare_before_groq(self):
+        with patch.object(daily_learning, "gemini_json", side_effect=RuntimeError("Gemini unavailable")), \
+             patch.object(daily_learning, "cloudflare_json", return_value={"ok": True}) as cloudflare, \
+             patch.object(daily_learning, "groq_json") as groq, \
+             patch.object(daily_learning, "cloudflare_quota_exhausted", return_value=False), \
+             patch.object(daily_learning, "gemini_quota_exhausted", return_value=False):
+            result, provider = daily_learning.generate_json("test prompt")
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(provider, "cloudflare")
+        cloudflare.assert_called_once()
+        groq.assert_not_called()
 
     def test_cisa_domain_distribution_uses_official_five_domain_weights(self):
         start = date(2026, 1, 1)
