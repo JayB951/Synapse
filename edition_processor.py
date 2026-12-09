@@ -407,6 +407,14 @@ SECTION_STYLES = {
         "name": "CISA Daily Challenge",
         "description": "Eredeti, audithelyzet-alapú CISA gyakorlókérdés. A négy válasz, a helyes válaszkulcs és az ellenőrzött indoklás változtatás nélkül maradjon.",
     },
+    "editorial_oracle": {
+        "name": "Szerkesztői jósda",
+        "description": (
+            "A Bika napi horoszkópjának hét területre bontott, magyar nyelvű, "
+            "intellektuális, fanyar humorú INTJ-szerkesztői átdolgozása. "
+            "A forrás jelentését őrizd meg, új jóslatot ne találj ki."
+        )
+    },
     "closing": {
         "name": "Closing",
         "description": (
@@ -509,6 +517,37 @@ Kizárólag ezt a JSON-struktúrát add vissza:
   "title": "A képregény magyar címe",
   "summary": "Rövid magyar kedvcsináló",
   "body": {body_format}
+}}
+Ne használj Markdown kódblokkot.
+"""
+
+    if section_code == "editorial_oracle":
+        return f"""
+A WORLD SHARDS Szerkesztői jósda rovatának szerkesztője vagy.
+A forrás a Bika (Taurus) napi horoszkópja. Dolgozd át magyarra egy
+INTJ személyiségtípusra jellemző, intellektuális, száraz humorú,
+enyhén szarkasztikus és cinikus, de nem bántó hangon.
+
+TARTALMI SZABÁLYOK:
+- A forrásban szereplő előrejelzések jelentése maradjon meg.
+- Ne fordíts mondatról mondatra; önálló, természetes magyar szöveget írj.
+- Ne adj hozzá új eseményt, jóslatot, tanácsot vagy tényállítást.
+- Ne állíts biztos tényt ott, ahol a forrás lehetőséget vagy tendenciát jelez.
+- Mind a hét mező körülbelül egy mondat legyen.
+- A FIGYELMEZTETÉS a forrás legfontosabb óvatosságra intő gondolatát foglalja össze;
+  ha nincs ilyen, röviden jelezd, hogy a csillagok ma sem adtak használható vészjelzést.
+- Az egészség mező játékos horoszkópszöveg maradjon, ne legyen diagnózis vagy orvosi tanács.
+- Kerüld a sablonos asztrológiai tölteléket és az üres motivációs frázisokat.
+
+FORRÁSCÍM: {original_title}
+FORRÁSADAT (eredeti API-válasz):
+{source_text}
+
+KIZÁRÓLAG ÉRVÉNYES JSON-T ADJ VISSZA:
+{{
+  "title": "Bika – [rövid, szellemes napi cím]",
+  "summary": "Egy rövid, csípős felvezetés.",
+  "body": "MUNKA: ...\\n\\nSZERELEM: ...\\n\\nPÉNZ: ...\\n\\nEGÉSZSÉG: ...\\n\\nCSALÁD: ...\\n\\nSZEMÉLYES FEJLŐDÉS: ...\\n\\nFIGYELMEZTETÉS: ..."
 }}
 Ne használj Markdown kódblokkot.
 """
