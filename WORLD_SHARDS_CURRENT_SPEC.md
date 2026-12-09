@@ -2,11 +2,11 @@
 
 **Dokumentum státusza:** egyetlen kanonikus projekt-manifest és működési specifikáció; teljes rendszer-audit alapján frissítve 2026-12-09  
 **Alapág:** `main`  
-**Audit alapjául szolgáló main commit:** `9af4f22a1b2e77ffdf6c655faa26ab27aefaee08`  
-**Auditjavítások main merge commitje:** `6f9b47463d135299a4e380b820069a8b46d093d7`  
+**Audit alapjául szolgáló main commit:** `f0b3638ef9a332ce8444ab6a7750121ea71cacf7`  
+**Auditjavítások main merge commitje:** `f0b3638ef9a332ce8444ab6a7750121ea71cacf7`  
 **WatchDog és cron javítások main merge commitje:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
-**Aktuális main HEAD az audit lezárásakor:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
-**Spec-verzió:** 1.13  
+**Aktuális main HEAD az audit lezárásakor:** `f0b3638ef9a332ce8444ab6a7750121ea71cacf7`  
+**Spec-verzió:** 1.14  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -262,6 +262,15 @@ A specifikáció nem vezet be új, párhuzamos AGORA-kaput: a meglévő `agora_e
 - Ha a Gemini, Cloudflare AI és Groq közül egyik sem tudja elvégezni a független szemantikai bírálatot, de a determinisztikus AGORA QA minden ellenőrzése sikeres, a kiadás publikálható. A szemantikai bírálat eredménye `unknown`/nem mérhető; ezt tilos sikeres szemantikai bírálatként feltüntetni.
 - A WatchDog számára a szerkezeti-szerkesztői és a független szemantikai ellenőrzés külön strukturált minőségkapu-eseményként naplózandó.
 - A szemantikai bírálat tényleges elutasítása (`approved=false`) továbbra is blokkolja az AGORA-t; kizárólag a bíráló szolgáltatás elérhetetlensége/kvótakimerülése kezelhető `unknown` állapotként, a sikeres determinisztikus QA feltételével.
+
+### 4.6 Egységes AGORA provider-válaszszerződés
+
+- Az AGORA minden AI-művelethez egyetlen műveletspecifikus JSON-sémát használ; ugyanazt a sémát kell átadni a Gemini, Cloudflare Workers AI és Groq szolgáltatónak.
+- A strukturált válaszséma a ténylegesen fogyasztott mezőket írja elő. Véleménygenerálásnál a `position` a kötelező véleménymező; régi, ezzel ellentétes `sections` válaszséma nem használható.
+- A Cloudflare és Groq promptja is tartalmazza a teljes JSON-szerződést, nem elég annyit kérni, hogy a szolgáltató „érvényes JSON-t” adjon.
+- Minden szolgáltató válaszát a következő feldolgozási lépés előtt validálni kell a kötelező mezők és a beágyazott típusok szerint. A szintaktikailag helyes, de hiányos JSON hibás válasz.
+- Hiányos provider-válasz esetén a lánc a következő szolgáltatóra léphet; ugyanarra a hibás kérésre nem indítható második Groq-próba, ha a Groq már részt vett a láncban.
+- A provider-séma hibája nem jogosít fel helyi determinisztikus tartalompótlás publikálására. Az AGORA csak a teljes, minden minőségkapun átment provider-tartalmat mentheti.
 
 ## 5. AI-szolgáltatók és tokenmérés
 
