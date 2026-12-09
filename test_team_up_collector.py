@@ -28,12 +28,14 @@ class TeamUpCollectorTests(unittest.TestCase):
                 self.assertEqual(len(universe["characters"]), 15)
 
     def test_three_day_roster_activates_team_up_only_on_its_slot(self):
-        base = date(2026, 12, 8)
+        base = date(2026, 12, 9)
         days = [base + timedelta(days=i) for i in range(3)]
         active = [edition_manifest(day)["three_day_section"] for day in days]
-        self.assertEqual(set(active), {"captain_bridge", "monster_hunt", "team_up"})
-        team_up_day = next(day for day in days if edition_manifest(day)["three_day_section"] == "team_up")
+        self.assertEqual(active, ["captain_bridge", "monster_hunt", "team_up"])
+        team_up_day = days[2]
         payload = team_up.choose_daily_challenge(team_up_day)
+        self.assertEqual(payload["universe"]["id"], "pokemon-kanto-151")
+        self.assertEqual(payload["threat"]["id"], "team-rocket")
         self.assertTrue(team_up.validate_payload(payload))
 
     def test_daily_challenge_is_deterministic_and_universe_consistent(self):
