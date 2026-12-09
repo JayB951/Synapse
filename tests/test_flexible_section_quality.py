@@ -111,7 +111,7 @@ class FlexibleSecondGenerationTests(unittest.TestCase):
         source = self._source()
         generated = {"title": source["title"], "summary": source["summary"], "body": source["body"]}
         replacement = {
-            "title": source["title"],
+            "title": "A modell által megváltoztatott, hibás filmcím",
             "summary": "A megváltozott döntés következménye.",
             "body": "Rövid, de koherens alternatív történet, világos ok-okozati lánccal.",
         }
@@ -132,6 +132,7 @@ class FlexibleSecondGenerationTests(unittest.TestCase):
         self.assertEqual(calls, [False, True])
         generation.assert_called_once()
         self.assertEqual(generated["body"], replacement["body"])
+        self.assertEqual(generated["title"], source["title"])
 
     def test_high_review_gets_one_repair_and_mid_after_repair_passes(self):
         source = self._source()
