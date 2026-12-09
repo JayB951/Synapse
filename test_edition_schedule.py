@@ -26,16 +26,12 @@ class EditionScheduleTests(unittest.TestCase):
         self.assertEqual(odd["closing_type"], "joke")
 
     def test_three_day_rotation_uses_captain_monster_and_team_up(self):
-        start = date(2026, 12, 8)
+        start = date(2026, 12, 9)
         active = [
             edition_manifest(start + timedelta(days=offset))["three_day_section"]
             for offset in range(3)
         ]
-        self.assertEqual(set(active), set(THREE_DAY_ROTATION))
-        self.assertEqual(active, [
-            edition_manifest(start + timedelta(days=offset))["three_day_section"]
-            for offset in range(3)
-        ])
+        self.assertEqual(active, list(THREE_DAY_ROTATION))
         for offset, code in enumerate(active):
             manifest = edition_manifest(start + timedelta(days=offset))
             self.assertEqual(manifest["counts"].get(code), 1)
