@@ -1,9 +1,9 @@
 # WORLD SHARDS – CURRENT CANONICAL SPECIFICATION
 
-**Dokumentum státusza:** aktuális kanonikus specifikáció, audit alapján frissítve 2026-12-08  
+**Dokumentum státusza:** aktuális kanonikus specifikáció, audit alapján frissítve 2026-12-09  
 **Alapág:** `main`  
 **Ellenőrzött main commit:** `c72884cb39c1475726d9b7d70181f7f2786c7287`  
-**Spec-verzió:** 1.6  
+**Spec-verzió:** 1.7  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -32,7 +32,7 @@
 | Language of the Day | 1 |
 | CISA Daily Challenge | 1 |
 | Szerkesztői jósda | 1 |
-| **Állandó összesen (AGORA nélkül, Closinggal és Jósdával)** | **11** |
+| **Állandó tartalmi elemek (AGORA és Closing nélkül)** | **11** |
 
 ### 2.2 Nap szerinti rotáció
 
@@ -52,6 +52,7 @@ A záró blokk adatbázis-kódja a jelenlegi implementációban `closing`; a man
 - A Szerkesztői jósda naponta egy külön elem, a kiadás legvégén, közvetlenül a Closing után.
 - A World Explorer naponta egy elemet ad: földi helyszín / élőlény / exobolygó rotációban.
 - A Language of the Day naponta egy elemet ad: hieroglifa / tünde (Quenya) / Klingon rotációban.
+- A Szerkesztői jósda a Sigastra napi Bika-horoszkópjából készül; a forrás nyelve angol, a megjelenő szöveg magyar és INTJ-hangú. A GitHub Actions repository variable `SIGASTRA_REFERER` szükséges az API-hozzáféréshez.
 
 ### 2.4 AGORA és számlálás
 
@@ -78,7 +79,7 @@ A gépi manifest jelenlegi kulcsai:
 A jelenlegi manifest determinisztikusan, kiadási dátumból választ:
 - World Explorer típust: destination / life / exoplanet.
 - Language of the Day témát: egyptian / quenya / klingon.
-- A záró tartalom típusát a nap párossága határozza meg.
+- A Closing tartalom típusát a nap párossága határozza meg; a Szerkesztői jósda minden nap a kiadás legvégén áll.
 
 Újrafuttatáskor ugyanahhoz a dátumhoz ugyanaz a rotáció tartozik.
 
