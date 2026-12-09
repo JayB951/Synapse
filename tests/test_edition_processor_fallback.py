@@ -541,7 +541,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}),
             patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
             patch.object(edition_processor.requests, "post", return_value=FakeResponse()) as post,
-            patch.object(ai_gateway, "mark_quota_exhausted") as mark_quota,
+            patch.object(ai_gateway, "mark_http_429") as mark_quota,
         ):
             result = edition_processor.call_gemini(
                 "Return JSON", response_schema=schema, max_output_tokens=321
@@ -566,7 +566,7 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
             patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}),
             patch.object(ai_gateway, "gemini_quota_exhausted", return_value=False),
             patch.object(edition_processor.requests, "post", return_value=QuotaResponse()),
-            patch.object(ai_gateway, "mark_quota_exhausted") as mark_quota,
+            patch.object(ai_gateway, "mark_http_429") as mark_quota,
         ):
             with self.assertRaisesRegex(RuntimeError, "Gemini API hiba"):
                 edition_processor.call_gemini("Return JSON")
