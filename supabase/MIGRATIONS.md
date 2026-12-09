@@ -18,6 +18,10 @@ Do not fabricate historical migration files or mark an unverified baseline as ap
 
 `20261208151800_ai_usage_events.sql` formalizes the existing AI usage telemetry table and summary view. The live project was observed to already contain the table and view; this change only adds the versioned source file. It was **not** executed against production as part of this PR.
 
+## Subsequent forward migration
+
+`20261209100000_team_up_section_code.sql` adds `team_up` to the allowed section codes in both `shard_content_items` and `shard_edition_items`. It is committed as repository source only and **has not been applied to production**. A separate approval and live-schema check are required before execution.
+
 ## Reconciliation backlog
 
 1. Export the live schema and migration ledger.
