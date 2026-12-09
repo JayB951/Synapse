@@ -326,12 +326,11 @@ def main():
     except Exception as exc:
         logger.exception(
             "A Supabase publikációs státuszváltása nem sikerült; "
-            "a teljes helyi archívum megmaradt, e-mailes tartalék útvonal használható: %s",
+            "a helyi archívum megmaradt, de online publikáció hiányában e-mail nem küldhető: %s",
             exc,
         )
         write_github_output(archive_path=archive_path, published=False)
-        # Keep the archive-email fallback available, but make the workflow expose
-        # the failed database publication so the 06:05 watchdog can alert.
+        # Keep the recovery archive, but never treat it as a deliverable publication.
         raise RuntimeError("A kiadás archívumban megőrződött, de az online publikáció nem igazolható.")
 
     logger.info(
