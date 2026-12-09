@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  # Serialize workflow_run and scheduled reconciliation so receipt checks cannot race.
+  # Serialize the scheduled final report and manual test runs so receipt checks cannot race.
   group: world-shards-watchdog-report
   cancel-in-progress: false
 
