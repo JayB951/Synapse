@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from resilient_storage import create_resilient_client
 from content_deduplication import load_recently_published, filter_recent_duplicates
-from edition_schedule import AGORA_COUNTS, edition_manifest, expected_counts, expected_item_count
+from edition_schedule import AGORA_COUNTS, edition_manifest, expected_counts, expected_item_count, logical_section_code
 VERSION = "0.1.0"
 TIMEZONE = ZoneInfo("Europe/Budapest")
 
@@ -27,7 +27,7 @@ def expected_edition_section_counts(edition_date=None):
 
 
 def validate_edition_selection(items, edition_date=None):
-    """Allow up to three missing logical sections; reject duplicates and excess records."""
+    """Count Research Frontier and AGORA as separate logical sections."""
     if edition_date is None:
         for item in items:
             metadata = item.get("metadata") or {}
@@ -35,15 +35,58 @@ def validate_edition_selection(items, edition_date=None):
                 edition_date = metadata["edition_date"]
                 break
     manifest = edition_manifest(edition_date)
-    expected = expected_edition_section_counts(manifest["edition_date"])
+    expected = manifest["counts"]
+    agora_expected = manifest["agora_counts"]
+
     actual = Counter(item.get("section_code") for item in items)
-    unexpected = {section: count for section, count in actual.items() if section not in expected or count > expected[section]}
+    unexpected = {
+        section: count for section, count in actual.items()
+        if section not in expected or (
+            section != AGORA_DB_SECTION_CODE and count > expected[section]
+        )
+    }
+
+    research_items = [
+        item for item in items
+        if item.get("section_code") == AGORA_DB_SECTION_CODE
+        and (item.get("metadata") or {}).get("content_type") not in AGORA_COUNTS
+    ]
+    if len(research_items) > expected.get(AGORA_DB_SECTION_CODE, 0):
+        unexpected[AGORA_DB_SECTION_CODE] = len(research_items)
+
+    agora_actual = Counter(
+        (item.get("metadata") or {}).get("content_type")
+        for item in items
+        if item.get("section_code") == AGORA_DB_SECTION_CODE
+        and (item.get("metadata") or {}).get("content_type") in AGORA_COUNTS
+    )
+    for agora_code, count in agora_actual.items():
+        if count > agora_expected.get(agora_code, 0):
+            unexpected[agora_code] = count
+
     if unexpected:
         raise RuntimeError("Ismeretlen vagy túl sok napi rovat-elem: %s." % unexpected)
-    missing = {section for section, count in expected.items() if actual.get(section, 0) < count}
+
+    missing = set()
+    for section, count in expected.items():
+        if section == AGORA_DB_SECTION_CODE:
+            if len(research_items) < count:
+                missing.add("research_frontier")
+            for agora_code, agora_count in agora_expected.items():
+                if agora_actual.get(agora_code, 0) < agora_count:
+                    missing.add("agora")
+        elif actual.get(section, 0) < count:
+            missing.add(logical_section_code(section))
+
     if len(missing) > 3:
-        raise RuntimeError("A napi kiadásban %s hibás/hiányzó rovat van; legfeljebb 3 engedélyezett: %s." % (len(missing), sorted(missing)))
-    logger.info("Dátum-manifest ellenőrzés: %s/%s elem, %s hiányzó logikai rovat.", len(items), manifest["planned_item_count"], len(missing))
+        raise RuntimeError(
+            "A napi kiadásban %s hibás/hiányzó rovat van; legfeljebb 3 engedélyezett: %s."
+            % (len(missing), sorted(missing))
+        )
+    logger.info(
+        "Dátum-manifest ellenőrzés: %s/%s elem, %s hiányzó logikai rovat.",
+        len(items), manifest["planned_item_count"], len(missing)
+    )
     return manifest
 
 CONTENT_FIELDS = (
