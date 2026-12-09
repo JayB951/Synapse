@@ -36,13 +36,13 @@ def publication_release_allowed(event_name: str, schedule: str, now: datetime) -
 
 
 def watchdog_report_allowed(event_name: str, schedule: str, now: datetime) -> bool:
-    """Only the 06:05 local cron may send the daily WatchDog report."""
+    """Only the 06:05 local cron may send the daily report, with a 10-minute runner-start grace."""
     fields = _cron_fields(schedule)
     if fields is None or event_name != "schedule":
         return False
     minute, hour = fields
     local = now.astimezone(TIMEZONE)
-    return minute == 5 and hour == _expected_utc_hour(local) and local.hour == 6
+    return minute == 5 and hour == _expected_utc_hour(local) and local.hour == 6 and 5 <= local.minute <= 15
 
 
 def main() -> None:
@@ -59,12 +59,17 @@ def main() -> None:
         else watchdog_report_allowed(event_name, schedule, now)
     )
     if args.github_output:
-        with open(args.github_output, "a", encoding="utf-8") as output:
-            output.write(("release" if args.mode == "publication" else "run") + "=" + ("true" if allowed else "false") + "\\n")
-            output.write("local_time=" + now.isoformat() + "\\n")
+        write_github_outputs(args.github_output, args.mode, allowed, now)
     else:
         print("true" if allowed else "false")
 
+
+def write_github_outputs(path: str, mode: str, allowed: bool, now: datetime) -> None:
+    """Write valid line-oriented GitHub Actions outputs using real newline separators."""
+    key = "release" if mode == "publication" else "run"
+    with open(path, "a", encoding="utf-8") as output:
+        output.write(f"{key}={'true' if allowed else 'false'}\n")
+        output.write(f"local_time={now.isoformat()}\n")
 
 if __name__ == "__main__":
     main()

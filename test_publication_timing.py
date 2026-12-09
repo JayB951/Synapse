@@ -1,7 +1,9 @@
 import unittest
+import tempfile
+from pathlib import Path
 from datetime import datetime, timezone
 
-from publication_timing import publication_release_allowed, watchdog_report_allowed
+from publication_timing import publication_release_allowed, watchdog_report_allowed, write_github_outputs
 
 
 class PublicationTimingTests(unittest.TestCase):
@@ -25,6 +27,16 @@ class PublicationTimingTests(unittest.TestCase):
         self.assertTrue(publication_release_allowed("schedule", "0 5 * * *", at_deadline))
         self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", too_late))
 
+    def test_github_outputs_are_written_as_real_separate_lines(self):
+        now = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
+        for mode, key in (("publication", "release"), ("watchdog", "run")):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "github-output.txt"
+                write_github_outputs(str(path), mode, True, now)
+                lines = path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(lines, [f"{key}=true", f"local_time={now.isoformat()}"])
+            self.assertFalse(any("\\n" in line for line in lines))
+
     def test_manual_and_wrong_cron_events_cannot_publish(self):
         now = datetime(2026, 1, 15, 5, 0, tzinfo=timezone.utc)
         self.assertFalse(publication_release_allowed("workflow_dispatch", "0 5 * * *", now))
@@ -36,6 +48,14 @@ class PublicationTimingTests(unittest.TestCase):
         summer = datetime(2026, 7, 15, 4, 5, tzinfo=timezone.utc)
         self.assertTrue(watchdog_report_allowed("schedule", "5 5 * * *", winter))
         self.assertTrue(watchdog_report_allowed("schedule", "5 4 * * *", summer))
+
+    def test_watchdog_allows_only_a_short_runner_start_grace(self):
+        before_window = datetime(2026, 1, 15, 5, 4, tzinfo=timezone.utc)
+        last_allowed = datetime(2026, 1, 15, 5, 15, tzinfo=timezone.utc)
+        too_late = datetime(2026, 1, 15, 5, 16, tzinfo=timezone.utc)
+        self.assertFalse(watchdog_report_allowed("schedule", "5 5 * * *", before_window))
+        self.assertTrue(watchdog_report_allowed("schedule", "5 5 * * *", last_allowed))
+        self.assertFalse(watchdog_report_allowed("schedule", "5 5 * * *", too_late))
 
     def test_watchdog_rejects_0615_wrong_daylight_hour_and_manual_runs(self):
         now = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)

@@ -55,6 +55,24 @@ def expected_counts_for_edition(edition):
     return dict(LEGACY_expected_counts)
 
 
+def email_content_status(items, section_code=""):
+    """Describe actual AGORA coverage instead of assuming both blocks exist."""
+    if section_code:
+        return "rovat-specifikus e-mail: %s" % section_code
+    present = {
+        item.get("editor_note")
+        for item in items
+        if item.get("section_code") == "research_frontier"
+    }
+    missing = [
+        label for label in ("MAGYAR AGORA", "WORLD AGORA")
+        if label not in present
+    ]
+    if missing:
+        return "hiányzó AGORA-részek: %s" % ", ".join(missing)
+    return "mindkét AGORA-rovat benne"
+
+
 def expected_total_for_edition(edition):
     return sum(expected_counts_for_edition(edition).values())
 
@@ -701,7 +719,7 @@ def main():
     plain_body, html_body, date_label = build_email_bodies(
         edition, items, source_by_id, rating_links
     )
-    logger.info("E-mail tartalma ellenőrizve: %s elem, benne mindkét AGORA-rovat.", len(items))
+    logger.info("E-mail tartalma ellenőrizve: %s elem; %s.", len(items), email_content_status(items, section_code))
     if not send_email(plain_body, html_body, date_label, edition=edition):
         raise RuntimeError("Az SMTP-küldés nem igazolható; a napi workflow hibával álljon le.")
     if not section_code:

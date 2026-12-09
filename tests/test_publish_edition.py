@@ -33,7 +33,12 @@ class PublishEditionSafetyTests(unittest.TestCase):
                     note = "MAGYAR AGORA"
                 elif section == "research_frontier" and index == 1:
                     note = "WORLD AGORA"
-                items.append({"section_code": section, "editor_note": note})
+                metadata = {}
+                if section == "research_frontier" and index == 0:
+                    metadata["content_type"] = "agora_hungary"
+                elif section == "research_frontier" and index == 1:
+                    metadata["content_type"] = "agora_world"
+                items.append({"section_code": section, "editor_note": note, "metadata": metadata})
         return items
 
     def test_full_publication_gate_accepts_exact_seventeen_items_and_both_agora_blocks(self):
