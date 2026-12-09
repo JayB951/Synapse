@@ -123,11 +123,12 @@ def _record_review_quality(section_code, gate_name, verdict, fields, attempt=1):
     )
     reason = verdict.get("reason") if isinstance(verdict, dict) else "Értelmezhetetlen bírálat"
     diagnostics = verdict.get("criterion_diagnostics") if isinstance(verdict, dict) else {}
-    details = {
+    details = {"severity": severity}
+    details.update({
         field: diagnostics.get(field)
         for field in fields
         if isinstance(diagnostics, dict) and diagnostics.get(field)
-    }
+    })
     record_quality_gate(
         section_code, gate_name, checks, attempt=attempt,
         reason=reason or "A bíráló nem adott értékelhető indoklást.",
