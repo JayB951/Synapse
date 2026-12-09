@@ -4,7 +4,9 @@
 **Alapág:** `main`  
 **Audit alapjául szolgáló main commit:** `9af4f22a1b2e77ffdf6c655faa26ab27aefaee08`  
 **Auditjavítások main merge commitje:** `6f9b47463d135299a4e380b820069a8b46d093d7`  
-**Spec-verzió:** 1.11  
+**WatchDog és cron javítások main merge commitje:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
+**Aktuális main HEAD az audit lezárásakor:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
+**Spec-verzió:** 1.12  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -375,9 +377,9 @@ A Reliability Regression Tests külön lépésben lefuttatta többek között:
 - publikációbiztonság, kézi részleges publikáció, archívum-visszaállítás, e-mail és titkosítás;
 - frontend JavaScript szintaxis és Supabase Edge Function TypeScript-ellenőrzés.
 
-**Fontos korlát:** a sikeres regressziós teszt nem bizonyítja az ütemezett 06:00-s e-mail vagy a 06:05-ös WatchDog tényleges kézbesítését. A publication_timing.py GitHub Actions kimeneti sorainak hibás escape-elése a teljes audit során külön hibaként azonosítva lett; a javítás és az erre vonatkozó regressziós teszt a PR #73-ban készül. A 06:00/06:05 működés csak a javítás mainre kerülése és egy valódi ütemezett futás után minősíthető élesben igazoltnak.
+**Fontos korlát:** a sikeres regressziós teszt nem bizonyítja az ütemezett 06:00-s e-mail vagy a 06:05-ös WatchDog tényleges kézbesítését. A publication_timing.py GitHub Actions kimeneti sorainak hibás escape-elését a PR #73 javította; a PR #75 a napi workflow tényleges óratartományos cronját is kezeli. Mindkét PR mainre került, a PR #75 WatchDog ellenőrzése és 58/58 Reliability Regression Tests futása sikeres. A 06:00/06:05 működés tényleges kézbesítése csak az első valódi ütemezett futás után minősíthető élesben igazoltnak.
 
-A handler-regiszter tesztje a regiszterben való jelenlétet és a validációs szerződést ellenőrzi, nem önálló feldolgozási útvonalat. A PR #73 külön regressziós tesztet ad a builder AGORA/Research Frontier logikai számlálásához. A world_shards/section_processors.py jelenlegi kompatibilitási adaptere továbbra is a legacy edition_processor.py feldolgozót hívja; a rovatfeldolgozók teljes moduláris szétválasztása **nincs kész**.
+A handler-regiszter tesztje a regiszterben való jelenlétet és a validációs szerződést ellenőrzi, nem önálló feldolgozási útvonalat. A PR #73 külön regressziós tesztet ad a builder AGORA/Research Frontier logikai számlálásához; a PR #75 pedig a WatchDog per-rovat diagnosztikáját és a tényleges napi cron parserét egészíti ki. A world_shards/section_processors.py jelenlegi kompatibilitási adaptere továbbra is a legacy edition_processor.py feldolgozót hívja; a rovatfeldolgozók teljes moduláris szétválasztása **nincs kész**.
 ## 7. WatchDog és napi működés
 
 ### 7.1 Éjszakai generálás és publikáció
@@ -396,7 +398,7 @@ A handler-regiszter tesztje a regiszterben való jelenlétet és a validációs 
 - Az e-mail csak akkor indulhat, ha a Supabase-ban a kiadás published állapota igazolt, vagy olyan visszaállított archívum áll rendelkezésre, amelynek publikált státuszát a Supabase korábban igazolta. A puszta archive_ready vagy draft archívum nem kézbesítési jogosultság.
 - A kézbesítés idempotenciáját a napi delivery receipt védi. A régi vagy draft archívum nem blokkolhatja a Supabase-ból történő visszaolvasást. A teljes napi kiadás e-mailjét kizárólag a daily workflow küldheti; a kézi helyreállítási workflow csak a ténylegesen helyreállított egyetlen rovat külön e-mailjét küldheti.
 - Ha a 06:00-s kapu nem teljesül, az adott futás nem küld e-mailt. A későbbi óránkénti helyreállítás továbbra is dolgozhat az online kiadáson, de a 06:00–06:05 e-mailablak után nem indíthat késői napi e-mailt.
-- **Éles bizonyítéki korlát:** a teljes audit a publication_timing.py kimeneti sorainak hibás escape-elését azonosította. A PR #73 a GitHub Actions GITHUB_OUTPUT valódi sortöréseit és a rájuk vonatkozó regressziós tesztet javítja. A javítás mainre kerülése és az első valódi időzített futás előtt a 06:00-s e-mailkapu nem tekinthető élesben igazoltnak.
+- **Éles bizonyítéki korlát:** a teljes audit a publication_timing.py kimeneti sorainak hibás escape-elését azonosította. A PR #73 javítása mainre került; a PR #75 a napi cron óratartományát is helyesen feldolgozza. A két javítás CI-ben sikeres, de az első valódi időzített futás előtt a 06:00-s e-mailkapu és a 06:05-ös WatchDog-kézbesítés még nem tekinthető élesben igazoltnak.
 
 ### 7.3 WatchDog – 06:05 Budapest
 
@@ -445,11 +447,11 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. A
 | DEC-005 | AGORA szemantikai bírálat hiánya szolgáltatói kvótakimerülés vagy elérhetetlenség miatt. | **Lezárva 2026-12-08 (B opció):** ha a determinisztikus QA sikeres, a kiadás publikálható; a szemantikai bírálat `unknown` állapotként naplózandó, és nem jelenhet meg sikeres bírálatként. Ha a bírálat lefut és elutasít (`approved=false`), az továbbra is blokkol. |
 | DEC-006 | A Team UP rovat szabályai és háromnapos rotációja. | **Lezárva 2026-12-09:** a Kapitány a hídon → Napi szörnyvadászat → Team UP háromnapos ciklus érvényes; 15 karakterből pontosan 5 választható legfeljebb 10 zsetonért; a fenyegetés és minden választható karakter ugyanabból a megadott univerzumból származik; a rovat nem ad megoldást. |
 | DEC-007 | A korábbi éles kiadások 19/20 elemű manifest-pillanatképei és a jelenlegi 17 elemű gépi manifest közötti eltérés. | **Lezárva 2026-12-09:** a jelenlegi termékszerződés 17 tartalmi elem; a korábbi kiadások dátumhoz kötött snapshotjai történeti bizonyítékok, utólag nem írhatók át. |
-| DEC-008 | A 06:00 e-mail- és 06:05 WatchDog-kapu GITHUB_OUTPUT sorainak hibás escape-elése. | **Kódjavítás és CI sikeres PR #73-ban:** a valódi sortörés, a kézi full-email kiskapu megszüntetése és a regressziós tesztek készen vannak; az éles időzítési működés csak a merge és az első ütemezett futás után igazolt. |
+| DEC-008 | A 06:00 e-mail- és 06:05 WatchDog-kapu GITHUB_OUTPUT sorainak hibás escape-elése. | **Merged PR #73, CI sikeres:** a valódi sortörés, a kézi full-email kiskapu megszüntetése és a regressziós tesztek készen vannak; az éles időzítési működés az első ütemezett futás után igazolható. |
 | DEC-009 | A 2026-12-09-i régi futás AI-telemetriája 7 Groq-hívást unclassified rovatkóddal rögzített (8 880 token). | **Kódszinten javítva:** a régi futás ac2cebb commiton futott, amelyben az érintett gyűjtők még nem állítottak usage contextet. A jelenlegi mainben a CISA, WHAT IF, VS és Monster Hunt gyűjtők már beállítják; a következő éles futás telemetriájával kell igazolni. |
 | DEC-010 | A production Supabase migrációs napló 7 bejegyzést tartalmaz, miközben a repository supabase/migrations/ mappájában 2 fájl található. | **Nyitott:** migrációs forrásigazság- és reprodukálhatósági audit szükséges; visszamenőleges vagy kitalált migráció nem készülhet. |
-| DEC-011 | A WatchDog nem mutatta a provider-tokeneket rovat × provider bontásban, és kiadásrekord hiányában nem sorolta fel a teljes aktív manifestet. | **Kód és CI kész PR #75-ben:** per-rovat provider-mátrix, minden aktív rovat quality státusza, második kör/provider failover táblázat és no-edition missing lista. A merge és az első éles 06:05 riport még hátravan. |
-| DEC-012 | A 06:00 publikációs kapu cron parserének egész órát váró logikája nem tudta értelmezni a napi workflow tényleges 22-23,0-5 óratartományát. | **Kód és CI kész PR #75-ben:** cron lista/tartomány parser és regressziós teszt a valós napi cronra téli és nyári időszámítás mellett. A merge és az első éles 06:00 futás még hátravan. |
+| DEC-011 | A WatchDog nem mutatta a provider-tokeneket rovat × provider bontásban, és kiadásrekord hiányában nem sorolta fel a teljes aktív manifestet. | **Merged PR #75, CI sikeres:** per-rovat provider-mátrix, minden aktív rovat quality státusza, második kör/provider failover táblázat és no-edition missing lista. Az első éles 06:05 riport még hátravan. |
+| DEC-012 | A 06:00 publikációs kapu cron parserének egész órát váró logikája nem tudta értelmezni a napi workflow tényleges 22-23,0-5 óratartományát. | **Merged PR #75, CI sikeres:** cron lista/tartomány parser és regressziós teszt a valós napi cronra téli és nyári időszámítás mellett. Az első éles 06:00 futás még hátravan. |
 
 ## 11. Karbantartási szabály
 
@@ -606,7 +608,7 @@ A PR #57 és a ráépülő PR #58 a WatchDog-javítás mellett tévesen visszaho
 
 ## 15. 2026-12-09-i teljes végponttól végpontig tartó audit
 
-**Audit alap:** main 9af4f22a1b2e77ffdf6c655faa26ab27aefaee08; Supabase production projekt kfihibtnjymrfskygrcy (Synapse, ACTIVE_HEALTHY, eu-west-1); időzóna Europe/Budapest. Az audit read-only adatbázis-lekérdezéseket használt. A PR #72 már merge-ölve van; a PR #73 időzítési kimenetjavítása és dokumentációs pontosítása audit közben készült.
+**Audit alap:** main 9af4f22a1b2e77ffdf6c655faa26ab27aefaee08; Supabase production projekt kfihibtnjymrfskygrcy (Synapse, ACTIVE_HEALTHY, eu-west-1); időzóna Europe/Budapest. Az audit read-only adatbázis-lekérdezéseket használt. A PR #72, #73, #74 és #75 mainre került. A PR #72/#73 a publikációs és kézbesítési útvonalat, a PR #74 a dokumentumhierarchiát, a PR #75 a WatchDog diagnosztikát és a valós napi cron parserét rendezte.
 
 ### 15.1 Napi manifest – elvárás és éles bizonyíték
 
@@ -701,7 +703,7 @@ A PR #72 utáni WatchDog riport már tartalmazta a provider összesített tokenf
 - A quality-gate riport csak a ténylegesen naplózott eseményeket mutatta; az aktív manifest azon rovatainál, ahol a kapu el sem indult, nem volt explicit „NEM FUTOTT” sor.
 - Ha még nem létezett shard_editions sor, a section_health nem adott vissza hiányzó rovatokat. A második kör és a provider-failover naplószintű összefoglalása sem volt teljes.
 
-A PR #75 ezeket javítja:
+A PR #75 ezeket javította, és mainre került:
 - A 06:00 publikációs kapu a napi workflow tényleges 0 22-23,0-5 * * * cron óratartományát és a nyári/téli UTC-eltolást is helyesen feldolgozza; külön regressziós teszt ellenőrzi a pontos production cron kifejezést.
 - Rovat × provider token/hívás mátrix Gemini, Cloudflare és Groq oszlopokkal; ismeretlen token külön jelölve.
 - Minden aktív manifest-rovat explicit quality státusza: ÁTMENETT / ELBUKOTT / NEM MÉRHETŐ / NEM FUTOTT.
@@ -713,14 +715,14 @@ A hátralévő tokenkeret továbbra is „nem lekérdezhető”, ha a provider A
 
 ### 15.7 Javítási sorrend és elfogadási bizonyíték
 
-1. **P0 – 06:00/06:05 kimeneti, cron- és kézbesítési útvonal:** PR #73 és PR #75 merge, majd egy valós ütemezett 06:00-s napi futás és 06:05-ös WatchDog-futás. Elvárt bizonyíték: külön release=true / run=true output, a teljes napi e-mail kizárólag a napi workflowból megy ki, a kézi recovery csak egy rovat e-mailjét küldheti, és egyetlen WatchDog-nyugta készül.
+1. **P0 – 06:00/06:05 kimeneti, cron- és kézbesítési útvonal:** PR #73 és PR #75 mainre került, CI sikeres; egy valós ütemezett 06:00-s napi futás és 06:05-ös WatchDog-futás még szükséges. Elvárt bizonyíték: külön release=true / run=true output, a teljes napi e-mail kizárólag a napi workflowból megy ki, a kézi recovery csak egy rovat e-mailjét küldheti, és egyetlen WatchDog-nyugta készül.
 2. **P1 – AI telemetria-hozzárendelés:** a régi 7 unclassified Groq-hívás forrása azonosítva: az ac2cebb commiton futó WHAT IF, VS, Monster Hunt és CISA gyűjtők. A jelenlegi mainben a kontextusbeállítás már szerepel; elfogadás: a következő éles futásban nulla unclassified esemény.
 3. **P1 – Gemini kvóta okának feltárása:** az összes azonos API-kulcsot használó workflow és minden közvetlen Gemini-hívás leltára; a 20-as limitből felhasznált hívások és a World Shards 8 naplózott hívásának összevetése.
 4. **Lezárva – Manifest-számlálás egységesítése:** az edition_builder.validate_edition_selection() külön Research Frontier és AGORA logikai rovatként számol; a PR #73 4 hibás rovatot elfedő regressziós esete is sikeres CI-t kapott.
 5. **P2 – Migrációs forrásigazság:** a 7 production ledger-bejegyzés és a 2 repository migrációs fájl eltérésének dokumentált egyeztetése; staging-visszaállítási próba nélkül nincs baselining.
 6. **P2 – Supabase hozzáférési audit:** a három publikus SECURITY DEFINER RPC és a trigger search_path célzott felülvizsgálata. Módosítás csak külön, konkrét hozzáférési és visszaállítási tervvel.
 7. **P2 – Edge Function runtime smoke:** GET státuszlekérdezés, hibás dátum, hiányzó rovat, nem aktív rovat és sikeres GitHub dispatch ellenőrzése tesztkiadáson; valós rovat-helyreállítás csak jóváhagyott éles helyzetben.
-9. **P1 – WatchDog diagnosztika:** a PR #75 per-rovat provider-mátrixa, minden aktív rovat quality státusza, round 1/2 és fallback összesítése, valamint a no-edition missing lista CI-ben sikeres; merge és első 06:05-ös éles riport után zárható le.
+9. **P1 – WatchDog diagnosztika:** a PR #75 per-rovat provider-mátrixa, minden aktív rovat quality státusza, round 1/2 és fallback összesítése, valamint a no-edition missing lista mainre került és CI-ben sikeres; az első 06:05-ös éles riport után zárható le.
 8. **P3 – Rovatmodularizáció:** a legacy processorból a handler-regiszterbe történő átállás rovatonként, viselkedésmegőrző tesztekkel; nem része a 06:00/06:05 sürgős javításnak.
 
-**Audit-összegzés:** a jelenlegi termékmanifest 17 tartalmi elemre és 16 logikai rovatra egyértelmű. A kiadási, rovat-helyreállítási, provider-failover és frontend kód jelentős része tesztelt; a tényleges éles 06:00/06:05 kézbesítés még nem igazolt, és a timing output hiba javítást igényel. A legfontosabb további minőségi/üzemeltetési hiány a 7 unclassified Groq-esemény és a Gemini 20-as kvótájának nem teljesen megmagyarázott fogyása. A production DB biztonsági figyelmeztetések nem kerültek automatikusan módosításra.
+**Audit-összegzés:** a jelenlegi termékmanifest 17 tartalmi elemre és 16 logikai rovatra egyértelmű. A kiadási, rovat-helyreállítási, provider-failover és frontend kód jelentős része tesztelt; a timing output- és cron-parser javítások mainre kerültek és CI-ben sikeresek. A tényleges éles 06:00/06:05 kézbesítés az első ütemezett reggeli futásig nem igazolt. A legfontosabb további minőségi/üzemeltetési hiány a 7 unclassified Groq-esemény és a Gemini 20-as kvótájának nem teljesen megmagyarázott fogyása. A production DB biztonsági figyelmeztetések nem kerültek automatikusan módosításra.
