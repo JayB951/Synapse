@@ -33,6 +33,12 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn("steps.release_gate.outputs.release == 'true'", workflow)
         self.assertNotIn("archive_ready == 'true'", workflow)
         self.assertIn("steps.publish.outputs.published == 'true'", workflow)
+        publish_start = workflow.index("id: publish")
+        release_gate_start = workflow.index("id: release_gate")
+        email_start = workflow.index("id: email")
+        self.assertLess(publish_start, release_gate_start)
+        self.assertLess(release_gate_start, email_start)
+        self.assertNotIn("release_gate.outputs.release", workflow[publish_start:release_gate_start])
         self.assertNotIn("Várakozás a 06:05-ös budapesti watchdog-határidőig", workflow)
 
     def test_standalone_watchdog_runs_at_budapest_0605_in_both_dst_offsets(self):
