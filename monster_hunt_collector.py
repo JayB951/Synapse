@@ -279,7 +279,11 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
                     request_id=getattr(response, "headers", {}).get("x-request-id"),
                     metadata={"attempt": 1, "rejected_by_quality_gate": True},
                 )
+                recorded = True
                 repair_prompt = _flexible_monster_prompt(prompt, first_error)
+                recorded = False
+                response_data = {}
+                raw = ""
                 repair_response = requests.post(
                     url, headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
                     json={"contents": [{"role": "user", "parts": [{"text": repair_prompt}]}],
