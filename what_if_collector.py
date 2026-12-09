@@ -194,7 +194,7 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
                     duration_ms=int((time.monotonic() - started) * 1000),
                     metadata={"token_usage": "unknown", "attempt": attempt + 1},
                 )
-            if quota_exhausted():
+            if gemini_unavailable():
                 break
             if attempt < 1:
                 time.sleep(2 ** attempt)
