@@ -244,6 +244,7 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
                 request_id=getattr(response, "headers", {}).get("x-request-id"),
             )
             recorded = True
+            result["monster_type"] = required_monster_type
             LOGGER.info("Napi szörnyvadászat: Gemini modell sikeres: %s", model)
             return result
         except Exception as error:
@@ -265,6 +266,7 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
             for field in ("title", "summary", "story", "image_prompt"):
                 if not isinstance(result.get(field), str) or not result[field].strip():
                     raise RuntimeError(f"A Cloudflare szörnyadata hiányos: {field}")
+            result["monster_type"] = required_monster_type
             LOGGER.warning("Napi szörnyvadászat: Cloudflare fallback sikeres.")
             return result
         except Exception as error:
@@ -277,6 +279,7 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
             for field in ("title", "summary", "story", "image_prompt"):
                 if not isinstance(result.get(field), str) or not result[field].strip():
                     raise RuntimeError(f"A Groq szörnyadata hiányos: {field}")
+            result["monster_type"] = required_monster_type
             LOGGER.warning("Napi szörnyvadászat: Groq fallback sikeres.")
             return result
         except Exception as error:
@@ -431,7 +434,7 @@ def main():
         # Image generation/storage must never hold the whole edition hostage.
         LOGGER.warning("A napi szörny története elkészült, de a kép most nem érhető el: %s", error)
     game = build_daily_game(edition_date)["monster_hunt"]
-    game.update({"monster_name": story["title"], "story": story["story"], "image_url": image_url})
+    game.update({"monster_name": story["title"], "monster_type": story.get("monster_type"), "story": story["story"], "image_url": image_url})
     metadata = {
         "content_type": "monster_hunt",
         "edition_date": edition_date,
