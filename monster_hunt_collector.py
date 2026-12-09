@@ -167,6 +167,39 @@ def _offline_monster_story(edition_date):
         "monster_type": archetype["type"],
     }
 
+def _validate_monster_story(result, required_monster_type, strict_length=True):
+    if not isinstance(result, dict):
+        raise RuntimeError("A szörnyadat nem JSON objektum.")
+    for field in ("title", "summary", "story", "image_prompt"):
+        if not isinstance(result.get(field), str) or not result[field].strip():
+            raise RuntimeError(f"A szörnyadat hiányos: {field}")
+    story = result["story"].strip()
+    if len(story) < 80:
+        raise RuntimeError("A szörny története nem tartalmaz elegendő érdemi szöveget.")
+    words = story.split()
+    if strict_length and not 90 <= len(words) <= 130:
+        raise RuntimeError(f"Első generálásnál 90–130 szó szükséges; kapott: {len(words)}.")
+    lowered = story.casefold()
+    leaked = [attack["name"] for cls in CLASSES.values() for attack in cls["attacks"] if attack["name"].casefold() in lowered]
+    if leaked:
+        raise RuntimeError("A történet játékmechanikai támadásnevet fed fel: " + ", ".join(leaked))
+    result["monster_type"] = required_monster_type
+    return result
+
+
+def _flexible_monster_prompt(prompt, error):
+    return prompt + f"""
+
+MÁSODIK, RUGALMAS HELYREÁLLÍTÓ GENERÁLÁS:
+Az első változat ellenőrzési hibája: {error}
+A 90–130 szavas terjedelem és a pontos tagolás most már nem kötelező.
+A tartalmi minőség, az eredeti napi lénytípus, az önálló és koherens bestiárium-történet
+továbbra is kötelező. Ne áruld el a Harcos, Mágus vagy Tolvaj támadásait, gyenge pontot,
+ellenállást, taktikai tippet, dobásértéket vagy a győzelem módját. Ne használj ismert
+franchise-lényt. Kizárólag JSON objektumot adj vissza.
+"""
+
+
 def generate_monster_story(edition_date):
     set_usage_context(section_code="monster_hunt", edition_date=edition_date, operation="monster_story_generation")
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -234,9 +267,20 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
             result = json.loads(raw)
             if not isinstance(result, dict):
                 raise RuntimeError("A Gemini szörnyadata nem JSON objektum.")
-            for field in ("title", "summary", "story", "image_prompt"):
-                if not isinstance(result.get(field), str) or not result[field].strip():
-                    raise RuntimeError(f"A Gemini szörnyadata hiányos: {field}")
+            try:
+                result = _validate_monster_story(result, required_monster_type, strict_length=True)
+            except RuntimeError as first_error:
+                repair_prompt = _flexible_monster_prompt(prompt, first_error)
+                repair_response = requests.post(
+                    url, headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                    json={"contents": [{"role": "user", "parts": [{"text": repair_prompt}]}],
+                          "generationConfig": {"temperature": 0.8, "responseMimeType": "application/json", "responseSchema": schema}},
+                    timeout=90,
+                )
+                repair_response.raise_for_status()
+                response_data = repair_response.json()
+                raw = "".join(part.get("text", "") for part in response_data["candidates"][0]["content"]["parts"] if part.get("text")).strip()
+                result = _validate_monster_story(json.loads(raw), required_monster_type, strict_length=False)
             record_usage(
                 "gemini", model, usage=response_data.get("usageMetadata") or {},
                 prompt=prompt, output=raw,
@@ -262,9 +306,11 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
     if cloudflare_configured():
         try:
             result = cloudflare_generate_json(prompt, system_prompt="Készíts eredeti magyar fantasy bestiárium-szöveget. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.9, timeout=120)
-            for field in ("title", "summary", "story", "image_prompt"):
-                if not isinstance(result.get(field), str) or not result[field].strip():
-                    raise RuntimeError(f"A Cloudflare szörnyadata hiányos: {field}")
+            try:
+                result = _validate_monster_story(result, required_monster_type, strict_length=True)
+            except RuntimeError as first_error:
+                result = cloudflare_generate_json(_flexible_monster_prompt(prompt, first_error), system_prompt="Javítsd a bestiárium-történetet; a tartalmi minőség elsődleges, a hossz rugalmas. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.8, timeout=120)
+                result = _validate_monster_story(result, required_monster_type, strict_length=False)
             LOGGER.warning("Napi szörnyvadászat: Cloudflare fallback sikeres.")
             return result
         except Exception as error:
@@ -274,9 +320,11 @@ A lény legyen eredeti, vizuálisan karakteres, ne ismert franchise szereplője.
     if groq_configured() and not groq_quota_exhausted():
         try:
             result = groq_generate_json(prompt, system_prompt="Készíts eredeti magyar fantasy bestiárium-szöveget. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.9, timeout=90)
-            for field in ("title", "summary", "story", "image_prompt"):
-                if not isinstance(result.get(field), str) or not result[field].strip():
-                    raise RuntimeError(f"A Groq szörnyadata hiányos: {field}")
+            try:
+                result = _validate_monster_story(result, required_monster_type, strict_length=True)
+            except RuntimeError as first_error:
+                result = groq_generate_json(_flexible_monster_prompt(prompt, first_error), system_prompt="Javítsd a bestiárium-történetet; a tartalmi minőség elsődleges, a hossz rugalmas. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.8, timeout=90)
+                result = _validate_monster_story(result, required_monster_type, strict_length=False)
             LOGGER.warning("Napi szörnyvadászat: Groq fallback sikeres.")
             return result
         except Exception as error:
