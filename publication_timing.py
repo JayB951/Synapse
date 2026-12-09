@@ -32,7 +32,7 @@ def publication_release_allowed(event_name: str, schedule: str, now: datetime) -
         return False
     minute, hour = fields
     local = now.astimezone(TIMEZONE)
-    return minute == 0 and hour == _expected_utc_hour(local) and local.hour == 6
+    return minute == 0 and hour == _expected_utc_hour(local) and local.hour == 6 and local.minute <= 5
 
 
 def watchdog_report_allowed(event_name: str, schedule: str, now: datetime) -> bool:
