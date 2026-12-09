@@ -157,6 +157,7 @@ on:
       - "skip_published_edition.py"
       - "tests/test_skip_published_edition.py"
       - "send_edition_email.py"
+      - "record_ai_quota_status.py"
       - "shards_collector.py"
       - "shards_collector_m13.py"
       - "shards_collector_m14.py"
