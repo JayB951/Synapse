@@ -36,13 +36,13 @@ def publication_release_allowed(event_name: str, schedule: str, now: datetime) -
 
 
 def watchdog_report_allowed(event_name: str, schedule: str, now: datetime) -> bool:
-    """Only the 06:05 local cron may send the daily WatchDog report."""
+    """Only the 06:05 local cron may send the daily report, with a 10-minute runner-start grace."""
     fields = _cron_fields(schedule)
     if fields is None or event_name != "schedule":
         return False
     minute, hour = fields
     local = now.astimezone(TIMEZONE)
-    return minute == 5 and hour == _expected_utc_hour(local) and local.hour == 6
+    return minute == 5 and hour == _expected_utc_hour(local) and local.hour == 6 and 5 <= local.minute <= 15
 
 
 def main() -> None:
