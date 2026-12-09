@@ -282,7 +282,7 @@ class GeminiClient:
             _safe_json(payload),
             system_prompt=(
                 _schema_contract_text(system_instruction, response_schema)
-                + "\\n\\nReturn exactly one valid JSON object. "
+                + "\n\nReturn exactly one valid JSON object. "
                 "Do not use Markdown fences or add commentary."
             ),
             model=model_name,
