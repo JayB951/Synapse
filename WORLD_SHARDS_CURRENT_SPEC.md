@@ -102,7 +102,7 @@ A jelenlegi manifest determinisztikusan, kiadási dátumból választ:
 - Minden kihívás egyetlen pontosan meghatározott fikciós univerzumban és folytonosságban játszódik. A franchise-címke önmagában nem jogosít fel különálló történeti univerzumok keverésére.
 - Az induló katalógus 12 univerzumot tartalmaz: Pokémon – az eredeti Kanto 151; Dragon Ball Z; Transformers Generation 1; DC Comics Prime Earth; Marvel Earth-616; Cartoon Network – Ben 10 fő folytonosság; Star Wars; Harry Potter könyv-kánon; A Gyűrűk Ura / Középfölde harmadkora; StarCraft; WarCraft / Azeroth; Star Trek Prime idővonal.
 - A Cartoon Network több különálló sorozatot fog össze; a jelenlegi katalógus Ben 10-et használ, és nem keverhet más Cartoon Network-sorozatokból szereplőket ugyanabba a kihívásba.
-- Az univerzumok és fenyegetések a Team UP-kiadások dátumhoz kötött ciklusában determinisztikusan váltakoznak.
+- Az univerzumok, fenyegetések és négy küldetésfókusz a Team UP-kiadások dátumhoz kötött ciklusában determinisztikusan váltakoznak. A 12 univerzum × 3 fenyegetés × 4 fókusz összesen 144 különböző kihívást ad; azonos kihívás csak 432 nap után tér vissza, így a 365 napos globális duplikációszűrés nem dobja el a következő Team UP-t.
 - Minden kihívás pontosan 15 választható karaktert mutat be. A kezdeti kiegyensúlyozott készletben 1, 2, 3, 4 és 5 zsetonértékből egyaránt három karakter szerepel.
 - A játékosnak pontosan 5 karaktert kell kiválasztania, összesen legfeljebb 10 zsetonért.
 - A zsetonérték az adott univerzumon belül érzékelhető erőt és bevethetőséget fejezi ki; nem univerzumok közötti abszolút erőmérő.
