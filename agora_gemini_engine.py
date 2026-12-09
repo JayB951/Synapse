@@ -166,6 +166,7 @@ class GeminiClient:
         self.session = session or requests.Session()
         self.sleep = sleep
         self.last_used_model = None
+        self.last_attempted_model = None
         self.cloudflare_account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
         self.cloudflare_api_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
         self.cloudflare_model = os.getenv(
@@ -280,7 +281,7 @@ class GeminiClient:
             _safe_json(payload),
             system_prompt=(
                 _schema_contract_text(system_instruction, response_schema)
-                + "\\n\\nReturn exactly one valid JSON object. "
+                + "\n\nReturn exactly one valid JSON object. 
                 "Do not use Markdown fences or add commentary."
             ),
             model=model_name,
@@ -598,7 +599,7 @@ def translate_event_to_hungarian(event, client):
         LOGGER.warning(
             "AGORA: a fordítási válasz szerkezetileg hiányos; közvetlen Groq szemantikai failover indul."
         )
-        result = client._generate_groq_json(system, payload, TRANSLATION_SCHEMA)
+        result = client._generate_groq_json(system, payload)
         translation_failover_used = True
         translated_article, translated_title, translated_summary = unpack_translation(result)
     if translated_article is None:
@@ -629,7 +630,7 @@ def translate_event_to_hungarian(event, client):
             LOGGER.warning(
                 "AGORA: a fordítás független nyelvi/tényhűségi ellenőrzése nem fogadható el; Groq ellenőrző failover indul."
             )
-            translation_review = client._generate_groq_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
+            translation_review = client._generate_groq_json(review_system, review_payload)
             translation_failover_used = True
     if any((translation_review or {}).get(field) is not True for field in review_fields):
         raise GeminiError(
@@ -1008,7 +1009,7 @@ def simulate_historical_figure(event, profile, client):
                 system + " A JSON objektumban a position mező kötelező és nem lehet üres. "
                 "A provocative_question mező legalább négy szavas kérdés legyen."
             )
-            groq_result = client._generate_groq_json(groq_system, payload, SIMULATION_SCHEMA)
+            groq_result = client._generate_groq_json(groq_system, payload)
             groq_position, groq_question = _extract_opinion_fields(groq_result)
             groq_position = _clean_news_context(groq_position)
             groq_question = _clean_news_context(groq_question)
@@ -1227,7 +1228,7 @@ def _assign_distinct_provocative_questions(event, briefs, profiles, client):
                     and not str(getattr(client, "last_attempted_model", "")).startswith("groq:")
                     and not str(getattr(client, "last_used_model", "")).startswith("groq:")):
                 try:
-                    result = client._generate_groq_json(system, payload, QUESTION_PAIR_SCHEMA)
+                    result = client._generate_groq_json(system, payload)
                     questions = [
                         str((result or {}).get("first_question") or "").strip(),
                         str((result or {}).get("second_question") or "").strip(),
