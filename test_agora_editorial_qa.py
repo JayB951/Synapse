@@ -15,6 +15,21 @@ class AgoraEditorialQualityTests(unittest.TestCase):
         )
         self.assertTrue(_debate_engages_both(verdict, briefs))
 
+    def test_debate_must_match_more_than_one_generic_word_from_each_position(self):
+        briefs = [
+            {"position": "A döntés gyorsasága fontos, de a központosítás önmagában nem bizonyítja a helyességet."},
+            {"position": "A döntés következményeit a független ellenőrzés és a jogvédelem alapján kell megítélni."},
+        ]
+        verdict = (
+            "A döntés fontos kérdés, viszont az egyik álláspont a gyorsaságot és központosítást, "
+            "a másik a független ellenőrzést és jogvédelmet hangsúlyozza."
+        )
+        self.assertTrue(_debate_engages_both(verdict, briefs))
+        self.assertFalse(_debate_engages_both(
+            "A döntés fontos, viszont a következményeket mérlegelni kell.",
+            briefs,
+        ))
+
     def test_generic_debate_closing_is_rejected(self):
         briefs = [
             {"position": "A központosítás stabilitást ad, és gyorsabb döntéshozatalt tesz lehetővé."},
