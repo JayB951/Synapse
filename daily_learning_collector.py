@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import os
+import time
 from datetime import datetime
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -12,7 +13,8 @@ from resilient_storage import create_resilient_client
 from edition_schedule import edition_manifest, CISA_DOMAIN_WEIGHTS, CISA_DOMAIN_NAMES
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_json as groq_generate_json
 from world_shards.ai_gateway import generate_cloudflare_text, cloudflare_quota_exhausted, mark_cloudflare_quota_exhausted
-from ai_usage_telemetry import set_usage_context
+from ai_usage_telemetry import set_usage_context, record_usage
+from gemini_budget import quota_exhausted as gemini_quota_exhausted, mark_quota_exhausted
 
 LOG = logging.getLogger("daily-learning")
 TZ = ZoneInfo("Europe/Budapest")
@@ -331,10 +333,16 @@ def gemini_json(prompt, temperature=0.2):
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY nincs beállítva.")
+    if gemini_quota_exhausted():
+        raise RuntimeError("A Gemini napi kvótája ebben a budapesti kiadási napon már kimerült.")
     last = None
     for model in (GEMINI_MODEL, GEMINI_FALLBACK):
         if not model:
             continue
+        if gemini_quota_exhausted():
+            break
+        started = time.monotonic()
+        recorded = False
         try:
             response = requests.post(
                 "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
@@ -346,17 +354,46 @@ def gemini_json(prompt, temperature=0.2):
                 },
                 timeout=90,
             )
-            if response.status_code == 429:
-                raise RuntimeError("Gemini kvótakorlát: " + response.text[:300])
-            response.raise_for_status()
+            if response.status_code >= 400:
+                detail = (response.text or "")[:1200]
+                record_usage(
+                    "gemini", model, status="provider_error", error=detail,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    request_id=getattr(response, "headers", {}).get("x-request-id"),
+                    metadata={
+                        "http_status": response.status_code,
+                        "retryable": response.status_code in (408, 500, 502, 503, 504),
+                        "quota_or_rate_limit": response.status_code == 429,
+                    },
+                )
+                recorded = True
+                if response.status_code == 429:
+                    mark_quota_exhausted("Gemini HTTP 429 (%s): %s" % (model, detail))
+                    raise RuntimeError("Gemini HTTP 429; a második Gemini-modell kihagyva, Cloudflare következik.")
+                response.raise_for_status()
+            data = response.json()
             raw = "".join(
                 part.get("text", "")
-                for part in response.json()["candidates"][0]["content"]["parts"]
+                for part in data["candidates"][0]["content"]["parts"]
             )
-            return json.loads(raw)
+            parsed = json.loads(raw)
+            record_usage(
+                "gemini", model, usage=data.get("usageMetadata") or {},
+                prompt=prompt, output=raw,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                request_id=getattr(response, "headers", {}).get("x-request-id"),
+            )
+            recorded = True
+            return parsed
         except Exception as exc:
             last = exc
-            if "kvótakorlát" in str(exc):
+            if not recorded:
+                record_usage(
+                    "gemini", model, status="provider_error", error=exc,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    metadata={"token_usage": "unknown"},
+                )
+            if gemini_quota_exhausted():
                 break
     raise RuntimeError("Gemini JSON-generálás sikertelen: %s" % last)
 
@@ -375,18 +412,18 @@ def generate_json(prompt, temperature=0.2, exclude_provider=None):
     """Use Gemini, Groq and Cloudflare; independent QA must use another provider."""
     global LAST_CISA_GENERATION_PROVIDER
     if exclude_provider == "gemini":
-        providers = ("groq", "cloudflare")
+        providers = ("cloudflare", "groq")
     elif exclude_provider == "groq":
         providers = ("gemini", "cloudflare")
     elif exclude_provider == "cloudflare":
         providers = ("gemini", "groq")
     else:
-        providers = ("gemini", "groq", "cloudflare")
+        providers = ("gemini", "cloudflare", "groq")
     errors = []
     for provider in providers:
         try:
             if provider == "gemini":
-                if not os.getenv("GEMINI_API_KEY"): continue
+                if not os.getenv("GEMINI_API_KEY") or gemini_quota_exhausted(): continue
                 result = gemini_json(prompt, temperature)
             elif provider == "groq":
                 if not groq_configured() or groq_quota_exhausted(): continue
