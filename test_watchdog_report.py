@@ -322,5 +322,77 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertIn("minőségromlást nem állítunk", body)
 
 
+    def test_per_section_provider_usage_keeps_provider_tokens_separate(self):
+        rows = [
+            {"section_code":"research_frontier","provider":"gemini","total_tokens":100,"tokens_estimated":False,"status":"response_received"},
+            {"section_code":"research_frontier","provider":"cloudflare","total_tokens":200,"tokens_estimated":False,"status":"response_received"},
+            {"section_code":"agora","provider":"groq","total_tokens":300,"tokens_estimated":True,"status":"response_received"},
+            {"section_code":"agora","provider":"gemini","total_tokens":None,"tokens_estimated":False,"status":"provider_error"},
+        ]
+        usage = watchdog_report.aggregate_section_provider_usage(rows)
+        self.assertEqual(usage["research_frontier"]["gemini"]["tokens"], 100)
+        self.assertEqual(usage["research_frontier"]["cloudflare"]["tokens"], 200)
+        self.assertEqual(usage["agora"]["groq"]["tokens"], 300)
+        self.assertEqual(usage["agora"]["gemini"]["unknown"], 1)
+
+    def test_quality_gate_summary_has_a_status_for_every_active_logical_section(self):
+        events = [
+            {"section_code":"research_frontier","status":"passed","checks":{}},
+            {"section_code":"agora","status":"failed","checks":{"international_source":False}},
+        ]
+        summary = watchdog_report.quality_gate_status_by_section(events, "2026-12-09")
+        statuses = {item["section_code"]: item["status"] for item in summary}
+        self.assertEqual(len(summary), 14)
+        self.assertEqual(statuses["research_frontier"], "passed")
+        self.assertEqual(statuses["agora"], "failed")
+        self.assertEqual(statuses["battlefield"], "not_run")
+
+    def test_provider_attempt_parser_reports_rounds_and_fallback_providers(self):
+        log = "\\n".join([
+            "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=1 | battlefield | gemini_primary | gemini-3.8-flash",
+            "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=1 | battlefield | cloudflare | model-cf",
+            "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=2 | battlefield | groq | gpt-oss-120b",
+        ])
+        attempts = watchdog_report.parse_provider_attempts(log)
+        self.assertEqual(len(attempts), 3)
+        summary = watchdog_report.summarize_provider_attempts(attempts, "2026-12-09")
+        battlefield = next(item for item in summary if item["section_code"] == "battlefield")
+        self.assertEqual(battlefield["rounds"], [1, 2])
+        self.assertEqual(battlefield["fallback"], ["cloudflare", "groq"])
+
+    def test_no_edition_row_marks_all_active_manifest_sections_as_not_generated(self):
+        with patch.object(watchdog_report, "db_rows", return_value=[]):
+            missing = watchdog_report.section_health("2026-12-09", "")
+        self.assertEqual(set(missing), set(watchdog_report.active_logical_sections("2026-12-09")))
+        self.assertEqual(len(missing), 14)
+
+    def test_watchdog_renders_per_section_provider_quality_and_fallback_tables(self):
+        rows = [
+            {"section_code":"research_frontier","provider":"gemini","total_tokens":100,"tokens_estimated":False,"status":"response_received"},
+            {"section_code":"research_frontier","provider":"cloudflare","total_tokens":200,"tokens_estimated":False,"status":"response_received"},
+            {"section_code":"battlefield","provider":"groq","total_tokens":300,"tokens_estimated":False,"status":"response_received"},
+        ]
+        events = [
+            {"section_code":"research_frontier","gate_name":"Research Frontier QA","attempt":1,"status":"passed","checks":{}},
+        ]
+        log = "\\n".join(
+            ["WATCHDOG_QUALITY_GATE " + __import__("json").dumps(event, ensure_ascii=False) for event in events]
+            + [
+                "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=1 | battlefield | gemini_primary | gemini-3.8-flash",
+                "ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS: round=1 | battlefield | groq | gpt-oss-120b",
+            ]
+        )
+        with patch.object(watchdog_report, "db_rows", return_value=[]):
+            _, _, body = watchdog_report.build(None, [], log, rows, None, None, "2026-12-09")
+        self.assertIn("Rovatonkénti provider-fogyasztás", body)
+        self.assertIn("Gemini token / hívás", body)
+        self.assertIn("100 / 1", body)
+        self.assertIn("200 / 1", body)
+        self.assertIn("Minőségkapu-állapot rovatonként", body)
+        self.assertIn("NEM FUTOTT", body)
+        self.assertIn("Provider-failover és szerkesztői körök rovatonként", body)
+        self.assertIn("Groq", body)
+        self.assertIn("Nem elkészült / hiányos rovatok", body)
+
 if __name__ == "__main__":
     unittest.main()
