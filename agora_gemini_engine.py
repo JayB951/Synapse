@@ -977,7 +977,10 @@ def simulate_historical_figure(event, profile, client):
         "Ne tulajdoníts a személynek olyan elvet, amely ellentétes a megadott dokumentált nézeteivel. "
         "Ha a hír tényei nem támasztanak alá egy történelmi párhuzamot, hagyd el, ne erőltesd. "
         "Ne váltogass egymásnak ellentmondó álláspontokat, és ne írj egymás mellé független bölcsességeket. "
-        "A kérdés külön mezőbe kerüljön. A position mezőbe kizárólag a kész véleményszöveg kerüljön. Csak JSON."
+        "A kérdés külön mezőbe kerüljön. A position mezőbe kizárólag a kész véleményszöveg kerüljön. "
+        "A JSON kötelező mezői: position (nem üres szöveg), provocative_question (szöveg), "
+        "evidence_notes (szövegtömb), source_titles (szövegtömb), historical_disclosure (szöveg), "
+        "direct_quote_used (logikai érték). Egyik kötelező mezőt se hagyd ki. Csak JSON."
     )
     payload = {
         "news": _event_payload(event),
