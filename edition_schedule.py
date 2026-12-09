@@ -32,12 +32,22 @@ ODD_COUNTS = {
 THREE_DAY_ROTATION = ("captain_bridge", "monster_hunt", "team_up")
 
 WORLD_EXPLORER_ROTATION = ("destination", "life", "exoplanet")
-LANGUAGE_ROTATION = ("egyptian", "quenya", "klingon")
+LANGUAGE_ROTATION = ("egyptian", "klingon", "elf")
 LANGUAGE_LABELS = {
     "egyptian": "Óegyiptomi / hieroglifák",
-    "quenya": "Quenya (Tolkien)",
     "klingon": "Klingon",
+    "elf": "Elf (Tolkien)",
 }
+# Canonical logical roster: AGORA has two content blocks, Research Frontier has
+# three articles, and the three Fantasy Challenge formats share one logical slot.
+LOGICAL_SECTION_CODES = (
+    "agora", "research_frontier", "art_of_the_day", "what_if", "vs",
+    "world_explorer", "music_of_the_day", "language_of_the_day",
+    "cisa_daily_challenge", "closing", "editorial_oracle",
+    "fantasy_challenge", "battlefield", "fundamentals", "the_thinker",
+    "unsolved",
+)
+
 CISA_DOMAIN_WEIGHTS = {
     "1": 18, "2": 18, "3": 12, "4": 26, "5": 26,
 }
@@ -76,6 +86,8 @@ def edition_manifest(edition_date=None):
         "counts": counts,
         "agora_counts": dict(AGORA_COUNTS),
         "planned_item_count": total,
+        "logical_section_count": len(LOGICAL_SECTION_CODES),
+        "active_logical_section_count": len(active_logical_section_codes(day)),
         "world_explorer_type": WORLD_EXPLORER_ROTATION[day.toordinal() % 3],
         "language": LANGUAGE_ROTATION[day.toordinal() % 3],
         "language_label": LANGUAGE_LABELS[LANGUAGE_ROTATION[day.toordinal() % 3]],
@@ -89,6 +101,20 @@ def edition_manifest(edition_date=None):
 def active_section_codes(edition_date=None):
     manifest = edition_manifest(edition_date)
     return tuple(manifest["counts"])
+
+
+def logical_section_code(section_code):
+    if section_code in AGORA_COUNTS:
+        return "agora"
+    if section_code in THREE_DAY_ROTATION:
+        return "fantasy_challenge"
+    return section_code
+
+
+def active_logical_section_codes(edition_date=None):
+    manifest = edition_manifest(edition_date)
+    physical_codes = tuple(manifest["counts"]) + tuple(AGORA_COUNTS)
+    return tuple(dict.fromkeys(logical_section_code(code) for code in physical_codes))
 
 
 def expected_counts(edition_date=None):
