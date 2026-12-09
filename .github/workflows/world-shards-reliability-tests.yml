@@ -126,6 +126,8 @@ on:
       - "test_captain_bridge_collector.py"
       - ".github/workflows/world-shards-reliability-tests.yml"
       - "world_shards/ai_gateway.py"
+      - "gemini_budget.py"
+      - "test_gemini_budget.py"
       - "world_shards/provider_errors.py"
       - "test_reliability_fix_pack.py"
       - "supabase/migrations/**"
@@ -264,6 +266,9 @@ jobs:
 
       - name: Shared Gemini Cloudflare Groq failover regression tests
         run: python -m unittest test_ai_provider_fallback.py -v
+
+      - name: Gemini date-scoped quota breaker and immediate HTTP 429 failover tests
+        run: python -m unittest test_gemini_budget.py -v
 
       - name: Reliability fix-pack regressions (Cloudflare quota and publication idempotency)
         run: python -m unittest test_reliability_fix_pack.py -v
