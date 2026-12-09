@@ -156,6 +156,45 @@ class WatchDogReportTests(unittest.TestCase):
         self.assertIn("nem található strukturált minőségkapu-eredmény", body)
         self.assertNotIn("Minden rovat sikeresen átment", body)
 
+    def test_quality_gate_aggregate_decision_overrides_nonblocking_minor_flags(self):
+        from world_shards.quality_policy import record_quality_gate
+        with patch("builtins.print"):
+            passed = record_quality_gate(
+                "art_of_the_day", "Art of the Day – művészeti szerkesztői bírálat",
+                {"creation_and_technique_grounded": False, "reviewer_decision": True},
+                reason="A forrás nem közli a technikát, a cikk ezt jelzi.",
+            )
+            failed = record_quality_gate(
+                "fundamentals", "Fundamentals – szerkesztői bírálat",
+                {"one_specific_concept": None, "reviewer_decision": False},
+                reason="A fogalom nincs megfelelően kifejtve.",
+            )
+        self.assertEqual(passed["status"], "passed")
+        self.assertEqual(failed["status"], "failed")
+        self.assertIsNone(failed["checks"]["one_specific_concept"])
+
+    def test_publisher_missing_dictionary_is_parsed_into_missing_sections(self):
+        log = "RuntimeError: A publikálási kapu blokkolta a kiadást: hibák={'fundamentals': 1, 'battlefield': 1, 'agora': 1}"
+        with patch.object(watchdog_report, "db_rows", side_effect=RuntimeError("offline")):
+            missing = watchdog_report.section_health("2026-12-09", log)
+        self.assertEqual(missing, ["agora", "battlefield", "fundamentals"])
+
+    def test_unknown_reviewer_fields_still_show_gate_decision_and_reason(self):
+        event = {
+            "section_code": "fundamentals",
+            "gate_name": "Fundamentals – szerkesztői bírálat",
+            "attempt": 1,
+            "status": "failed",
+            "checks": {"one_specific_concept": None, "reviewer_decision": False},
+            "reason": "A cikk nem tanít meg egyetlen konkrét fogalmat.",
+            "details": {"one_specific_concept": "A definíció és a példa hiányzik."},
+        }
+        log = "WATCHDOG_QUALITY_GATE " + __import__("json").dumps(event, ensure_ascii=False)
+        _, _, body = watchdog_report.build(None, [], log, [], None, None, "2026-12-09")
+        self.assertIn("ELBUKOTT", body)
+        self.assertIn("A cikk nem tanít meg egyetlen konkrét fogalmat.", body)
+        self.assertIn("A definíció és a példa hiányzik.", body)
+
     def test_auxiliary_retry_is_reported_without_claiming_quality_delta(self):
         jobs = []
         log = "auxiliary generation retry for battlefield"

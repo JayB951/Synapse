@@ -156,7 +156,8 @@ class XkcdNoRepeatTests(unittest.TestCase):
         ]
 
         with patch.object(edition_builder, "get_candidates", return_value=candidates):
-            selected = edition_builder.select_closing_items(object())
+            # December 8, 2026 is an even day, whose manifest selects the comic.
+            selected = edition_builder.select_closing_items(object(), edition_date="2026-12-08")
 
         self.assertEqual([item["id"] for item in selected], ["newer"])
 

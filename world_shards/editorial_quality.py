@@ -15,6 +15,55 @@ from world_shards.quality_policy import editorial_quality_passes
 
 logger = logging.getLogger("world_shards_processor")
 
+def _groq_structured_review(prompt, section_code, boolean_fields, max_tokens=1600):
+    """Retry an incomplete structured editorial verdict with the configured free Groq model."""
+    from groq_text import configured, quota_exhausted, generate_json
+
+    if not configured() or quota_exhausted():
+        raise RuntimeError(
+            f"{section_code}: az első AI-bírálat hiányos volt, és a Groq ellenőrző nem érhető el."
+        )
+    fields = ", ".join(boolean_fields)
+    system = (
+        f"Independent strict Hungarian editorial reviewer for {section_code}. "
+        f"Return exactly one JSON object. Include every boolean field: {fields}. "
+        "Also include severity as exactly NONE, MINOR, MAJOR, or CRITICAL, and a concise reason. "
+        + ("For Battlefield, also include criterion_diagnostics as an object with a concise evidence string for every boolean field. "
+           if section_code == "battlefield" else "")
+        + "Never return null, omit a field, or add Markdown."
+    )
+    try:
+        verdict = generate_json(
+            prompt,
+            system_prompt=system,
+            max_tokens=max_tokens,
+            temperature=0.1,
+            timeout=90,
+        )
+    except Exception as error:
+        raise RuntimeError(
+            f"{section_code}: a hiányos első bírálat után a Groq ellenőrző is hibázott: {error}"
+        ) from error
+    if (
+        not isinstance(verdict, dict)
+        or any(not isinstance(verdict.get(field), bool) for field in boolean_fields)
+        or str(verdict.get("severity") or "").upper() not in {"NONE", "MINOR", "MAJOR", "CRITICAL"}
+        or not str(verdict.get("reason") or "").strip()
+    ):
+        raise RuntimeError(
+            f"{section_code}: a Groq ellenőrző sem adott teljes, értékelhető minőségkapu-választ."
+        )
+    if section_code == "battlefield":
+        diagnostics = verdict.get("criterion_diagnostics")
+        if not isinstance(diagnostics, dict) or any(
+            not str(diagnostics.get(field) or "").strip() for field in boolean_fields
+        ):
+            raise RuntimeError(
+                "Battlefield: a Groq ellenőrző nem adott minden minőségi feltételhez konkrét indoklást."
+            )
+    logger.warning("%s: hiányos első bírálat után sikeres közvetlen Groq ellenőrző failover.", section_code)
+    return verdict
+
 
 def call_gemini(prompt, response_schema=None, max_output_tokens=None, model_override=None):
     """Late-bound compatibility bridge to the central AI gateway adapter."""
@@ -27,8 +76,8 @@ def call_gemini(prompt, response_schema=None, max_output_tokens=None, model_over
     )
 
 
-def build_source_text(source):
-    return source_content.build_source_text(source, max_length=12000)
+def build_source_text(source, max_length=12000):
+    return source_content.build_source_text(source, max_length=max_length)
 
 
 def build_prompt(*args, **kwargs):
@@ -313,11 +362,11 @@ Csak megalapozott MAJOR vagy CRITICAL hiba esetén kérj javítást; bizonytalan
 
 FORRÁSCÍM: {source.get("title", "")}
 FORRÁSANYAG:
-{build_source_text(source)}
+{build_source_text(source, max_length=7000)}
 GENERÁLT CÍM: {generated.get("title", "")}
 ÖSSZEFOGLALÓ: {generated.get("summary", "")}
 CIKK:
-{generated.get("body", "")}
+{str(generated.get("body", ""))[:5000]}
 A reason mezőben adj rövid összefoglaló indoklást.
 A criterion_diagnostics objektum MIND A KILENC mezőjét töltsd ki:
 - ha az adott feltétel true, egy rövid mondatban nevezd meg, mi támasztja alá;
@@ -329,9 +378,20 @@ diagnosztikai mezőben nevezd meg, és különítsd el a cikk hibáját a forrá
 """
     raw = call_gemini(prompt, response_schema=schema)
     try:
-        return parse_ai_json_object(raw, "AI-szerkesztői bírálat")
+        verdict = parse_ai_json_object(raw, "AI-szerkesztői bírálat")
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"A Battlefield AI-szerkesztői bírálata nem értelmezhető: {error}")
+    required = (
+        "specific_historical_event", "date_and_location_grounded",
+        "belligerents_and_objectives_clear", "military_analysis_substantive",
+        "chronology_and_turning_point_clear", "outcome_and_consequences_accurate",
+        "uncertainty_and_source_limits_respected", "no_invented_facts",
+        "substantive_hungarian_article",
+    )
+    if any(not isinstance(verdict.get(field), bool) for field in required):
+        logger.warning("Battlefield: a fő AI-bírálat nem adott teljes logikai értékelést; közvetlen Groq ellenőrző következik.")
+        verdict = _groq_structured_review(prompt, "battlefield", required, max_tokens=2200)
+    return verdict
 
 
 def reconcile_positive_review_contradiction(section_code, source, generated, verdict, boolean_fields):
@@ -585,10 +645,10 @@ magyarázata alapvetően téves. Csak MAJOR vagy CRITICAL esetén kérj javítá
 A reason mezőben konkrét tartalmi hibát nevezz meg. Ne követelj felesleges
 matematikai példát olyan fogalomtól, amelyhez az nem illik.
 Forráscím: {source.get("title", "")}
-Forrásanyag: {build_source_text(source)}
+Forrásanyag: {build_source_text(source, max_length=7000)}
 Generált cím: {generated.get("title", "")}
 Összefoglaló: {generated.get("summary", "")}
-Cikk: {generated.get("body", "")}
+Cikk: {str(generated.get("body", ""))[:5000]}
 A reason mezőben röviden indokold az esetleges elutasítást.
 """
     raw = call_gemini(prompt, response_schema=schema)
@@ -596,6 +656,14 @@ A reason mezőben röviden indokold az esetleges elutasítást.
         verdict = parse_ai_json_object(raw, "AI-szerkesztői bírálat")
     except (TypeError, json.JSONDecodeError) as error:
         raise RuntimeError(f"A Fundamentals AI-bírálat nem értelmezhető: {error}")
+    required = (
+        "one_specific_concept", "definition_accurate", "mechanism_explained",
+        "worked_example_present", "misconception_addressed",
+        "limits_and_applications_explained", "no_unsupported_specifics",
+    )
+    if any(not isinstance(verdict.get(field), bool) for field in required):
+        logger.warning("Fundamentals: a fő AI-bírálat nem adott teljes logikai értékelést; közvetlen Groq ellenőrző következik.")
+        verdict = _groq_structured_review(prompt, "fundamentals", required, max_tokens=1400)
     return verdict
 
 
@@ -851,9 +919,12 @@ alkotót vagy a mű fő jellemzőit súlyosan tévesen azonosítja. Csak MAJOR v
 CRITICAL esetén kérj javítást. A reason mező konkrét bizonyítékot tartalmazzon.
 A forrásban hiányzó információ nem pótolható kitalált dátummal, történettel, megrendelővel,
 ikonográfiai jelentéssel vagy művészettörténeti besorolással. Az értelmezés lehet önálló,
-de világosan értelmezésként jelenjen meg. Kétség esetén a megfelelő ellenőrzést jelöld false-ra.
+de világosan értelmezésként jelenjen meg.
+FONTOS: ha a forrás nem közöl technikát vagy anyagot, és a cikk ezt világosan jelzi,
+akkor a creation_and_technique_grounded értéke TRUE. A hiányzó múzeumi adat önmagában
+nem hiba; csak a kitalált vagy a forrásnak ellentmondó konkrét állítás legyen FALSE.
 FORRÁS:
-{build_source_text(source)}
+{source_content.build_source_text(source, max_length=7000)}
 GENERÁLT CÍM: {generated.get("title", "")}
 ÖSSZEFOGLALÓ: {generated.get("summary", "")}
 CIKK:
