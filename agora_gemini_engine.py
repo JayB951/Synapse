@@ -203,6 +203,7 @@ class GeminiClient:
             "temperature": 0.2,
             "response_format": {"type": "json_object"},
         }
+        self.last_attempted_model = f"cloudflare:{self.cloudflare_model}"
         started_at = time.monotonic()
         try:
             response = self.session.post(
@@ -323,6 +324,7 @@ class GeminiClient:
             url = f"{API_ROOT}/{model}:generateContent"
             for attempt in range(MAX_ATTEMPTS):
                 try:
+                    self.last_attempted_model = model
                     request_started_at = time.monotonic()
                     response = self.session.post(
                         url,
@@ -621,12 +623,16 @@ def translate_event_to_hungarian(event, client):
         "original": {"title": original_title, "summary": original_summary},
         "translation": {"event_title": title, "title": translated_title, "summary": translated_summary},
     }
+    attempted_before_review = getattr(client, "last_attempted_model", None)
     translation_review = client.generate_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
+    attempted_during_review = getattr(client, "last_attempted_model", None)
+    review_already_used_groq = (
+        attempted_during_review != attempted_before_review
+        and str(attempted_during_review or "").startswith("groq:")
+    )
     review_fields = ("approved", "factual_fidelity", "natural_hungarian", "complete_translation")
     if any((translation_review or {}).get(field) is not True for field in review_fields):
-        if (hasattr(client, "_generate_groq_json")
-                and not str(getattr(client, "last_attempted_model", "")).startswith("groq:")
-                and not str(getattr(client, "last_used_model", "")).startswith("groq:")):
+        if hasattr(client, "_generate_groq_json") and not review_already_used_groq:
             LOGGER.warning(
                 "AGORA: a fordítás független nyelvi/tényhűségi ellenőrzése nem fogadható el; Groq ellenőrző failover indul."
             )
