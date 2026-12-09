@@ -505,11 +505,11 @@ def select_edition_items(supabase, edition_date):
         recent_history.extend(chosen)
 
     for section_code, limit in limits.items():
-        if section_code == "closing":
+        if section_code in {"closing", "editorial_oracle"}:
             continue
         scoped_date = edition_date if section_code in {
             "music_of_the_day", "monster_hunt", "vs", "captain_bridge",
-            "language_of_the_day", "cisa_daily_challenge",
+            "language_of_the_day", "cisa_daily_challenge", "editorial_oracle",
         } else None
         if section_code == "world_explorer" and manifest["world_explorer_type"] != "destination":
             scoped_date = edition_date
@@ -552,6 +552,13 @@ def select_edition_items(supabase, edition_date):
         supabase, edition_date, manifest["closing_type"], recent_history=recent_history
     )
     selected_items.extend(closing)
+    oracle_candidates = get_candidates(
+        supabase, "editorial_oracle", limit=1, edition_date=edition_date
+    )
+    oracle_candidates, oracle_duplicates = filter_recent_duplicates(oracle_candidates, recent_history)
+    for item in oracle_duplicates:
+        logger.info("365 napos globális duplikáció kizárva (editorial_oracle): %s", item.get("title"))
+    selected_items.extend(oracle_candidates[:1])
     validate_edition_selection(selected_items, edition_date)
     return selected_items
 
