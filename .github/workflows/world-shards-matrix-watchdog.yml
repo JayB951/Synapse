@@ -4,15 +4,10 @@ on:
   pull_request:
     branches:
       - main
-  workflow_run:
-    workflows:
-      - "WORLD SHARDS - Daily Automatic Edition"
-    types: [completed]
   schedule:
+    # Europe/Budapest 06:05: UTC 04:05 in summer, 05:05 in winter.
     - cron: "5 4 * * *"
-    - cron: "15 4 * * *"
     - cron: "5 5 * * *"
-    - cron: "15 5 * * *"
   workflow_dispatch:
     inputs:
       test_mode:
@@ -69,7 +64,7 @@ jobs:
 
       - name: WatchDog napi jelentés
         id: report
-        if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || steps.gate.outputs.run == 'true'
+        if: (github.event_name == 'workflow_dispatch' && inputs.test_mode == true) || (github.event_name == 'schedule' && steps.gate.outputs.run == 'true')
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
