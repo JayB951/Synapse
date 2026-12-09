@@ -373,7 +373,7 @@ def generate_groq_text(
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from gemini_budget import gemini_unavailable, mark_http_429
+from gemini_budget import gemini_unavailable, quota_exhausted as gemini_quota_exhausted, mark_http_429
 from groq_text import configured as groq_configured, quota_exhausted as groq_quota_exhausted, generate_text as groq_generate_text
 CLOUDFLARE_QUOTA_MARKER = Path(".world-shards-cloudflare-quota-exhausted")
 _ACTIVE_PROVIDER = "gemini_primary"
@@ -411,7 +411,9 @@ def mark_cloudflare_quota_exhausted(detail=""):
 def provider_available(provider, model=None):
     if provider in ("gemini_primary", "gemini_secondary"):
         if provider == "gemini_secondary" and not (model or _FALLBACK_MODEL): return False, "A második Gemini-modell nincs konfigurálva."
-        if gemini_unavailable(): return False, "A Gemini napi kvótája kimerült."
+        if gemini_unavailable():
+            if gemini_quota_exhausted(): return False, "A Gemini napi kvótája kimerült."
+            return False, "A Gemini HTTP 429 miatt a mai kiadásban letiltva."
         return True, ""
     if provider == "cloudflare":
         if not (os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()): return False, "Cloudflare tartalék hitelesítése hiányzik."
@@ -425,7 +427,7 @@ def provider_available(provider, model=None):
 
 def generate_active_text(prompt, *, response_schema=None, max_output_tokens=4096, model_override=None, gemini_timeout=60, cloudflare_timeout=(15, 180)):
     provider = _ACTIVE_PROVIDER
-    if provider in ("gemini_primary", "gemini_secondary") and gemini_unavailable()
+    if provider in ("gemini_primary", "gemini_secondary") and gemini_unavailable():
         raise RuntimeError("A mai futásban a Gemini napi kvótája kimerült; a Gemini-kérés tiltva.")
     if provider == "cloudflare":
         return generate_cloudflare_text(prompt, max_output_tokens=max_output_tokens, temperature=0.2, timeout=cloudflare_timeout, quota_marker=mark_cloudflare_quota_exhausted)
