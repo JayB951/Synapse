@@ -291,7 +291,7 @@ def _offline_editorial(kind, facts):
 def generate_editorial(kind, facts):
     set_usage_context(section_code="world_explorer", edition_date=os.getenv("EDITION_DATE"), operation=f"world_explorer_{kind}_generation")
     api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key or gemini_gemini_unavailable():
+    if not api_key or gemini_unavailable():
         LOGGER.warning("Gemini nem használható; a World Explorer Cloudflare/Groq/Offline tartalékra készül.")
     model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
     fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
@@ -392,7 +392,7 @@ def generate_editorial(kind, facts):
                     metadata={"token_usage": "unknown"},
                 )
             LOGGER.warning("World Explorer AI-generálás sikertelen (%s): %s", active_model, exc)
-            if gemini_quota_exhausted():
+            if gemini_unavailable():
                 break
             if model_index == 0 and len(models) > 1:
                 continue
