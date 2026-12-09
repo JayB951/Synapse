@@ -230,6 +230,11 @@ SZÖVEG:
     )
     verdict = reviewer(source, repaired_content)
     _record_review_quality(section_code, gate_names[section_code], verdict, fields, attempt=2)
+    if str(verdict.get("severity") or "").upper() == "UNKNOWN":
+        raise QualityGateError(
+            f"A(z) {section_code} rovat első bírálata HIGH/CRITICAL volt, de a javítás utáni "
+            "független ellenőrzés technikai okból unknown; a javított tartalom nem igazolható."
+        )
     if not editorial_quality_passes(verdict):
         raise QualityGateError(
             f"A(z) {section_code} rovat a rugalmas, célzott javítás után is HIGH/CRITICAL "
