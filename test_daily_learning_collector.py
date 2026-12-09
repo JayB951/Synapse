@@ -1,6 +1,6 @@
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from datetime import date, timedelta
 from collections import Counter
 
@@ -31,7 +31,7 @@ class DailyLearningTests(unittest.TestCase):
 
 
     def test_gemini_429_is_logged_once_and_does_not_try_secondary_model(self):
-        response = unittest.mock.Mock()
+        response = Mock()
         response.status_code = 429
         response.text = '{"error":{"message":"Too many requests"}}'
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}), \
