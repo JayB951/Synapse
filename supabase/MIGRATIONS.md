@@ -1,10 +1,32 @@
 # Supabase migration policy
 
+> Ez technikai migrációs runbook, nem termékszerződés. A World Shards követelményeket és a production audit státuszt a gyökérben lévő WORLD_SHARDS_CURRENT_SPEC.md határozza meg.
+
 ## Current state
 
-The repository previously stored Supabase setup SQL as standalone files under `supabase/`; it did not contain a complete, authoritative migration history for the live project. The live project's migration ledger therefore remains the source of truth for what has actually been applied.
+The repository previously stored Supabase setup SQL as standalone files under `supabase/`; it did not contain a complete, authoritative migration history for the live project. The live project's migration ledger therefore remains the source of truth for what has actually been applied. The 2026-12-09 read-only production audit found seven ledger entries and only two SQL files under supabase/migrations/.
 
 Do not fabricate historical migration files or mark an unverified baseline as applied. Do not run a full schema reset or apply a reconstructed baseline to production.
+
+## 2026-12-09 production reconciliation snapshot
+
+The live Supabase migration ledger contains these seven entries:
+
+| Version | Ledger name |
+|---|---|
+| 20261202141242 | world_shards_editorial_section_codes_20261202 |
+| 20261203152540 | world_shards_manual_partial_publish |
+| 20261208081254 | world_shards_date_roster_20261208 |
+| 20261208103341 | shard_ai_usage_events |
+| 20261208103419 | shard_ai_usage_daily_summary |
+| 20261209082936 | allow_editorial_oracle_section_code |
+| 20261209093544 | team_up_section_code |
+
+The repository currently contains two migration files:
+- 20261208151800_ai_usage_events.sql
+- 20261209100000_team_up_section_code.sql
+
+The two repository files are later source artifacts for logical changes that already appear in the live ledger under earlier version identifiers. Do not execute either file again against production until its SQL is compared with the live schema and the ledger identity is reconciled. The remaining five ledger entries do not have matching migration files in the repository. This is a source-history/reproducibility gap, not permission to fabricate or backfill migrations.
 
 ## Forward-only rule
 
@@ -20,7 +42,7 @@ Do not fabricate historical migration files or mark an unverified baseline as ap
 
 ## Subsequent forward migration
 
-`20261209100000_team_up_section_code.sql` adds `team_up` to the allowed section codes in both `shard_content_items` and `shard_edition_items`. It is committed as repository source only and **has not been applied to production**. A separate approval and live-schema check are required before execution.
+`20261209100000_team_up_section_code.sql` adds `team_up` to the allowed section codes in both `shard_content_items` and `shard_edition_items`. This exact repository version identifier does not appear in the live ledger. However, the production ledger already contains the logical entry `20261209093544_team_up_section_code`. Treat this as a source/ledger identity reconciliation item, not as an unapplied production change. **Do not execute the repository file again** until its SQL is compared with the live schema and the earlier ledger entry.
 
 ## Reconciliation backlog
 
