@@ -11,7 +11,7 @@
 ## 1. Elsődleges szabályok
 
 1. A napi kiadás szerkezetének egyetlen gépi forrása az `edition_schedule.py` manifestje.
-2. A napi kiadás **19 tartalmi elemből és 13 logikai rovatból** áll.
+2. A napi kiadás **17 tartalmi elemből és 14 aktív logikai rovatból** áll; a teljes váltakozó rovatkészlet 17 különböző logikai rovatot tartalmaz.
 3. Az AGORA **két tartalmi blokk**: Magyar AGORA és World AGORA. Ezek együtt **egy logikai rovatnak** számítanak.
 4. A teljes publikáló, a kézi részleges publikáló, a frontend és a diagnosztika nem tarthat fenn egymástól független, kézzel beírt napi elemszámot. A kiadásépítő a Python-manifest teljes pillanatképét (metadata.edition_manifest) és a planned_item_count értéket menti a kiadásba; az Edge Functionök ezt a pillanatképet olvassák, a frontend pedig a kiadás metaadatát használja. A snapshot a dátumhoz kötött edition_schedule.py eredménye, nem második manifest.
 5. Ha dokumentumok, korábbi döntések vagy implementációk ellentmondanak egymásnak, nem szabad önkényesen választani. Az eltérést fel kell venni a nyitott döntések közé, és a felhasználótól kell megkérdezni, melyik maradjon.
@@ -23,7 +23,7 @@
 
 | Logikai rovat / manifest-kulcs | Tartalmi elemek |
 |---|---:|
-| Research Frontier | 6 |
+| Research Frontier | 3 |
 | Art of the Day | 1 |
 | WHAT IF | 1 |
 | VS. | 1 |
@@ -31,29 +31,36 @@
 | World Explorer | 1 |
 | Language of the Day | 1 |
 | CISA Daily Challenge | 1 |
-| **Állandó összesen** | **13** |
+| Szerkesztői jósda | 1 |
+| **Állandó összesen (AGORA nélkül, Closinggal és Jósdával)** | **11** |
 
 ### 2.2 Nap szerinti rotáció
 
-Minden nap a dátum napjának párossága alapján az alábbi két négyes csoport egyik aktív:
+Minden nap a dátum napjának párossága alapján az alábbi két hármas csoport egyik aktív; a Closing ettől függetlenül minden nap megjelenik:
 
 | Páros nap | Páratlan nap |
 |---|---|
 | The Thinker | Fundamentals |
 | Unsolved | Battlefield |
-| Kapitány a hídon / Captain Bridge | Monster Hunt |
-| Closing – comic | Closing – joke |
+| Kapitány a hídon / Captain Bridge | Szörnyvadászat |
 
 A záró blokk adatbázis-kódja a jelenlegi implementációban `closing`; a manifest logikai kulcsként csak az adott naphoz tartozó comic vagy joke típust aktiválja.
 
-### 2.3 AGORA és számlálás
+#### 2.3 Closing és új napi rovatok
+
+- A Closing naponta egy elem: páros napon képregény, páratlan napon vicc.
+- A Szerkesztői jósda naponta egy külön elem, a kiadás legvégén, közvetlenül a Closing után.
+- A World Explorer naponta egy elemet ad: földi helyszín / élőlény / exobolygó rotációban.
+- A Language of the Day naponta egy elemet ad: hieroglifa / tünde (Quenya) / Klingon rotációban.
+
+### 2.4 AGORA és számlálás
 
 - Magyar AGORA: 1 tartalmi blokk.
 - World AGORA: 1 tartalmi blokk.
 - Mindkettő a jelenlegi adatmodellben a `research_frontier` adatbázis-rovatkód alatt tárolódik, tartalomtípus-metaadattal megkülönböztetve.
 - A két AGORA-blokk a kiadás elején, egymás mellett jelenik meg.
 - Az AGORA 2 tartalmi elem, de 1 logikai rovat.
-- Összesítés: 13 állandó tartalmi elem + 4, nap szerint rotáló tartalmi elem + 2 AGORA-blokk = **19 tartalmi elem**. A logikai rovatok száma: 8 állandó rovat + 4 rotáló rovat + 1 AGORA-rovat = **13 logikai rovat**.
+- Összesítés: 11 napi tartalmi elem (a két AGORA-blokk nélkül) + 3, nap szerint rotáló tartalmi elem + 2 AGORA-blokk = **16**, majd a minden nap megjelenő Closing = **17 tartalmi elem**. A napi aktív logikai rovatok száma 14; a teljes, páros/páratlan napokon váltakozó rovatkészlet 17 különböző rovat.
 
 A gépi manifest jelenlegi kulcsai:
 - `ALWAYS_COUNTS`
@@ -64,9 +71,9 @@ A gépi manifest jelenlegi kulcsai:
 - `expected_counts()`
 - `expected_item_count()`
 
-**Kanonikus számlálási invariáns:** `edition_manifest(date)["planned_item_count"] == 19`; `sum(expected_counts(date).values()) == 19`; az AGORA két adatbázissorát a logikai rovatellenőrzés egyetlen AGORA-rovatként kezeli.
+**Kanonikus számlálási invariáns:** `edition_manifest(date)["planned_item_count"] == 17`; `sum(expected_counts(date).values()) == 17`; az AGORA két adatbázissorát a logikai rovatellenőrzés egyetlen AGORA-rovatként kezeli.
 
-### 2.4 Dátumhoz kötött rotációk
+### 2.5 Dátumhoz kötött rotációk
 
 A jelenlegi manifest determinisztikusan, kiadási dátumból választ:
 - World Explorer típust: destination / life / exoplanet.
@@ -96,7 +103,7 @@ A jelenlegi kód és korábbi felhasználói döntés alapján:
 - az elvárt pozíciótartomány 1-től a dátumspecifikus manifest planned_item_count értékéig tart;
 - az archívum mentése és a publikáció utóellenőrzése kötelező.
 
-A kézi részleges publikáció nem helyettesíti a normál automatikus publikációt. Ha mind a 19 elem kész, a normál publikációs útvonalat kell használni.
+A kézi részleges publikáció nem helyettesíti a normál automatikus publikációt. Ha mind a 17 elem kész, a normál publikációs útvonalat kell használni.
 
 ## 4. AGORA – aktuális termékszabály
 
@@ -310,7 +317,7 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. A
 
 | Azonosító | Ütközés vagy hiányzó bizonyíték | Állapot |
 |---|---|---|
-| DEC-001 | A régi 2.0 terv 20/20-as célt és kizárólag teljes publikációt írt elő, szemben a jóváhagyott 19 elemes manifesttel és a legfeljebb 3 hibás logikai rovat melletti publikálhatósággal. | **Lezárva 2026-12-08:** a 19 elemű manifest és a legfeljebb 3 hibás logikai rovat melletti publikáció az irányadó. A régi terv releváns audit- és biztonsági tartalma átvezetve a 12–13. fejezetbe; a párhuzamos régi fájl eltávolítandó. |
+| DEC-001 | A régi 2.0 terv 20/20-as célt és kizárólag teljes publikációt írt elő, szemben a jóváhagyott 19 elemes manifesttel és a legfeljebb 3 hibás logikai rovat melletti publikálhatósággal. | **Lezárva 2026-12-08:** a 17 elemű manifest és a legfeljebb 3 hibás logikai rovat melletti publikáció az irányadó. A régi terv releváns audit- és biztonsági tartalma átvezetve a 12–13. fejezetbe; a párhuzamos régi fájl eltávolítandó. |
 | DEC-002 | Az AGORA szereplőszámának értelmezése: két személy hírenként vagy két személy összesen. | **Lezárva:** két személy a Magyar AGORÁBAN és két személy a World AGORÁBAN; mind a négyen önálló véleményt adnak, majd mindkét pár külön vitát folytat egymással. |
 | DEC-003 | A 2026-12-06-i architekturális audit adatbázis-, workflow-, rovatfeldolgozási és minőségkapu-megállapításainak aktuális érvényessége. | **Lezárva a dokumentumkezelés szintjén 2026-12-08:** a történeti megállapítások és a biztonsági korlátok átvezetve a 12–13. fejezetbe. A megállapítások implementációs tényként csak friss main-/workflow-/Supabase-ellenőrzés után használhatók; ez a döntés nem engedélyez adatbázis-módosítást vagy teljes architekturális átépítést. |
 | DEC-004 | AGORA forráskövetelmény: az ellenőrzött és publikált hivatkozások darabszáma. | **Lezárva 2026-12-08:** hírenként pontosan egy ellenőrzött kiadó és egy eredeti cikk-URL szükséges; a cikkben pontosan ennek az egy forrásnak a hivatkozása jelenik meg. Második forrás nem követelmény. |
@@ -405,7 +412,7 @@ A korábbi 2.0 tervből az alábbi, a jelenlegi termékszabályokkal összeegyez
 A korábbi terv 20/20-as és kizárólag teljes publikációs feltételei **nem érvényesek**, azokat a jóváhagyott jelenlegi specifikáció váltja fel.
 
 Az irányadó feltételek:
-- a napi elvárt elemszámot és pozíciókat kizárólag a dátumspecifikus manifest határozza meg: jelenleg 19 tartalmi elem;
+- a napi elvárt elemszámot és pozíciókat kizárólag a dátumspecifikus manifest határozza meg: jelenleg 17 tartalmi elem;
 - a hibákat logikai rovatonként kell számolni, az AGORA két blokkja egy logikai rovat;
 - legfeljebb 3 hibás logikai rovat esetén a jóváhagyott szabályok szerint a kiadás publikálható; 4 vagy több hibás rovat blokkol;
 - a kézi részleges vészpublikációra a 3.2. fejezet külön, szigorú feltételei vonatkoznak;
@@ -434,7 +441,7 @@ Ez a lista nem jelenti azt, hogy az átépítés most automatikusan elindul. Min
 
 ### 14.1 Igazolt pillanatkép
 
-- A `2026-12-08` napi kiadás a Supabase-ban `published` állapotú, a manifest szerinti 19 tartalmi elemmel; a `missing_sections` üres. A CISA Daily Challenge kézi rovat-helyreállítási eseménnyel fejeződött be, tehát a publikáció sikeres, de az aznapi teljes automatikus feldolgozás nem igazolt.
+- A `2026-12-08` napi kiadás a Supabase-ban `published` állapotú, a manifest szerinti 17 tartalmi elemmel; a `missing_sections` üres. A CISA Daily Challenge kézi rovat-helyreállítási eseménnyel fejeződött be, tehát a publikáció sikeres, de az aznapi teljes automatikus feldolgozás nem igazolt.
 - A publikus sémában 19 tábla RLS-e be volt kapcsolva. A Supabase Advisor három SECURITY DEFINER függvényre és egy változtatható `search_path` figyelmeztetésre hívta fel a figyelmet; ezek célzott felülvizsgálatot igényelnek, nem automatikus módosítást.
 - A napi AI-tokenmérési tábla már létezett, de a 2026-12-08-i kiadás és rovat-helyreállítás után lett használatba véve; ezért az adott napi tokenelszámolás hiányos, és nem tekinthető a mérés éles sikerbizonyítékának.
 - A Gemini kvótakimerülését a korábbi napok adatbázisrekordjai igazolták. Cloudflare esetében a `4006` hibakód és a napi 10 000 neuronkeret elfogyásának tényleges hibaformája olyan válaszban is érkezhet, amelyet a régi implementáció nem jelölt napi kvótakimerülésként.
