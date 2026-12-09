@@ -87,7 +87,7 @@ class WatchDogReportTests(unittest.TestCase):
             {"name": "Rovat-szintu teljességi ellenőrzés és automatikus publikáció", "conclusion": "success"},
             {"name": "Napi kiadás e-mailben", "conclusion": "success"},
         ]}]
-        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_run", "WATCHDOG_TEST_MODE": "false"}):
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule", "WATCHDOG_TEST_MODE": "false"}):
             with patch.object(watchdog_report, "find_run", return_value=run), \
                  patch.object(watchdog_report, "has_report_receipt", return_value=False), \
                  patch.object(watchdog_report, "run_jobs", return_value=jobs), \
@@ -99,6 +99,24 @@ class WatchDogReportTests(unittest.TestCase):
                  patch("builtins.open", mock_open()):
                 watchdog_report.main()
         send_report.assert_called_once()
+
+    def test_workflow_run_event_never_sends_early_watchdog_report(self):
+        run = {"id": 123, "status": "completed", "run_started_at": "2026-12-08T05:00:00Z"}
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_run", "WATCHDOG_TEST_MODE": "false"}):
+            with patch.object(watchdog_report, "find_run", return_value=run), \
+                 patch.object(watchdog_report, "has_report_receipt") as receipt_check, \
+                 patch.object(watchdog_report, "send") as send_report:
+                watchdog_report.main()
+        receipt_check.assert_not_called()
+        send_report.assert_not_called()
+
+    def test_manual_production_watchdog_is_blocked(self):
+        run = {"id": 123, "status": "completed", "run_started_at": "2026-12-08T05:00:00Z"}
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_dispatch", "WATCHDOG_TEST_MODE": "false"}):
+            with patch.object(watchdog_report, "find_run", return_value=run), \
+                 patch.object(watchdog_report, "send") as send_report:
+                watchdog_report.main()
+        send_report.assert_not_called()
 
     def test_expired_receipt_does_not_suppress_daily_report(self):
         with patch.object(watchdog_report, "get", return_value={
