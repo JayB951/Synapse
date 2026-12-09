@@ -175,8 +175,14 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             story = str(result.get("story") or "").strip()
             words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
             total_words = len(re.findall(r"\S+", point + " " + story))
-            if not point or len(words) < 120 or total_words > 420:
-                raise RuntimeError(f"WHAT IF szöveg érvénytelen: fordulat={bool(point)}, teljes szószám={total_words}.")
+            if not point or not story:
+                raise RuntimeError("WHAT IF generálásából hiányzik a fordulópont vagy a történet.")
+            if len(words) < 300 or len(words) > 360 or total_words > 420:
+                LOGGER.warning(
+                    "WHAT IF első generálása formai eltérést mutat (%s szó); "
+                    "a rovatfeldolgozó rugalmas második generálással javíthatja.",
+                    len(words),
+                )
             record_usage(
                 "gemini", model, usage=data.get("usageMetadata") or {},
                 prompt=prompt, output=raw,
@@ -198,8 +204,6 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
                 break
             if attempt < 1:
                 time.sleep(2 ** attempt)
-    if error and "WHAT IF szöveg érvénytelen" in str(error):
-        raise error
     if cloudflare_configured():
         try:
             result = cloudflare_generate_json(prompt, system_prompt="A WORLD SHARDS WHAT IF magyar szerzője vagy. Csak JSON objektumot adj vissza.", max_tokens=1200, temperature=0.95, timeout=90)
@@ -207,10 +211,12 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             story = str(result.get("story") or "").strip()
             words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúüű'-]+\b", story, flags=re.UNICODE)
             total_words = len(re.findall(r"\S+", point + " " + story))
-            if point and len(words) >= 120 and total_words <= 420:
+            if point and story:
+                if len(words) < 300 or len(words) > 360 or total_words > 420:
+                    LOGGER.warning("WHAT IF Cloudflare első generálása formai eltérést mutat (%s szó); a rovatfeldolgozó javíthatja.", len(words))
                 LOGGER.warning("WHAT IF Cloudflare fallback sikeres.")
                 return point, story
-            raise RuntimeError(f"Cloudflare WHAT IF szöveg érvénytelen: {total_words} szó.")
+            raise RuntimeError("Cloudflare WHAT IF válaszából hiányzik a fordulópont vagy a történet.")
         except Exception as cloudflare_error:
             LOGGER.warning("WHAT IF Cloudflare fallback sikertelen; Groq következik: %s", cloudflare_error)
     if groq_configured() and not groq_quota_exhausted():
@@ -223,10 +229,12 @@ A kimenet kizárólag JSON objektum legyen: {{"turning_point":"a fordulat rövid
             story = str(result.get("story") or "").strip()
             words = re.findall(r"\b[\wÁÉÍÓÖŐÚÜŰáéíóöőúű\'-]+\b", story, flags=re.UNICODE)
             total_words = len(re.findall(r"\S+", point + " " + story))
-            if point and len(words) >= 120 and total_words <= 420:
+            if point and story:
+                if len(words) < 300 or len(words) > 360 or total_words > 420:
+                    LOGGER.warning("WHAT IF Groq első generálása formai eltérést mutat (%s szó); a rovatfeldolgozó javíthatja.", len(words))
                 LOGGER.warning("WHAT IF Groq fallback sikeres.")
                 return point, story
-            raise RuntimeError(f"Groq WHAT IF szöveg érvénytelen: {total_words} szó.")
+            raise RuntimeError("Groq WHAT IF válaszából hiányzik a fordulópont vagy a történet.")
         except Exception as groq_error:
             LOGGER.warning("WHAT IF Groq fallback sikertelen: %s", groq_error)
     return _offline_story(title, year)
