@@ -76,6 +76,7 @@ SECTION_NAMES = {
     "language_of_the_day": "Language of the Day",
     "cisa_daily_challenge": "CISA Daily Challenge",
     "editorial_oracle": "Szerkesztői jósda",
+    "team_up": "Team UP – csapatépítő küldetés",
 }
 MAGAZINE_URL = "https://jayb951.github.io/Synapse/"
 
