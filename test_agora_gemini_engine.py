@@ -193,6 +193,20 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertFalse(result["deterministic_fallback"])
         self.assertIn("átvilágítás szabályait", result["position"])
 
+    def test_does_not_repeat_groq_when_provider_chain_already_used_groq(self):
+        class AlreadyGroqClient:
+            last_used_model = "groq:openai/gpt-oss-120b"
+            groq_calls = 0
+            def generate_json(self, *args, **kwargs):
+                return {"position": "", "provocative_question": ""}
+            def _generate_groq_json(self, system, payload):
+                self.groq_calls += 1
+                raise AssertionError("Groq must not be called twice for the same invalid response")
+        client = AlreadyGroqClient()
+        result = simulate_historical_figure(EVENT, PROFILE, client)
+        self.assertTrue(result["deterministic_fallback"])
+        self.assertEqual(client.groq_calls, 0)
+
     def test_missing_opinion_uses_real_event_specific_fallback_not_prompt_text(self):
         result = simulate_historical_figure(EVENT, PROFILE, FakeClient([{}]))
         self.assertTrue(result["position"])
@@ -253,6 +267,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         ]
         _assign_distinct_provocative_questions(EVENT, briefs, [PROFILE, PROFILE2], None)
         self.assertNotEqual(briefs[0]["provocative_question"], briefs[1]["provocative_question"])
+        self.assertTrue(all(item.get("deterministic_question_fallback") for item in briefs))
         self.assertIn("ellenőrizhető adat", briefs[0]["provocative_question"])
         self.assertIn("elszámoltatás", briefs[1]["provocative_question"])
 
@@ -292,7 +307,9 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             {"figure_name": "Machiavelli", "position": "A döntés a kereskedelmi láncok alkupozícióját növeli."},
             {"figure_name": "Montesquieu", "position": "A döntés hatását független ellenőrzéssel kell mérni."},
         ]
-        result = build_inter_persona_debate(EVENT, briefs, [PROFILE, PROFILE2], BrokenClient())
+        client = BrokenClient()
+        result = build_inter_persona_debate(EVENT, briefs, [PROFILE, PROFILE2], client)
+        self.assertTrue(client._last_agora_debate_fallback)
         self.assertIn("Machiavelli", result)
         self.assertIn("Montesquieu", result)
         self.assertIn(briefs[0]["position"], result)

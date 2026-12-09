@@ -326,32 +326,48 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
             groups.append(event)
             figures = [{"figure_id": prefix + "_one"}, {"figure_id": prefix + "_two"}]
             position = (
-                "Az esemény megmutatja, hogy a politikai döntések mögött egymással versengő "
-                "érdekek és eltérő történelmi tapasztalatok állnak. A döntés rövid távon "
-                "stabilitást ígérhet, de hosszabb távon új konfliktusokat is teremthet. "
-                "A vezetők felelőssége ezért nem választható el a következmények mérlegelésétől. "
-                "A hiteles értékeléshez azt is meg kell vizsgálni, kik viselik a döntés költségeit, "
-                "és milyen intézményi korlátok akadályozzák meg a visszaéléseket."
+                "A központosítás gyorsabb döntéshozatalt és egységes végrehajtást tehet lehetővé, "
+                "ezért válsághelyzetben rövid távú stabilitást teremthet. A végrehajtás sebessége "
+                "azonban csak akkor érték, ha a döntés célja és felelőse világosan azonosítható. "
+                "A központosítás akkor válik veszélyessé, ha az ellenőrzés hiánya miatt a hibás "
+                "intézkedés következményeit senki nem vállalja. A gyorsaság tehát nem helyettesíti "
+                "a döntéshozó elszámoltathatóságát. A hatékonyság csak ellenőrizhető eredmény esetén igazolható."
+            )
+            second_position = (
+                "A független ellenőrzés védi az érintettek jogait, és megakadályozza, hogy a végrehajtó "
+                "hatalom saját maga minősítse sikeresnek az intézkedését. A jogvédelem nem puszta "
+                "eljárási akadály, hanem annak biztosítéka, hogy a döntés következményei vitathatók "
+                "és korrigálhatók maradjanak. A független felügyeletnek ezért a bizonyítékokat és az "
+                "érintettek jogorvoslati lehetőségét is vizsgálnia kell. A túlzott kontroll ugyan lassíthatja "
+                "a beavatkozást, de ellenőrzés nélkül a hibás döntés tartóssá válhat."
             )
             briefs = [
-                {"figure_id": prefix + "_one", "figure_name": "Történelmi személy A",
+                {"figure_id": prefix + "_one", "event_id": event_id, "figure_name": "Történelmi személy A",
                  "position": position,
-                 "provocative_question": "Milyen árat fizetne ezért a döntésért a közösség?",
+                 "provocative_question": (
+                     "Milyen mérhető adat bizonyítaná, hogy a központosítás gyorsította a döntést?"
+                     if prefix == "hu" else
+                     "Milyen bizonyíték igazolja, hogy az egységes végrehajtás valóban eredményes?"
+                 ),
                  "evidence_notes": "A személy dokumentált politikai nézetei alapján.",
                  "historical_source_urls": ["https://history.example/source"],
-                 "news_source_urls": ["https://news.example/story"]},
-                {"figure_id": prefix + "_two", "figure_name": "Történelmi személy B",
-                 "position": position,
-                 "provocative_question": "Ki viseli a felelősséget a döntés következményeiért?",
+                 "news_source_urls": ["https://a.example/news"]},
+                {"figure_id": prefix + "_two", "event_id": event_id, "figure_name": "Történelmi személy B",
+                 "position": second_position,
+                 "provocative_question": (
+                     "Ki ellenőrzi a végrehajtó hatalmat, ha a jogorvoslat késik?"
+                     if prefix == "hu" else
+                     "Milyen garancia védi az érintetteket, ha a felügyelet túl lassú?"
+                 ),
                  "evidence_notes": "A személy dokumentált politikai nézetei alapján.",
                  "historical_source_urls": ["https://history.example/source2"],
-                 "news_source_urls": ["https://news.example/story"]},
+                 "news_source_urls": ["https://a.example/news"]},
             ]
             verdict = (
-                "Az első álláspont helyesen mutat rá a döntés közvetlen kockázataira, "
-                "de alábecsüli a hosszú távú következményeket. A második megközelítés "
-                "tágabb összefüggésben értelmez, ugyanakkor nem ad kielégítő választ "
-                "a rövid távú felelősség kérdésére."
+                "Az első álláspont a központosítás gyorsaságát és az egységes végrehajtást hangsúlyozza, "
+                "de ezek önmagukban nem igazolják a döntés helyességét. A második a független ellenőrzést "
+                "és a jogvédelmet követeli meg; ezzel szemben azt is mérlegelni kell, hogy a túl lassú kontroll "
+                "milyen károkat okozhat."
             )
             daily[scope] = {
                 "news_selection": {"status": "selected", "selected_event_id": event_id},
@@ -430,6 +446,27 @@ class AutomatedAgoraPublicationGateTests(unittest.TestCase):
         self.assertTrue(result["prose_quality_gates"])
         self.assertTrue(result["editorial_qa"]["approved"])
         self.assertGreater(result["summary"]["editorial_check_count"], 0)
+
+    def test_rejects_local_deterministic_opinion_fallback(self):
+        from agora_automation import automated_quality_gate
+        pipeline, editorial, now = self._fixture()
+        editorial["daily_editorial"]["hungary"]["commentary_package"]["briefs"][0]["deterministic_fallback"] = True
+        with self.assertRaisesRegex(RuntimeError, "helyi sablonpótlás"):
+            automated_quality_gate(pipeline, editorial, now=now)
+
+    def test_rejects_local_deterministic_debate_fallback(self):
+        from agora_automation import automated_quality_gate
+        pipeline, editorial, now = self._fixture()
+        editorial["daily_editorial"]["hungary"]["commentary_package"]["deterministic_verdict_fallback"] = True
+        with self.assertRaisesRegex(RuntimeError, "automatikus helyettesítő"):
+            automated_quality_gate(pipeline, editorial, now=now)
+
+    def test_rejects_source_preserving_text_as_a_hungarian_translation(self):
+        from agora_automation import automated_quality_gate
+        pipeline, editorial, now = self._fixture()
+        pipeline["groups"][1]["hungarian_translation"]["translation_mode"] = "source_preserving_fallback"
+        with self.assertRaises(RuntimeError):
+            automated_quality_gate(pipeline, editorial, now=now)
 
     def test_rejects_shallow_position_and_missing_historical_evidence(self):
         from agora_automation import automated_quality_gate
