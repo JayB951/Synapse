@@ -67,7 +67,7 @@ class DailyLearningTests(unittest.TestCase):
         self.assertNotIn(question["scenario"][:100], record["summary"])
         self.assertEqual(record["title"], question["title"])
 
-    def test_cisa_accepts_concise_72_word_audit_scenario(self):
+    def test_cisa_accepts_concise_84_word_audit_scenario(self):
         question = {
             "topic": "Access management",
             "title": "Jogosultságkezelési kivétel",
@@ -85,7 +85,7 @@ class DailyLearningTests(unittest.TestCase):
         with patch("daily_learning_collector.generate_json", return_value=(question, "groq")):
             result = generate_cisa_question("1", "2026-12-09")
         self.assertEqual(result["title"], question["title"])
-        self.assertLessEqual(len(question["scenario"].split()), 120)
+        self.assertLessEqual(len(question["scenario"].split()), 90)
 
     def test_cisa_gate_requires_independent_review_and_matching_key(self):
         source = {
