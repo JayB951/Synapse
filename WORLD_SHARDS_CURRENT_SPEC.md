@@ -11,7 +11,7 @@
 ## 1. Elsődleges szabályok
 
 1. A napi kiadás szerkezetének egyetlen gépi forrása az `edition_schedule.py` manifestje.
-2. A napi kiadás **17 tartalmi elemből és 14 aktív logikai rovatból** áll; a teljes váltakozó rovatkészlet 18 különböző logikai rovatot tartalmaz.
+2. A napi kiadás **17 tartalmi elemből és 14 aktív logikai rovatból** áll; a teljes rovatkészlet **16 logikai rovat**. A Szerkesztői jósda és az Editorial Oracle ugyanannak az egyetlen rovatnak két elnevezése.
 3. Az AGORA **két tartalmi blokk**: Magyar AGORA és World AGORA. Ezek együtt **egy logikai rovatnak** számítanak.
 4. A teljes publikáló, a kézi részleges publikáló, a frontend és a diagnosztika nem tarthat fenn egymástól független, kézzel beírt napi elemszámot. A kiadásépítő a Python-manifest teljes pillanatképét (metadata.edition_manifest) és a planned_item_count értéket menti a kiadásba; az Edge Functionök ezt a pillanatképet olvassák, a frontend pedig a kiadás metaadatát használja. A snapshot a dátumhoz kötött edition_schedule.py eredménye, nem második manifest.
 5. Ha dokumentumok, korábbi döntések vagy implementációk ellentmondanak egymásnak, nem szabad önkényesen választani. Az eltérést fel kell venni a nyitott döntések közé, és a felhasználótól kell megkérdezni, melyik maradjon.
@@ -31,7 +31,7 @@
 | World Explorer | 1 |
 | Language of the Day | 1 |
 | CISA Daily Challenge | 1 |
-| Szerkesztői jósda | 1 |
+| Szerkesztői jósda (Editorial Oracle) | 1 |
 | **Állandó tartalmi elemek (AGORA és Closing nélkül)** | **11** |
 
 ### 2.2 Nap szerinti rotáció
@@ -51,17 +51,17 @@ Ettől függetlenül minden nap egyetlen rovat aktív a háromnapos rotációbó
 | 2. nap | Napi szörnyvadászat |
 | 3. nap | Team UP |
 
-A háromnapos sorrend dátumhoz kötött és determinisztikus: `THREE_DAY_ROTATION = ("captain_bridge", "monster_hunt", "team_up")`. Egy adott napon csak a manifest által kijelölt egyetlen rovat gyűjtője fut. A Closing ettől függetlenül minden nap megjelenik.
+A háromnapos sorrend dátumhoz kötött és determinisztikus: `THREE_DAY_ROTATION = ("captain_bridge", "monster_hunt", "team_up")`. Ez a három tartalomtípus egyetlen logikai rovat, a **Fantasy Challenge**; egy adott napon csak a manifest által kijelölt egyetlen típus gyűjtője fut. A Closing ettől függetlenül minden nap megjelenik.
 
 ### 2.3 Closing és új napi rovatok
 
 - A Closing naponta egy elem: páros napon képregény, páratlan napon vicc.
-- A Szerkesztői jósda naponta egy külön elem, a kiadás legvégén, közvetlenül a Closing után.
+- A Szerkesztői jósda (Editorial Oracle) naponta egy elem, a kiadás legvégén, közvetlenül a Closing után. A két név nem két külön rovat és nem két külön generálás.
 - A World Explorer naponta egy elemet ad: földi helyszín / élőlény / exobolygó rotációban.
-- A Language of the Day naponta egy elemet ad: hieroglifa / tünde (Quenya) / Klingon rotációban.
+- A Language of the Day naponta egy elemet ad: hieroglifa / Klingon / Elf rotációban. Az Elf nyelvi példák jelenlegi kurált készlete Quenya-alapú.
 - A Szerkesztői jósda a Sigastra napi Bika-horoszkópjából készül; a forrás nyelve angol, a megjelenő szöveg önállóan átdolgozott, magyar és INTJ-hangú.
 - A Team UP a Kapitány a hídon és a Napi szörnyvadászat mellett a háromnapos rotáció harmadik eleme.
-- A Napi Oracle a Sigastra napi Bika-horoszkópjából készülő, önállóan átdolgozott magyar tartalom. A rovat végén kizárólag diszkrét, másodlagos szöveges kredit jelenik meg: `Inspiration: Sigastra`. Nincs logó, banner, partneri blokk, promóciós szöveg vagy Sigastra API-link; más rovatok forrásmegjelenítése változatlan.
+- A Szerkesztői jósda / Editorial Oracle a Sigastra napi Bika-horoszkópjából készülő, önállóan átdolgozott magyar tartalom. A rovat végén kizárólag diszkrét, másodlagos szöveges kredit jelenik meg: `Inspiration: Sigastra`. Nincs logó, banner, partneri blokk, promóciós szöveg vagy Sigastra API-link; más rovatok forrásmegjelenítése változatlan.
 - Az API a magazin ellenőrzött GitHub Pages-címét küldi Referer fejlécben; a `SIGASTRA_REFERER` repository variable csak egyedi domain esetén írja ezt felül.
 
 ### 2.4 AGORA és számlálás
@@ -71,7 +71,7 @@ A háromnapos sorrend dátumhoz kötött és determinisztikus: `THREE_DAY_ROTATI
 - Mindkettő a jelenlegi adatmodellben a `research_frontier` adatbázis-rovatkód alatt tárolódik, tartalomtípus-metaadattal megkülönböztetve.
 - A két AGORA-blokk a kiadás elején, egymás mellett jelenik meg.
 - Az AGORA 2 tartalmi elem, de 1 logikai rovat.
-- Összesítés: 11 napi tartalmi elem (a két AGORA-blokk és a Closing nélkül) + 2, páros/páratlan nap szerint rotáló tartalmi elem + 1, háromnapos rotációból választott tartalmi elem + 2 AGORA-blokk + 1 Closing = **17 tartalmi elem**. A napi aktív logikai rovatok száma 14; a teljes váltakozó rovatkészlet 18 különböző rovat.
+- Összesítés: 11 napi tartalmi elem (a két AGORA-blokk és a Closing nélkül) + 2, páros/páratlan nap szerint rotáló tartalmi elem + 1, háromnapos rotációból választott tartalmi elem + 2 AGORA-blokk + 1 Closing = **17 tartalmi elem**. A napi aktív logikai rovatok száma 14; a teljes rovatkészlet 16 különböző logikai rovat. A három Fantasy Challenge-típus egy, a Szerkesztői jósda és Editorial Oracle pedig egy logikai rovatnak számít.
 
 A gépi manifest jelenlegi kulcsai:
 - `ALWAYS_COUNTS`
@@ -89,7 +89,7 @@ A gépi manifest jelenlegi kulcsai:
 
 A jelenlegi manifest determinisztikusan, kiadási dátumból választ:
 - World Explorer típust: destination / life / exoplanet.
-- Language of the Day témát: egyptian / quenya / klingon.
+- Language of the Day témát: egyptian / klingon / elf.
 - A háromnapos rotáció rovatát: captain_bridge / monster_hunt / team_up.
 - A Team UP univerzumát és az azon belüli fenyegetést a Team UP-kiadások sorszáma alapján választja.
 - A Closing tartalom típusát a nap párossága határozza meg; a Szerkesztői jósda minden nap a kiadás legvégén áll.
