@@ -63,6 +63,7 @@ QUALITY_LABELS = {
     "domain_and_topic":"Domain és témakör megadva",
     "answer_explanation_match":"Válaszkulcs és magyarázat egyezik",
     "gate_execution":"A minőségkapu lefutása",
+    "reviewer_decision":"Összesített szerkesztői döntés (súlyosság alapján)",
     "approved":"Összesített jóváhagyás",
     "opinions_coherent":"A vélemények gondolatmenete koherens",
     "historical_persona_consistent":"Történelmi személyiséghez illeszkedő álláspont",
@@ -198,24 +199,28 @@ def section_health(date, logtext):
             for item in items:
                 if item.get("processing_status")=="failed":
                     code=item.get("section_code") or "ismeretlen"
-                    if item.get("editor_note") in ("MAGYAR AGORA","WORLD AGORA"): code="agora"
+                    if item.get("editor_note") in ("MAGYAR AGORA", "WORLD AGORA"): code="agora"
                     missing.add(code)
     except Exception:
         pass
     for line in logtext.splitlines():
-        match=re.search(r"rovateltérések\s*=\s*(\{.*?\})",line)
+        match=re.search(r"(?:rovateltérések|hibák)\\s*=\\s*(\\{.*?\\})",line)
         if match:
             try:
                 for code,count in ast.literal_eval(match.group(1)).items():
                     if int(count)>0: missing.add(str(code))
             except (ValueError,SyntaxError,TypeError): pass
-        agora=re.search(r"AGORA-eltérések\s*=\s*(\[[^]]*\])",line)
+        agora=re.search(r"AGORA-eltérések\\s*=\\s*(\\[[^]]*\\])",line)
         if agora:
             try:
                 if ast.literal_eval(agora.group(1)): missing.add("agora")
             except (ValueError,SyntaxError): pass
+        lower=line.casefold()
+        if "agora szerkezeti ellenőrzés blokkolta a mentést" in lower or "agora-hiba" in lower:
+            missing.add("agora")
+        if "cisa daily challenge nem ment át" in lower or "cisa kérdésgenerálási próbálkozás" in lower:
+            missing.add("cisa_daily_challenge")
     return sorted(missing)
-
 
 def parse_quality_gate_events(logtext):
     """Read explicit per-gate telemetry; never infer a pass from missing log lines."""
@@ -451,6 +456,19 @@ def build(run,jobs,logtext,rows,quota,dberror,date):
     out.append('<h2>Másodlagos generálás és minőség</h2>')
     out.append('<p>A két generálási kör összehasonlítható minőségi pontszáma nincs egységesen eltárolva, ezért minőségromlást nem állítunk mérés nélkül.</p>')
     out.append('<ul>'+("".join('<li>'+esc(x[-300:])+'</li>' for x in aux) if aux else '<li>Másodlagos generálás nem volt egyértelműen azonosítható a naplóban.</li>')+'</ul>')
+    diagnostic_failures = [
+        line.strip()[-900:] for line in logtext.splitlines()
+        if any(marker in line.casefold() for marker in (
+            "minőségellenőrzése javítást kért", "tételes elutasítás:",
+            "szerkezeti ellenőrzés blokkolta", "kérdésgenerálási próbálkozás után",
+            "qualitygateerror:", "qualitygateerror",
+        ))
+    ]
+    if diagnostic_failures:
+        out.append('<h2>Rovatgenerálási és minőségkapu-hibák – konkrét naplóokok</h2><ul>')
+        for detail in list(dict.fromkeys(diagnostic_failures))[-12:]:
+            out.append('<li>'+esc(detail)+'</li>')
+        out.append('</ul>')
     out.append('<h2>Rovatok állapota</h2>')
     if missing_sections:
         out.append('<p><b>Nem elkészült / hiányos rovatok:</b> '+esc(", ".join(NAMES.get(x,x) for x in missing_sections))+'</p>')
