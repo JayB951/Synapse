@@ -33,23 +33,13 @@ jobs:
       - name: Repository letöltése
         uses: actions/checkout@v4
 
-      - name: 06:05 időzóna-kapu
+      - name: 06:05 Europe/Budapest időzóna-kapu
         if: github.event_name == 'schedule'
         id: gate
         env:
           SCHEDULE_CRON: ${{ github.event.schedule }}
-        run: |
-          python - <<'PY'
-          from datetime import datetime
-          from zoneinfo import ZoneInfo
-          import os
-          now = datetime.now(ZoneInfo("Europe/Budapest"))
-          hour = int(now.utcoffset().total_seconds() // 3600)
-          expected = 6 - hour
-          actual = int(os.environ.get("SCHEDULE_CRON", "0 0 * * *").split()[1])
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("run=" + ("true" if actual == expected else "false") + "\n")
-          PY
+          EVENT_NAME: ${{ github.event_name }}
+        run: python publication_timing.py watchdog --github-output "$GITHUB_OUTPUT"
 
       - name: Python beállítása
         uses: actions/setup-python@v5
