@@ -59,7 +59,6 @@ def main() -> None:
         else watchdog_report_allowed(event_name, schedule, now)
     )
     if args.github_output:
-        with open(args.github_output, "a", encoding="utf-8") as output:
         write_github_outputs(args.github_output, args.mode, allowed, now)
     else:
         print("true" if allowed else "false")
