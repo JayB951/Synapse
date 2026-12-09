@@ -82,7 +82,7 @@ QUALITY_LABELS = {
     "distinct_hungarian_and_world_events":"Külön magyar és nemzetközi esemény",
 }
 
-NAMES = {"research_frontier":"Research Frontier","art_of_the_day":"Art of the Day","the_thinker":"The Thinker","battlefield":"Battlefield","fundamentals":"Fundamentals","world_explorer":"World Explorer","unsolved":"Unsolved","music_of_the_day":"Music of the Day","what_if":"WHAT IF","monster_hunt":"Napi szörnyvadászat","vs":"VS.","captain_bridge":"Kapitány a hídon","closing":"Closing","agora":"AGORA","cisa_daily_challenge":"CISA Daily Challenge"}
+NAMES = {"research_frontier":"Research Frontier","art_of_the_day":"Art of the Day","the_thinker":"The Thinker","battlefield":"Battlefield","fundamentals":"Fundamentals","world_explorer":"World Explorer","unsolved":"Unsolved","music_of_the_day":"Music of the Day","what_if":"WHAT IF","monster_hunt":"Napi szörnyvadászat","vs":"VS.","captain_bridge":"Kapitány a hídon","closing":"Closing","agora":"AGORA","cisa_daily_challenge":"CISA Daily Challenge","editorial_oracle":"Szerkesztői jósda"}
 
 def get(url, db=False):
     headers = {"Accept":"application/json"}
