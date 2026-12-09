@@ -1045,7 +1045,8 @@ def add_fiction_sections_to_existing_edition(supabase, edition, edition_date):
     if edition.get("status") != "draft":
         raise RuntimeError("A két új rovat csak draft kiadáshoz illeszthető.")
     closing = [row["position"] for row in rows if row.get("section_code") == "closing"]
-    insert_at = min(closing) if closing else max((row["position"] for row in rows), default=0) + 1
+    oracle = [row["position"] for row in rows if row.get("section_code") == "editorial_oracle"]
+    insert_at = min(closing) if closing else min(oracle) if oracle else max((row["position"] for row in rows), default=0) + 1
     shifted, inserted_ids = [], []
     try:
         for row in sorted([x for x in rows if x["position"] >= insert_at], key=lambda x:x["position"], reverse=True):
@@ -1210,9 +1211,15 @@ def add_missing_required_sections_to_existing_edition(supabase, edition, edition
     oracle_additions = [
         item for item in additions if item.get("section_code") == "editorial_oracle"
     ]
+    oracle_positions = [
+        row.get("position") for row in rows
+        if row.get("section_code") == "editorial_oracle" and row.get("position") is not None
+    ]
     insert_position = (
         min(closing_positions)
         if closing_positions
+        else min(oracle_positions)
+        if oracle_positions
         else max((row.get("position", 0) for row in rows), default=0) + 1
     )
     shifted = []
