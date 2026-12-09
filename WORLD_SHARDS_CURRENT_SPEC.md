@@ -4,7 +4,7 @@
 **Alapág:** `main`  
 **Audit alapjául szolgáló main commit:** `9af4f22a1b2e77ffdf6c655faa26ab27aefaee08`  
 **Auditjavítások main merge commitje:** `6f9b47463d135299a4e380b820069a8b46d093d7`  
-**Spec-verzió:** 1.10  
+**Spec-verzió:** 1.11  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -411,7 +411,7 @@ A handler-regiszter tesztje a regiszterben való jelenlétet és a validációs 
 
 - A WatchDog a publikációs állapotot, hiányzó rovatokat, minőségkapukat, provider-hívásokat, kvótajelzőket és e-mail-kézbesítést együtt vizsgálja.
 - Külön kell választania a napi kvótakimerülést, perces rate limitet, hálózati időtúllépést/503-as kiesést, hibás modellválasztást és érvénytelen JSON-választ.
-- A tokenelszámolás provider, modell, logikai rovat és művelet szerint történik; a mért, becsült és ismeretlen fogyasztás különbözik. A prompt és a generált szöveg nem kerülhet a telemetria-adatbázisba.
+- A tokenelszámolás provider, modell, logikai rovat és művelet szerint történik; a mért, becsült és ismeretlen fogyasztás különbözik. A WatchDognak rovat × provider bontásban kell megjelenítenie a Gemini, Cloudflare és Groq token/hívásszámokat; minden aktív rovatnál a quality-gate státuszt is mutatnia kell (átment / elbukott / nem mérhető / nem futott). A második szerkesztői köröket, provider failovert és degraded fallbacket külön kell jeleznie, és kiadásrekord hiányában is fel kell sorolnia a manifest szerinti nem igazolt rovatokat. A prompt és a generált szöveg nem kerülhet a telemetria-adatbázisba.
 - A szolgáltató által nem lekérdezhető fennmaradó kvóta nem becsülhető. A napi AI-keret felhasználását a World Shards összes azonos napi workflow-jával együtt kell értelmezni.
 - Ha a Supabase-telemetria hiányos, a WatchDog a workflow-naplókból részleges adatot állíthat vissza, de ezt részlegesként kell megjelölnie.
 - A WatchDog nem alakítható át repo-független monitorrá; a felhasználó workflow-alapú jelzést kért.
@@ -448,6 +448,7 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. A
 | DEC-008 | A 06:00 e-mail- és 06:05 WatchDog-kapu GITHUB_OUTPUT sorainak hibás escape-elése. | **Kódjavítás és CI sikeres PR #73-ban:** a valódi sortörés, a kézi full-email kiskapu megszüntetése és a regressziós tesztek készen vannak; az éles időzítési működés csak a merge és az első ütemezett futás után igazolt. |
 | DEC-009 | A 2026-12-09-i régi futás AI-telemetriája 7 Groq-hívást unclassified rovatkóddal rögzített (8 880 token). | **Kódszinten javítva:** a régi futás ac2cebb commiton futott, amelyben az érintett gyűjtők még nem állítottak usage contextet. A jelenlegi mainben a CISA, WHAT IF, VS és Monster Hunt gyűjtők már beállítják; a következő éles futás telemetriájával kell igazolni. |
 | DEC-010 | A production Supabase migrációs napló 7 bejegyzést tartalmaz, miközben a repository supabase/migrations/ mappájában 2 fájl található. | **Nyitott:** migrációs forrásigazság- és reprodukálhatósági audit szükséges; visszamenőleges vagy kitalált migráció nem készülhet. |
+| DEC-011 | A WatchDog nem mutatta a provider-tokeneket rovat × provider bontásban, és kiadásrekord hiányában nem sorolta fel a teljes aktív manifestet. | **Javítás alatt PR #75-ben:** per-rovat provider-mátrix, minden aktív rovat quality státusza, második kör/provider failover táblázat és no-edition missing lista. |
 
 ## 11. Karbantartási szabály
 
@@ -691,6 +692,22 @@ Mind a négy Edge Function verify_jwt=false beállítással fut. A manuális rec
 - Supabase Advisor figyelmeztetések: 3 publikus SECURITY DEFINER RPC anon EXECUTE jogosultsággal (get_agora_vote_summaries, get_article_rating_summaries, submit_agora_vote); 1 mutable search_path figyelmeztetés a set_updated_at függvényen; 9 RLS initplan teljesítményfigyelmeztetés.
 - Ezeket nem módosítottuk. A publikus vote/rating API-k hozzáférési szerződését és a függvények tényleges jogosultságát célzottan kell felülvizsgálni; a figyelmeztetés önmagában nem bizonyít kihasználható sérülékenységet.
 - A PR #72 és a jelen audit nem módosított production adatbázist, migrációt vagy Edge Functiont.
+
+### 15.6 WatchDog diagnosztikai audit
+
+A PR #72 utáni WatchDog riport már tartalmazta a provider összesített tokenfogyasztását, a rovatonkénti összesített tokenmennyiséget, a strukturált quality-gate eseményeket és néhány másodlagos generálási naplójelet. A teljes követelményhez azonban három hiány maradt:
+- A rovatonkénti tokenösszeg nem volt Gemini / Cloudflare / Groq providerre bontva.
+- A quality-gate riport csak a ténylegesen naplózott eseményeket mutatta; az aktív manifest azon rovatainál, ahol a kapu el sem indult, nem volt explicit „NEM FUTOTT” sor.
+- Ha még nem létezett shard_editions sor, a section_health nem adott vissza hiányzó rovatokat. A második kör és a provider-failover naplószintű összefoglalása sem volt teljes.
+
+A PR #75 ezeket javítja:
+- Rovat × provider token/hívás mátrix Gemini, Cloudflare és Groq oszlopokkal; ismeretlen token külön jelölve.
+- Minden aktív manifest-rovat explicit quality státusza: ÁTMENETT / ELBUKOTT / NEM MÉRHETŐ / NEM FUTOTT.
+- A ROVAT-SZINTŰ GENERÁLÁSI PRÓBÁLKOZÁS naplók feldolgozása: első/második szerkesztői kör és tényleges provider-tartalék útvonal.
+- Fallback/failover/degraded jelölések bekerülnek a másodlagos műveletek összesítésébe.
+- Ha az adott naphoz még nincs edition rekord, a WatchDog a dátumspecifikus manifest összes aktív logikai rovatát nem igazolt/hiányzó állapotként sorolja fel.
+
+A hátralévő tokenkeret továbbra is „nem lekérdezhető”, ha a provider API nem ad hiteles maradékértéket; a WatchDog nem becsül kvótát.
 
 ### 15.6 Javítási sorrend és elfogadási bizonyíték
 
