@@ -369,14 +369,22 @@ Szöveg:
         verdict = parse_ai_json_object(raw, "rugalmas rovat szerkesztői bírálata")
     except Exception as error:
         logger.warning("%s: első AI-bírálat nem volt értékelhető; strukturált Groq ellenőrző következik: %s", section_code, error)
-        verdict = _groq_structured_review(prompt, section_code, fields, max_tokens=1600)
+        try:
+            verdict = _groq_structured_review(prompt, section_code, fields, max_tokens=1600)
+        except Exception as groq_error:
+            logger.error("%s: a Gemini és a Groq bíráló sem érhető el; a tartalmi review unknown marad.", section_code)
+            return {"severity": "UNKNOWN", "reason": f"AI-review szolgáltatói hiba; determinisztikus ellenőrzés marad érvényben: {groq_error}"}
     if (
         not isinstance(verdict, dict)
         or any(not isinstance(verdict.get(field), bool) for field in fields)
         or str(verdict.get("severity") or "").upper() not in {"NON", "NONE", "MINOR", "MID", "HIGH", "MAJOR", "CRITICAL"}
         or not str(verdict.get("reason") or "").strip()
     ):
-        verdict = _groq_structured_review(prompt, section_code, fields, max_tokens=1600)
+        try:
+            verdict = _groq_structured_review(prompt, section_code, fields, max_tokens=1600)
+        except Exception as groq_error:
+            logger.error("%s: a hiányos Gemini-bírálat után a Groq sem érhető el; unknown állapot.", section_code)
+            return {"severity": "UNKNOWN", "reason": f"AI-review válasz nem értékelhető és Groq nem érhető el: {groq_error}"}
     return verdict
 
 
