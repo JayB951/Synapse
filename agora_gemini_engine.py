@@ -546,6 +546,7 @@ def translate_event_to_hungarian(event, client):
         "articles": [{"title": original.get("title"), "summary": original.get("summary")}],
     }
     translation_failover_used = False
+    translation_repair_used = False
     result = client.generate_json(system, payload, TRANSLATION_SCHEMA)
 
     def unpack_translation(candidate):
@@ -595,6 +596,7 @@ def translate_event_to_hungarian(event, client):
 
     if any((translation_review or {}).get(field) is not True for field in review_fields):
         reason = str((translation_review or {}).get("reason") or "A fordítás ellenőrzése nem adott elfogadható eredményt.")
+        translation_repair_used = True
         repair_system = (
             "Tapasztalt magyar hírszerkesztő és fordító vagy. Javítsd ki a mellékelt magyar fordítást "
             "kizárólag az eredeti angol cím és összefoglaló alapján. A minőségellenőr konkrét kifogását "
@@ -652,7 +654,7 @@ def translate_event_to_hungarian(event, client):
         "translation_provider": translation_provider,
         "translation_failover_used": translation_failover_used,
         "translation_review": translation_review,
-        "translation_repair_used": bool(translation_failover_used and translation_review),
+        "translation_repair_used": translation_repair_used,
     }
 
 def _clean_news_title(value):
