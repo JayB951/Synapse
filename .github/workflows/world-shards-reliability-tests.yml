@@ -167,6 +167,8 @@ on:
       - "world_explorer_space_collector.py"
       - "tests/test_world_explorer_space_collector.py"
       - "music_collector.py"
+      - "content_deduplication.py"
+      - "test_content_deduplication.py"
       - "edition_schedule.py"
       - "test_edition_schedule.py"
       - "tests/test_edition_builder_manifest.py"

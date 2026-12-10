@@ -62,6 +62,45 @@ class ContentDeduplicationTests(unittest.TestCase):
         self.assertEqual(fresh, [candidate])
         self.assertEqual(duplicates, [])
 
+    def test_distinct_cisa_questions_can_share_the_isaca_reference_url(self):
+        shared_url = "https://www.isaca.org/credentialing/cisa/cisa-exam-content-outline"
+        history = [{
+            "id": "old-cisa",
+            "section_code": "cisa_daily_challenge",
+            "title": "Auditing a cloud migration",
+            "source_url": shared_url,
+            "metadata": {"question_fingerprint": "fingerprint-old"},
+        }]
+        candidate = {
+            "id": "new-cisa",
+            "section_code": "cisa_daily_challenge",
+            "title": "Security requirements in agile sprints",
+            "source_url": shared_url,
+            "metadata": {"question_fingerprint": "fingerprint-new"},
+        }
+        self.assertFalse(is_duplicate(candidate, history))
+        fresh, duplicates = filter_recent_duplicates([candidate], history)
+        self.assertEqual(fresh, [candidate])
+        self.assertEqual(duplicates, [])
+
+    def test_same_cisa_question_fingerprint_is_still_a_duplicate(self):
+        shared_url = "https://www.isaca.org/credentialing/cisa/cisa-exam-content-outline"
+        history = [{
+            "id": "old-cisa",
+            "section_code": "cisa_daily_challenge",
+            "title": "Original title",
+            "source_url": shared_url,
+            "metadata": {"question_fingerprint": "same-question"},
+        }]
+        candidate = {
+            "id": "new-cisa",
+            "section_code": "cisa_daily_challenge",
+            "title": "Different wording",
+            "source_url": shared_url,
+            "metadata": {"question_fingerprint": "same-question"},
+        }
+        self.assertTrue(is_duplicate(candidate, history))
+
     def test_doi_is_cross_source_identity(self):
         history = [{
             "id": "old",
