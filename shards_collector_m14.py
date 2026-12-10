@@ -401,15 +401,15 @@ def unsolved_candidate_rejection_reason(page):
         return "disambiguation_page"
 
     normalized_title = re.sub(r"[^a-z0-9 ]+", " ", title.casefold())
-    normalized_title = re.sub(r"\\s+", " ", normalized_title).strip()
+    normalized_title = re.sub(r"\s+", " ", normalized_title).strip()
     if normalized_title in UNSOLVED_GENERIC_TITLES:
         return "generic_title"
 
     # One named case only; never a catch-all list, directory, chronology or overview.
     if re.search(
-        r"\\b(?:list|lists|index|category|catalog|catalogue|directory|timeline|chronology)\\b"
-        r"|\\bpeople who (?:disappeared|vanished|went missing)\\b"
-        r"|\\bmissing persons\\b",
+        r"\b(?:list|lists|index|category|catalog|catalogue|directory|timeline|chronology)\b"
+        r"|\bpeople who (?:disappeared|vanished|went missing)\b"
+        r"|\bmissing persons\b",
         normalized_title,
         re.IGNORECASE,
     ):
@@ -417,8 +417,8 @@ def unsolved_candidate_rejection_reason(page):
 
     evidence_text = extract[:3500].casefold()
     if re.search(
-        r"^\\s*(?:this is|the following is|here is) (?:a )?(?:list|directory|catalogue|catalog)\\b"
-        r"|^\\s*(?:list of|index of)\\b",
+        r"^\s*(?:this is|the following is|here is) (?:a )?(?:list|directory|catalogue|catalog)\b"
+        r"|^\s*(?:list of|index of)\b",
         evidence_text,
         re.IGNORECASE,
     ):
@@ -462,9 +462,8 @@ def unsolved_candidate_rejection_reason(page):
     if not (title_matches or named_case_title):
         return "title_not_specific_case"
 
-    # Do not require a second, overlapping wording pattern: Wikipedia summaries
-    # often state that evidence is inconclusive without using a question-shaped
-    # phrase. Explicit unresolved evidence + a named case is sufficient.
+    # A named case plus explicit unresolved evidence is enough. Do not require
+    # a second overlapping phrase that many legitimate Wikipedia summaries lack.
     return None
 
 
