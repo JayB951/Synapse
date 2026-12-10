@@ -6,7 +6,7 @@
 **Auditjavítások main merge commitje:** `6f9b47463d135299a4e380b820069a8b46d093d7`  
 **WatchDog és cron javítások main merge commitje:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
 **Aktuális main HEAD az audit lezárásakor:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
-**Spec-verzió:** 1.15  
+**Spec-verzió:** 1.16  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -183,7 +183,7 @@ A kézi részleges publikáció nem helyettesíti a normál automatikus publiká
 
 - A napi kiadás teljes termelési futtatása nélkül rendszeresen ellenőrizni kell a vezérlési útvonalat. Erre a `world_shards_dry_run.py` és a `.github/workflows/world-shards-dry-run-probe.yml` szolgál.
 - A Dry Run kizárólag a dátumhoz kötött manifestet, a rovatrotációkat, a publikációs és WatchDog időzítési kapukat, valamint a napi és WatchDog workflow kötelező lépéseinek jelenlétét vizsgálja. Nem indíthat gyűjtőt, AI-szolgáltatói hívást, Supabase-írást, publikációt vagy éles kiadási e-mailt.
-- A szimulációnak legalább a téli/nyári időszámítást, a 06:00-s elsődleges publikációt, a 06:30-as tartalék indítást, a késleltetett aznapi indulást, a 06:05–06:55 WatchDog-újrapróbálkozási ablakot, a dátumhoz kötött `repository_dispatch` helyreállítást, a másnapi dátum elutasítását, a 06:00 előtti tiltást és a kézi esemény kizárását kell ellenőriznie.
+- A szimulációnak legalább a téli/nyári időszámítást, a 06:00-s elsődleges publikációt, a 06:30-as tartalék indítást, a késleltetett aznapi indulást, a 06:05–06:55 WatchDog-újrapróbálkozási ablakot, a dátumhoz kötött `repository_dispatch` helyreállítást, a másnapi dátum elutasítását, a 06:00 előtti tiltást és a kézi esemény kizárását kell ellenőriznie. A tartalmi regressziókban szerepeljen a 84 szavas CISA audithelyzet elfogadása, a hiányos Fundamentals/Battlefield AI-bírálat közvetlen Groq strukturált failoverje, valamint az AGORA hiányos fordításának Groq újrapróbálása és független nyelvi ellenőrzése.
 - A Dry Run három egymást követő kiadási dátum manifestjét ellenőrzi, beleértve a páros/páratlan napot, a háromnapos Fantasy Challenge-rotációt, a World Explorer és Language of the Day rotációját, a 17 tartalmi elem / 14 aktív logikai rovat invariánst.
 - A kézi `workflow_dispatch` teszt alapértelmezésben küldhet `[TESZT]` tárgyú diagnosztikai e-mailt a WatchDog címzettjére. A tesztlevél nem hozhat létre napi kézbesítési nyugtát, és nem számítható éles kiadási kézbesítésnek.
 - A Schedule Probe Budapest szerint 06:10-kor és 06:45-kor ellenőrzi a GitHub Actions napi kiadás és WatchDog időzített futásait. Nem elég a workflow összesített sikerállapotát vizsgálni: a futásazonosítót, indulási időt, futási állapotot, jobokat, aktív/hibás/kihagyott lépéseket, valamint a napi e-mailküldési és WatchDog-jelentési lépés eredményét is meg kell őrizni.
@@ -475,6 +475,7 @@ Régi tervdokumentum nem tekinthető önmagában aktuális termékszabálynak. A
 | DEC-011 | A WatchDog nem mutatta a provider-tokeneket rovat × provider bontásban, és kiadásrekord hiányában nem sorolta fel a teljes aktív manifestet. | **Merged PR #75, CI sikeres:** per-rovat provider-mátrix, minden aktív rovat quality státusza, második kör/provider failover táblázat és no-edition missing lista. Az első éles 06:05 riport még hátravan. |
 | DEC-012 | A 06:00 publikációs kapu cron parserének egész órát váró logikája nem tudta értelmezni a napi workflow tényleges 22-23,0-5 óratartományát. | **Merged PR #75, CI sikeres:** cron lista/tartomány parser és regressziós teszt a valós napi cronra téli és nyári időszámítás mellett. Az első éles 06:00 futás még hátravan. |
 | DEC-013 | A GitHub Actions elhagyhatja vagy késleltetheti az időzített napi indítást; a korábbi WatchDog csak jelezte a hiányt, nem állította helyre. | **Javasolt megoldás PR-ágon:** a WatchDog ismételt, 06:05–06:55 közötti időzítése és aznapi, dátumhoz kötött `repository_dispatch` helyreállítása. Csak az Actions API által elfogadott kérést jelenti elfogadottnak; a tényleges indulást külön futásazonosítóval kell igazolni. Nincs külső scheduler és nincs production DB/Edge Function módosítás. CI és első éles futás még szükséges. |
+| DEC-014 | A 2026-12-09-i éles futás négy logikai rovatnál állt meg: CISA, Fundamentals, Battlefield és AGORA. | A jelenlegi `main` kódban a CISA prompt és szóhatár összehangolt (60–120 szavas helyzet, 80–140 szavas indoklás; 84 szavas regressziós teszt), a Fundamentals és Battlefield hiányos első AI-bírálat esetén strukturált Groq failovert használ, az AGORA pedig hiányos fordításnál Groq fordítást és független nyelvi/tényhűségi ellenőrzést próbál. Ezeket a meglévő regressziós tesztek lefedik. A kódjavítások CI-ben igazoltak; az éles providerlánc következő napi futásának eredménye még szükséges. |
 
 ## 11. Karbantartási szabály
 
