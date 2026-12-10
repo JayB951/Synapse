@@ -434,6 +434,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
                 self.groq_calls = 0
                 self.repair_payload = None
             def generate_json(self, system, payload, schema):
+                self.last_used_model = "cloudflare:test-model"
                 return self.responses.pop(0)
             def _generate_groq_json(self, system, payload):
                 self.groq_calls += 1
