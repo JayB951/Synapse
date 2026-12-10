@@ -115,6 +115,48 @@ def fetch_run_jobs(run_id):
             "active_steps":active,"failed_steps":failed,"skipped_steps":skipped,"steps":steps})
     return summary
 
+def fetch_workflow_runs(workflow_file):
+    repository=os.environ.get("GITHUB_REPOSITORY","")
+    token=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN","")
+    if not repository or not token: raise RuntimeError("Hiányzik a GitHub API hozzáférés a workflow-futásokhoz.")
+    url=f"https://api.github.com/repos/{repository}/actions/workflows/{workflow_file}/runs?branch=main&per_page=100"
+    req=urllib.request.Request(url,headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"})
+    with urllib.request.urlopen(req,timeout=25) as response: return json.loads(response.read().decode("utf-8")).get("workflow_runs",[])
+
+def inspect_workflow_runs(workflow_file, local_date, email_step_fragment):
+    runs=fetch_workflow_runs(workflow_file)
+    matches=[]
+    for run in runs:
+        if run.get("event")!="schedule": continue
+        stamp=run.get("run_started_at") or run.get("created_at")
+        if not stamp: continue
+        try: run_date=datetime.fromisoformat(stamp.replace("Z","+00:00")).astimezone(TZ).date().isoformat()
+        except ValueError: continue
+        if run_date==local_date: matches.append(run)
+    matches.sort(key=lambda r:(r.get("run_number",0),r.get("run_attempt",1)),reverse=True)
+    details=[]; email_confirmed=False
+    for run in matches[:12]:
+        jobs=fetch_run_jobs(run["id"])
+        steps=[step for job in jobs for step in job.get("steps",[])]
+        email_steps=[step for step in steps if email_step_fragment.lower() in (step.get("name") or "").lower()]
+        if any(step.get("conclusion")=="success" for step in email_steps): email_confirmed=True
+        details.append({"run_id":run.get("id"),"run_number":run.get("run_number"),"status":run.get("status"),
+            "conclusion":run.get("conclusion"),"created_at":run.get("created_at"),"run_started_at":run.get("run_started_at"),
+            "html_url":run.get("html_url"),"jobs":jobs,
+            "email_step":[{"name":step.get("name"),"status":step.get("status"),"conclusion":step.get("conclusion")} for step in email_steps]})
+    base=classify_daily_run(runs,local_date)
+    latest=details[0] if details else None
+    if email_confirmed: delivery={"state":"SMTP_ACCEPTED","message":"Legalább egy mai futás e-mail-lépése sikeresen befejeződött."}
+    elif not latest: delivery={"state":"NO_CONFIRMATION","message":"A mai workflow e-mail-kézbesítéséről nincs futási adat."}
+    elif latest["status"] in ("queued","in_progress","waiting","pending"):
+        delivery={"state":"PENDING","message":"A napi e-mailküldési lépés még nem igazolt."}
+    else:
+        step=latest.get("email_step",[])
+        delivery={"state":"NOT_CONFIRMED","message":"A mai workflow-ban nem található sikeres e-mailküldési lépés; ellenőrizd a kihagyás feltételét és a korábbi kézbesítési nyugtát."}
+    return {"state":base["state"],"message":base["message"],"run":base.get("run"),
+        "jobs":latest.get("jobs",[]) if latest else [],"runs_today":details,
+        "delivery":delivery}
+
 def fetch_daily_runs():
     repository=os.environ.get("GITHUB_REPOSITORY","")
     token=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN","")
@@ -140,17 +182,23 @@ def send_email(subject, plain, html_body):
     raise RuntimeError("SMTP-kézbesítés sikertelen: "+";".join(errors))
 
 def render_email(report, test_email):
-    probe=report.get("daily_run",{}); run=probe.get("run") or {}
+    daily=report.get("daily_run",{}); watchdog=report.get("watchdog_run",{})
     title="[TESZT] WORLD SHARDS – futáspróba" if test_email else "WORLD SHARDS – automatikus indulási riasztás"
     lines=[title, f"Vizsgálat ideje: {report.get('generated_at')}", f"Vizsgált kiadási dátum: {report.get('edition_date')}",
         f"Manifest: {report.get('manifest',{}).get('planned_items','17')} tartalmi elem / {report.get('manifest',{}).get('active_logical_sections','14')} aktív logikai rovat",
         f"Időzítési és workflow-szimuláció: {'SIKERES' if report.get('dry_run_passed') else 'HIBÁS'}",
-        f"Valódi napi workflow: {probe.get('state','N/A')} – {probe.get('message','Nem vizsgáltuk.')}",
-        f"Futásazonosító: {run.get('id','nincs')}", f"Futás linkje: {run.get('html_url','nincs')}",
-        f"Indulás: {run.get('run_started_at') or run.get('created_at','nincs')}",
-        f"Workflow státusz: {run.get('status','nincs')}; eredmény: {run.get('conclusion','nincs')}",
+        f"Napi kiadás: {daily.get('state','N/A')} – {daily.get('message','Nem vizsgáltuk.')}",
+        f"Napi e-mail: {daily.get('delivery',{}).get('state','N/A')} – {daily.get('delivery',{}).get('message','')}",
+        f"WatchDog: {watchdog.get('state','N/A')} – {watchdog.get('message','Nem vizsgáltuk.')}",
+        f"WatchDog e-mail: {watchdog.get('delivery',{}).get('state','N/A')} – {watchdog.get('delivery',{}).get('message','')}",
     ]
-    for job in probe.get("jobs", []):
+    for probe_name, probe in (("Napi kiadás",daily),("WatchDog",watchdog)):
+        run=probe.get("run") or {}
+        lines.extend([f"{probe_name} futásazonosító: {run.get('id','nincs')}",
+            f"{probe_name} futás linkje: {run.get('html_url','nincs')}",
+            f"{probe_name} indulás: {run.get('run_started_at') or run.get('created_at','nincs')}",
+            f"{probe_name} státusz: {run.get('status','nincs')}; eredmény: {run.get('conclusion','nincs')}"])
+    for job in daily.get("jobs", []) + watchdog.get("jobs", []):
         lines.append(f"Job: {job.get('job')} – {job.get('status')} / {job.get('conclusion')}")
         if job.get("active_steps"): lines.append("Folyamatban: " + ", ".join(job["active_steps"]))
         if job.get("failed_steps"): lines.append("Hibás lépések: " + ", ".join(job["failed_steps"]))
@@ -180,15 +228,18 @@ def main():
     args=parser.parse_args()
     report=build_dry_run(args.date or None)
     if args.mode=="probe":
-        status=classify_daily_run(fetch_daily_runs(),report["edition_date"])
-        if status.get("run") and status["run"].get("id"):
-            status["jobs"]=fetch_run_jobs(status["run"]["id"])
-        else:
-            status["jobs"]=[]
+        daily=inspect_workflow_runs("world-shards-daily.yml",report["edition_date"],"Napi kiadás e-mailben")
+        watchdog=inspect_workflow_runs("world-shards-matrix-watchdog.yml",report["edition_date"],"WatchDog napi jelentés")
         now=datetime.now(TZ)
         phase="early" if (now.hour,now.minute)<(6,30) else "late"
-        report["daily_run"]=status; report["probe_phase"]=phase
-        report["alert_required"]=status["state"] in ("MISSING","FAILED","UNKNOWN") or (phase=="late" and status["state"]=="RUNNING")
+        report["daily_run"]=daily; report["watchdog_run"]=watchdog; report["probe_phase"]=phase
+        bad_states=("MISSING","FAILED","UNKNOWN")
+        report["alert_required"]=(
+            daily["state"] in bad_states or watchdog["state"] in bad_states
+            or (phase=="late" and (daily["state"]=="RUNNING" or watchdog["state"]=="RUNNING"))
+            or (phase=="late" and daily["delivery"]["state"]=="NOT_CONFIRMED")
+            or watchdog["delivery"]["state"]=="NOT_CONFIRMED"
+        )
         report["passed"]=report["dry_run_passed"] and not report["alert_required"]
     else:
         report["daily_run"]={"state":"NOT_EXECUTED","message":"A termelési napi workflow-t nem indítottuk el."}
