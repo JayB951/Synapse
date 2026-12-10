@@ -59,6 +59,8 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn('cron: "5,15,25,35,45,55 4 * * *"', workflow)
         self.assertIn('cron: "5,15,25,35,45,55 5 * * *"', workflow)
         self.assertIn("contents: write", workflow)
+        self.assertIn("pull-request-checks:", workflow)
+        self.assertIn("if: github.event_name != 'pull_request'", workflow)
         self.assertIn("dispatch_daily_recovery", report)
         self.assertIn('API + "/dispatches"', report)
         self.assertIn("workflow_dispatch:", workflow)
