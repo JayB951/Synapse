@@ -179,6 +179,19 @@ A kézi részleges publikáció nem helyettesíti a normál automatikus publiká
 - A visszaállított archívum csak akkor tekinthető késznek, ha az edition státusza published; a draft archívum helyreállítási adat, nem kézbesíthető kiadás.
 - A napi e-mail delivery receipt megakadályozza a duplikált kézbesítést. Az e-mail SMTP-elfogadása nem bizonyítja a végfelhasználói postaládába érkezést.
 
+## 3.4 Nem destruktív futásszimuláció és ütemezési próbaőr
+
+- A napi kiadás teljes termelési futtatása nélkül rendszeresen ellenőrizni kell a vezérlési útvonalat. Erre a `world_shards_dry_run.py` és a `.github/workflows/world-shards-dry-run-probe.yml` szolgál.
+- A Dry Run kizárólag a dátumhoz kötött manifestet, a rovatrotációkat, a publikációs és WatchDog időzítési kapukat, valamint a napi és WatchDog workflow kötelező lépéseinek jelenlétét vizsgálja. Nem indíthat gyűjtőt, AI-szolgáltatói hívást, Supabase-írást, publikációt vagy éles kiadási e-mailt.
+- A szimulációnak legalább a téli/nyári időszámítást, a 06:00-s elsődleges publikációt, a 06:30-as tartalék indítást, a késleltetett aznapi indulást, a 06:05/06:15 WatchDog-ablakot, a 06:00 előtti tiltást és a kézi esemény kizárását kell ellenőriznie.
+- A Dry Run három egymást követő kiadási dátum manifestjét ellenőrzi, beleértve a páros/páratlan napot, a háromnapos Fantasy Challenge-rotációt, a World Explorer és Language of the Day rotációját, a 17 tartalmi elem / 14 aktív logikai rovat invariánst.
+- A kézi `workflow_dispatch` teszt alapértelmezésben küldhet `[TESZT]` tárgyú diagnosztikai e-mailt a WatchDog címzettjére. A tesztlevél nem hozhat létre napi kézbesítési nyugtát, és nem számítható éles kiadási kézbesítésnek.
+- A Schedule Probe Budapest szerint 06:10-kor és 06:45-kor ellenőrzi a GitHub Actions napi kiadás és WatchDog időzített futásait. Nem elég a workflow összesített sikerállapotát vizsgálni: a futásazonosítót, indulási időt, futási állapotot, jobokat, aktív/hibás/kihagyott lépéseket, valamint a napi e-mailküldési és WatchDog-jelentési lépés eredményét is meg kell őrizni.
+- A napi kiadás hiányzó vagy hibás indulása, a 06:45-kor még folyamatban lévő futás, illetve a napi e-mail vagy WatchDog-jelentés kézbesítésének hiánya riasztást vált ki. A riasztás tartalmazza a futás linkjét és az azonosított hibás vagy kihagyott lépéseket.
+- A GitHub Actions scheduled eseményének hiányát egy ugyanazon GitHub Actions rendszeren futó próbaőr nem tudja garantáltan jelezni, ha a GitHub egyáltalán nem indítja el a próbaőr workflow-ját sem. A kézi indítás ezért külön ellenőrzési lehetőség; a scheduled próbaőr a tényleges futási előzményeket és a késői/hibás indulást vizsgálja.
+- A tesztworkflow PR-ellenőrzéskor nem küld e-mailt. Kézi indításkor csak a kifejezetten engedélyezett `[TESZT]` levelet küldi; ütemezett futáskor csak hiányzó, hibás vagy elhúzódó folyamat esetén küld riasztást.
+- A JSON diagnosztikai jelentést Actions artifactként is meg kell őrizni, hogy a futás és az ellenőrzési eredmény utólag összehasonlítható legyen.
+
 ## 4. AGORA – aktuális termékszabály
 
 ### 4.1 Napi szerkezet
