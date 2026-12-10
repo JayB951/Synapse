@@ -1,7 +1,11 @@
 """Manifest logical-section accounting tests for the edition builder."""
+import os
 import unittest
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
-from edition_builder import validate_edition_selection, is_usable_unsolved_candidate
+import edition_builder
+from edition_builder import validate_edition_selection, is_usable_unsolved_candidate, get_candidates
 from edition_schedule import edition_manifest
 
 
@@ -75,6 +79,36 @@ class EditionBuilderManifestTests(unittest.TestCase):
         # Missing Research Frontier, AGORA, Art of the Day, and WHAT IF = four.
         with self.assertRaisesRegex(RuntimeError, "4 hibás/hiányzó rovat"):
             validate_edition_selection(items, EDITION_DATE)
+
+    def test_existing_manifest_draft_runs_missing_section_backfill(self):
+        manifest = edition_manifest(EDITION_DATE)
+        existing = {
+            "id": "draft-1",
+            "status": "draft",
+            "metadata": {
+                "edition_manifest_version": 1,
+                "edition_manifest": manifest,
+                "planned_item_count": manifest["planned_item_count"],
+            },
+        }
+        with patch.dict(os.environ, {"EDITION_DATE": EDITION_DATE}, clear=False), \
+             patch.object(edition_builder, "get_supabase_client", return_value=object()), \
+             patch.object(edition_builder, "get_existing_edition", return_value=existing), \
+             patch.object(edition_builder, "add_missing_required_sections_to_existing_edition") as backfill:
+            edition_builder.main()
+        backfill.assert_called_once_with(backfill.call_args.args[0], existing, EDITION_DATE)
+
+    def test_cisa_candidates_include_selected_rows_for_the_same_manifest_date(self):
+        client = MagicMock()
+        query = client.table.return_value.select.return_value
+        query.eq.return_value = query
+        query.in_.return_value = query
+        query.contains.return_value = query
+        query.order.return_value = query
+        query.limit.return_value = query
+        query.execute.return_value = SimpleNamespace(data=[])
+        get_candidates(client, "cisa_daily_challenge", limit=1, edition_date=EDITION_DATE)
+        query.in_.assert_called_once_with("status", ["candidate", "selected"])
 
 
 if __name__ == "__main__":
