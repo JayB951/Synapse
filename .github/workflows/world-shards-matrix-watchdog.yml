@@ -18,7 +18,7 @@ on:
 
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 concurrency:
   # Serialize the scheduled final report and manual test runs so receipt checks cannot race.
@@ -26,9 +26,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pull-request-checks:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Repository letöltése
+        uses: actions/checkout@v4
+
+      - name: Python beállítása
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: WatchDog kódellenőrzés
+        run: |
+          python -m py_compile watchdog_report.py publication_timing.py
+          python -m unittest test_watchdog_report.py test_publication_timing.py -v
+
   report:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
     steps:
       - name: Repository letöltése
         uses: actions/checkout@v4
@@ -45,12 +69,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: WatchDog kódellenőrzés
-        if: github.event_name == 'pull_request'
-        run: |
-          python -m py_compile watchdog_report.py publication_timing.py
-          python -m unittest test_watchdog_report.py test_publication_timing.py -v
 
       - name: WatchDog napi jelentés
         id: report
