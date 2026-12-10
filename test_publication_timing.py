@@ -15,11 +15,11 @@ class PublicationTimingTests(unittest.TestCase):
         now = datetime(2026, 7, 15, 4, 0, tzinfo=timezone.utc)
         self.assertTrue(publication_release_allowed("schedule", "0 4 * * *", now))
 
-    def test_publication_is_blocked_before_and_after_local_six(self):
-        before = datetime(2026, 1, 15, 4, 0, tzinfo=timezone.utc)
+    def test_publication_is_blocked_before_local_six_but_allows_late_same_day_delivery(self):
+        before = datetime(2026, 1, 15, 4, 59, tzinfo=timezone.utc)
         after = datetime(2026, 1, 15, 6, 0, tzinfo=timezone.utc)
         self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", before))
-        self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", after))
+        self.assertTrue(publication_release_allowed("schedule", "0 5 * * *", after))
 
     def test_actual_daily_workflow_hour_range_is_accepted_for_local_0600(self):
         winter_0600 = datetime(2026, 1, 15, 5, 0, tzinfo=timezone.utc)
@@ -30,13 +30,17 @@ class PublicationTimingTests(unittest.TestCase):
         self.assertTrue(publication_release_allowed("schedule", actual_daily_cron, winter_0600))
         self.assertTrue(publication_release_allowed("schedule", actual_daily_cron, summer_0600))
         self.assertFalse(publication_release_allowed("schedule", actual_daily_cron, winter_before))
-        self.assertFalse(publication_release_allowed("schedule", actual_daily_cron, winter_after))
+        self.assertTrue(publication_release_allowed("schedule", actual_daily_cron, winter_after))
 
-    def test_publication_email_window_closes_after_watchdog_deadline(self):
-        at_deadline = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
-        too_late = datetime(2026, 1, 15, 5, 6, tzinfo=timezone.utc)
-        self.assertTrue(publication_release_allowed("schedule", "0 5 * * *", at_deadline))
-        self.assertFalse(publication_release_allowed("schedule", "0 5 * * *", too_late))
+    def test_daily_retry_cron_and_late_same_day_delivery_are_allowed(self):
+        winter_retry = datetime(2026, 1, 15, 5, 30, tzinfo=timezone.utc)
+        summer_retry = datetime(2026, 7, 15, 4, 30, tzinfo=timezone.utc)
+        late_same_day = datetime(2026, 1, 15, 18, 51, tzinfo=timezone.utc)
+        too_early = datetime(2026, 1, 15, 5, 20, tzinfo=timezone.utc)
+        self.assertTrue(publication_release_allowed("schedule", "30 5 * * *", winter_retry))
+        self.assertTrue(publication_release_allowed("schedule", "30 4 * * *", summer_retry))
+        self.assertTrue(publication_release_allowed("schedule", "0 22-23,0-5 * * *", late_same_day))
+        self.assertFalse(publication_release_allowed("schedule", "30 5 * * *", too_early))
 
     def test_github_outputs_are_written_as_real_separate_lines(self):
         now = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
@@ -60,17 +64,21 @@ class PublicationTimingTests(unittest.TestCase):
         self.assertTrue(watchdog_report_allowed("schedule", "5 5 * * *", winter))
         self.assertTrue(watchdog_report_allowed("schedule", "5 4 * * *", summer))
 
-    def test_watchdog_allows_only_a_short_runner_start_grace(self):
-        before_window = datetime(2026, 1, 15, 5, 4, tzinfo=timezone.utc)
-        last_allowed = datetime(2026, 1, 15, 5, 15, tzinfo=timezone.utc)
-        too_late = datetime(2026, 1, 15, 5, 16, tzinfo=timezone.utc)
-        self.assertFalse(watchdog_report_allowed("schedule", "5 5 * * *", before_window))
-        self.assertTrue(watchdog_report_allowed("schedule", "5 5 * * *", last_allowed))
-        self.assertFalse(watchdog_report_allowed("schedule", "5 5 * * *", too_late))
+    def test_watchdog_accepts_primary_backup_and_late_same_day_start(self):
+        primary = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
+        backup = datetime(2026, 1, 15, 5, 15, tzinfo=timezone.utc)
+        late_same_day = datetime(2026, 1, 15, 18, 51, tzinfo=timezone.utc)
+        before_primary = datetime(2026, 1, 15, 5, 4, tzinfo=timezone.utc)
+        before_backup = datetime(2026, 1, 15, 5, 14, tzinfo=timezone.utc)
+        self.assertTrue(watchdog_report_allowed("schedule", "5 5 * * *", primary))
+        self.assertTrue(watchdog_report_allowed("schedule", "15 5 * * *", backup))
+        self.assertTrue(watchdog_report_allowed("schedule", "5 5 * * *", late_same_day))
+        self.assertFalse(watchdog_report_allowed("schedule", "5 5 * * *", before_primary))
+        self.assertFalse(watchdog_report_allowed("schedule", "15 5 * * *", before_backup))
 
-    def test_watchdog_rejects_0615_wrong_daylight_hour_and_manual_runs(self):
+    def test_watchdog_rejects_wrong_daylight_hour_and_manual_runs(self):
         now = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
-        self.assertFalse(watchdog_report_allowed("schedule", "15 5 * * *", now))
+        self.assertFalse(watchdog_report_allowed("schedule", "15 4 * * *", now))
         self.assertFalse(watchdog_report_allowed("schedule", "5 4 * * *", now))
         self.assertFalse(watchdog_report_allowed("workflow_dispatch", "5 5 * * *", now))
 
