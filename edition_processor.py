@@ -1332,9 +1332,9 @@ def save_processed_content(
     display_body = generated_content.get("body")
     if "novelty" in generated_content:
         display_body = (
-            "MI AZ ÚJDONSÁG?\\n\\n" + generated_content["novelty"]
-            + "\\n\\nKRITIKAI KIHÍVÁS\\n\\n" + generated_content["challenge"]
-            + "\\n\\nSZINTÉZIS\\n\\n" + generated_content["synthesis"]
+            "MI AZ ÚJDONSÁG?\n\n" + generated_content["novelty"]
+            + "\n\nKRITIKAI KIHÍVÁS\n\n" + generated_content["challenge"]
+            + "\n\nSZINTÉZIS\n\n" + generated_content["synthesis"]
         )
 
     update_data = {
