@@ -800,8 +800,7 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
         # A diagnostic test email must never consume the real 06:05 daily receipt.
         print("WatchDog tesztlevél elküldve; napi kézbesítési nyugta nem készült.")
         return
-    # This file is uploaded as a GitHub Actions artifact only after the real daily report is accepted.
-    # The receipt is uploaded only after the real daily report is accepted.
+    # Upload this receipt as an artifact only after the real daily report is accepted.
     write_delivery_receipt(date)
 
 if __name__=="__main__": main()
