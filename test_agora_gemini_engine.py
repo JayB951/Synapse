@@ -402,7 +402,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             {"title": "First", "summary": "Summary one"}, {"title": "Second", "summary": "Summary two"}]}
         response = {"event_title_hu": "Világesemény", "articles": [
             {"title_hu": "Első magyar cím", "summary_hu": "Első magyar összefoglaló"}]}
-        client = FakeClient([response, {"approved":True,"factual_fidelity":True,"natural_hungarian":True,"complete_translation":True,"reason":"A fordítás hű és természetes magyar."}])
+        client = FakeClient([response, {"approved":True,"factual_fidelity":True,"natural_hungarian":True,"complete_translation":True,"title_approved":True,"summary_approved":True,"reason":"A fordítás hű és természetes magyar."}])
         with patch("agora_gemini_engine._translate_text_free",
                    side_effect=AssertionError("A nyers gépi fordító nem használható.")):
             result = translate_event_to_hungarian(event, client)
@@ -419,14 +419,11 @@ class TwoVoiceAgoraTests(unittest.TestCase):
                 self.responses = [
                     {"event_title_hu": "", "articles": [{"title_hu": "", "summary_hu": ""}]},
                     {"approved": True, "factual_fidelity": True, "natural_hungarian": True,
-                     "complete_translation": True, "reason": "A javított fordítás teljes és pontos."},
+                     "complete_translation": True, "title_approved": True, "summary_approved": True, "reason": "A javított fordítás teljes és pontos."},
                 ]
                 self.groq_responses = [
-                    {"event_title_hu": "", "articles": [{"title_hu": "", "summary_hu": ""}]},
-                    {"event_title_hu": "Világesemény", "articles": [
-                        {"title_hu": "A nemzetközi esemény magyar címe",
-                         "summary_hu": "A teljes, pontos magyar összefoglaló."}
-                    ]},
+                    {"title_hu": "A nemzetközi esemény magyar címe",
+                     "summary_hu": "A teljes, pontos magyar összefoglaló."},
                 ]
                 self.groq_calls = 0
                 self.repair_payload = None
@@ -450,7 +447,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertEqual(result["articles"][0]["summary"], "A teljes, pontos magyar összefoglaló.")
         self.assertTrue(result["translation_repair_used"])
         self.assertTrue(result["translation_failover_used"])
-        self.assertEqual(client.groq_calls, 2)
+        self.assertEqual(client.groq_calls, 1)
         self.assertIn("szerkezetileg hiányzott", client.repair_payload["quality_review"]["reason"])
         self.assertTrue(result["translation_review"]["approved"])
 
@@ -463,9 +460,9 @@ class TwoVoiceAgoraTests(unittest.TestCase):
                         {"title_hu": "Első magyar cím", "summary_hu": "A ruha pántos."}
                     ]},
                     {"approved": False, "factual_fidelity": False, "natural_hungarian": True,
-                     "complete_translation": True, "reason": "A strapless ruha pánt nélküliként értendő, nem pántos."},
+                     "complete_translation": True, "title_approved": True, "summary_approved": False, "reason": "A strapless ruha pánt nélküliként értendő, nem pántos."},
                     {"approved": True, "factual_fidelity": True, "natural_hungarian": True,
-                     "complete_translation": True, "reason": "A javított fordítás pontos és természetes."},
+                     "complete_translation": True, "title_approved": True, "summary_approved": True, "reason": "A javított fordítás pontos és természetes."},
                 ]
                 self.groq_responses = [
                     {"event_title_hu": "Világesemény", "articles": [
@@ -503,9 +500,9 @@ class TwoVoiceAgoraTests(unittest.TestCase):
                         {"title_hu": "Magyar cím", "summary_hu": "A ruha pántos."}
                     ]},
                     {"approved": False, "factual_fidelity": False, "natural_hungarian": True,
-                     "complete_translation": True, "reason": "A strapless ruha pánt nélküli."},
+                     "complete_translation": True, "title_approved": True, "summary_approved": False, "reason": "A strapless ruha pánt nélküli."},
                     {"approved": True, "factual_fidelity": True, "natural_hungarian": True,
-                     "complete_translation": True, "reason": "Elfogadható."},
+                     "complete_translation": True, "title_approved": True, "summary_approved": True, "reason": "Elfogadható."},
                 ]
             def generate_json(self, system, payload, schema):
                 self.last_used_model = "groq:openai/gpt-oss-120b"
@@ -527,7 +524,7 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             {"title": "Second", "summary": "Summary two"}]}
         response = {"event_title_hu": "Első magyar cím", "articles": [
             {"title_hu": "Első magyar cím", "summary_hu": "Első magyar összefoglaló"}]}
-        result = translate_event_to_hungarian(event, FakeClient([response, {"approved":True,"factual_fidelity":True,"natural_hungarian":True,"complete_translation":True,"reason":"A fordítás hű és természetes magyar."}]))
+        result = translate_event_to_hungarian(event, FakeClient([response, {"approved":True,"factual_fidelity":True,"natural_hungarian":True,"complete_translation":True,"title_approved":True,"summary_approved":True,"reason":"A fordítás hű és természetes magyar."}]))
         self.assertEqual(result["event_title"], "Első magyar cím")
         self.assertEqual(result["language"], "hu")
         self.assertEqual(len(result["articles"]), 1)
