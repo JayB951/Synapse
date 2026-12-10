@@ -6,7 +6,7 @@
 **Auditjavítások main merge commitje:** `6f9b47463d135299a4e380b820069a8b46d093d7`  
 **WatchDog és cron javítások main merge commitje:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
 **Aktuális main HEAD az audit lezárásakor:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
-**Spec-verzió:** 1.16  
+**Spec-verzió:** 1.17  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -775,3 +775,42 @@ A hátralévő tokenkeret továbbra is „nem lekérdezhető”, ha a provider A
 **Kódállapot:** a fenti javítások a PR #77 ágban készültek el; a merge elfogadási feltétele a teljes AGORA tesztcsomag, a teljes Reliability Regression Tests és a WatchDog ellenőrzés sikeres futása. Production adatbázis, Edge Function és élő tartalom nem módosulhat a PR merge következtében.
  
 **Audit-összegzés:** a jelenlegi termékmanifest 17 tartalmi elemre és 16 logikai rovatra egyértelmű. A kiadási, rovat-helyreállítási, provider-failover és frontend kód jelentős része tesztelt; a timing output- és cron-parser javítások mainre kerültek és CI-ben sikeresek. A tényleges éles 06:00/06:05 kézbesítés az első ütemezett reggeli futásig nem igazolt. A legfontosabb további minőségi/üzemeltetési hiány a 7 unclassified Groq-esemény és a Gemini 20-as kvótájának nem teljesen megmagyarázott fogyása. A production DB biztonsági figyelmeztetések nem kerültek automatikusan módosításra.
+
+
+## 15.9 2026-12-10-i tesztkiadás – rovatstabilitási hibák és tartós javítási szerződés
+
+**Vizsgált futás:** GitHub Actions run 48502897891, push-triggerelt tesztkiadás, 2026-12-10 dátummal. A kiadás e-mailes publikációja a push esemény miatt tiltva volt. A tartalomállapot a tesztengedély alapján a production Supabase adatbázisba kerülhetett. A futás a kiadvány-összeállításnál leállt; nem történt publikáció.
+
+**Bizonyított blokkoló rovatok:** AGORA, CISA Daily Challenge, Language of the Day és Unsolved. A négy hiányzó rovat meghaladta a legfeljebb három hibás/hiányzó rovatra vonatkozó publikációs küszöböt. A küszöb változatlanul érvényes; a minőségkapuk gyengítése nem elfogadható megoldás.
+
+**Rovatonkénti gyökérok és tartós javítási szerződés:**
+
+1. **AGORA – fordítási szemantikai javítás**
+   - A Gemini átmeneti HTTP 503 hibái után a Cloudflare/Groq lánc működésbe lépett, de a magyar fordításban a „strapless” jelentése „pántos” lett „pánt nélküli” helyett. A független tényhűségi kapu helyesen blokkolta a hibás fordítást.
+   - Elvárás: a fordítási QA konkrét, javítható tényhibát nevezzen meg. Elutasítás után célzott javítás indulhat másik szolgáltatóval, amely megkapja az eredeti szöveget, a hibás fordítást és az ellenőrzés indokát. A javító nem hitelesítheti saját munkáját; a javított szöveget másik elérhető szolgáltató ellenőrzi újra.
+   - A tényhűségi kapu nem lazítható. Ha nincs független ellenőrző vagy a javítás továbbra is hibás, az AGORA blokkol. A forrásszöveg egyszerű visszahelyettesítése nem magyar fordítás, nem publikálható.
+
+2. **CISA Daily Challenge – az auditor függetlenségének pontos értelmezése**
+   - A generálás Gemini-hibák után Cloudflare/Groq szolgáltatókat használt, de a független ellenőrző az auditor bizonyítékkérését és kontrollvizsgálatát tévesen vezetői döntéshozatalnak minősítette.
+   - Elvárás: a QA különböztesse meg az auditor jogos tevékenységeit (kontrollteszt, bizonyítékkérés és -értékelés, megállapítás dokumentálása, kockázatjelentés, ajánlás) a tiltott operatív szerepektől (kontroll végrehajtása, vezetői jóváhagyás, munkatársak utasítása, megoldás implementálása).
+   - A szakmai egyediség és az egyetlen legjobb válasz ellenőrzése változatlanul kötelező. Az auditorfüggetlenségi szabály nem használható általános, téves elutasítási indokként.
+
+3. **Language of the Day – ismétlődő, előre szerkesztett tartalom deduplikációja**
+   - A rovat dátumhoz kötött, előre szerkesztett nyelvi leckéket használ. A source_url ugyanarra a Wikimedia Commons illusztráció-/licencoldalra mutathat több különböző szócikknél is; ez nem egyedi cikkazonosító.
+   - Elvárás: a preedited_record=true, language_of_day és language_variant_index mezőkkel azonosított Language of the Day rekordok nem eshetnek ki a 365 napos globális URL-/címduplikáció miatt. A dátumszűrés és a napi idempotens mentés továbbra is biztosítja, hogy ugyanazon kiadási dátumhoz ne kerüljön több lecke.
+   - A globális duplikációszűrés a hírek, tanulmányok és más egyedi forrású tartalmak esetében változatlanul működik.
+
+4. **Unsolved – bizonyítékalapú, diagnosztizálható jelöltkezelés**
+   - A gyűjtő 572 kihagyást és 0 mentett jelöltet jelentett, de a korábbi napló nem bontotta le, hogy a jelöltek a tartalmi minőségi szűrőn, az URL-duplikáción vagy a már meglévő adatbázisrekordon estek-e ki.
+   - Elvárás: a jelölt egy konkrétan azonosítható eset legyen, és a forrásszöveg tartalmazzon explicit, megoldatlan kérdésre utaló bizonyítékot. Nem követelhető meg két egymást átfedő, szó szerinti mintakifejezés egyidejű előfordulása, ha a névvel azonosított eset és az explicit bizonyíték már alátámasztja a rovat relevanciáját.
+   - A gyűjtő és az összeállító ugyanazt a tartalmi elvet alkalmazza. A kizárásokat külön okkódokkal kell naplózni (pl. rövid kivonat, általános cím, hiányzó megoldatlansági bizonyíték, adatbázisban már létező URL, futáson belüli URL-duplikáció). A gyűjtő nem jelenthet pusztán egy összesített „skipped” számot.
+   - Az AI-szerkesztő továbbra is ellenőrzi, hogy a konkrét eset valóban nyitott kérdés-e; a gyűjtő szűrőjének lazítása nem engedélyezi a publikálást önmagában.
+
+**Kötelező regressziós tesztek:**
+- A Language of the Day eltérő napi változatai azonos Wikimedia licenc-/illusztrációs URL mellett sem számítanak globális duplikátumnak.
+- A CISA független ellenőrzője nem minősíti vezetői döntésnek a bizonyítékkérést és a kontrollvizsgálatot.
+- Az Unsolved elfogadja a névvel azonosított esetet explicit, de második mintakifejezést nem tartalmazó bizonyíték mellett; az általános történelmi áttekintéseket továbbra is elutasítja.
+- A kiadványépítő Unsolved-kapuja ugyanazokat az explicit bizonyítékokat fogadja el, mint a gyűjtő.
+- Az AGORA hibás fordítás után célzott javítást és a javítótól független újraellenőrzést végez; hibás fordítást nem enged át.
+
+**Publikációs szabály:** a legfeljebb három hiányzó rovatra vonatkozó küszöb, a szigorú AGORA tényhűségi kapu és a kézi/automatikus rovat-helyreállítás különválasztása változatlan. A javítások nem írhatják felül a manifest rovat- és elemszámát.
