@@ -174,7 +174,7 @@ class DailyLearningTests(unittest.TestCase):
             "source_language": "hu",
             "status": "candidate",
             "metadata": {
-                "edition_date": EDITION_DATE,
+                "edition_date": 2026-12-09,
                 "preedited_record": True,
                 "cisa_domain": "1",
                 "cisa_topic": "Audit evidence",
@@ -189,7 +189,7 @@ class DailyLearningTests(unittest.TestCase):
             "title": "Régi hibás kérdés",
             "summary": "Régi",
             "body": "Hibás",
-            "metadata": {"edition_date": EDITION_DATE, "preedited_record": True},
+            "metadata": {"edition_date": 2026-12-09, "preedited_record": True},
         }
         client = Mock()
         query = client.table.return_value.select.return_value
@@ -210,7 +210,7 @@ class DailyLearningTests(unittest.TestCase):
     def test_valid_existing_cisa_record_is_preserved(self):
         record = {
             "section_code": "cisa_daily_challenge",
-            "metadata": {"edition_date": EDITION_DATE},
+            "metadata": {"edition_date": 2026-12-09},
         }
         valid_existing = {
             "id": "existing-cisa",
