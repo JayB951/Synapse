@@ -1,6 +1,6 @@
 import unittest
 
-from manual_section_recovery import select_missing_agora_parts
+from manual_section_recovery import agora_insertion_position, select_missing_agora_parts
 
 
 class ManualAgoraRecoveryTests(unittest.TestCase):
@@ -55,6 +55,25 @@ class ManualAgoraRecoveryTests(unittest.TestCase):
             },
         )
         self.assertEqual(selected, {})
+
+    def test_both_missing_parts_are_inserted_at_the_front(self):
+        self.assertEqual(agora_insertion_position([], ["agora_hungary", "agora_world"]), 1)
+
+    def test_missing_world_part_is_inserted_immediately_after_hungary(self):
+        existing = [{
+            "section_code": "research_frontier",
+            "editor_note": "MAGYAR AGORA",
+            "position": 1,
+        }]
+        self.assertEqual(agora_insertion_position(existing, ["agora_world"]), 2)
+
+    def test_missing_hungarian_part_is_inserted_before_world(self):
+        existing = [{
+            "section_code": "research_frontier",
+            "editor_note": "WORLD AGORA",
+            "position": 1,
+        }]
+        self.assertEqual(agora_insertion_position(existing, ["agora_hungary"]), 1)
 
     def test_already_linked_candidate_is_not_reused_for_missing_part(self):
         existing = [{
