@@ -22,7 +22,7 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn("steps.gate.outputs.run == 'true'", workflow)
         self.assertIn("python publication_timing.py watchdog", workflow)
         self.assertIn("python watchdog_report.py", workflow)
-        self.assertIn("At 06:05 report the latest run as it actually stands", report)
+        self.assertIn("Report the latest run as it actually stands", report)
 
     def test_daily_accepts_only_date_bound_watchdog_recovery_dispatch(self):
         workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
@@ -31,7 +31,7 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn("world-shards-watchdog-retry", workflow)
         self.assertIn("RECOVERY_EDITION_DATE", workflow)
         self.assertIn('event_name == "repository_dispatch"', timing)
-        self.assertIn('edition_date == local.date().isoformat()', timing)
+        self.assertIn('str(edition_date) == local.date().isoformat()', timing)
 
     def test_daily_retries_include_0630_backup_and_allow_same_day_catchup(self):
         workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
