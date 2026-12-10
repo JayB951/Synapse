@@ -5,8 +5,11 @@ on:
     paths:
       - ".world-shards-manual-dispatch"
   schedule:
-    # Éjféltől óránkénti próbálkozások; a késve induló GitHub-futás 06:00 után is felzárkózhat.
+    # Éjszakai generálási próbálkozások; a 06:00-s publikációs futás után 06:30-kor is van tartalék indítás.
     - cron: "0 22-23,0-5 * * *"
+    # Europe/Budapest 06:30: UTC 04:30 nyáron, 05:30 télen.
+    - cron: "30 4 * * *"
+    - cron: "30 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -65,6 +68,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Publikációs és késleltetett kézbesítési kapuk regressziós tesztjei
+        run: python -m unittest test_publication_timing.py -v
 
       - name: Dátumfüggő napi rovatmanifest
         id: roster
@@ -369,7 +375,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python publish_edition.py
 
-      - name: 06:00–06:05 e-mailküldési kapu
+      - name: 06:00 / 06:30 időzített vagy aznapi késleltetett e-mailküldési kapu
         id: release_gate
         if: always()
         env:
