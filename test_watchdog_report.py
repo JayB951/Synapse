@@ -20,7 +20,7 @@ class WatchDogReportTests(unittest.TestCase):
             watchdog_report.write_delivery_receipt("2026-12-10", str(receipt), str(output))
             self.assertEqual(receipt.read_text(encoding="utf-8").splitlines(), ["2026-12-10"])
             self.assertEqual(output.read_text(encoding="utf-8").splitlines(), ["sent=true", "date=2026-12-10"])
-            self.assertNotIn("\\\\n", output.read_text(encoding="utf-8"))
+            self.assertNotIn("\\n", output.read_text(encoding="utf-8"))
 
     def test_success_and_section_token_totals(self):
         jobs = [{
