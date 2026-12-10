@@ -814,3 +814,37 @@ A hátralévő tokenkeret továbbra is „nem lekérdezhető”, ha a provider A
 - Az AGORA hibás fordítás után célzott javítást és a javítótól független újraellenőrzést végez; hibás fordítást nem enged át.
 
 **Publikációs szabály:** a legfeljebb három hiányzó rovatra vonatkozó küszöb, a szigorú AGORA tényhűségi kapu és a kézi/automatikus rovat-helyreállítás különválasztása változatlan. A javítások nem írhatják felül a manifest rovat- és elemszámát.
+
+
+## 15.10 2026-12-10 – közös AI-bírálati, mentési és AGORA-fordítási helyreállítás
+
+**Állapot:** fejlesztési ág; merge és éles telepítés előtt teljes CI/regressziós ellenőrzés szükséges.
+
+### Közös AI-bírálati protokoll – What If, VS, Napi szörnyvadászat
+
+- A tartalomgenerálás, a determinisztikus ellenőrzés és az AI-szerkesztői bírálat külön művelet.
+- Ha az AI-bírálat JSON-ja hibás, csonkolt vagy kötelező mezőt hagy ki, az technikai bírálati hiba, nem bizonyított tartalmi hiba.
+- Ilyenkor kizárólag a bírálat ismétlődik meg a Groq strukturált JSON-válaszával; a már elkészült tartalom nem generálódik újra.
+- A bírálat minden rovatnál köteles kitölteni az összes rovat-specifikus logikai feltételt, a severity értéket és a konkrét indoklást.
+- Ha a második bírálat is hiányos vagy nem értékelhető, a minőségi kapu zárva marad. Hiányzó mező nem pótolható automatikus true értékkel.
+- Érvényes HIGH/CRITICAL bírálat továbbra is célzott tartalmi javítást indít; a MINOR/MID eredmény elfogadási szabálya változatlan.
+
+### Elfogadott tartalom adatbázis-mentése
+
+- A már elfogadott tartalom mentése és readback ellenőrzése legfeljebb három alkalommal ismételhető.
+- Az ismétlés kizárólag az adatbázis-mentést és a mentett sor ellenőrzését végzi; nem indíthat új generálást vagy új minőségi bírálatot.
+- A mentés csak akkor sikeres, ha a visszaolvasott rekord státusza completed, és a cím, összefoglaló, valamint törzsszöveg nem üres.
+- A napló rögzíti a próbálkozás sorszámát, a visszaolvasott státuszt és az üres mezőket. Három sikertelen próbálkozás után a rovat hibás marad, de az elfogadott generált tartalom a helyreállítási folyamatban megőrzendő.
+
+### AGORA – mezőszintű fordítási helyreállítás
+
+- A nemzetközi AGORA magyar címe és magyar összefoglalója külön minőségi mező.
+- A független fordításellenőrző külön értékeli a címet és az összefoglalót (title_approved, summary_approved), a tényhűséget, a természetes magyar nyelvet és a teljességet.
+- Ha csak az egyik mező hibás vagy hiányzik, kizárólag azt a mezőt szabad javítani; az elfogadott másik mezőt változatlanul kell megőrizni.
+- A javítás megkapja az eredeti forrásszöveget, a jelenlegi fordítást, a javítandó mező nevét és a konkrét QA-indokot.
+- A javító szolgáltató nem hitelesítheti saját munkáját. A javított mezőt másik elérhető szolgáltató ellenőrzi újra.
+- A hiányos, lefordítatlan vagy tényhibás mező nem publikálható. Ha nincs független ellenőrző vagy a javítás nem megfelelő, az AGORA blokkol.
+
+**Bizonyító tesztkövetelmények:** hiányos bírálat után csak a bírálat ismétlődjön; a hiányos Groq-bírálat se nyissa ki a kaput; a már elfogadott tartalom mentési hibája ne indítson új generálást; AGORA esetén az egyik hibás mező javítása ne írja át az elfogadott másik mezőt; azonos szolgáltató nem végezheti a javítást és annak független hitelesítését.
+
+**Korlát:** ez a fejlesztési ág nem hajt végre production adatbázis-módosítást, Edge Function telepítést, kiadvány-publikálást vagy e-mailküldést.
