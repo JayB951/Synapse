@@ -189,8 +189,14 @@ def get_candidates(supabase, section_code, limit=100, edition_date=None, content
         supabase.table("shard_content_items")
         .select(CONTENT_FIELDS)
         .eq("section_code", section_code)
-        .eq("status", "candidate")
     )
+    # A CISA record may already be marked selected by an interrupted earlier
+    # draft. Reuse it for the same manifest date if it is not already linked
+    # to this edition; the generic backfill performs the link-level dedup check.
+    if section_code == "cisa_daily_challenge" and edition_date:
+        query = query.in_("status", ["candidate", "selected"])
+    else:
+        query = query.eq("status", "candidate")
 
     if edition_date:
         metadata_filter = {"edition_date": edition_date}
@@ -1532,7 +1538,13 @@ def main():
                     {"metadata": metadata}
                 ).eq("id", existing["id"]).execute()
                 logger.info("A meglévő dátum-manifestes draft megkapta a kanonikus manifest-pillanatképet.")
-            logger.info("A dátum-manifest alapján már létrehozott napi draft idempotensen megőrizve.")
+            # Do not return early from a partial draft. The collector may have
+            # created missing daily content after an earlier interrupted build.
+            # Backfill only manifest-required gaps; existing/completed items remain.
+            add_missing_required_sections_to_existing_edition(
+                supabase, existing, edition_date
+            )
+            logger.info("A dátum-manifestes napi draft megőrizve és a hiányzó rovatokkal egyeztetve.")
             return
         raise RuntimeError(
             "A mai draft régi, dátumfüggetlen kiadási szerkezettel készült. "
