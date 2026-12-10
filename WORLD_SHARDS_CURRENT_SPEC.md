@@ -6,7 +6,7 @@
 **Auditjavítások main merge commitje:** `6f9b47463d135299a4e380b820069a8b46d093d7`  
 **WatchDog és cron javítások main merge commitje:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
 **Aktuális main HEAD az audit lezárásakor:** `bdecc4431369f0e353f7f3816faeb874cd152a8f`  
-**Spec-verzió:** 1.13  
+**Spec-verzió:** 1.14  
 **Időzóna:** Europe/Budapest
 
 > Ez az egyetlen normatív termék- és működési specifikáció. A kód a tényleges implementáció bizonyítéka, de önmagában nem írhatja felül az itt rögzített, felhasználó által jóváhagyott termékszabályokat. Ütközés esetén a kérdés nyitott marad mindaddig, amíg a terméktulajdonos döntést nem hoz.
@@ -171,7 +171,10 @@ A kézi részleges publikáció nem helyettesíti a normál automatikus publiká
 
 ### 3.3 E-mail-kézbesítés és archívum
 
-- Az automatikus napi kiadás e-mailje kizárólag a Budapest szerinti 06:00-s időzített kiadási kapun keresztül küldhető, a 06:00–06:05 indítási ablakban. Külön, kifejezett emberi indítású kivétel a send-edition-email, world-shards-email-resend és world-shards-manual-partial-publish workflow; ezek nem az automatikus napi küldési útvonal részei.
+- Az automatikus napi kiadás elsődleges indítása Budapest szerint 06:00, tartalék indítása 06:30. A GitHub Actions ütemezett indításai késhetnek; ezért a megfelelő napi cron-eseményből elindult futás a kiadás sikeres publikálása után ugyanazon budapesti napon később is elküldheti az e-mailt. A 06:00 előtti küldés továbbra is tiltott.
+- A napi küldés idempotenciáját a kiadás kézbesítési nyugtája és a publikációs állapot védi: az ismételt cron-futás nem küldhet második e-mailt. A késői kézbesítés nem írja át a kiadás dátumát, és nem jogosít fel következő napi kiadás helyett előző napi tartalom kiküldésére.
+- Külön, kifejezett emberi indítású kivétel a send-edition-email, world-shards-email-resend és world-shards-manual-partial-publish workflow; ezek nem az automatikus napi küldési útvonal részei.
+- A WatchDog elsődleges ellenőrzése 06:05-kor, tartalék ellenőrzése 06:15-kor fut. Ha a GitHub a megfelelő napi eseményt később indítja el, a WatchDog aznap még küldhet jelentést; a tartós napi kézbesítési nyugta megakadályozza a duplikációt.
 - Az e-mail feltétele a Supabase-ban visszaellenőrzött published státusz. A lokális archívum önmagában nem bizonyít publikációt és nem jogosít e-mailküldésre.
 - A visszaállított archívum csak akkor tekinthető késznek, ha az edition státusza published; a draft archívum helyreállítási adat, nem kézbesíthető kiadás.
 - A napi e-mail delivery receipt megakadályozza a duplikált kézbesítést. Az e-mail SMTP-elfogadása nem bizonyítja a végfelhasználói postaládába érkezést.
