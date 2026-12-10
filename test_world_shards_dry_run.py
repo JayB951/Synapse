@@ -1,7 +1,7 @@
 import unittest
 from datetime import date
 from edition_schedule import edition_manifest, active_logical_section_codes
-from world_shards_dry_run import build_dry_run, classify_daily_run, simulate_gates
+from world_shards_dry_run import build_dry_run, classify_daily_run, simulate_gates, simulate_publication_decisions
 
 class WorldShardsDryRunTests(unittest.TestCase):
     def test_manifest_has_expected_shape_for_consecutive_dates(self):
@@ -20,6 +20,13 @@ class WorldShardsDryRunTests(unittest.TestCase):
     def test_schedule_gate_scenarios_cover_winter_summer_retry_and_manual(self):
         cases=simulate_gates()
         self.assertTrue(all(case["passed"] for case in cases),cases)
+    def test_publication_threshold_and_email_idempotency_decisions(self):
+        decisions=simulate_publication_decisions()
+        self.assertTrue(decisions["passed"])
+        self.assertTrue(decisions["partial_publication"][2]["publish_allowed"])
+        self.assertFalse(decisions["partial_publication"][3]["publish_allowed"])
+        self.assertFalse(decisions["email_idempotency"][3]["send_email"])
+
     def test_probe_classifies_missing_running_success_and_failure(self):
         self.assertEqual(classify_daily_run([],"2026-12-10")["state"],"MISSING")
         base={"event":"schedule","created_at":"2026-12-10T05:00:00Z","run_number":10,"run_attempt":1}
