@@ -512,7 +512,7 @@ def review_hungarian_translation(event, translation, client):
         },
         TRANSLATION_QA_SCHEMA,
     )
-    required = ("approved", "factual_fidelity", "natural_hungarian", "complete_translation")
+    required = ("approved", "factual_fidelity", "natural_hungarian", "complete_translation", "title_approved", "summary_approved")
     if any(review.get(field) is not True for field in required):
         raise GeminiError(
             "A nemzetközi AGORA magyar fordítása nem ment át a független nyelvi/tényhűségi kapun: "
@@ -549,7 +549,9 @@ def translate_event_to_hungarian(event, client):
     }
     result = client.generate_json(system, payload, TRANSLATION_SCHEMA)
     initial_provider = getattr(client, "last_used_model", None)
-    translation_failover_used = False
+    translation_failover_used = bool(initial_provider and any(
+        provider in str(initial_provider).casefold() for provider in ("cloudflare", "groq")
+    ))
     translation_repair_used = False
     last_repair_provider = None
 
