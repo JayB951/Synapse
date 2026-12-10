@@ -24,6 +24,15 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn("python watchdog_report.py", workflow)
         self.assertIn("At 06:05 report the latest run as it actually stands", report)
 
+    def test_daily_accepts_only_date_bound_watchdog_recovery_dispatch(self):
+        workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
+        timing = (ROOT / "publication_timing.py").read_text(encoding="utf-8")
+        self.assertIn("repository_dispatch:", workflow)
+        self.assertIn("world-shards-watchdog-retry", workflow)
+        self.assertIn("RECOVERY_EDITION_DATE", workflow)
+        self.assertIn('event_name == "repository_dispatch"', timing)
+        self.assertIn('edition_date == local.date().isoformat()', timing)
+
     def test_daily_retries_include_0630_backup_and_allow_same_day_catchup(self):
         workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
         self.assertIn('cron: "0 22-23,0-5 * * *"', workflow)
@@ -44,12 +53,14 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertNotIn("release_gate.outputs.release", workflow[publish_start:release_gate_start])
         self.assertNotIn("Várakozás a 06:05-ös budapesti watchdog-határidőig", workflow)
 
-    def test_standalone_watchdog_runs_at_budapest_0605_and_0615_in_both_dst_offsets(self):
+    def test_watchdog_retries_from_0605_through_0655_and_can_dispatch_recovery(self):
         workflow = (ROOT / ".github/workflows/world-shards-matrix-watchdog.yml").read_text(encoding="utf-8")
-        self.assertIn('cron: "5 4 * * *"', workflow)
-        self.assertIn('cron: "5 5 * * *"', workflow)
-        self.assertIn('cron: "15 4 * * *"', workflow)
-        self.assertIn('cron: "15 5 * * *"', workflow)
+        report = (ROOT / "watchdog_report.py").read_text(encoding="utf-8")
+        self.assertIn('cron: "5,15,25,35,45,55 4 * * *"', workflow)
+        self.assertIn('cron: "5,15,25,35,45,55 5 * * *"', workflow)
+        self.assertIn("contents: write", workflow)
+        self.assertIn("dispatch_daily_recovery", report)
+        self.assertIn('API + "/dispatches"', report)
         self.assertIn("workflow_dispatch:", workflow)
         self.assertNotIn("workflow_run:", workflow)
         self.assertIn("SCHEDULE_CRON", workflow)
