@@ -562,15 +562,16 @@ def translate_event_to_hungarian(event, client):
     translated_article, translated_title, translated_summary = unpack_translation(result)
     if translated_article is None and hasattr(client, "_generate_groq_json"):
         LOGGER.warning(
-            "AGORA: a fordítási válasz szerkezetileg hiányos; közvetlen Groq szemantikai failover indul."
+            "AGORA: a fordítási válasz szerkezetileg hiányos; közvetlen Groq fordítási failover indul."
         )
         result = client._generate_groq_json(system, payload)
         translation_failover_used = True
         translated_article, translated_title, translated_summary = unpack_translation(result)
     if translated_article is None:
         raise GeminiError(
-            "A nemzetközi hír címe vagy összefoglalója a Cloudflare/Groq fordítási próbálkozás után is hiányzik."
+            "A nemzetközi hír címe vagy összefoglalója a Gemini/Cloudflare/Groq fordítási próbálkozás után is hiányzik."
         )
+    translation_provider = getattr(client, "last_used_model", None)
     title = str(result.get("event_title_hu") or translated_title).strip()
 
     review_system = (
@@ -579,22 +580,65 @@ def translate_event_to_hungarian(event, client):
         "Ellenőrizd, hogy minden tény, szereplő, tisztség, szám, dátum és bizonytalanság megmaradt-e; "
         "nem került-e bele új állítás; a magyar szöveg természetes, idiomatikus, magyaros-e, "
         "nem angol mondatszerkezet szó szerinti átvétele-e; és nem maradt-e benne lefordítatlan rész. "
-        "Csak akkor approved=true, ha mindhárom részfeltétel igaz. Hibás vagy nehézkes fordítás esetén "
-        "approved=false. Röviden indokold. Csak JSON."
+        "A tárgyi hibákat konkrétan nevezd meg (például ruhadarab, irány, mennyiség, szereplő vagy időpont "
+        "jelentésének felcserélése); ne fogadj el olyan fordítást, amely az eredeti állítást megváltoztatja. "
+        "Csak akkor approved=true, ha minden részfeltétel igaz. Hibás vagy nehézkes fordítás esetén "
+        "approved=false, és a reason mezőben röviden, javíthatóan írd le a pontos eltérést. Csak JSON."
     )
     review_payload = {
         "original": {"title": original_title, "summary": original_summary},
         "translation": {"event_title": title, "title": translated_title, "summary": translated_summary},
     }
-    translation_review = client.generate_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
     review_fields = ("approved", "factual_fidelity", "natural_hungarian", "complete_translation")
+    translation_review = client.generate_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
+    reviewer_provider = getattr(client, "last_used_model", None)
+
     if any((translation_review or {}).get(field) is not True for field in review_fields):
+        reason = str((translation_review or {}).get("reason") or "A fordítás ellenőrzése nem adott elfogadható eredményt.")
+        repair_system = (
+            "Tapasztalt magyar hírszerkesztő és fordító vagy. Javítsd ki a mellékelt magyar fordítást "
+            "kizárólag az eredeti angol cím és összefoglaló alapján. A minőségellenőr konkrét kifogását "
+            "kötelezően kezeld. Ne találj ki tényt, ne változtass nevet, számot, dátumot, mértéket vagy "
+            "tárgyi részletet. Ha az eredeti például strapless ruhát ír, az pánt nélküli, nem pántos. "
+            "A magyar szöveg legyen természetes és teljes. Csak a TRANSLATION_SCHEMA szerinti JSON-t add."
+        )
+        repair_payload = {
+            **review_payload,
+            "quality_review": {"approved": False, "reason": reason},
+        }
+        repaired = None
         if hasattr(client, "_generate_groq_json"):
-            LOGGER.warning(
-                "AGORA: a fordítás független nyelvi/tényhűségi ellenőrzése nem fogadható el; Groq ellenőrző failover indul."
-            )
-            translation_review = client._generate_groq_json(review_system, review_payload)
+            LOGGER.warning("AGORA: a fordítás QA-ja hibát talált; célzott Groq-javítás indul.")
+            repaired = client._generate_groq_json(repair_system, repair_payload)
             translation_failover_used = True
+        else:
+            repaired = client.generate_json(repair_system, repair_payload, TRANSLATION_SCHEMA)
+        repaired_article, repaired_title, repaired_summary = unpack_translation(repaired)
+        if repaired_article is None:
+            raise GeminiError("Az AGORA célzott fordításjavítása hiányos választ adott.")
+        result = repaired
+        translated_article, translated_title, translated_summary = (
+            repaired_article, repaired_title, repaired_summary
+        )
+        title = str(result.get("event_title_hu") or translated_title).strip()
+        translation_provider = getattr(client, "last_used_model", None)
+
+        # The repairer must not certify its own work. Re-run the independent
+        # reviewer through the normal Gemini -> Cloudflare -> Groq provider chain.
+        translation_review = client.generate_json(review_system, {
+            "original": review_payload["original"],
+            "translation": {"event_title": title, "title": translated_title, "summary": translated_summary},
+        }, TRANSLATION_QA_SCHEMA)
+        final_reviewer_provider = getattr(client, "last_used_model", None)
+        repair_provider = translation_provider
+        if (
+            str(repair_provider or "").casefold().startswith("groq")
+            and str(final_reviewer_provider or "").casefold().startswith("groq")
+        ):
+            raise GeminiError(
+                "Az AGORA fordításjavítása után nem érhető el a javítótól független ellenőrző szolgáltató."
+            )
+
     if any((translation_review or {}).get(field) is not True for field in review_fields):
         raise GeminiError(
             "A nemzetközi AGORA magyar fordítása nem ment át a független nyelvi/tényhűségi kapun: "
@@ -605,9 +649,10 @@ def translate_event_to_hungarian(event, client):
         "articles": [{"title": translated_title, "summary": translated_summary}],
         "language": "hu",
         "translation_mode": "ai_contextual_translation",
-        "translation_provider": getattr(client, "last_used_model", None),
+        "translation_provider": translation_provider,
         "translation_failover_used": translation_failover_used,
         "translation_review": translation_review,
+        "translation_repair_used": bool(translation_failover_used and translation_review),
     }
 
 def _clean_news_title(value):
