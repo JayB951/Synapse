@@ -55,6 +55,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: python world_shards_dry_run.py --mode probe --output world-shards-dry-run-report.json
 
       - name: Manual actual-run probe and [TESZT] email
