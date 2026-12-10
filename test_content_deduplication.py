@@ -34,6 +34,34 @@ class ContentDeduplicationTests(unittest.TestCase):
         self.assertEqual(fresh, [])
         self.assertEqual(duplicates, [candidate])
 
+    def test_language_of_day_shared_wikimedia_attribution_is_not_a_global_duplicate(self):
+        history = [{
+            "id": "old-language",
+            "section_code": "language_of_the_day",
+            "title": "Qapla’ – siker és győzelem klingonul",
+            "source_url": "https://commons.wikimedia.org/wiki/File:KLI_pIqaD.svg",
+            "metadata": {
+                "preedited_record": True,
+                "language_of_day": "klingon",
+                "language_variant_index": 0,
+            },
+        }]
+        candidate = {
+            "id": "new-language",
+            "section_code": "language_of_the_day",
+            "title": "jup – „barát” klingonul",
+            "source_url": "https://commons.wikimedia.org/wiki/File:KLI_pIqaD.svg",
+            "metadata": {
+                "preedited_record": True,
+                "language_of_day": "klingon",
+                "language_variant_index": 1,
+            },
+        }
+        self.assertFalse(is_duplicate(candidate, history))
+        fresh, duplicates = filter_recent_duplicates([candidate], history)
+        self.assertEqual(fresh, [candidate])
+        self.assertEqual(duplicates, [])
+
     def test_doi_is_cross_source_identity(self):
         history = [{
             "id": "old",

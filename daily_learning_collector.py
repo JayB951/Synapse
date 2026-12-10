@@ -494,8 +494,14 @@ def independently_review_question(question, domain):
         "Független CISA-szakmai minőségellenőr vagy. Ne generálj új kérdést. "
         "Ellenőrizd a következő eredeti kérdést: szakmailag helyes-e, a megadott domainhez "
         "tartozik-e, pontosan egy válasz a legjobb-e, a válaszkulcs és az indoklás összhangban van-e, "
-        "és a többi három válasz egyértelműen gyengébb-e. Ha bármelyik másik válasz is védhető, "
-        "vagy hiányzik a szükséges feltétel, reject. Csak JSON: approved (boolean), "
+        "és a többi három válasz egyértelműen gyengébb-e. Az auditor függetlenségét pontosan értelmezd: "
+        "az auditor jogosult kontrollokat tesztelni, bizonyítékot kérni és értékelni, folyamatokat megvizsgálni, "
+        "megállapításokat dokumentálni, kockázatot jelenteni és ajánlást tenni. Ezek NEM vezetői döntéshozatalok "
+        "és NEM sértik az auditor függetlenségét. Csak akkor jelezz függetlenségi problémát, ha a kérdés az auditort "
+        "a kontroll operatív végrehajtására, vezetői jóváhagyásra, munkatársak utasítására vagy a vizsgált megoldás "
+        "bevezetésére kötelezi. Ne utasíts el egy kérdést pusztán azért, mert az auditor ellenőrzi, hogy egy kontroll "
+        "vagy kritikus funkció megfelel-e az előírásoknak. Ha bármelyik másik válasz is védhető, vagy hiányzik "
+        "a szükséges feltétel, reject. Csak JSON: approved (boolean), "
         "best_answer (A-D), reason (rövid magyar indoklás). Domain: %s. Kérdésadatok: %s"
     ) % (domain, json.dumps(question, ensure_ascii=False))
     review, reviewer_provider = generate_json(prompt, temperature=0.0, exclude_provider=LAST_CISA_GENERATION_PROVIDER)
