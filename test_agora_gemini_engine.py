@@ -413,6 +413,47 @@ class TwoVoiceAgoraTests(unittest.TestCase):
 
 
 
+    def test_structurally_incomplete_translation_triggers_targeted_repair_and_independent_review(self):
+        class StructuralFallbackClient:
+            def __init__(self):
+                self.responses = [
+                    {"event_title_hu": "", "articles": [{"title_hu": "", "summary_hu": ""}]},
+                    {"approved": True, "factual_fidelity": True, "natural_hungarian": True,
+                     "complete_translation": True, "reason": "A javított fordítás teljes és pontos."},
+                ]
+                self.groq_responses = [
+                    {"event_title_hu": "", "articles": [{"title_hu": "", "summary_hu": ""}]},
+                    {"event_title_hu": "Világesemény", "articles": [
+                        {"title_hu": "A nemzetközi esemény magyar címe",
+                         "summary_hu": "A teljes, pontos magyar összefoglaló."}
+                    ]},
+                ]
+                self.groq_calls = 0
+                self.repair_payload = None
+
+            def generate_json(self, system, payload, schema):
+                self.last_used_model = "cloudflare:review-model"
+                return self.responses.pop(0)
+
+            def _generate_groq_json(self, system, payload):
+                self.groq_calls += 1
+                self.last_used_model = "groq:openai/gpt-oss-120b"
+                if "quality_review" in payload:
+                    self.repair_payload = payload
+                return self.groq_responses.pop(0)
+
+        event = {"representative_title": "World event", "articles": [
+            {"title": "First", "summary": "The original English summary contains the complete facts."}]}
+        client = StructuralFallbackClient()
+        result = translate_event_to_hungarian(event, client)
+
+        self.assertEqual(result["articles"][0]["summary"], "A teljes, pontos magyar összefoglaló.")
+        self.assertTrue(result["translation_repair_used"])
+        self.assertTrue(result["translation_failover_used"])
+        self.assertEqual(client.groq_calls, 2)
+        self.assertIn("szerkezetileg hiányzott", client.repair_payload["quality_review"]["reason"])
+        self.assertTrue(result["translation_review"]["approved"])
+
     def test_translation_semantic_failure_repairs_then_rechecks_independently(self):
         class SemanticFallbackClient:
             last_used_model = "cloudflare:test-model"

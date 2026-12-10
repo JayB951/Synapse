@@ -568,12 +568,14 @@ def translate_event_to_hungarian(event, client):
         result = client._generate_groq_json(system, payload)
         translation_failover_used = True
         translated_article, translated_title, translated_summary = unpack_translation(result)
-    if translated_article is None:
-        raise GeminiError(
-            "A nemzetközi hír címe vagy összefoglalója a Gemini/Cloudflare/Groq fordítási próbálkozás után is hiányzik."
-        )
+    structural_translation_failure = translated_article is None
     translation_provider = getattr(client, "last_used_model", None)
-    title = str(result.get("event_title_hu") or translated_title).strip()
+    if structural_translation_failure:
+        partial_rows = result.get("articles") if isinstance(result, dict) else None
+        partial_row = partial_rows[0] if isinstance(partial_rows, list) and partial_rows and isinstance(partial_rows[0], dict) else {}
+        translated_title = str(partial_row.get("title_hu") or "").strip()
+        translated_summary = str(partial_row.get("summary_hu") or "").strip()
+    title = str(result.get("event_title_hu") or translated_title).strip() if isinstance(result, dict) else translated_title
 
     review_system = (
         "Független magyar nyelvi és tényhűségi szerkesztő vagy. "
@@ -591,19 +593,37 @@ def translate_event_to_hungarian(event, client):
         "translation": {"event_title": title, "title": translated_title, "summary": translated_summary},
     }
     review_fields = ("approved", "factual_fidelity", "natural_hungarian", "complete_translation")
-    translation_review = client.generate_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
-    reviewer_provider = getattr(client, "last_used_model", None)
+    if structural_translation_failure:
+        translation_review = {
+            "approved": False,
+            "factual_fidelity": False,
+            "natural_hungarian": False,
+            "complete_translation": False,
+            "reason": "A fordítási válaszból szerkezetileg hiányzott a magyar cím és/vagy összefoglaló.",
+        }
+    else:
+        translation_review = client.generate_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
 
     if any((translation_review or {}).get(field) is not True for field in review_fields):
         reason = str((translation_review or {}).get("reason") or "A fordítás ellenőrzése nem adott elfogadható eredményt.")
         translation_repair_used = True
-        repair_system = (
-            "Tapasztalt magyar hírszerkesztő és fordító vagy. Javítsd ki a mellékelt magyar fordítást "
-            "kizárólag az eredeti angol cím és összefoglaló alapján. A minőségellenőr konkrét kifogását "
-            "kötelezően kezeld. Ne találj ki tényt, ne változtass nevet, számot, dátumot, mértéket vagy "
-            "tárgyi részletet. Ha az eredeti például strapless ruhát ír, az pánt nélküli, nem pántos. "
-            "A magyar szöveg legyen természetes és teljes. Csak a TRANSLATION_SCHEMA szerinti JSON-t add."
-        )
+        if structural_translation_failure:
+            repair_system = (
+                "Tapasztalt magyar hírszerkesztő és fordító vagy. Az előző fordítási válasz szerkezetileg "
+                "hiányos volt: a magyar cím és/vagy összefoglaló hiányzott. Készítsd el a teljes magyar "
+                "fordítást kizárólag az eredeti angol cím és összefoglaló alapján. Mind a magyar cím, mind "
+                "a magyar összefoglaló kötelező és nem lehet üres. Ne találj ki tényt, ne változtass nevet, "
+                "számot, dátumot, mértéket vagy tárgyi részletet. A magyar szöveg legyen természetes és teljes. "
+                "Csak a TRANSLATION_SCHEMA szerinti JSON-t add."
+            )
+        else:
+            repair_system = (
+                "Tapasztalt magyar hírszerkesztő és fordító vagy. Javítsd ki a mellékelt magyar fordítást "
+                "kizárólag az eredeti angol cím és összefoglaló alapján. A minőségellenőr konkrét kifogását "
+                "kötelezően kezeld. Ne találj ki tényt, ne változtass nevet, számot, dátumot, mértéket vagy "
+                "tárgyi részletet. Ha az eredeti például strapless ruhát ír, az pánt nélküli, nem pántos. "
+                "A magyar szöveg legyen természetes és teljes. Csak a TRANSLATION_SCHEMA szerinti JSON-t add."
+            )
         repair_payload = {
             **review_payload,
             "quality_review": {"approved": False, "reason": reason},
