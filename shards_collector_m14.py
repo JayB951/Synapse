@@ -389,96 +389,87 @@ def fetch_wikipedia_pages(search_query):
     return data.get("query", {}).get("pages", [])
 
 
-def is_unsolved_candidate(page):
+def unsolved_candidate_rejection_reason(page):
+    """Return a stable rejection code, or None when a named unresolved case is usable."""
     title = clean_text(page.get("title", ""))
     extract = clean_text(page.get("extract", ""))
-    if not title or len(extract) < 250:
-        return False
+    if not title:
+        return "missing_title"
+    if len(extract) < 250:
+        return "extract_too_short"
     if "(disambiguation)" in title.lower():
-        return False
+        return "disambiguation_page"
 
     normalized_title = re.sub(r"[^a-z0-9 ]+", " ", title.casefold())
-    normalized_title = re.sub(r"\s+", " ", normalized_title).strip()
+    normalized_title = re.sub(r"\\s+", " ", normalized_title).strip()
     if normalized_title in UNSOLVED_GENERIC_TITLES:
-        return False
+        return "generic_title"
 
-    # The section must investigate one named case, never a catch-all list,
-    # directory, chronology, or overview of unrelated disappearances.
+    # One named case only; never a catch-all list, directory, chronology or overview.
     if re.search(
-        r"\b(?:list|lists|index|category|catalog|catalogue|directory|timeline|chronology)\b"
-        r"|\bpeople who (?:disappeared|vanished|went missing)\b"
-        r"|\bmissing persons\b",
+        r"\\b(?:list|lists|index|category|catalog|catalogue|directory|timeline|chronology)\\b"
+        r"|\\bpeople who (?:disappeared|vanished|went missing)\\b"
+        r"|\\bmissing persons\\b",
         normalized_title,
         re.IGNORECASE,
     ):
-        return False
+        return "list_or_overview_title"
 
     evidence_text = extract[:3500].casefold()
     if re.search(
-        r"^\s*(?:this is|the following is|here is) (?:a )?(?:list|directory|catalogue|catalog)\b"
-        r"|^\s*(?:list of|index of)\b",
+        r"^\\s*(?:this is|the following is|here is) (?:a )?(?:list|directory|catalogue|catalog)\\b"
+        r"|^\\s*(?:list of|index of)\\b",
         evidence_text,
         re.IGNORECASE,
     ):
-        return False
+        return "list_or_overview_extract"
 
     abstract_math_topics = (
-        "existence and mass gap",
-        "millennium prize problem",
-        "riemann hypothesis",
-        "p vs np problem",
-        "navier-stokes existence",
-        "hodge conjecture",
+        "existence and mass gap", "millennium prize problem", "riemann hypothesis",
+        "p vs np problem", "navier-stokes existence", "hodge conjecture",
         "birch and swinnerton-dyer",
     )
     if any(term in normalized_title for term in abstract_math_topics):
-        return False
+        return "abstract_math_problem"
 
     rejected_title_patterns = (
-        r"^unexplained phenomena$",
-        r"^unidentified flying object$",
-        r"^the unexplained files$",
-        r"^unsolved history$",
-        r"^mystery (?:film|fiction)$",
-        r"^theory of everything$",
-        r"^millennium prize problems$",
-        r"^modern physics$",
-        r"^people who (?:disappeared|vanished)",
-        r"^list of people who",
-        r"^list of unsolved",
-        r"^history of ",
-        r"^overview of ",
-        r"^culture of ",
-        r"^geography of ",
-        r"^history ",
+        r"^unexplained phenomena$", r"^unidentified flying object$",
+        r"^the unexplained files$", r"^unsolved history$",
+        r"^mystery (?:film|fiction)$", r"^theory of everything$",
+        r"^millennium prize problems$", r"^modern physics$",
+        r"^people who (?:disappeared|vanished)", r"^list of people who",
+        r"^list of unsolved", r"^history of ", r"^overview of ",
+        r"^culture of ", r"^geography of ", r"^history ",
     )
     if any(re.search(pattern, normalized_title) for pattern in rejected_title_patterns):
-        return False
+        return "rejected_overview_title"
 
-    title_matches = any(term in title.casefold() for term in UNSOLVED_TITLE_TERMS)
-    evidence_text = extract[:3500].casefold()
     explicit_evidence = any(
         re.search(pattern, evidence_text, re.IGNORECASE)
         for pattern in UNSOLVED_EVIDENCE_PATTERNS
     )
-    specific_question = any(
-        re.search(pattern, evidence_text, re.IGNORECASE)
-        for pattern in UNSOLVED_SPECIFICITY_PATTERNS
-    )
-    # A specific case must be supported by explicit unresolved evidence.
-    # Accept a named proper-noun title (e.g. Mary Celeste) even when the title
-    # itself does not contain words such as "mystery" or "disappearance".
-    title_words = [
-        word.strip(".,:;()[]{}!?")
-        for word in title.split()
-    ]
+    if not explicit_evidence:
+        return "no_explicit_unresolved_evidence"
+
+    title_matches = any(term in title.casefold() for term in UNSOLVED_TITLE_TERMS)
+    title_words = [word.strip(".,:;()[]{}!?") for word in title.split()]
     named_title_words = [
         word for word in title_words
         if word and word[0].isupper()
         and word.casefold() not in {"the", "a", "an", "of", "and", "in", "on"}
     ]
     named_case_title = len(named_title_words) >= 2
-    return explicit_evidence and specific_question and (title_matches or named_case_title)
+    if not (title_matches or named_case_title):
+        return "title_not_specific_case"
+
+    # Do not require a second, overlapping wording pattern: Wikipedia summaries
+    # often state that evidence is inconclusive without using a question-shaped
+    # phrase. Explicit unresolved evidence + a named case is sufficient.
+    return None
+
+
+def is_unsolved_candidate(page):
+    return unsolved_candidate_rejection_reason(page) is None
 
 
 def build_unsolved_record(page, search_query):
@@ -539,6 +530,12 @@ def collect_unsolved(supabase, scope_level=0):
     successful_queries = 0
     failed_queries = []
     seen_urls = set()
+    skip_reasons = {}
+
+    def record_skip(reason):
+        nonlocal skipped
+        skipped += 1
+        skip_reasons[reason] = skip_reasons.get(reason, 0) + 1
 
     # First tier: named cases linked from the established Wikipedia list.
     # This avoids starting with broad free-text search results.
@@ -567,13 +564,17 @@ def collect_unsolved(supabase, scope_level=0):
             if saved >= UNSOLVED_LIMIT:
                 break
             fetched += 1
-            if not is_unsolved_candidate(page):
-                skipped += 1
+            rejection = unsolved_candidate_rejection_reason(page)
+            if rejection:
+                record_skip(rejection)
                 continue
             record = build_unsolved_record(page, "direct-case-or-seed-list:unsolved-historical-mysteries")
             source_url = record["source_url"]
-            if source_url in seen_urls or content_exists_by_url(supabase, source_url):
-                skipped += 1
+            if source_url in seen_urls:
+                record_skip("duplicate_url_in_run")
+                continue
+            if content_exists_by_url(supabase, source_url):
+                record_skip("already_in_database")
                 continue
             seen_urls.add(source_url)
             save_record(supabase, record)
@@ -605,19 +606,20 @@ def collect_unsolved(supabase, scope_level=0):
                 break
             fetched += 1
 
-            if not is_unsolved_candidate(page):
-                skipped += 1
+            rejection = unsolved_candidate_rejection_reason(page)
+            if rejection:
+                record_skip(rejection)
                 continue
 
             record = build_unsolved_record(page, search_query)
             source_url = record["source_url"]
             if source_url in seen_urls:
-                skipped += 1
+                record_skip("duplicate_url_in_run")
                 continue
             seen_urls.add(source_url)
 
             if content_exists_by_url(supabase, source_url):
-                skipped += 1
+                record_skip("already_in_database")
                 continue
 
             save_record(supabase, record)
@@ -632,12 +634,13 @@ def collect_unsolved(supabase, scope_level=0):
 
     logging.info(
         "UNSOLVED finished: %s saved, %s skipped, %s pages scanned, "
-        "%s/%s queries successful.",
+        "%s/%s queries successful; skip reasons=%s.",
         saved,
         skipped,
         fetched,
         successful_queries,
         len(queries),
+        skip_reasons,
     )
 
     return {
@@ -647,6 +650,7 @@ def collect_unsolved(supabase, scope_level=0):
         "fetched": fetched,
         "queries_checked": successful_queries,
         "queries_failed": len(failed_queries),
+        "skip_reasons": skip_reasons,
     }
 
 
@@ -655,6 +659,7 @@ def collect_unsolved_with_fallback(supabase):
     aggregate = {
         "section": "unsolved", "saved": 0, "skipped": 0, "fetched": 0,
         "queries_checked": 0, "queries_failed": 0, "scopes_attempted": [],
+        "skip_reasons": {},
     }
     errors = []
     for scope_level in range(4):
@@ -663,6 +668,8 @@ def collect_unsolved_with_fallback(supabase):
             aggregate["scopes_attempted"].append(scope_level)
             for key in ("saved", "skipped", "fetched", "queries_checked", "queries_failed"):
                 aggregate[key] += int(result.get(key) or 0)
+            for reason, count in (result.get("skip_reasons") or {}).items():
+                aggregate["skip_reasons"][reason] = aggregate["skip_reasons"].get(reason, 0) + int(count or 0)
             logging.info(
                 "UNSOLVED fallback scope %s: %s új jelölt; összesen %s/%s.",
                 scope_level, result.get("saved", 0), aggregate["saved"], UNSOLVED_LIMIT,
@@ -675,8 +682,8 @@ def collect_unsolved_with_fallback(supabase):
     if aggregate["saved"] == 0 and errors:
         raise RuntimeError("Unsolved discovery failed in every scope: " + " | ".join(errors[-4:]))
     logging.info(
-        "UNSOLVED discovery reserve complete: %s new candidates from scopes %s.",
-        aggregate["saved"], aggregate["scopes_attempted"],
+        "UNSOLVED discovery reserve complete: %s new candidates from scopes %s; skip reasons=%s.",
+        aggregate["saved"], aggregate["scopes_attempted"], aggregate["skip_reasons"],
     )
     return aggregate
 
