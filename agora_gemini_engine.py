@@ -551,6 +551,7 @@ def translate_event_to_hungarian(event, client):
     initial_provider = getattr(client, "last_used_model", None)
     translation_failover_used = False
     translation_repair_used = False
+    last_repair_provider = None
 
     rows = result.get("articles") if isinstance(result, dict) else None
     row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
@@ -560,7 +561,7 @@ def translate_event_to_hungarian(event, client):
 
     def repair_only_fields(fields, reason):
         nonlocal translated_title, translated_summary, event_title
-        nonlocal translation_failover_used, translation_repair_used
+        nonlocal translation_failover_used, translation_repair_used, last_repair_provider
         translation_repair_used = True
         field_labels = {
             "title": ("title_hu", original_title, translated_title),
@@ -600,11 +601,14 @@ def translate_event_to_hungarian(event, client):
             translation_failover_used = True
         else:
             repaired = client.generate_json(repair_system, repair_payload, field_schema)
+        last_repair_provider = getattr(client, "last_used_model", None)
         if not isinstance(repaired, dict):
             raise GeminiError("Az AGORA mezőszintű fordításjavítása nem JSON-objektumot adott.")
+        repaired_rows = repaired.get("articles") if isinstance(repaired.get("articles"), list) else None
+        repaired_row = repaired_rows[0] if repaired_rows and isinstance(repaired_rows[0], dict) else repaired
         for field in fields:
             key = field_labels[field][0]
-            value = str(repaired.get(key) or "").strip()
+            value = str(repaired_row.get(key) or "").strip()
             if not value and len(fields) == 1:
                 value = str(repaired.get("translated_text") or "").strip()
             if not value:
@@ -644,6 +648,7 @@ def translate_event_to_hungarian(event, client):
     }
 
     def obtain_review():
+        nonlocal translation_failover_used
         review = client.generate_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
         required = (
             "approved", "factual_fidelity", "natural_hungarian",
@@ -660,6 +665,8 @@ def translate_event_to_hungarian(event, client):
         return review, getattr(client, "last_used_model", None)
 
     translation_review, reviewer_provider = obtain_review()
+    if last_repair_provider and reviewer_provider and str(last_repair_provider).casefold() == str(reviewer_provider).casefold():
+        raise GeminiError("Az AGORA fordításjavítása után nem érhető el a javítótól független ellenőrző szolgáltató.")
     failed_fields = []
     if translation_review.get("title_approved") is not True:
         failed_fields.append("title")
@@ -672,11 +679,11 @@ def translate_event_to_hungarian(event, client):
     if overall_failed and not failed_fields:
         failed_fields = ["title", "summary"]
     if failed_fields:
-        repair_provider_before = getattr(client, "last_used_model", None)
         repair_only_fields(
             failed_fields,
             str(translation_review.get("reason") or "A független fordításellenőrzés javítást kért."),
         )
+        repair_provider_after = last_repair_provider
         review_payload["translation"] = {
             "event_title": event_title,
             "title": translated_title,
@@ -684,9 +691,9 @@ def translate_event_to_hungarian(event, client):
         }
         translation_review, final_reviewer_provider = obtain_review()
         if (
-            repair_provider_before
+            repair_provider_after
             and final_reviewer_provider
-            and str(repair_provider_before).casefold() == str(final_reviewer_provider).casefold()
+            and str(repair_provider_after).casefold() == str(final_reviewer_provider).casefold()
         ):
             raise GeminiError(
                 "Az AGORA fordításjavítása után nem érhető el a javítótól független ellenőrző szolgáltató."
