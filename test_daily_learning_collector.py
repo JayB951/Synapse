@@ -238,5 +238,38 @@ class DailyLearningTests(unittest.TestCase):
         client.table.return_value.insert.assert_not_called()
 
 
+    def test_cisa_retries_full_generation_when_independent_review_rejects(self):
+        q1 = {"topic":"Audit evidence","title":"Első kérdés","scenario":"Első audithelyzet","question":"Mi a legjobb auditori lépés?","options":{"A":"Bizonyítékot kérni","B":"Kontrollt végrehajtani","C":"Vezetői döntést hozni","D":"Fejlesztést telepíteni"},"answer":"A","rationale":"Első indoklás"}
+        q2 = dict(q1, title="Második kérdés", scenario="Második, egyedi audithelyzet", question="Milyen bizonyítékot kérjen az auditor?")
+        approved = {"approved":True,"best_answer":"A","reason":"A szakmai megoldás helyes.","reviewer_provider":"cloudflare"}
+        with patch.object(daily_learning, "generate_cisa_question", side_effect=[q1, q2]) as generate, \
+             patch.object(daily_learning, "independently_review_question", side_effect=[RuntimeError("QA reject"), approved]) as review:
+            record = make_cisa_record(edition_manifest(date(2026, 12, 11)))
+        self.assertEqual(generate.call_count, 2)
+        self.assertEqual(review.call_count, 2)
+        self.assertEqual(record["title"], "Második kérdés")
+
+    def test_cisa_stops_after_three_complete_failed_attempts_with_diagnostics(self):
+        q = {"topic":"Audit evidence","title":"Elutasított kérdés","scenario":"Egyedi audithelyzet","question":"Mi a legjobb auditori lépés?","options":{"A":"Bizonyítékot kérni","B":"Kontrollt végrehajtani","C":"Vezetői döntést hozni","D":"Fejlesztést telepíteni"},"answer":"A","rationale":"Indoklás"}
+        with patch.object(daily_learning, "generate_cisa_question", return_value=q) as generate, \
+             patch.object(daily_learning, "independently_review_question", side_effect=RuntimeError("QA reject")) as review:
+            with self.assertRaisesRegex(RuntimeError, "Három teljes CISA"):
+                make_cisa_record(edition_manifest(date(2026, 12, 11)))
+        self.assertEqual(generate.call_count, 3)
+        self.assertEqual(review.call_count, 3)
+
+    def test_cisa_retries_when_generated_question_is_a_recent_duplicate(self):
+        duplicate = {"topic":"Audit evidence","title":"Duplikátum","scenario":"Már használt audithelyzet","question":"Mi a legjobb auditori lépés?","options":{"A":"Bizonyítékot kérni","B":"Kontrollt végrehajtani","C":"Vezetői döntést hozni","D":"Fejlesztést telepíteni"},"answer":"A","rationale":"Indoklás"}
+        fresh = dict(duplicate, title="Új kérdés", scenario="Új, korábban nem használt audithelyzet")
+        fp = daily_learning.question_fingerprint(duplicate["scenario"] + duplicate["question"])
+        approved = {"approved":True,"best_answer":"A","reason":"Megfelelő.","reviewer_provider":"groq"}
+        with patch.object(daily_learning, "generate_cisa_question", side_effect=[duplicate, fresh]) as generate, \
+             patch.object(daily_learning, "independently_review_question", return_value=approved) as review:
+            record = make_cisa_record(edition_manifest(date(2026, 12, 11)), {fp})
+        self.assertEqual(generate.call_count, 2)
+        review.assert_called_once()
+        self.assertEqual(record["title"], "Új kérdés")
+
+
 if __name__ == "__main__":
     unittest.main()
