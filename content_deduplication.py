@@ -93,12 +93,20 @@ def _is_recurring_curated_language_item(item):
     )
 
 
+def _is_cisa_question(item):
+    # CISA questions are original daily items. Their source_url points to the
+    # shared ISACA exam-outline reference, not to the individual question.
+    return str(item.get("section_code") or "") == "cisa_daily_challenge"
+
+
 def is_duplicate(candidate, history):
     candidate_url = canonical_url(candidate.get("source_url"))
     candidate_ids = _identifiers(candidate)
     candidate_title = _title_key(candidate.get("title"))
     candidate_section = str(candidate.get("section_code") or "")
     candidate_is_recurring_lesson = _is_recurring_curated_language_item(candidate)
+    candidate_is_cisa = _is_cisa_question(candidate)
+    candidate_fingerprint = str(_metadata(candidate).get("question_fingerprint") or "").strip()
 
     for previous in history:
         if candidate.get("id") and str(candidate.get("id")) == str(previous.get("id")):
@@ -110,6 +118,19 @@ def is_duplicate(candidate, history):
         # curated rotation after the first few appearances. Same-day selection
         # remains idempotent through edition_date and the collector's save guard.
         if candidate_is_recurring_lesson or _is_recurring_curated_language_item(previous):
+            continue
+
+        previous_is_cisa = _is_cisa_question(previous)
+        if candidate_is_cisa or previous_is_cisa:
+            previous_fingerprint = str(_metadata(previous).get("question_fingerprint") or "").strip()
+            if (
+                candidate_is_cisa and previous_is_cisa
+                and candidate_fingerprint and previous_fingerprint
+                and candidate_fingerprint == previous_fingerprint
+            ):
+                return True
+            # A shared syllabus/reference URL is not the identity of a CISA
+            # question. Distinct question fingerprints remain eligible.
             continue
 
         previous_url = canonical_url(previous.get("source_url"))
