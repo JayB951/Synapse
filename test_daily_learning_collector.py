@@ -163,6 +163,80 @@ class DailyLearningTests(unittest.TestCase):
         with self.assertRaises(Exception):
             cisa_daily_challenge.validate(bad, dict(bad))
 
+    def test_invalid_existing_cisa_row_is_replaced_without_changing_selected_status(self):
+        record = {
+            "section_code": "cisa_daily_challenge",
+            "title": "Új ellenőrzött kérdés",
+            "summary": "Témakör: Audit evidence.",
+            "body": "HELYES VÁLASZ A) Bizonyítékot kérni",
+            "source_name": "WORLD SHARDS",
+            "source_url": "https://example.test/cisa",
+            "source_language": "hu",
+            "status": "candidate",
+            "metadata": {
+                "edition_date": EDITION_DATE,
+                "preedited_record": True,
+                "cisa_domain": "1",
+                "cisa_topic": "Audit evidence",
+                "cisa_answer": "A",
+                "cisa_options": {"A": "Bizonyítékot kérni", "B": "Kontrollt végrehajtani", "C": "Vezetői döntést hozni", "D": "Fejlesztést telepíteni"},
+                "cisa_independent_review": {"approved": True, "best_answer": "A", "reason": "Ellenőrzött."},
+            },
+        }
+        existing = {
+            "id": "existing-cisa",
+            "status": "selected",
+            "title": "Régi hibás kérdés",
+            "summary": "Régi",
+            "body": "Hibás",
+            "metadata": {"edition_date": EDITION_DATE, "preedited_record": True},
+        }
+        client = Mock()
+        query = client.table.return_value.select.return_value
+        query.eq.return_value = query
+        query.contains.return_value = query
+        query.limit.return_value = query
+        query.execute.return_value = Mock(data=[existing])
+
+        daily_learning.save_record(client, record)
+
+        update = client.table.return_value.update
+        update.assert_called_once()
+        payload = update.call_args.args[0]
+        self.assertEqual(payload["status"], "selected")
+        self.assertEqual(payload["title"], "Új ellenőrzött kérdés")
+        client.table.return_value.insert.assert_not_called()
+
+    def test_valid_existing_cisa_record_is_preserved(self):
+        record = {
+            "section_code": "cisa_daily_challenge",
+            "metadata": {"edition_date": EDITION_DATE},
+        }
+        valid_existing = {
+            "id": "existing-cisa",
+            "status": "selected",
+            "title": "Meglévő jó kérdés",
+            "summary": "Audit téma",
+            "body": "HELYES VÁLASZ A) Alpha",
+            "metadata": {
+                "preedited_record": True, "cisa_domain": "1", "cisa_topic": "Audit",
+                "cisa_answer": "A",
+                "cisa_options": {"A": "Alpha", "B": "Beta", "C": "Gamma", "D": "Delta"},
+                "cisa_independent_review": {"approved": True, "best_answer": "A"},
+            },
+        }
+        client = Mock()
+        query = client.table.return_value.select.return_value
+        query.eq.return_value = query
+        query.contains.return_value = query
+        query.limit.return_value = query
+        query.execute.return_value = Mock(data=[valid_existing])
+
+        daily_learning.save_record(client, record)
+
+        client.table.return_value.update.assert_not_called()
+        client.table.return_value.insert.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
