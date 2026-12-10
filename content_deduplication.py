@@ -83,14 +83,33 @@ def _title_key(value):
     return " ".join(re.findall(r"[a-z0-9]+", str(value or "").casefold()))
 
 
+def _is_recurring_curated_language_item(item):
+    metadata = _metadata(item)
+    return (
+        str(item.get("section_code") or "") == "language_of_the_day"
+        and metadata.get("preedited_record") is True
+        and bool(metadata.get("language_of_day"))
+        and metadata.get("language_variant_index") is not None
+    )
+
+
 def is_duplicate(candidate, history):
     candidate_url = canonical_url(candidate.get("source_url"))
     candidate_ids = _identifiers(candidate)
     candidate_title = _title_key(candidate.get("title"))
     candidate_section = str(candidate.get("section_code") or "")
+    candidate_is_recurring_lesson = _is_recurring_curated_language_item(candidate)
 
     for previous in history:
         if candidate.get("id") and str(candidate.get("id")) == str(previous.get("id")):
+            continue
+
+        # Language of the Day is a date-scoped, pre-edited recurring lesson.
+        # Its source_url is a shared image/license attribution page, not a
+        # unique article URL; a 365-day URL/title rule would exhaust its finite
+        # curated rotation after the first few appearances. Same-day selection
+        # remains idempotent through edition_date and the collector's save guard.
+        if candidate_is_recurring_lesson or _is_recurring_curated_language_item(previous):
             continue
 
         previous_url = canonical_url(previous.get("source_url"))
