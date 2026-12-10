@@ -456,8 +456,27 @@ class WatchDogReportTests(unittest.TestCase):
                  patch("builtins.open"):
                 watchdog_report.main()
         dispatch.assert_called_once()
-        self.assertRegex(dispatch.call_args.args[0], r"^\\d{4}-\\d{2}-\\d{2}$")
+        self.assertRegex(dispatch.call_args.args[0], r"^\d{4}-\d{2}-\d{2}$")
         self.assertIn("elfogadta a mai napi workflow újraindítási kérését", send_report.call_args.args[1])
+
+    def test_failed_recovery_run_is_not_recursively_dispatched(self):
+        run = {
+            "id": 456, "event": "repository_dispatch", "status": "completed",
+            "conclusion": "failure", "run_started_at": "2026-12-10T05:10:00Z",
+        }
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule", "WATCHDOG_TEST_MODE": "false"}):
+            with patch.object(watchdog_report, "find_run", return_value=run), \
+                 patch.object(watchdog_report, "has_report_receipt", return_value=False), \
+                 patch.object(watchdog_report, "dispatch_daily_recovery") as dispatch, \
+                 patch.object(watchdog_report, "run_jobs", return_value=[]), \
+                 patch.object(watchdog_report, "logs_for", return_value=""), \
+                 patch.object(watchdog_report, "related_diagnostic_workflow_logs", return_value=""), \
+                 patch.object(watchdog_report, "telemetry", return_value=([], None, None)), \
+                 patch.object(watchdog_report, "build", return_value=("SIKERTELEN", "plain", "html")), \
+                 patch.object(watchdog_report, "send"), \
+                 patch("builtins.open"):
+                watchdog_report.main()
+        dispatch.assert_not_called()
 
     def test_manual_test_email_never_dispatches_production_recovery(self):
         run = {"id": 123, "status": "completed", "run_started_at": "2026-12-08T05:00:00Z"}
