@@ -138,7 +138,7 @@ def dispatch_daily_recovery(edition_date):
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=25) as response:
-        status = getattr(response, "status", response.getcode())
+        status = getattr(response, "status", None) or response.getcode()
         if status not in (200, 201, 202, 204):
             raise RuntimeError("GitHub repository_dispatch HTTP " + str(status))
     print("WATCHDOG_DAILY_RECOVERY_DISPATCH_ACCEPTED " + str(edition_date))
@@ -806,18 +806,25 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
     if event_name == "workflow_dispatch" and not test_mode:
         print("Kézi indítás csak TESZT módban engedélyezett; éles jelentés kizárólag az időzített WatchDogból küldhető.")
         return
-    if not test_mode and event_name == "schedule" and run is None and not has_report_receipt(date):
+    recovery_dispatched = False
+    recovery_error_text = ""
+    needs_recovery = (
+        run is None
+        or (
+            run.get("event") == "schedule"
+            and run.get("status") == "completed"
+            and run.get("conclusion") in ("failure", "cancelled", "timed_out", "startup_failure")
+        )
+    ) if run else True
+    if not test_mode and event_name == "schedule" and needs_recovery and not has_report_receipt(date):
         try:
-            if dispatch_daily_recovery(date):
+            recovery_dispatched = dispatch_daily_recovery(date)
+            if recovery_dispatched:
                 # The API accepts the dispatch before the Actions run is necessarily visible.
-                run = find_run()
+                run = find_run() or run
         except Exception as recovery_error:
             print("WATCHDOG_DAILY_RECOVERY_DISPATCH_FAILED " + type(recovery_error).__name__ + ": " + str(recovery_error)[:300])
             recovery_error_text = type(recovery_error).__name__ + ": " + str(recovery_error)[:300]
-        else:
-            recovery_error_text = ""
-    else:
-        recovery_error_text = ""
     if not test_mode and has_report_receipt(date):
         print("A napi WatchDog-jelentéshez már létezik tartós kézbesítési nyugta; ismétlés kihagyva.")
         return
@@ -832,7 +839,7 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
         note = "WatchDog-helyreállítás: a napi workflow újraindítása nem sikerült: " + recovery_error_text
         plain += "\n\n" + note
         body = body.replace("</body>", "<p><b>" + html.escape(note) + "</b></p></body>")
-    elif event_name == "schedule" and run is None and not test_mode:
+    elif recovery_dispatched:
         note = "WatchDog-helyreállítás: GitHub elfogadta a mai napi workflow újraindítási kérését. A tényleges indulást a következő Actions-futás igazolja."
         plain += "\n\n" + note
         body = body.replace("</body>", "<p><b>" + html.escape(note) + "</b></p></body>")
