@@ -413,37 +413,43 @@ class TwoVoiceAgoraTests(unittest.TestCase):
 
 
 
-    def test_translation_semantic_failure_retries_translation_and_qa_with_groq(self):
+    def test_translation_semantic_failure_repairs_then_rechecks_independently(self):
         class SemanticFallbackClient:
             last_used_model = "cloudflare:test-model"
             def __init__(self):
                 self.responses = [
-                    {"event_title_hu": "", "articles": [{"title_hu": "", "summary_hu": ""}]},
-                    {"approved": False, "reason": "A Cloudflare ellenőrző nem adott teljes értékelést."},
+                    {"event_title_hu": "Világesemény", "articles": [
+                        {"title_hu": "Első magyar cím", "summary_hu": "A ruha pántos."}
+                    ]},
+                    {"approved": False, "factual_fidelity": False, "natural_hungarian": True,
+                     "complete_translation": True, "reason": "A strapless ruha pánt nélküliként értendő, nem pántos."},
+                    {"approved": True, "factual_fidelity": True, "natural_hungarian": True,
+                     "complete_translation": True, "reason": "A javított fordítás pontos és természetes."},
                 ]
                 self.groq_responses = [
                     {"event_title_hu": "Világesemény", "articles": [
-                        {"title_hu": "Első magyar cím", "summary_hu": "Első magyar összefoglaló."}
-                    ]},
-                    {"approved": True, "factual_fidelity": True, "natural_hungarian": True,
-                     "complete_translation": True, "reason": "A fordítás teljes és természetes."},
+                        {"title_hu": "Első magyar cím", "summary_hu": "A ruha pánt nélküli."}
+                    ]}
                 ]
                 self.groq_calls = 0
+                self.repair_payload = None
             def generate_json(self, system, payload, schema):
                 return self.responses.pop(0)
             def _generate_groq_json(self, system, payload):
                 self.groq_calls += 1
+                self.repair_payload = payload
                 self.last_used_model = "groq:openai/gpt-oss-120b"
                 return self.groq_responses.pop(0)
 
         event = {"representative_title": "World event", "articles": [
-            {"title": "First", "summary": "Summary one"}]}
+            {"title": "First", "summary": "A strapless dress was worn at the event."}]}
         client = SemanticFallbackClient()
         result = translate_event_to_hungarian(event, client)
-        self.assertEqual(result["articles"][0]["title"], "Első magyar cím")
-        self.assertEqual(result["translation_provider"], "groq:openai/gpt-oss-120b")
+        self.assertEqual(result["articles"][0]["summary"], "A ruha pánt nélküli.")
         self.assertTrue(result["translation_failover_used"])
-        self.assertEqual(client.groq_calls, 2)
+        self.assertTrue(result["translation_repair_used"])
+        self.assertEqual(client.groq_calls, 1)
+        self.assertIn("strapless", client.repair_payload["quality_review"]["reason"])
         self.assertTrue(result["translation_review"]["approved"])
 
     def test_translation_uses_ai_fallback_when_free_service_is_unavailable(self):
