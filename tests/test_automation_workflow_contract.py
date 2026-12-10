@@ -29,7 +29,7 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn('cron: "0 22-23,0-5 * * *"', workflow)
         self.assertIn('cron: "30 4 * * *"', workflow)
         self.assertIn('cron: "30 5 * * *"', workflow)
-        self.assertIn("same-day", workflow.lower())
+        self.assertIn("késleltetett", workflow.lower())
         self.assertIn("group: world-shards-daily-edition", workflow)
         self.assertIn("timeout-minutes: 90", workflow)
         self.assertIn("python publication_timing.py publication", workflow)
