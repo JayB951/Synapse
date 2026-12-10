@@ -453,9 +453,11 @@ TRANSLATION_QA_SCHEMA = {
         "factual_fidelity": {"type": "BOOLEAN"},
         "natural_hungarian": {"type": "BOOLEAN"},
         "complete_translation": {"type": "BOOLEAN"},
+        "title_approved": {"type": "BOOLEAN"},
+        "summary_approved": {"type": "BOOLEAN"},
         "reason": {"type": "STRING"},
     },
-    "required": ["approved", "factual_fidelity", "natural_hungarian", "complete_translation", "reason"],
+    "required": ["approved", "factual_fidelity", "natural_hungarian", "complete_translation", "title_approved", "summary_approved", "reason"],
 }
 
 
@@ -520,163 +522,203 @@ def review_hungarian_translation(event, translation, client):
 
 
 def translate_event_to_hungarian(event, client):
-    """Translate only the displayed lead story; try free translation before spending AI tokens."""
+    """Translate and validate each displayed field independently.
+
+    A defective title does not force regeneration of a sound summary, and
+    vice versa. Every repaired field is reviewed again by a different provider.
+    """
     articles = (event.get("articles") or [])[:1]
     if not articles:
         raise GeminiError("A nemzetközi hír fordításához nincs elsődleges cikkanyag.")
     original = articles[0]
     original_title = str(original.get("title") or event.get("representative_title") or "").strip()
     original_summary = str(original.get("summary") or "").strip()
-    # Do not publish raw machine-translation output: the former free endpoint
-    # frequently produced literal, context-blind Hungarian. Every displayed
-    # international lead is now translated in context by the configured AI chain.
+    if not original_title or not original_summary:
+        raise GeminiError("A nemzetközi hír fordításához hiányzik az eredeti cím vagy összefoglaló.")
+
     system = (
         "Fordítóként dolgozol a WORLD SHARDS magyar nyelvű magazinjának. "
-        "Fordítsd magyarra a nemzetközi esemény címét és az elsődleges cikk címét, összefoglalóját. "
-        "Ne hagyj meg idegen nyelvű címet vagy összefoglalót. Ne adj hozzá új tényt, "
-        "ne rövidíts lényeges információt, ne változtasd meg a neveket, számokat, dátumokat "
-        "vagy az állítások jelentését. Ne fordíts szó szerint angol mondatszerkezeteket: "
-        "a magyar mondat természetes szórendjét, idiomatikus szóhasználatát és pontos raghasználatát alkalmazd. "
-        "A politikai, jogi és intézményi fogalmakat a magyar olvasó számára egyértelműen add vissza; "
-        "a neveket, tisztségeket és szervezeteket ne mosd össze. A bizonytalanságot őrizd meg. "
-        "Csak az elsődleges cikket fordítsd. Csak JSON-t adj."
+        "Fordítsd magyarra az esemény címét és az elsődleges cikk címét, összefoglalóját. "
+        "Ne hagyj meg idegen nyelvű részt, ne adj hozzá új tényt, ne rövidíts lényeges információt, "
+        "ne változtasd meg a neveket, tisztségeket, számokat, dátumokat vagy az állítások jelentését. "
+        "A magyar szöveg legyen természetes, idiomatikus, pontos. Csak JSON-t adj."
     )
     payload = {
         "event_title": event.get("representative_title") or event.get("title"),
-        "articles": [{"title": original.get("title"), "summary": original.get("summary")}],
+        "articles": [{"title": original_title, "summary": original_summary}],
     }
+    result = client.generate_json(system, payload, TRANSLATION_SCHEMA)
+    initial_provider = getattr(client, "last_used_model", None)
     translation_failover_used = False
     translation_repair_used = False
-    result = client.generate_json(system, payload, TRANSLATION_SCHEMA)
 
-    def unpack_translation(candidate):
-        translated_rows = candidate.get("articles") if isinstance(candidate, dict) else None
-        if not isinstance(translated_rows, list) or not translated_rows or not isinstance(translated_rows[0], dict):
-            return None, "", ""
-        row = translated_rows[0]
-        translated_headline = str(row.get("title_hu") or "").strip()
-        translated_abstract = str(row.get("summary_hu") or "").strip()
-        if not translated_headline or not translated_abstract:
-            return None, "", ""
-        return row, translated_headline, translated_abstract
+    rows = result.get("articles") if isinstance(result, dict) else None
+    row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
+    translated_title = str(row.get("title_hu") or "").strip()
+    translated_summary = str(row.get("summary_hu") or "").strip()
+    event_title = str(result.get("event_title_hu") or translated_title).strip()
 
-    translated_article, translated_title, translated_summary = unpack_translation(result)
-    if translated_article is None and hasattr(client, "_generate_groq_json"):
-        LOGGER.warning(
-            "AGORA: a fordítási válasz szerkezetileg hiányos; közvetlen Groq fordítási failover indul."
-        )
-        result = client._generate_groq_json(system, payload)
-        translation_failover_used = True
-        translated_article, translated_title, translated_summary = unpack_translation(result)
-    structural_translation_failure = translated_article is None
-    translation_provider = getattr(client, "last_used_model", None)
-    if structural_translation_failure:
-        partial_rows = result.get("articles") if isinstance(result, dict) else None
-        partial_row = partial_rows[0] if isinstance(partial_rows, list) and partial_rows and isinstance(partial_rows[0], dict) else {}
-        translated_title = str(partial_row.get("title_hu") or "").strip()
-        translated_summary = str(partial_row.get("summary_hu") or "").strip()
-    title = str(result.get("event_title_hu") or translated_title).strip() if isinstance(result, dict) else translated_title
-
-    review_system = (
-        "Független magyar nyelvi és tényhűségi szerkesztő vagy. "
-        "Hasonlítsd össze az eredeti angol címet és összefoglalót a magyar fordítással. "
-        "Ellenőrizd, hogy minden tény, szereplő, tisztség, szám, dátum és bizonytalanság megmaradt-e; "
-        "nem került-e bele új állítás; a magyar szöveg természetes, idiomatikus, magyaros-e, "
-        "nem angol mondatszerkezet szó szerinti átvétele-e; és nem maradt-e benne lefordítatlan rész. "
-        "A tárgyi hibákat konkrétan nevezd meg (például ruhadarab, irány, mennyiség, szereplő vagy időpont "
-        "jelentésének felcserélése); ne fogadj el olyan fordítást, amely az eredeti állítást megváltoztatja. "
-        "Csak akkor approved=true, ha minden részfeltétel igaz. Hibás vagy nehézkes fordítás esetén "
-        "approved=false, és a reason mezőben röviden, javíthatóan írd le a pontos eltérést. Csak JSON."
-    )
-    review_payload = {
-        "original": {"title": original_title, "summary": original_summary},
-        "translation": {"event_title": title, "title": translated_title, "summary": translated_summary},
-    }
-    review_fields = ("approved", "factual_fidelity", "natural_hungarian", "complete_translation")
-    if structural_translation_failure:
-        translation_review = {
-            "approved": False,
-            "factual_fidelity": False,
-            "natural_hungarian": False,
-            "complete_translation": False,
-            "reason": "A fordítási válaszból szerkezetileg hiányzott a magyar cím és/vagy összefoglaló.",
-        }
-    else:
-        translation_review = client.generate_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
-
-    if any((translation_review or {}).get(field) is not True for field in review_fields):
-        reason = str((translation_review or {}).get("reason") or "A fordítás ellenőrzése nem adott elfogadható eredményt.")
+    def repair_only_fields(fields, reason):
+        nonlocal translated_title, translated_summary, event_title
+        nonlocal translation_failover_used, translation_repair_used
         translation_repair_used = True
-        if structural_translation_failure:
-            repair_system = (
-                "Tapasztalt magyar hírszerkesztő és fordító vagy. Az előző fordítási válasz szerkezetileg "
-                "hiányos volt: a magyar cím és/vagy összefoglaló hiányzott. Készítsd el a teljes magyar "
-                "fordítást kizárólag az eredeti angol cím és összefoglaló alapján. Mind a magyar cím, mind "
-                "a magyar összefoglaló kötelező és nem lehet üres. Ne találj ki tényt, ne változtass nevet, "
-                "számot, dátumot, mértéket vagy tárgyi részletet. A magyar szöveg legyen természetes és teljes. "
-                "Csak a TRANSLATION_SCHEMA szerinti JSON-t add."
-            )
-        else:
-            repair_system = (
-                "Tapasztalt magyar hírszerkesztő és fordító vagy. Javítsd ki a mellékelt magyar fordítást "
-                "kizárólag az eredeti angol cím és összefoglaló alapján. A minőségellenőr konkrét kifogását "
-                "kötelezően kezeld. Ne találj ki tényt, ne változtass nevet, számot, dátumot, mértéket vagy "
-                "tárgyi részletet. Ha az eredeti például strapless ruhát ír, az pánt nélküli, nem pántos. "
-                "A magyar szöveg legyen természetes és teljes. Csak a TRANSLATION_SCHEMA szerinti JSON-t add."
-            )
+        field_labels = {
+            "title": ("title_hu", original_title, translated_title),
+            "summary": ("summary_hu", original_summary, translated_summary),
+        }
+        properties = {}
+        for field in fields:
+            properties[field_labels[field][0]] = {"type": "STRING"}
+        field_schema = {
+            "type": "OBJECT",
+            "properties": properties,
+            "required": list(properties),
+        }
+        repair_system = (
+            "Tapasztalt magyar hírszerkesztő és fordító vagy. Kizárólag a megjelölt mezőket javítsd. "
+            "A már elfogadott másik mezőt ne írd újra és ne változtasd meg. "
+            "Őrizd meg az eredeti tényeket, neveket, tisztségeket, számokat, dátumokat és bizonytalanságot. "
+            "A magyar szöveg legyen teljes, természetes és pontos. Csak a kért JSON-mezőket add vissza."
+        )
         repair_payload = {
-            **review_payload,
+            "original": {"title": original_title, "summary": original_summary},
+            "current_translation": {
+                "title_hu": translated_title,
+                "summary_hu": translated_summary,
+            },
+            "fields_to_repair": {
+                field_labels[field][0]: {
+                    "source_text": field_labels[field][1],
+                    "current_translation": field_labels[field][2],
+                }
+                for field in fields
+            },
             "quality_review": {"approved": False, "reason": reason},
         }
-        repaired = None
         if hasattr(client, "_generate_groq_json"):
-            LOGGER.warning("AGORA: a fordítás QA-ja hibát talált; célzott Groq-javítás indul.")
             repaired = client._generate_groq_json(repair_system, repair_payload)
             translation_failover_used = True
         else:
-            repaired = client.generate_json(repair_system, repair_payload, TRANSLATION_SCHEMA)
-        repaired_article, repaired_title, repaired_summary = unpack_translation(repaired)
-        if repaired_article is None:
-            raise GeminiError("Az AGORA célzott fordításjavítása hiányos választ adott.")
-        result = repaired
-        translated_article, translated_title, translated_summary = (
-            repaired_article, repaired_title, repaired_summary
-        )
-        title = str(result.get("event_title_hu") or translated_title).strip()
-        translation_provider = getattr(client, "last_used_model", None)
+            repaired = client.generate_json(repair_system, repair_payload, field_schema)
+        if not isinstance(repaired, dict):
+            raise GeminiError("Az AGORA mezőszintű fordításjavítása nem JSON-objektumot adott.")
+        for field in fields:
+            key = field_labels[field][0]
+            value = str(repaired.get(key) or "").strip()
+            if not value and len(fields) == 1:
+                value = str(repaired.get("translated_text") or "").strip()
+            if not value:
+                raise GeminiError(f"Az AGORA célzott fordításjavítása hiányos mezőt adott: {key}.")
+            if field == "title":
+                translated_title = value
+            else:
+                translated_summary = value
+        event_title = event_title or translated_title
 
-        # The repairer must not certify its own work. Re-run the independent
-        # reviewer through the normal Gemini -> Cloudflare -> Groq provider chain.
-        translation_review = client.generate_json(review_system, {
-            "original": review_payload["original"],
-            "translation": {"event_title": title, "title": translated_title, "summary": translated_summary},
-        }, TRANSLATION_QA_SCHEMA)
-        final_reviewer_provider = getattr(client, "last_used_model", None)
-        repair_provider = translation_provider
+    missing_fields = []
+    if not translated_title:
+        missing_fields.append("title")
+    if not translated_summary:
+        missing_fields.append("summary")
+    if missing_fields:
+        repair_only_fields(
+            missing_fields,
+            "A fordítási válaszból szerkezetileg hiányzott: " + ", ".join(missing_fields),
+        )
+
+    review_system = (
+        "Független magyar nyelvi és tényhűségi szerkesztő vagy. Hasonlítsd össze az eredeti szöveget "
+        "a magyar fordítással. Ellenőrizd a tények, szereplők, tisztségek, számok, dátumok és bizonytalanság "
+        "megőrzését, az új állítások hiányát és a természetes magyar nyelvet. "
+        "A title_approved mezőben kizárólag a címet, a summary_approved mezőben kizárólag az összefoglalót "
+        "értékeld. Az approved csak akkor true, ha minden részfeltétel és mindkét mező megfelel. "
+        "Hibát konkrétan nevezz meg. Csak a megadott JSON-sémát add."
+    )
+    review_payload = {
+        "original": {"title": original_title, "summary": original_summary},
+        "translation": {
+            "event_title": event_title,
+            "title": translated_title,
+            "summary": translated_summary,
+        },
+    }
+
+    def obtain_review():
+        review = client.generate_json(review_system, review_payload, TRANSLATION_QA_SCHEMA)
+        required = (
+            "approved", "factual_fidelity", "natural_hungarian",
+            "complete_translation", "title_approved", "summary_approved",
+        )
+        if not isinstance(review, dict) or any(not isinstance(review.get(key), bool) for key in required):
+            if hasattr(client, "_generate_groq_json"):
+                review = client._generate_groq_json(review_system, review_payload)
+                translation_failover_used = True
+            if not isinstance(review, dict) or any(not isinstance(review.get(key), bool) for key in required):
+                raise GeminiError("Az AGORA független fordításellenőrzése hiányos mezőszintű bírálatot adott.")
+        if not str(review.get("reason") or "").strip():
+            raise GeminiError("Az AGORA fordításellenőrzése nem indokolta a döntést.")
+        return review, getattr(client, "last_used_model", None)
+
+    translation_review, reviewer_provider = obtain_review()
+    failed_fields = []
+    if translation_review.get("title_approved") is not True:
+        failed_fields.append("title")
+    if translation_review.get("summary_approved") is not True:
+        failed_fields.append("summary")
+    overall_failed = any(
+        translation_review.get(field) is not True
+        for field in ("approved", "factual_fidelity", "natural_hungarian", "complete_translation")
+    )
+    if overall_failed and not failed_fields:
+        failed_fields = ["title", "summary"]
+    if failed_fields:
+        repair_provider_before = getattr(client, "last_used_model", None)
+        repair_only_fields(
+            failed_fields,
+            str(translation_review.get("reason") or "A független fordításellenőrzés javítást kért."),
+        )
+        review_payload["translation"] = {
+            "event_title": event_title,
+            "title": translated_title,
+            "summary": translated_summary,
+        }
+        translation_review, final_reviewer_provider = obtain_review()
         if (
-            repair_provider
+            repair_provider_before
             and final_reviewer_provider
-            and str(repair_provider).casefold() == str(final_reviewer_provider).casefold()
+            and str(repair_provider_before).casefold() == str(final_reviewer_provider).casefold()
         ):
             raise GeminiError(
                 "Az AGORA fordításjavítása után nem érhető el a javítótól független ellenőrző szolgáltató."
             )
-
-    if any((translation_review or {}).get(field) is not True for field in review_fields):
+        if any(
+            translation_review.get(field) is not True
+            for field in (
+                "approved", "factual_fidelity", "natural_hungarian",
+                "complete_translation", "title_approved", "summary_approved",
+            )
+        ):
+            raise GeminiError(
+                "A nemzetközi AGORA magyar fordítása nem ment át a független nyelvi/tényhűségi kapun: "
+                + str(translation_review.get("reason") or "az ellenőrzés elutasította")
+            )
+    elif not translation_review.get("approved"):
         raise GeminiError(
             "A nemzetközi AGORA magyar fordítása nem ment át a független nyelvi/tényhűségi kapun: "
-            + str((translation_review or {}).get("reason") or "az ellenőrzés elutasította")
+            + str(translation_review.get("reason") or "az ellenőrzés elutasította")
         )
+
     return {
-        "event_title": title,
+        "event_title": event_title or translated_title,
         "articles": [{"title": translated_title, "summary": translated_summary}],
         "language": "hu",
         "translation_mode": "ai_contextual_translation",
-        "translation_provider": translation_provider,
+        "translation_provider": initial_provider,
         "translation_failover_used": translation_failover_used,
         "translation_review": translation_review,
         "translation_repair_used": translation_repair_used,
     }
+
 
 def _clean_news_title(value):
     """Remove live-blog suffixes from the headline field only."""
