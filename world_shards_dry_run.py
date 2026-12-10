@@ -97,6 +97,24 @@ def classify_daily_run(runs, local_date):
     else: state,message="UNKNOWN",f"Nem egyértelmű állapot: status={status}, conclusion={conclusion}."
     return {"state":state,"run":run,"message":message}
 
+def fetch_run_jobs(run_id):
+    repository=os.environ.get("GITHUB_REPOSITORY","")
+    token=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN","")
+    if not repository or not token: raise RuntimeError("Hiányzik a GitHub API hozzáférés a futás részleteihez.")
+    url=f"https://api.github.com/repos/{repository}/actions/runs/{run_id}/jobs?per_page=100"
+    req=urllib.request.Request(url,headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"})
+    with urllib.request.urlopen(req,timeout=25) as response: jobs=json.loads(response.read().decode("utf-8")).get("jobs",[])
+    summary=[]
+    for job in jobs:
+        steps=[{"name":step.get("name"),"status":step.get("status"),"conclusion":step.get("conclusion")} for step in job.get("steps",[])]
+        failed=[step["name"] for step in steps if step.get("conclusion")=="failure"]
+        active=[step["name"] for step in steps if step.get("status")=="in_progress"]
+        skipped=[step["name"] for step in steps if step.get("conclusion")=="skipped"]
+        summary.append({"job":job.get("name"),"status":job.get("status"),"conclusion":job.get("conclusion"),
+            "started_at":job.get("started_at"),"completed_at":job.get("completed_at"),
+            "active_steps":active,"failed_steps":failed,"skipped_steps":skipped,"steps":steps})
+    return summary
+
 def fetch_daily_runs():
     repository=os.environ.get("GITHUB_REPOSITORY","")
     token=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN","")
@@ -131,7 +149,13 @@ def render_email(report, test_email):
         f"Futásazonosító: {run.get('id','nincs')}", f"Futás linkje: {run.get('html_url','nincs')}",
         f"Indulás: {run.get('run_started_at') or run.get('created_at','nincs')}",
         f"Workflow státusz: {run.get('status','nincs')}; eredmény: {run.get('conclusion','nincs')}",
-        "", "A teszt nem indított gyűjtőt, AI-hívást, Supabase-írást vagy éles kiadási e-mailt."]
+    ]
+    for job in probe.get("jobs", []):
+        lines.append(f"Job: {job.get('job')} – {job.get('status')} / {job.get('conclusion')}")
+        if job.get("active_steps"): lines.append("Folyamatban: " + ", ".join(job["active_steps"]))
+        if job.get("failed_steps"): lines.append("Hibás lépések: " + ", ".join(job["failed_steps"]))
+        if job.get("skipped_steps"): lines.append("Kihagyott lépések: " + ", ".join(job["skipped_steps"]))
+    lines.append("A teszt nem indított gyűjtőt, AI-hívást, Supabase-írást vagy éles kiadási e-mailt.")
     plain="\n".join(lines)
     html_body="<html><body><h2>"+title+"</h2><pre>"+plain+"</pre></body></html>"
     return title,plain,html_body
@@ -157,6 +181,10 @@ def main():
     report=build_dry_run(args.date or None)
     if args.mode=="probe":
         status=classify_daily_run(fetch_daily_runs(),report["edition_date"])
+        if status.get("run") and status["run"].get("id"):
+            status["jobs"]=fetch_run_jobs(status["run"]["id"])
+        else:
+            status["jobs"]=[]
         now=datetime.now(TZ)
         phase="early" if (now.hour,now.minute)<(6,30) else "late"
         report["daily_run"]=status; report["probe_phase"]=phase
