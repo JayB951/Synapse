@@ -6,6 +6,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from content_deduplication import filter_recent_duplicates, load_recently_published
+from edition_builder import is_usable_unsolved_candidate
 from edition_schedule import edition_manifest, expected_counts, expected_item_count
 from resilient_storage import create_resilient_client
 
@@ -18,7 +19,7 @@ def _output(name, value):
     path = os.getenv("GITHUB_OUTPUT")
     if path:
         with open(path, "a", encoding="utf-8") as handle:
-            handle.write(f"{name}={rendered}\n")
+            handle.write(f"{name}={rendered}\\n")
     LOGGER.info("%s=%s", name, rendered)
 
 
@@ -78,9 +79,12 @@ def _write_all(run=True):
         _output(name, not run)
 
 
-def readiness_from_draft_links(link_rows, metadata_by_id=None, edition_date=None):
+def readiness_from_draft_links(
+    link_rows, metadata_by_id=None, edition_date=None, content_by_id=None
+):
     """Decide whether collectors can be skipped using this date's active roster."""
     metadata_by_id = metadata_by_id or {}
+    content_by_id = content_by_id or {}
     manifest = edition_manifest(edition_date)
     counts = Counter(row.get("section_code") for row in link_rows)
     notes = Counter(row.get("editor_note") for row in link_rows)
@@ -98,8 +102,20 @@ def readiness_from_draft_links(link_rows, metadata_by_id=None, edition_date=None
          else item.get("joke_id") is not None)
         for item in closing_types
     )
+    # A linked Unsolved row is not enough: its actual title and source text must
+    # pass the same quality gate used by edition_builder before we skip M1.4.
+    unsolved_ready = (
+        "unsolved" not in manifest["counts"]
+        or any(
+            row.get("section_code") == "unsolved"
+            and is_usable_unsolved_candidate(
+                content_by_id.get(str(row.get("content_item_id")), {})
+            )
+            for row in link_rows
+        )
+    )
     missing_m14 = (
-        ("unsolved" in manifest["counts"] and counts.get("unsolved", 0) < 1)
+        not unsolved_ready
         or counts.get("closing", 0) < 1
         or not closing_ready
     )
@@ -166,7 +182,12 @@ def readiness_from_rows(rows, edition_date):
             meta.get("edition_date") == edition_date and meta.get("world_explorer_type") == world_type
         )) >= 1
 
-    unsolved_ready = "unsolved" not in active or _count(rows, "unsolved") >= 1
+    # Match the edition builder's semantic Unsolved gate. Old generic or
+    # unverified candidate rows must never suppress a needed M1.4 retry.
+    unsolved_ready = (
+        "unsolved" not in active
+        or _count(rows, "unsolved", lambda row, _meta: is_usable_unsolved_candidate(row)) >= 1
+    )
     closing_ready = _closing_ready(rows, manifest["closing_type"])
     music_ready = any(
         row.get("section_code") == "music_of_the_day"
@@ -228,10 +249,13 @@ def main():
                 content_ids = [row.get("content_item_id") for row in link_rows if row.get("content_item_id")]
                 content_rows = []
                 if content_ids:
-                    content_response = client.table("shard_content_items").select("id,metadata").in_("id", content_ids).execute()
+                    content_response = client.table("shard_content_items").select("id,title,summary,body,metadata").in_("id", content_ids).execute()
                     content_rows = content_response.data or []
                 metadata_by_id = {str(row.get("id")): row.get("metadata") or {} for row in content_rows}
-                readiness = readiness_from_draft_links(link_rows, metadata_by_id, edition_date)
+                content_by_id = {str(row.get("id")): row for row in content_rows}
+                readiness = readiness_from_draft_links(
+                    link_rows, metadata_by_id, edition_date, content_by_id=content_by_id
+                )
                 LOGGER.warning("Hiányos mai draft: %s/%s. Dátumfüggő gyűjtőállapot: %s", len(link_rows), expected_item_count(edition_date), readiness)
                 _output("skip_all_collectors", False)
                 for key, ready in readiness.items():
