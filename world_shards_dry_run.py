@@ -43,13 +43,17 @@ def inspect_workflow_contract():
     required_daily = ["edition_schedule.py", "restore_edition_archive.py", "skip_published_edition.py",
         "shards_collector.py", "agora_automation.py", "edition_builder.py", "edition_processor.py",
         "publish_edition.py", "publication_timing.py", "send_edition_email.py", "encrypt_fallback_artifacts.py"]
-    required_watchdog = ["publication_timing.py watchdog", "watchdog_report.py", "upload-artifact@v4"]
+    required_watchdog = ["publication_timing.py watchdog", "watchdog_report.py", "upload-artifact@v4", "contents: write"]
     errors = [f"Hiányzó napi workflow elem: {x}" for x in required_daily if x not in daily]
     errors += [f"Hiányzó WatchDog workflow elem: {x}" for x in required_watchdog if x not in watchdog]
     for cron in ('cron: "30 4 * * *"', 'cron: "30 5 * * *"'):
         if cron not in daily: errors.append(f"Hiányzó napi tartalék cron: {cron}")
-    for cron in ('cron: "15 4 * * *"', 'cron: "15 5 * * *"'):
-        if cron not in watchdog: errors.append(f"Hiányzó WatchDog tartalék cron: {cron}")
+    for cron in ('cron: "5,15,25,35,45,55 4 * * *"', 'cron: "5,15,25,35,45,55 5 * * *"'):
+        if cron not in watchdog: errors.append(f"Hiányzó WatchDog helyreállító cron: {cron}")
+    if "repository_dispatch:" not in daily or "world-shards-watchdog-retry" not in daily:
+        errors.append("Hiányzik a dátumhoz kötött WatchDog-helyreállító esemény a napi workflow-ból.")
+    if "dispatch_daily_recovery" not in (ROOT / "watchdog_report.py").read_text(encoding="utf-8"):
+        errors.append("Hiányzik a WatchDog napi workflow-helyreállító indítása.")
     return {"passed": not errors, "required_daily_stages": required_daily,
         "required_watchdog_stages": required_watchdog, "errors": errors,
         "note": "Statikus vezérlési útvonal-ellenőrzés; termelési lépést nem futtat."}
