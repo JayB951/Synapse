@@ -1,1 +1,3 @@
-Manual trigger for the 2026-12-08 WORLD SHARDS edition using the new date-based roster. Generate today's even-day edition with the six Research Frontier papers, both AGORA parts, one World Explorer source, Language of the Day and CISA Daily Challenge. Preserve the deterministic date rotations and existing idempotency rules. Do not overwrite any previously published edition. Edition date: 2026-12-08.
+Manual test trigger for the 2026-12-10 WORLD SHARDS edition.
+Generate the current Budapest-date edition using the canonical manifest, deterministic rotations, existing checkpoints and idempotency rules. Do not overwrite an already published edition. This push-triggered run is a test: publication/release email is blocked by publication_timing.py for push events. The workflow still writes generated edition state to the production Supabase database.
+Edition date: 2026-12-10.
