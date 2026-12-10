@@ -5,11 +5,9 @@ on:
     branches:
       - main
   schedule:
-    # Europe/Budapest 06:05 primary and 06:15 backup: UTC 04/05 seasonally.
-    - cron: "5 4 * * *"
-    - cron: "5 5 * * *"
-    - cron: "15 4 * * *"
-    - cron: "15 5 * * *"
+    # Retry every 10 minutes from 06:05 through 06:55 Budapest time, in both UTC offsets.
+    - cron: "5,15,25,35,45,55 4 * * *"
+    - cron: "5,15,25,35,45,55 5 * * *"
   workflow_dispatch:
     inputs:
       test_mode:
@@ -20,7 +18,7 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 concurrency:
   # Serialize the scheduled final report and manual test runs so receipt checks cannot race.
@@ -35,7 +33,7 @@ jobs:
       - name: Repository letöltése
         uses: actions/checkout@v4
 
-      - name: 06:05 / 06:15 Europe/Budapest WatchDog időzóna-kapu
+      - name: 06:05–06:55 Europe/Budapest WatchDog időzóna-kapu
         if: github.event_name == 'schedule'
         id: gate
         env:
