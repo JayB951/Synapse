@@ -251,8 +251,9 @@ class DailyLearningTests(unittest.TestCase):
 
     def test_cisa_stops_after_three_complete_failed_attempts_with_diagnostics(self):
         q = {"topic":"Audit evidence","title":"Elutasított kérdés","scenario":"Egyedi audithelyzet","question":"Mi a legjobb auditori lépés?","options":{"A":"Bizonyítékot kérni","B":"Kontrollt végrehajtani","C":"Vezetői döntést hozni","D":"Fejlesztést telepíteni"},"answer":"A","rationale":"Indoklás"}
-        with patch.object(daily_learning, "generate_cisa_question", return_value=q) as generate, \
-             patch.object(daily_learning, "independently_review_question", side_effect=RuntimeError("QA reject")) as review:
+        q2 = dict(q, scenario="Második, egyedi audithelyzet")
+        q3 = dict(q, scenario="Harmadik, egyedi audithelyzet")
+        with patch.object(daily_learning, "generate_cisa_question", side_effect=[q, q2, q3]) as generate, \\
             with self.assertRaisesRegex(RuntimeError, "Három teljes CISA"):
                 make_cisa_record(edition_manifest(date(2026, 12, 11)))
         self.assertEqual(generate.call_count, 3)
