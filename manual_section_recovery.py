@@ -46,6 +46,27 @@ def select_missing_agora_parts(existing_rows, candidates_by_type):
     return selected
 
 
+def agora_insertion_position(existing_rows, missing_types):
+    """Keep the two AGORA parts together at the front of the edition."""
+    notes_to_positions = {
+        row.get("editor_note"): int(row.get("position") or 0)
+        for row in existing_rows
+        if row.get("section_code") == "research_frontier"
+        and row.get("editor_note") in set(AGORA_PARTS.values())
+    }
+    if not notes_to_positions:
+        return 1
+    if "agora_hungary" in missing_types:
+        world_position = notes_to_positions.get("WORLD AGORA")
+        if world_position is not None:
+            return world_position
+    if "agora_world" in missing_types:
+        hungary_position = notes_to_positions.get("MAGYAR AGORA")
+        if hungary_position is not None:
+            return hungary_position + 1
+    return min(notes_to_positions.values())
+
+
 
 
 
@@ -127,23 +148,7 @@ def main():
         if missing_candidates:
             selected_parts = list(missing_candidates.items())
             selected_candidates = [candidate for _, candidate in selected_parts]
-            max_position = max(
-                (int(row.get("position") or 0) for row in all_rows),
-                default=0,
-            )
-            closing_positions = [
-                int(row.get("position") or 0) for row in all_rows
-                if row.get("section_code") == "closing"
-            ]
-            oracle_positions = [
-                int(row.get("position") or 0) for row in all_rows
-                if row.get("section_code") == "editorial_oracle"
-            ]
-            position = (
-                min(closing_positions) if closing_positions
-                else min(oracle_positions) if oracle_positions
-                else max_position + 1
-            )
+            position = agora_insertion_position(all_rows, missing_types)
             shifted = []
             inserted_ids = []
             try:
@@ -187,6 +192,7 @@ def main():
         if len(targets) != 2 or {row.get("editor_note") for row in targets} != set(AGORA_PARTS.values()):
             raise RuntimeError("Az AGORA helyreállítás nem hozta létre pontosan a magyar és a világ részt.")
 
+        targets.sort(key=lambda row: int(row.get("position") or 0))
         for target in targets:
             supabase.table("shard_edition_items").update({
                 "processing_status": "pending",
