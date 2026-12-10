@@ -5,6 +5,7 @@ from shards_collector_m14 import (
     UNSOLVED_DIRECT_CASE_TITLES,
     UNSOLVED_QUERIES,
     is_unsolved_candidate,
+    unsolved_candidate_rejection_reason,
     collect_unsolved_with_fallback,
 )
 
@@ -51,6 +52,31 @@ class UnsolvedCollectorTests(unittest.TestCase):
                 "the circumstances of the abandonment continue to be debated."
             ),
         }))
+
+    def test_named_case_with_inconclusive_evidence_is_not_rejected_for_missing_second_phrase(self):
+        page = {
+            "title": "Mary Celeste",
+            "extract": (
+                "The Mary Celeste was discovered abandoned in the Atlantic Ocean in 1872. "
+                "The crew was missing, and investigators examined the ship, its cargo, and "
+                "the weather conditions. The evidence remains inconclusive about why the crew "
+                "left the vessel. Several explanations have been proposed, but none has been "
+                "established as definitive by the historical record. The ship itself was found "
+                "seaworthy, with provisions and personal belongings still aboard."
+            ),
+        }
+        self.assertIsNone(unsolved_candidate_rejection_reason(page))
+        self.assertTrue(is_unsolved_candidate(page))
+
+    def test_unsolved_rejection_reason_identifies_missing_evidence(self):
+        page = {
+            "title": "Mary Celeste",
+            "extract": "A historical sailing ship discovered in the Atlantic Ocean. " * 8,
+        }
+        self.assertEqual(
+            unsolved_candidate_rejection_reason(page),
+            "no_explicit_unresolved_evidence",
+        )
 
     def test_broad_history_overviews_are_not_unsolved_cases(self):
         self.assertFalse(is_unsolved_candidate({
