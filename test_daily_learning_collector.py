@@ -59,6 +59,34 @@ class DailyLearningTests(unittest.TestCase):
         cloudflare.assert_called_once()
         groq.assert_not_called()
 
+    def test_cisa_reviewer_distinguishes_audit_testing_from_management_decisions(self):
+        review = {
+            "approved": True,
+            "best_answer": "A",
+            "reason": "Az auditor bizonyítékot kér és értékel, nem hajtja végre a kontrollt.",
+        }
+        captured = {}
+
+        def fake_review(prompt, temperature=0.0, exclude_provider=None):
+            captured["prompt"] = prompt
+            return review, "cloudflare"
+
+        with patch.dict(os.environ, {"LAST_CISA_GENERATION_PROVIDER": "gemini"}), \
+             patch.object(daily_learning, "LAST_CISA_GENERATION_PROVIDER", "gemini"), \
+             patch.object(daily_learning, "generate_json", side_effect=fake_review):
+            result = daily_learning.independently_review_question({
+                "scenario": "Az auditor ellenőrzi a kritikus funkciók megfelelőségét.",
+                "question": "Mi a legmegfelelőbb auditori lépés?",
+                "options": {"A": "Bizonyítékot kérni", "B": "Kontrollt végrehajtani", "C": "Vezetői döntést hozni", "D": "Fejlesztést telepíteni"},
+                "answer": "A",
+                "rationale": "A bizonyíték kérése audittevékenység.",
+            }, "1")
+
+        self.assertTrue(result["approved"])
+        self.assertIn("jogosult kontrollokat tesztelni", captured["prompt"])
+        self.assertIn("NEM sértik az auditor függetlenségét", captured["prompt"])
+        self.assertIn("kontroll operatív végrehajtására", captured["prompt"])
+
     def test_cisa_domain_distribution_uses_official_five_domain_weights(self):
         start = date(2026, 1, 1)
         observed = Counter(choose_domain((start + timedelta(days=offset)).isoformat()) for offset in range(100))
