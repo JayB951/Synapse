@@ -73,7 +73,7 @@ def build_dry_run(edition_date=None):
     if not workflow["passed"]: errors.extend(workflow["errors"])
     return {"test_type":"NON_DESTRUCTIVE_DRY_RUN", "generated_at":datetime.now(TZ).isoformat(),
         "edition_date":day.isoformat(), "production_pipeline_started":False, "ai_provider_calls":0,
-        "supabase_writes":0, "production_email_sent":False, "manifest_scenarios":manifests,
+        "supabase_writes":0, "production_email_sent":False, "manifest":manifests[0], "manifest_scenarios":manifests,
         "timing_scenarios":gates, "workflow_contract":workflow, "dry_run_passed":not errors,
         "errors":errors}
 
@@ -172,6 +172,6 @@ def main():
     if test_email or alert_email:
         subject,plain,html_body=render_email(report,test_email); send_email(subject,plain,html_body)
         print("DRY_RUN_TEST_EMAIL_SMTP_ACCEPTED" if test_email else "SCHEDULE_PROBE_ALERT_SMTP_ACCEPTED")
-    return 0 if report.get("dry_run_passed",report.get("passed")) else 1
+    return 0 if report.get("passed",report.get("dry_run_passed",False)) else 1
 
 if __name__=="__main__": sys.exit(main())
