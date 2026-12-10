@@ -803,3 +803,5 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
     # This file is uploaded as a GitHub Actions artifact only after the real daily report is accepted.
     # The receipt is uploaded only after the real daily report is accepted.
     write_delivery_receipt(date)
+
+if __name__=="__main__": main()
