@@ -1145,11 +1145,11 @@ def _validate_flexible_review(verdict, fields, section_code):
     return normalized
 
 
-def _review_flexible_section_with_fallback(prompt, section_code, fields):
+def _review_flexible_section_with_fallback(prompt, section_code, fields, schema):
     """Retry only a failed/incomplete review with compact Groq JSON, never regenerate content."""
     primary_error = None
     try:
-        raw = call_gemini(prompt, max_output_tokens=1200)
+        raw = call_gemini(prompt, response_schema=schema, max_output_tokens=1200)
         verdict = parse_ai_json_object(raw, f"{section_code} szerkesztői minőségbírálat")
         return _validate_flexible_review(verdict, fields, section_code)
     except Exception as error:
@@ -1274,4 +1274,4 @@ CÍM: {generated.get("title", "")}
 TARTALOM:
 {str(generated.get("body", ""))[:9000]}
 """
-    return _review_flexible_section_with_fallback(prompt, section_code, fields)
+    return _review_flexible_section_with_fallback(prompt, section_code, fields, schema)
