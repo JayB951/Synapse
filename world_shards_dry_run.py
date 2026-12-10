@@ -267,7 +267,7 @@ def main():
     write_outputs(report,args.output)
     print(json.dumps(report,ensure_ascii=False,indent=2))
     test_email=args.send_test_email
-    alert_email=args.mode=="probe" and report.get("alert_required",False)
+    alert_email=args.mode=="probe" and os.environ.get("GITHUB_EVENT_NAME","")=="schedule" and report.get("alert_required",False)
     if test_email or alert_email:
         subject,plain,html_body=render_email(report,test_email); send_email(subject,plain,html_body)
         print("DRY_RUN_TEST_EMAIL_SMTP_ACCEPTED" if test_email else "SCHEDULE_PROBE_ALERT_SMTP_ACCEPTED")
