@@ -1,7 +1,7 @@
 """Manifest logical-section accounting tests for the edition builder."""
 import unittest
 
-from edition_builder import validate_edition_selection
+from edition_builder import validate_edition_selection, is_usable_unsolved_candidate
 from edition_schedule import edition_manifest
 
 
@@ -27,6 +27,19 @@ def complete_items():
 
 
 class EditionBuilderManifestTests(unittest.TestCase):
+    def test_unsolved_selection_accepts_inconclusive_named_case_evidence(self):
+        item = {
+            "title": "Mary Celeste",
+            "summary": "The evidence remains inconclusive about why the crew left the vessel.",
+            "body": (
+                "The Mary Celeste was discovered abandoned in the Atlantic Ocean. "
+                "The crew was missing, and the evidence remains inconclusive. "
+                "Several explanations have been proposed, but no definitive answer exists."
+            ),
+            "metadata": {"search_query": "historical named case"},
+        }
+        self.assertTrue(is_usable_unsolved_candidate(item))
+
     def test_complete_manifest_with_three_research_and_two_agora_items_passes(self):
         manifest = validate_edition_selection(complete_items(), EDITION_DATE)
         self.assertEqual(manifest["planned_item_count"], 17)
