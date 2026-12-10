@@ -484,7 +484,8 @@ class TwoVoiceAgoraTests(unittest.TestCase):
             {"title": "First", "summary": "A strapless dress was worn at the event."}]}
         client = SemanticFallbackClient()
         result = translate_event_to_hungarian(event, client)
-        self.assertEqual(result["articles"][0]["title"], "Első magyar cím")\n        self.assertEqual(result["articles"][0]["summary"], "A ruha pánt nélküli.")
+        self.assertEqual(result["articles"][0]["title"], "Első magyar cím")
+        self.assertEqual(result["articles"][0]["summary"], "A ruha pánt nélküli.")
         self.assertTrue(result["translation_failover_used"])
         self.assertTrue(result["translation_repair_used"])
         self.assertEqual(client.groq_calls, 1)
