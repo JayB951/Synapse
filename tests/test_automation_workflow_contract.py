@@ -103,6 +103,17 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn("Csak a helyreállított rovat e-mailben", workflow)
         self.assertIn("EMAIL_SECTION_CODE", workflow)
 
+    def test_manual_recovery_can_generate_only_without_publishing_or_sending_email(self):
+        workflow = (ROOT / ".github/workflows/world-shards-manual-section-recovery.yml").read_text(encoding="utf-8")
+        self.assertIn("recovery_mode:", workflow)
+        self.assertIn("generate_only", workflow)
+        self.assertIn("read -r edition_date section_codes recovery_mode", workflow)
+        self.assertIn("steps.request.outputs.recovery_mode == 'publish_if_eligible'", workflow)
+        publish_start = workflow.index("id: publish")
+        email_start = workflow.index("Csak a helyreállított rovat e-mailben")
+        self.assertIn("steps.request.outputs.recovery_mode == 'publish_if_eligible'", workflow[publish_start:email_start])
+        self.assertIn("steps.request.outputs.recovery_mode == 'publish_if_eligible'", workflow[email_start:])
+
     def test_world_explorer_receives_cloudflare_fallback_credentials(self):
         workflow = (ROOT / ".github/workflows/world-shards-daily.yml").read_text(encoding="utf-8")
         start = workflow.index("World Explorer – a manifest által kijelölt egyetlen forrás")

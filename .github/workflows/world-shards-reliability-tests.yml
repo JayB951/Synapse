@@ -45,6 +45,7 @@ on:
       - "daily_learning_collector.py"
       - "test_daily_learning_collector.py"
       - "manual_section_recovery.py"
+      - "test_manual_section_recovery.py"
       - "supabase/functions/manual-section-recovery/index.ts"
       - "supabase/functions/manual-partial-publish/index.ts"
       - "supabase/world_shards_section_codes.sql"
@@ -427,6 +428,9 @@ jobs:
 
       - name: AGORA legacy M5/M6 adapter compatibility tests
         run: python -m unittest test_agora_m5_m6.py -v
+
+      - name: Manual AGORA missing-link recovery tests
+        run: python -m unittest test_manual_section_recovery.py -v
 
       - name: Resumable daily section checkpoint tests
         run: python -m unittest test_edition_stage_checkpoint.py -v

@@ -14,6 +14,14 @@ on:
         description: "A kizárólagosan újragenerálandó rovat kódja"
         required: true
         type: string
+      recovery_mode:
+        description: "Csak generálás vagy publikálás, ha a küszöb engedi"
+        required: false
+        type: choice
+        options:
+          - publish_if_eligible
+          - generate_only
+        default: publish_if_eligible
 
 permissions:
   contents: read
@@ -37,18 +45,23 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_DATE: ${{ inputs.edition_date }}
           INPUT_SECTIONS: ${{ inputs.section_code }}
+          INPUT_RECOVERY_MODE: ${{ inputs.recovery_mode }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "push" ]; then
-            read -r edition_date section_codes < .world-shards-section-recovery
+            read -r edition_date section_codes recovery_mode < .world-shards-section-recovery
+            recovery_mode="${recovery_mode:-publish_if_eligible}"
           else
             edition_date="$INPUT_DATE"
             section_codes="$INPUT_SECTIONS"
+            recovery_mode="${INPUT_RECOVERY_MODE:-publish_if_eligible}"
           fi
           [[ "$edition_date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
           [[ "$section_codes" =~ ^[a-z_,]+$ ]]
+          [[ "$recovery_mode" =~ ^(publish_if_eligible|generate_only)$ ]]
           echo "edition_date=$edition_date" >> "$GITHUB_OUTPUT"
           echo "section_codes=$section_codes" >> "$GITHUB_OUTPUT"
+          echo "recovery_mode=$recovery_mode" >> "$GITHUB_OUTPUT"
 
       - name: Python beallitasa
         uses: actions/setup-python@v5
@@ -83,7 +96,7 @@ jobs:
 
       - name: Draft kiadás publikálása, ha a javítás után legfeljebb 3 hibás rovat maradt
         id: publish
-        if: steps.recovery.outputs.recovered == 'true' && steps.recovery.outputs.edition_status == 'draft' && fromJSON(steps.recovery.outputs.remaining_failed_sections) <= 3
+        if: steps.request.outputs.recovery_mode == 'publish_if_eligible' && steps.recovery.outputs.recovered == 'true' && steps.recovery.outputs.edition_status == 'draft' && fromJSON(steps.recovery.outputs.remaining_failed_sections) <= 3
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -92,7 +105,7 @@ jobs:
         run: python publish_edition.py
 
       - name: Csak a helyreállított rovat e-mailben
-        if: always() && steps.recovery.outputs.recovered == 'true' && steps.publish.outputs.archive_ready != 'true' && !contains(steps.request.outputs.section_codes, ',')
+        if: always() && steps.request.outputs.recovery_mode == 'publish_if_eligible' && steps.recovery.outputs.recovered == 'true' && steps.publish.outputs.archive_ready != 'true' && !contains(steps.request.outputs.section_codes, ',')
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
