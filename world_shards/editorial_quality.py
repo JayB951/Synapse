@@ -1123,6 +1123,74 @@ FLEXIBLE_SECTION_REVIEW_FIELDS = {
 }
 
 
+def _validate_flexible_review(verdict, fields, section_code):
+    """Reject incomplete reviewer payloads without treating them as content defects."""
+    if not isinstance(verdict, dict):
+        raise RuntimeError(f"{section_code}: a bírálat nem JSON-objektum.")
+    missing = [field for field in fields if not isinstance(verdict.get(field), bool)]
+    if missing:
+        raise RuntimeError(
+            f"{section_code}: hiányos AI-bírálat; hiányzó/hibás logikai mezők: "
+            + ", ".join(missing)
+        )
+    severity = str(verdict.get("severity") or "").strip().upper()
+    if severity not in {"NON", "MINOR", "MID", "HIGH", "CRITICAL"}:
+        raise RuntimeError(f"{section_code}: érvénytelen bírálati severity: {severity or 'üres'}.")
+    reason = str(verdict.get("reason") or "").strip()
+    if not reason:
+        raise RuntimeError(f"{section_code}: a bírálat nem tartalmaz indoklást.")
+    normalized = dict(verdict)
+    normalized["severity"] = severity
+    normalized["reason"] = reason
+    return normalized
+
+
+def _review_flexible_section_with_fallback(prompt, section_code, fields):
+    """Retry only a failed/incomplete review with compact Groq JSON, never regenerate content."""
+    primary_error = None
+    try:
+        raw = call_gemini(prompt, max_output_tokens=1200)
+        verdict = parse_ai_json_object(raw, f"{section_code} szerkesztői minőségbírálat")
+        return _validate_flexible_review(verdict, fields, section_code)
+    except Exception as error:
+        primary_error = error
+        logger.warning(
+            "%s: az első AI-bírálat technikailag hibás/hiányos; csak a bírálat indul újra Groq-on: %s",
+            section_code, error,
+        )
+
+    try:
+        from groq_text import configured, quota_exhausted, generate_json
+        if not configured() or quota_exhausted():
+            raise RuntimeError("A Groq ellenőrző nem érhető el vagy a napi kvótája kimerült.")
+        compact_system = (
+            f"Independent strict Hungarian editorial reviewer for {section_code}. "
+            "Return exactly one JSON object. Include every requested boolean field, "
+            "severity exactly NON, MINOR, MID, HIGH, or CRITICAL, and a concise evidence-based reason. "
+            "Never omit fields, use null, or return Markdown."
+        )
+        compact_prompt = (
+            prompt[:7000]
+            + "\n\nA tartalom teljes vizsgálatához használd a fenti szöveget. "
+              "Minden logikai mezőt külön értékelj. A válasz kizárólag a teljes JSON-objektum legyen."
+        )
+        verdict = generate_json(
+            compact_prompt, system_prompt=compact_system,
+            max_tokens=1100, temperature=0.1, timeout=90,
+        )
+        verdict = _validate_flexible_review(verdict, fields, section_code)
+        logger.warning(
+            "%s: a Groq sikeresen helyreállította a hiányos AI-bírálatot; a tartalom nem lett újragenerálva.",
+            section_code,
+        )
+        return verdict
+    except Exception as fallback_error:
+        raise RuntimeError(
+            f"{section_code}: a tartalom minőségbírálata nem volt értékelhető. "
+            f"Elsődleges bírálat: {primary_error}; Groq bírálati helyreállítás: {fallback_error}"
+        ) from fallback_error
+
+
 def review_flexible_section(section_code, source, generated):
     """Review WHAT IF, VS and Monster Hunt for substantive quality, not layout."""
     if section_code not in FLEXIBLE_SECTION_REVIEW_FIELDS:
@@ -1206,13 +1274,4 @@ CÍM: {generated.get("title", "")}
 TARTALOM:
 {str(generated.get("body", ""))[:9000]}
 """
-    raw = call_gemini(prompt, response_schema=schema, max_output_tokens=1800)
-    verdict = parse_ai_json_object(raw, f"{section_code} szerkesztői minőségbírálat")
-    if any(not isinstance(verdict.get(field), bool) for field in fields):
-        raise RuntimeError(f"{section_code}: a szerkesztői bírálat hiányos minőségi mezőt adott.")
-    severity = str(verdict.get("severity") or "").strip().upper()
-    if severity not in {"NON", "MINOR", "MID", "HIGH", "CRITICAL"}:
-        raise RuntimeError(f"{section_code}: a szerkesztői bírálat érvénytelen severity értéket adott.")
-    if not str(verdict.get("reason") or "").strip():
-        raise RuntimeError(f"{section_code}: a szerkesztői bírálat nem indokolta a döntést.")
-    return verdict
+    return _review_flexible_section_with_fallback(prompt, section_code, fields)
