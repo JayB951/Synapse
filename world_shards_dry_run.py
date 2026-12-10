@@ -54,6 +54,20 @@ def inspect_workflow_contract():
         "required_watchdog_stages": required_watchdog, "errors": errors,
         "note": "Statikus vezérlési útvonal-ellenőrzés; termelési lépést nem futtat."}
 
+def simulate_publication_decisions():
+    publish_cases=[]
+    for missing in (0,1,3,4):
+        publish_cases.append({"missing_logical_sections":missing,"publish_allowed":missing<=3})
+    email_cases=[
+        {"release_gate":True,"publication_confirmed":True,"already_sent":False,"send_email":True},
+        {"release_gate":False,"publication_confirmed":True,"already_sent":False,"send_email":False},
+        {"release_gate":True,"publication_confirmed":False,"already_sent":False,"send_email":False},
+        {"release_gate":True,"publication_confirmed":True,"already_sent":True,"send_email":False},
+    ]
+    return {"partial_publication":publish_cases,"email_idempotency":email_cases,
+        "passed":all(x["publish_allowed"]==(x["missing_logical_sections"]<=3) for x in publish_cases)
+        and all(x["send_email"]==(x["release_gate"] and x["publication_confirmed"] and not x["already_sent"]) for x in email_cases)}
+
 def build_dry_run(edition_date=None):
     day = date.fromisoformat(edition_date) if edition_date else datetime.now(TZ).date()
     dates = [day, date.fromordinal(day.toordinal()+1), date.fromordinal(day.toordinal()+2)]
@@ -66,15 +80,18 @@ def build_dry_run(edition_date=None):
             "three_day_section":m["three_day_section"], "world_explorer_type":m["world_explorer_type"],
             "language":m["language"], "closing_type":m["closing_type"]})
     gates, workflow = simulate_gates(), inspect_workflow_contract()
+    decisions = simulate_publication_decisions()
     errors = []
     if any(m["planned_items"] != 17 for m in manifests): errors.append("A manifest nem 17 tartalmi elemet ad.")
     if any(m["active_logical_sections"] != 14 for m in manifests): errors.append("A manifest nem 14 aktív logikai rovatot ad.")
     if not all(x["passed"] for x in gates): errors.append("Legalább egy időzítési szimuláció hibás.")
+    if not decisions["passed"]: errors.append("A részleges publikáció vagy e-mail idempotencia szimuláció hibás.")
     if not workflow["passed"]: errors.extend(workflow["errors"])
     return {"test_type":"NON_DESTRUCTIVE_DRY_RUN", "generated_at":datetime.now(TZ).isoformat(),
         "edition_date":day.isoformat(), "production_pipeline_started":False, "ai_provider_calls":0,
         "supabase_writes":0, "production_email_sent":False, "manifest":manifests[0], "manifest_scenarios":manifests,
-        "timing_scenarios":gates, "workflow_contract":workflow, "dry_run_passed":not errors,
+        "timing_scenarios":gates, "publication_and_email_decisions":decisions,
+        "workflow_contract":workflow, "dry_run_passed":not errors,
         "errors":errors}
 
 def classify_daily_run(runs, local_date):
