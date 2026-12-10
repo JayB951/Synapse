@@ -53,6 +53,7 @@ on:
       - "edition_stage_checkpoint.py"
       - "test_edition_stage_checkpoint.py"
       - "edition_processor.py"
+      - "tests/test_edition_processor_persistence.py"
       - "world_shards/source_content.py"
       - "tests/test_source_content.py"
       - "world_shards/collector_gateway.py"
@@ -185,6 +186,7 @@ on:
       - "edition_stage_checkpoint.py"
       - "test_edition_stage_checkpoint.py"
       - "edition_processor.py"
+      - "tests/test_edition_processor_persistence.py"
       - "world_shards/editorial_quality.py"
       - "test_flexible_review_recovery.py"
       - "agora_gemini_engine.py"
@@ -391,6 +393,9 @@ jobs:
 
       - name: Edition processor Cloudflare fallback tests
         run: python -m unittest discover -s tests -p "test_edition_processor_fallback.py" -v
+
+      - name: Approved content persistence retry tests
+        run: python -m unittest discover -s tests -p "test_edition_processor_persistence.py" -v
 
       - name: Flexible section quality and second-generation tests
         run: python -m unittest discover -s tests -p "test_flexible_section_quality.py" -v
