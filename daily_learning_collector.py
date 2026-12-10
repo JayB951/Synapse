@@ -524,16 +524,62 @@ def recent_cisa_fingerprints(client, limit=120):
         for row in (response.data or [])
         if (row.get("metadata") or {}).get("question_fingerprint")
     }
+def _cisa_record_is_valid(record):
+    """Check that an existing daily CISA row still satisfies its hard source contract."""
+    metadata = record.get("metadata") or {}
+    options = metadata.get("cisa_options") or {}
+    answer = str(metadata.get("cisa_answer") or "").strip().upper()
+    review = metadata.get("cisa_independent_review") or {}
+    body = str(record.get("body") or "")
+    return bool(
+        metadata.get("preedited_record") is True
+        and metadata.get("cisa_domain")
+        and metadata.get("cisa_topic")
+        and answer in {"A", "B", "C", "D"}
+        and set(options) == {"A", "B", "C", "D"}
+        and len({str(value).strip().casefold() for value in options.values()}) == 4
+        and review.get("approved") is True
+        and str(review.get("best_answer") or "").strip().upper() == answer
+        and options.get(answer)
+        and str(options[answer]) in body
+        and "HELYES VÁLASZ" in body
+        and all(str(record.get(field) or "").strip() for field in ("title", "summary", "body"))
+    )
+
+
 def save_record(client, record):
     meta = record["metadata"]
     code = record["section_code"]
     existing = (
-        client.table("shard_content_items").select("id")
+        client.table("shard_content_items")
+        .select("id,status,title,summary,body,metadata")
         .eq("section_code", code)
         .contains("metadata", {"edition_date": meta["edition_date"]})
         .limit(1).execute()
     )
     if existing.data:
+        row = existing.data[0]
+        if code == "cisa_daily_challenge" and not _cisa_record_is_valid(row):
+            old_status = row.get("status") or "candidate"
+            if old_status in {"candidate", "selected"}:
+                replacement = {
+                    key: value for key, value in record.items()
+                    if key not in {"id", "status"}
+                }
+                replacement["status"] = old_status
+                client.table("shard_content_items").update(replacement).eq(
+                    "id", row["id"]
+                ).execute()
+                LOG.warning(
+                    "A meglévő napi CISA rekord hibás/hiányos volt; új, függetlenül ellenőrzött tartalommal javítva (status=%s).",
+                    old_status,
+                )
+                return
+            LOG.error(
+                "A napi CISA rekord hibás, de status=%s; publikált vagy ismeretlen állapotú rekordot nem írok felül.",
+                old_status,
+            )
+            raise RuntimeError("A napi CISA rekord hibás, biztonságosan nem frissíthető.")
         LOG.info("A napi %s rekord már létezik; változatlanul megőrzöm.", code)
         return
     client.table("shard_content_items").insert(record).execute()
