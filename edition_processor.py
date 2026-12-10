@@ -1324,13 +1324,17 @@ def save_processed_content(
     item_id,
     generated_content
 ):
+    """Persist approved content with bounded save/readback retries.
 
+    AI generation and editorial review stay outside this function: transient
+    database failures must never trigger another model generation.
+    """
     display_body = generated_content.get("body")
     if "novelty" in generated_content:
         display_body = (
-            "MI AZ ÚJDONSÁG?\n\n" + generated_content["novelty"]
-            + "\n\nKRITIKAI KIHÍVÁS\n\n" + generated_content["challenge"]
-            + "\n\nSZINTÉZIS\n\n" + generated_content["synthesis"]
+            "MI AZ ÚJDONSÁG?\\n\\n" + generated_content["novelty"]
+            + "\\n\\nKRITIKAI KIHÍVÁS\\n\\n" + generated_content["challenge"]
+            + "\\n\\nSZINTÉZIS\\n\\n" + generated_content["synthesis"]
         )
 
     update_data = {
@@ -1338,60 +1342,67 @@ def save_processed_content(
         "display_summary": generated_content["summary"],
         "display_body": display_body,
         "processing_status": "completed",
-        "processed_at": datetime.now(
-            timezone.utc
-        ).isoformat(),
+        "processed_at": datetime.now(timezone.utc).isoformat(),
         "model_name": ai_gateway.get_active_model()
     }
 
-    (
-        supabase
-        .table("shard_edition_items")
-        .update(update_data)
-        .eq("id", item_id)
-        .execute()
-    )
-
-    # Visszaellenőrzés: csak a ténylegesen mentett
-    # rekord tekinthető completed állapotúnak.
-
-    response = (
-        supabase
-        .table("shard_edition_items")
-        .select(
-            "processing_status,display_title,"
-            "display_summary,display_body"
-        )
-        .eq("id", item_id)
-        .limit(1)
-        .execute()
-    )
-
-    if not response.data:
-
-        raise RuntimeError(
-            f"A mentett rekord nem található: {item_id}"
-        )
-
-    saved = response.data[0]
-
-    if saved.get("processing_status") != "completed":
-
-        raise RuntimeError(
-            f"A rekord státusza nem completed: {item_id}"
-        )
-
-    for field in [
-        "display_title",
-        "display_summary",
-        "display_body"
-    ]:
-
-        if not saved.get(field):
-
-            raise RuntimeError(
-                f"A mentett rekord mezője üres: {field}"
+    last_error = None
+    for attempt in range(1, 4):
+        try:
+            update_response = (
+                supabase.table("shard_edition_items")
+                .update(update_data)
+                .eq("id", item_id)
+                .execute()
             )
+            response = (
+                supabase.table("shard_edition_items")
+                .select(
+                    "processing_status,display_title,"
+                    "display_summary,display_body"
+                )
+                .eq("id", item_id)
+                .limit(1)
+                .execute()
+            )
+            if not response.data:
+                raise RuntimeError(f"A mentett rekord nem található: {item_id}")
+
+            saved = response.data[0]
+            invalid_fields = [
+                field for field in ("display_title", "display_summary", "display_body")
+                if not saved.get(field)
+            ]
+            if saved.get("processing_status") == "completed" and not invalid_fields:
+                logger.info(
+                    "Mentés és visszaellenőrzés sikeres: item_id=%s attempt=%s",
+                    item_id, attempt,
+                )
+                return
+
+            update_count = len(getattr(update_response, "data", None) or [])
+            last_error = (
+                f"readback státusz={saved.get('processing_status')!r}; "
+                f"üres mezők={invalid_fields}; update_rows={update_count}"
+            )
+            logger.warning(
+                "Mentés utáni visszaellenőrzés nem teljes: item_id=%s attempt=%s/3: %s",
+                item_id, attempt, last_error,
+            )
+        except Exception as error:
+            last_error = str(error)
+            logger.warning(
+                "Adatbázis-mentés/visszaellenőrzés sikertelen: item_id=%s attempt=%s/3: %s",
+                item_id, attempt, error,
+            )
+
+        if attempt < 3:
+            time.sleep(0.5 * attempt)
+
+    raise RuntimeError(
+        f"A már elfogadott tartalom mentése 3 próbálkozás után sem igazolható "
+        f"(item_id={item_id}); AI-generálás nem ismétlődött. Utolsó hiba: {last_error}"
+    )
 
 
 def mark_processing_failed(
