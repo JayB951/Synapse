@@ -76,11 +76,37 @@ class PublicationTimingTests(unittest.TestCase):
         self.assertFalse(watchdog_report_allowed("schedule", "5 5 * * *", before_primary))
         self.assertFalse(watchdog_report_allowed("schedule", "15 5 * * *", before_backup))
 
+    def test_watchdog_retries_every_ten_minutes_through_0655(self):
+        now = datetime(2026, 1, 15, 5, 35, tzinfo=timezone.utc)
+        cron = "5,15,25,35,45,55 5 * * *"
+        self.assertTrue(watchdog_report_allowed("schedule", cron, now))
+        self.assertTrue(watchdog_report_allowed("schedule", cron, datetime(2026, 1, 15, 18, 51, tzinfo=timezone.utc)))
+        self.assertFalse(watchdog_report_allowed("schedule", cron, datetime(2026, 1, 15, 5, 4, tzinfo=timezone.utc)))
+
     def test_watchdog_rejects_wrong_daylight_hour_and_manual_runs(self):
         now = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
         self.assertFalse(watchdog_report_allowed("schedule", "15 4 * * *", now))
         self.assertFalse(watchdog_report_allowed("schedule", "5 4 * * *", now))
         self.assertFalse(watchdog_report_allowed("workflow_dispatch", "5 5 * * *", now))
+
+    def test_only_same_day_watchdog_recovery_can_open_publication_gate(self):
+        now = datetime(2026, 1, 15, 5, 10, tzinfo=timezone.utc)
+        self.assertTrue(publication_release_allowed(
+            "repository_dispatch", "", now, watchdog_recovery=True, edition_date="2026-01-15"
+        ))
+        self.assertTrue(publication_release_allowed(
+            "repository_dispatch", "", datetime(2026, 1, 15, 18, 51, tzinfo=timezone.utc),
+            watchdog_recovery="true", edition_date="2026-01-15"
+        ))
+        self.assertFalse(publication_release_allowed(
+            "repository_dispatch", "", now, watchdog_recovery=True, edition_date="2026-01-14"
+        ))
+        self.assertFalse(publication_release_allowed(
+            "repository_dispatch", "", now, watchdog_recovery=False, edition_date="2026-01-15"
+        ))
+        self.assertFalse(publication_release_allowed(
+            "workflow_dispatch", "", now, watchdog_recovery=True, edition_date="2026-01-15"
+        ))
 
 
 if __name__ == "__main__":
