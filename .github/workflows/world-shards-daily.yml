@@ -46,7 +46,7 @@ jobs:
           # repository_dispatch silently publish a different calendar day's edition.
           valid_recovery = event_name != "repository_dispatch" or recovery_date == now.date().isoformat()
           # Keep the previous-date 23:00 UTC event out of today's edition.
-          allowed = now.hour != 23 and valid_recovery
+          allowed = valid_recovery if event_name == "repository_dispatch" else now.hour != 23
           print(f"run={'true' if allowed else 'false'}")
           PY
 
