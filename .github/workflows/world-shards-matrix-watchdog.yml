@@ -5,9 +5,11 @@ on:
     branches:
       - main
   schedule:
-    # Europe/Budapest 06:05: UTC 04:05 in summer, 05:05 in winter.
+    # Europe/Budapest 06:05 primary and 06:15 backup: UTC 04/05 seasonally.
     - cron: "5 4 * * *"
     - cron: "5 5 * * *"
+    - cron: "15 4 * * *"
+    - cron: "15 5 * * *"
   workflow_dispatch:
     inputs:
       test_mode:
@@ -33,7 +35,7 @@ jobs:
       - name: Repository letöltése
         uses: actions/checkout@v4
 
-      - name: 06:05 Europe/Budapest időzóna-kapu
+      - name: 06:05 / 06:15 Europe/Budapest WatchDog időzóna-kapu
         if: github.event_name == 'schedule'
         id: gate
         env:

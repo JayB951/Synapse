@@ -60,23 +60,46 @@ def _expected_utc_hour(now: datetime) -> int:
 
 
 def publication_release_allowed(event_name: str, schedule: str, now: datetime) -> bool:
-    """Only the cron scheduled for local 06:00 may publish, never early or late runs."""
+    """Allow primary 06:00 or 06:30 retry cron delivery later on the same local date.
+
+    GitHub Actions scheduled starts are best-effort and may be delayed. Durable
+    publication and delivery receipts provide idempotency; a narrow 06:00–06:05
+    gate would otherwise discard a successfully published edition.
+    """
     fields = _cron_fields(schedule)
     if fields is None or event_name != "schedule":
         return False
     minute, hour = fields
     local = now.astimezone(TIMEZONE)
-    return _cron_field_matches(minute, 0, 0, 59) and _cron_field_matches(hour, _expected_utc_hour(local), 0, 23) and local.hour == 6 and local.minute <= 5
+    expected_hour = _expected_utc_hour(local)
+    is_primary = _cron_field_matches(minute, 0, 0, 59)
+    is_retry = _cron_field_matches(minute, 30, 0, 59)
+    scheduled_minute = 0 if is_primary else 30
+    local_minutes = local.hour * 60 + local.minute
+    return (
+        (is_primary or is_retry)
+        and _cron_field_matches(hour, expected_hour, 0, 23)
+        and local_minutes >= 6 * 60 + scheduled_minute
+    )
 
 
 def watchdog_report_allowed(event_name: str, schedule: str, now: datetime) -> bool:
-    """Only the 06:05 local cron may send the daily report, with a 10-minute runner-start grace."""
+    """Allow 06:05 primary and 06:15 backup WatchDog runs later on the same local date."""
     fields = _cron_fields(schedule)
     if fields is None or event_name != "schedule":
         return False
     minute, hour = fields
     local = now.astimezone(TIMEZONE)
-    return _cron_field_matches(minute, 5, 0, 59) and _cron_field_matches(hour, _expected_utc_hour(local), 0, 23) and local.hour == 6 and 5 <= local.minute <= 15
+    expected_hour = _expected_utc_hour(local)
+    is_primary = _cron_field_matches(minute, 5, 0, 59)
+    is_backup = _cron_field_matches(minute, 15, 0, 59)
+    scheduled_minute = 5 if is_primary else 15
+    local_minutes = local.hour * 60 + local.minute
+    return (
+        (is_primary or is_backup)
+        and _cron_field_matches(hour, expected_hour, 0, 23)
+        and local_minutes >= 6 * 60 + scheduled_minute
+    )
 
 
 def main() -> None:

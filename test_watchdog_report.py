@@ -11,6 +11,17 @@ import watchdog_report
 
 
 class WatchDogReportTests(unittest.TestCase):
+    def test_delivery_receipt_writes_real_newlines_and_separate_github_outputs(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            receipt = Path(directory) / "receipt.txt"
+            output = Path(directory) / "github-output.txt"
+            watchdog_report.write_delivery_receipt("2026-12-10", str(receipt), str(output))
+            self.assertEqual(receipt.read_text(encoding="utf-8").splitlines(), ["2026-12-10"])
+            self.assertEqual(output.read_text(encoding="utf-8").splitlines(), ["sent=true", "date=2026-12-10"])
+            self.assertNotIn("\\n", output.read_text(encoding="utf-8"))
+
     def test_success_and_section_token_totals(self):
         jobs = [{
             "steps": [

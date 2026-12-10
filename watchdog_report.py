@@ -759,6 +759,16 @@ def send(subject,plain,body):
         except Exception as e: errors.append(mode+":"+type(e).__name__)
     raise RuntimeError("WatchDog e-mailküldés sikertelen: "+";".join(errors))
 
+def write_delivery_receipt(date, receipt_path="watchdog-report-receipt.txt", output_path=None):
+    """Persist SMTP acceptance and expose valid line-oriented GitHub Actions outputs."""
+    with open(receipt_path, "w", encoding="utf-8") as receipt:
+        receipt.write(date + "\n")
+    output_path = output_path if output_path is not None else os.environ.get("GITHUB_OUTPUT")
+    if output_path:
+        with open(output_path, "a", encoding="utf-8") as handle:
+            handle.write("sent=true\n")
+            handle.write("date=" + date + "\n")
+
 def main():  # Keep the integration smoke-test path explicit and auditable.
     test_mode=os.environ.get("WATCHDOG_TEST_MODE","false").lower()=="true"
     run=find_run()
@@ -790,13 +800,7 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
         # A diagnostic test email must never consume the real 06:05 daily receipt.
         print("WatchDog tesztlevél elküldve; napi kézbesítési nyugta nem készült.")
         return
-    # This file is uploaded as a GitHub Actions artifact only after the real daily report is accepted.
-    with open("watchdog-report-receipt.txt", "w", encoding="utf-8") as receipt:
-        receipt.write(date + "\\n")
-    output = os.environ.get("GITHUB_OUTPUT")
-    if output:
-        with open(output, "a", encoding="utf-8") as handle:
-            handle.write("sent=true\\n")
-            handle.write("date=" + date + "\\n")
+    # Upload this receipt as an artifact only after the real daily report is accepted.
+    write_delivery_receipt(date)
 
 if __name__=="__main__": main()
