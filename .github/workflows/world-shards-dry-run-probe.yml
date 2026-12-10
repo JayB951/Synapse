@@ -57,13 +57,16 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python world_shards_dry_run.py --mode probe --output world-shards-dry-run-report.json
 
-      - name: Manual [TESZT] email
+      - name: Manual actual-run probe and [TESZT] email
         if: github.event_name == 'workflow_dispatch' && inputs.send_test_email == true
         env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
-        run: python world_shards_dry_run.py --mode dry-run --send-test-email --output world-shards-dry-run-email.json
+        run: python world_shards_dry_run.py --mode probe --send-test-email --output world-shards-dry-run-email.json
 
       - name: Save diagnostic report
         if: always()
