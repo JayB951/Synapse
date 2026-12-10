@@ -99,12 +99,13 @@ def watchdog_report_allowed(event_name: str, schedule: str, now: datetime) -> bo
     local = now.astimezone(TIMEZONE)
     expected_hour = _expected_utc_hour(local)
     allowed_minutes = (5, 15, 25, 35, 45, 55)
-    matching_minute = any(_cron_field_matches(minute, value, 0, 59) for value in allowed_minutes)
+    matching_minutes = [value for value in allowed_minutes if _cron_field_matches(minute, value, 0, 59)]
     local_minutes = local.hour * 60 + local.minute
+    scheduled_minute = min(matching_minutes) if matching_minutes else 60
     return (
-        matching_minute
+        bool(matching_minutes)
         and _cron_field_matches(hour, expected_hour, 0, 23)
-        and local_minutes >= 6 * 60 + 5
+        and local_minutes >= 6 * 60 + scheduled_minute
     )
 
 
