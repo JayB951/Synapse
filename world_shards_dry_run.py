@@ -203,7 +203,10 @@ def render_email(report, test_email):
     title="[TESZT] WORLD SHARDS – futáspróba" if test_email else "WORLD SHARDS – automatikus indulási riasztás"
     lines=[title, f"Vizsgálat ideje: {report.get('generated_at')}", f"Vizsgált kiadási dátum: {report.get('edition_date')}",
         f"Manifest: {report.get('manifest',{}).get('planned_items','17')} tartalmi elem / {report.get('manifest',{}).get('active_logical_sections','14')} aktív logikai rovat",
-        f"Időzítési és workflow-szimuláció: {'SIKERES' if report.get('dry_run_passed') else 'HIBÁS'}",
+        "Aktív rovatok: " + ", ".join(report.get("manifest",{}).get("logical_section_codes",[])),
+        f"Időzítési, publikációs és e-mail-idempotencia szimuláció: {'SIKERES' if report.get('dry_run_passed') else 'HIBÁS'}",
+        "Publikációs küszöb: legfeljebb 3 hiányzó logikai rovat mellett publikálható; 4-nél blokkolt.",
+        "E-mail: csak megfelelő időzítési kapu + igazolt publikáció + korábbi kézbesítés hiánya esetén küldhető.",
         f"Napi kiadás: {daily.get('state','N/A')} – {daily.get('message','Nem vizsgáltuk.')}",
         f"Napi e-mail: {daily.get('delivery',{}).get('state','N/A')} – {daily.get('delivery',{}).get('message','')}",
         f"WatchDog: {watchdog.get('state','N/A')} – {watchdog.get('message','Nem vizsgáltuk.')}",
