@@ -634,8 +634,9 @@ def translate_event_to_hungarian(event, client):
         final_reviewer_provider = getattr(client, "last_used_model", None)
         repair_provider = translation_provider
         if (
-            str(repair_provider or "").casefold().startswith("groq")
-            and str(final_reviewer_provider or "").casefold().startswith("groq")
+            repair_provider
+            and final_reviewer_provider
+            and str(repair_provider).casefold() == str(final_reviewer_provider).casefold()
         ):
             raise GeminiError(
                 "Az AGORA fordításjavítása után nem érhető el a javítótól független ellenőrző szolgáltató."
