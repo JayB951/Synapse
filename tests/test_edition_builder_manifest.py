@@ -95,6 +95,7 @@ class EditionBuilderManifestTests(unittest.TestCase):
         with patch.dict(os.environ, {"EDITION_DATE": EDITION_DATE}, clear=False), \
              patch.object(edition_builder, "get_supabase_client", return_value=client), \
              patch.object(edition_builder, "get_existing_edition", return_value=existing), \
+             patch.object(edition_builder, "discard_empty_draft", return_value=existing), \
              patch.object(edition_builder, "add_missing_required_sections_to_existing_edition") as backfill:
             edition_builder.main()
         backfill.assert_called_once_with(client, existing, EDITION_DATE)
