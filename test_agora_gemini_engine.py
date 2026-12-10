@@ -453,6 +453,33 @@ class TwoVoiceAgoraTests(unittest.TestCase):
         self.assertIn("strapless", client.repair_payload["quality_review"]["reason"])
         self.assertTrue(result["translation_review"]["approved"])
 
+    def test_translation_repair_cannot_certify_itself_with_same_provider(self):
+        class SameProviderClient:
+            last_used_model = "cloudflare:test-model"
+            def __init__(self):
+                self.responses = [
+                    {"event_title_hu": "Világesemény", "articles": [
+                        {"title_hu": "Magyar cím", "summary_hu": "A ruha pántos."}
+                    ]},
+                    {"approved": False, "factual_fidelity": False, "natural_hungarian": True,
+                     "complete_translation": True, "reason": "A strapless ruha pánt nélküli."},
+                    {"approved": True, "factual_fidelity": True, "natural_hungarian": True,
+                     "complete_translation": True, "reason": "Elfogadható."},
+                ]
+            def generate_json(self, system, payload, schema):
+                self.last_used_model = "groq:openai/gpt-oss-120b"
+                return self.responses.pop(0)
+            def _generate_groq_json(self, system, payload):
+                self.last_used_model = "groq:openai/gpt-oss-120b"
+                return {"event_title_hu": "Világesemény", "articles": [
+                    {"title_hu": "Magyar cím", "summary_hu": "A ruha pánt nélküli."}
+                ]}
+
+        event = {"representative_title": "World event", "articles": [
+            {"title": "First", "summary": "A strapless dress was worn at the event."}]}
+        with self.assertRaisesRegex(GeminiError, "javítótól független ellenőrző"):
+            translate_event_to_hungarian(event, SameProviderClient())
+
     def test_translation_uses_ai_fallback_when_free_service_is_unavailable(self):
         event = {"representative_title": "World event", "articles": [
             {"title": "First", "summary": "Summary one"},
