@@ -11,6 +11,43 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("world-shards-manual-section-recovery")
 
 
+AGORA_PARTS = {
+    "agora_hungary": "MAGYAR AGORA",
+    "agora_world": "WORLD AGORA",
+}
+
+
+def select_missing_agora_parts(existing_rows, candidates_by_type):
+    """Select only missing AGORA halves, never reusing an already linked item."""
+    existing_notes = {
+        row.get("editor_note")
+        for row in existing_rows
+        if row.get("section_code") == "research_frontier"
+    }
+    linked_ids = {
+        str(row.get("content_item_id"))
+        for row in existing_rows
+        if row.get("content_item_id")
+    }
+    selected = {}
+    for content_type, editor_note in AGORA_PARTS.items():
+        if editor_note in existing_notes:
+            continue
+        candidates = candidates_by_type.get(content_type) or []
+        candidate = next(
+            (
+                item for item in candidates
+                if item.get("id") and str(item.get("id")) not in linked_ids
+            ),
+            None,
+        )
+        if candidate:
+            selected[content_type] = candidate
+    return selected
+
+
+
+
 
 
 def main():
@@ -59,12 +96,103 @@ def main():
             .eq("edition_id", edition["id"]).order("position").execute()
         )
         all_rows = rows_response.data or []
-        targets = [row for row in all_rows if row.get("section_code") == "research_frontier"
-                   and row.get("editor_note") in {"MAGYAR AGORA", "WORLD AGORA"}]
+        targets = [
+            row for row in all_rows
+            if row.get("section_code") == "research_frontier"
+            and row.get("editor_note") in set(AGORA_PARTS.values())
+        ]
+
+        existing_notes = {row.get("editor_note") for row in targets}
+        missing_types = [
+            content_type for content_type, editor_note in AGORA_PARTS.items()
+            if editor_note not in existing_notes
+        ]
+        candidates_by_type = {
+            content_type: edition_builder.get_candidates(
+                supabase,
+                "research_frontier",
+                limit=10,
+                edition_date=edition_date,
+                content_type=content_type,
+            )
+            for content_type in missing_types
+        }
+        missing_candidates = select_missing_agora_parts(targets, candidates_by_type)
+        if set(missing_candidates) != set(missing_types):
+            missing = sorted(set(missing_types) - set(missing_candidates))
+            raise RuntimeError(
+                "Az AGORA helyreállítás nem talált minden hiányzó részt: %s." % missing
+            )
+
+        if missing_candidates:
+            selected_parts = list(missing_candidates.items())
+            selected_candidates = [candidate for _, candidate in selected_parts]
+            max_position = max(
+                (int(row.get("position") or 0) for row in all_rows),
+                default=0,
+            )
+            closing_positions = [
+                int(row.get("position") or 0) for row in all_rows
+                if row.get("section_code") == "closing"
+            ]
+            oracle_positions = [
+                int(row.get("position") or 0) for row in all_rows
+                if row.get("section_code") == "editorial_oracle"
+            ]
+            position = (
+                min(closing_positions) if closing_positions
+                else min(oracle_positions) if oracle_positions
+                else max_position + 1
+            )
+            shifted = []
+            inserted_ids = []
+            try:
+                for existing in sorted(
+                    [row for row in all_rows if int(row.get("position") or 0) >= position],
+                    key=lambda row: int(row.get("position") or 0),
+                    reverse=True,
+                ):
+                    old_position = int(existing.get("position") or 0)
+                    supabase.table("shard_edition_items").update({
+                        "position": old_position + len(selected_candidates)
+                    }).eq("id", existing["id"]).execute()
+                    shifted.append((existing["id"], old_position))
+
+                links = [{
+                    "edition_id": edition["id"],
+                    "content_item_id": candidate["id"],
+                    "section_code": "research_frontier",
+                    "position": position + offset,
+                    "editor_note": AGORA_PARTS[content_type],
+                    "processing_status": "pending",
+                } for offset, (content_type, candidate) in enumerate(selected_parts)]
+                inserted = supabase.table("shard_edition_items").insert(links).execute()
+                inserted_rows = inserted.data or []
+                inserted_ids.extend(row.get("id") for row in inserted_rows if row.get("id"))
+                if len(inserted_rows) != len(links):
+                    raise RuntimeError("A hiányzó AGORA-részek nem kapcsolhatók a kiadáshoz.")
+                supabase.table("shard_content_items").update({"status": "selected"}).in_(
+                    "id", [candidate["id"] for candidate in selected_candidates]
+                ).execute()
+                targets.extend(inserted_rows)
+            except Exception:
+                if inserted_ids:
+                    supabase.table("shard_edition_items").delete().in_("id", inserted_ids).execute()
+                for row_id, old_position in sorted(shifted, key=lambda pair: pair[1]):
+                    supabase.table("shard_edition_items").update({
+                        "position": old_position
+                    }).eq("id", row_id).execute()
+                raise
+
+        if len(targets) != 2 or {row.get("editor_note") for row in targets} != set(AGORA_PARTS.values()):
+            raise RuntimeError("Az AGORA helyreállítás nem hozta létre pontosan a magyar és a világ részt.")
+
         for target in targets:
             supabase.table("shard_edition_items").update({
-                "processing_status": "pending", "display_title": None,
-                "display_summary": None, "display_body": None,
+                "processing_status": "pending",
+                "display_title": None,
+                "display_summary": None,
+                "display_body": None,
             }).eq("id", target["id"]).execute()
             target["processing_status"] = "pending"
     else:
