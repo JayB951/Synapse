@@ -59,13 +59,20 @@ def _expected_utc_hour(now: datetime) -> int:
     return (6 - offset_hours) % 24
 
 
-def publication_release_allowed(event_name: str, schedule: str, now: datetime) -> bool:
-    """Allow primary 06:00 or 06:30 retry cron delivery later on the same local date.
-
-    GitHub Actions scheduled starts are best-effort and may be delayed. Durable
-    publication and delivery receipts provide idempotency; a narrow 06:00–06:05
-    gate would otherwise discard a successfully published edition.
-    """
+def publication_release_allowed(
+    event_name: str, schedule: str, now: datetime,
+    watchdog_recovery: bool | str = False, edition_date: str | None = None,
+) -> bool:
+    """Allow scheduled catch-up or a same-day, date-bound WatchDog recovery."""
+    local = now.astimezone(TIMEZONE)
+    recovery_enabled = str(watchdog_recovery).strip().lower() in {"1", "true", "yes"}
+    if event_name == "repository_dispatch":
+        return (
+            recovery_enabled
+            and bool(edition_date)
+            and str(edition_date) == local.date().isoformat()
+            and local.hour * 60 + local.minute >= 6 * 60
+        )
     fields = _cron_fields(schedule)
     if fields is None or event_name != "schedule":
         return False
@@ -84,19 +91,19 @@ def publication_release_allowed(event_name: str, schedule: str, now: datetime) -
 
 
 def watchdog_report_allowed(event_name: str, schedule: str, now: datetime) -> bool:
-    """Allow 06:05 primary and 06:15 backup WatchDog runs later on the same local date."""
+    """Allow 06:05–06:55 retry events later on the same local date."""
     fields = _cron_fields(schedule)
     if fields is None or event_name != "schedule":
         return False
     minute, hour = fields
     local = now.astimezone(TIMEZONE)
     expected_hour = _expected_utc_hour(local)
-    is_primary = _cron_field_matches(minute, 5, 0, 59)
-    is_backup = _cron_field_matches(minute, 15, 0, 59)
-    scheduled_minute = 5 if is_primary else 15
+    allowed_minutes = (5, 15, 25, 35, 45, 55)
+    matching_minutes = [value for value in allowed_minutes if _cron_field_matches(minute, value, 0, 59)]
     local_minutes = local.hour * 60 + local.minute
+    scheduled_minute = min(matching_minutes) if matching_minutes else 60
     return (
-        (is_primary or is_backup)
+        bool(matching_minutes)
         and _cron_field_matches(hour, expected_hour, 0, 23)
         and local_minutes >= 6 * 60 + scheduled_minute
     )
@@ -111,7 +118,11 @@ def main() -> None:
     event_name = os.environ.get("EVENT_NAME", "")
     schedule = os.environ.get("SCHEDULE_CRON", "")
     allowed = (
-        publication_release_allowed(event_name, schedule, now)
+        publication_release_allowed(
+            event_name, schedule, now,
+            watchdog_recovery=os.environ.get("WATCHDOG_RECOVERY", "false"),
+            edition_date=os.environ.get("EDITION_DATE"),
+        )
         if args.mode == "publication"
         else watchdog_report_allowed(event_name, schedule, now)
     )

@@ -10,6 +10,9 @@ on:
     # Europe/Budapest 06:30: UTC 04:30 nyáron, 05:30 télen.
     - cron: "30 4 * * *"
     - cron: "30 5 * * *"
+  repository_dispatch:
+    types:
+      - world-shards-watchdog-retry
   workflow_dispatch:
 
 permissions:
@@ -28,16 +31,23 @@ jobs:
     steps:
       - name: Skip only the previous-date 23:00 event; allow delayed catch-up
         id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RECOVERY_EDITION_DATE: ${{ github.event.client_payload.edition_date || '' }}
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
+          import os
           from datetime import datetime
           from zoneinfo import ZoneInfo
           now = datetime.now(ZoneInfo("Europe/Budapest"))
-          # Do not discard a scheduled attempt merely because GitHub started it late.
-          # The only local 23:00 event is the previous-date UTC 22:00 winter cron;
-          # all other scheduled attempts belong to today's edition and may catch up after 06:00.
-          # Idempotent publication checks prevent a second edition or duplicate delivery.
-          print(f"run={'false' if now.hour == 23 else 'true'}")
+          event_name = os.environ.get("EVENT_NAME", "")
+          recovery_date = os.environ.get("RECOVERY_EDITION_DATE", "")
+          # A WatchDog recovery may only rebuild today's edition. Never let a delayed
+          # repository_dispatch silently publish a different calendar day's edition.
+          valid_recovery = event_name != "repository_dispatch" or recovery_date == now.date().isoformat()
+          # Keep the previous-date 23:00 UTC event out of today's edition.
+          allowed = valid_recovery if event_name == "repository_dispatch" else now.hour != 23
+          print(f"run={'true' if allowed else 'false'}")
           PY
 
   daily-edition:
@@ -74,7 +84,14 @@ jobs:
 
       - name: Dátumfüggő napi rovatmanifest
         id: roster
-        run: python edition_schedule.py --github-output "$GITHUB_OUTPUT"
+        env:
+          RECOVERY_EDITION_DATE: ${{ github.event.client_payload.edition_date || '' }}
+        run: |
+          if [ -n "$RECOVERY_EDITION_DATE" ]; then
+            python edition_schedule.py --date "$RECOVERY_EDITION_DATE" --github-output "$GITHUB_OUTPUT"
+          else
+            python edition_schedule.py --github-output "$GITHUB_OUTPUT"
+          fi
 
       - name: Korabbi napi archívum es kezbesitesi allapot visszaallitasa
         id: restore
@@ -381,6 +398,8 @@ jobs:
         env:
           SCHEDULE_CRON: ${{ github.event.schedule }}
           EVENT_NAME: ${{ github.event_name }}
+          WATCHDOG_RECOVERY: ${{ github.event.client_payload.watchdog_recovery || 'false' }}
+          EDITION_DATE: ${{ steps.roster.outputs.edition_date }}
         run: python publication_timing.py publication --github-output "$GITHUB_OUTPUT"
 
       - name: Napi kiadás e-mailben (teljes vagy legfeljebb 3 hibás rovattal publikált kiadás)

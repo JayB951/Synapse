@@ -5,11 +5,9 @@ on:
     branches:
       - main
   schedule:
-    # Europe/Budapest 06:05 primary and 06:15 backup: UTC 04/05 seasonally.
-    - cron: "5 4 * * *"
-    - cron: "5 5 * * *"
-    - cron: "15 4 * * *"
-    - cron: "15 5 * * *"
+    # Retry every 10 minutes from 06:05 through 06:55 Budapest time, in both UTC offsets.
+    - cron: "5,15,25,35,45,55 4 * * *"
+    - cron: "5,15,25,35,45,55 5 * * *"
   workflow_dispatch:
     inputs:
       test_mode:
@@ -28,14 +26,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  report:
+  pull-request-checks:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
     steps:
       - name: Repository letöltése
         uses: actions/checkout@v4
 
-      - name: 06:05 / 06:15 Europe/Budapest WatchDog időzóna-kapu
+      - name: Python beállítása
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: WatchDog kódellenőrzés
+        run: |
+          python -m py_compile watchdog_report.py publication_timing.py
+          python -m unittest test_watchdog_report.py test_publication_timing.py -v
+
+  report:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Repository letöltése
+        uses: actions/checkout@v4
+
+      - name: 06:05–06:55 Europe/Budapest WatchDog időzóna-kapu
         if: github.event_name == 'schedule'
         id: gate
         env:
@@ -47,12 +69,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: WatchDog kódellenőrzés
-        if: github.event_name == 'pull_request'
-        run: |
-          python -m py_compile watchdog_report.py publication_timing.py
-          python -m unittest test_watchdog_report.py test_publication_timing.py -v
 
       - name: WatchDog napi jelentés
         id: report

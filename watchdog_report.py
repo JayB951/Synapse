@@ -107,16 +107,42 @@ def find_run():
     runs=get(API+"/actions/workflows/world-shards-daily.yml/runs?branch=main&per_page=100").get("workflow_runs",[])
     matches=[]
     for r in runs:
+        # Manual dispatches are diagnostics, not proof of the scheduled production release.
+        if r.get("event") not in ("schedule", "repository_dispatch"):
+            continue
         stamp=r.get("run_started_at") or r.get("created_at")
         if stamp and datetime.fromisoformat(stamp.replace("Z","+00:00")).astimezone(TZ).date()==today:
             matches.append(r)
     matches.sort(key=lambda x:(x.get("run_number",0),x.get("run_attempt",1)),reverse=True)
-    if matches and matches[0].get("status")!="completed": return matches[0]
-    # Both workflow_run and scheduled reconciliation use the same durable receipt.
-    # Returning the completed run lets the scheduled trigger recover a missed event.
-    if matches and matches[0].get("status")=="completed":
-        return matches[0]
-    return None
+    return matches[0] if matches else None
+
+
+def dispatch_daily_recovery(edition_date):
+    """Ask the existing daily workflow to recover today's missing scheduled start."""
+    payload = {
+        "event_type": "world-shards-watchdog-retry",
+        "client_payload": {
+            "edition_date": str(edition_date),
+            "watchdog_recovery": True,
+        },
+    }
+    request = urllib.request.Request(
+        API + "/dispatches",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": "Bearer " + TOKEN,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=25) as response:
+        status = getattr(response, "status", None) or response.getcode()
+        if status not in (200, 201, 202, 204):
+            raise RuntimeError("GitHub repository_dispatch HTTP " + str(status))
+    print("WATCHDOG_DAILY_RECOVERY_DISPATCH_ACCEPTED " + str(edition_date))
+    return True
 
 
 def has_report_receipt(date):
@@ -771,25 +797,52 @@ def write_delivery_receipt(date, receipt_path="watchdog-report-receipt.txt", out
 
 def main():  # Keep the integration smoke-test path explicit and auditable.
     test_mode=os.environ.get("WATCHDOG_TEST_MODE","false").lower()=="true"
+    event_name = os.environ.get("GITHUB_EVENT_NAME", "")
     run=find_run()
     date=(datetime.fromisoformat((run.get("run_started_at") or run.get("created_at")).replace("Z","+00:00")).astimezone(TZ).date().isoformat() if run else datetime.now(TZ).date().isoformat())
-    event_name = os.environ.get("GITHUB_EVENT_NAME", "")
     if event_name == "workflow_run":
-        print("A workflow_run esemény nem küldhet WatchDog-jelentést; a végső ellenőrzés kizárólag 06:05-kor fut.")
+        print("A workflow_run esemény nem küldhet WatchDog-jelentést; a végső ellenőrzés kizárólag az időzített WatchDogból fut.")
         return
     if event_name == "workflow_dispatch" and not test_mode:
-        print("Kézi indítás csak TESZT módban engedélyezett; éles jelentés kizárólag a 06:05-ös ütemezésből küldhető.")
+        print("Kézi indítás csak TESZT módban engedélyezett; éles jelentés kizárólag az időzített WatchDogból küldhető.")
         return
+    recovery_dispatched = False
+    recovery_error_text = ""
+    needs_recovery = (
+        run is None
+        or (
+            run.get("event") == "schedule"
+            and run.get("status") == "completed"
+            and run.get("conclusion") in ("failure", "cancelled", "timed_out", "startup_failure")
+        )
+    ) if run else True
+    if not test_mode and event_name == "schedule" and needs_recovery and not has_report_receipt(date):
+        try:
+            recovery_dispatched = dispatch_daily_recovery(date)
+            if recovery_dispatched:
+                # The API accepts the dispatch before the Actions run is necessarily visible.
+                run = find_run() or run
+        except Exception as recovery_error:
+            print("WATCHDOG_DAILY_RECOVERY_DISPATCH_FAILED " + type(recovery_error).__name__ + ": " + str(recovery_error)[:300])
+            recovery_error_text = type(recovery_error).__name__ + ": " + str(recovery_error)[:300]
     if not test_mode and has_report_receipt(date):
         print("A napi WatchDog-jelentéshez már létezik tartós kézbesítési nyugta; ismétlés kihagyva.")
         return
-    # At 06:05 report the latest run as it actually stands, including an in-progress run.
+    # Report the latest run as it actually stands; a missing run triggers a bounded same-day recovery request.
     jobs=run_jobs(run)
     logtext=logs_for(jobs) if jobs else ""
     related_logs=related_diagnostic_workflow_logs(date)
     if related_logs: logtext += "\n" + related_logs
     rows,quota,error=telemetry(run,date)
     state,plain,body=build(run,jobs,logtext,rows,quota,error,date)
+    if recovery_error_text:
+        note = "WatchDog-helyreállítás: a napi workflow újraindítása nem sikerült: " + recovery_error_text
+        plain += "\n\n" + note
+        body = body.replace("</body>", "<p><b>" + html.escape(note) + "</b></p></body>")
+    elif recovery_dispatched:
+        note = "WatchDog-helyreállítás: GitHub elfogadta a mai napi workflow újraindítási kérését. A tényleges indulást a következő Actions-futás igazolja."
+        plain += "\n\n" + note
+        body = body.replace("</body>", "<p><b>" + html.escape(note) + "</b></p></body>")
     subject="WORLD SHARDS – WatchDog – "+date+" – "+state
     if test_mode:
         subject="[TESZT] "+subject
@@ -797,10 +850,8 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
         body=body.replace("<h1>WatchDog</h1>", '<h1>WatchDog</h1><p style="font-weight:bold;color:#b45309">TESZTÜZENET – a WatchDog e-mailküldésének ellenőrzése</p>')
     send(subject,plain,body)
     if test_mode:
-        # A diagnostic test email must never consume the real 06:05 daily receipt.
         print("WatchDog tesztlevél elküldve; napi kézbesítési nyugta nem készült.")
         return
-    # Upload this receipt as an artifact only after the real daily report is accepted.
     write_delivery_receipt(date)
 
 if __name__=="__main__": main()
