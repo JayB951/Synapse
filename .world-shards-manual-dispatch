@@ -1,3 +1,3 @@
-Manual test trigger for the 2026-12-10 WORLD SHARDS edition.
-Generate the current Budapest-date edition using the canonical manifest, deterministic rotations, existing checkpoints and idempotency rules. Do not overwrite an already published edition. This push-triggered run is a test: publication/release email is blocked by publication_timing.py for push events. The workflow still writes generated edition state to the production Supabase database.
+Manual test trigger for the 2026-12-10 WORLD SHARDS recovery run.
+Retry the missing sections identified in run 48502897891: AGORA, CISA Daily Challenge, Language of the Day, and Unsolved. Reuse existing successful daily content through collector idempotency and checkpoint rules. Do not force-regenerate or overwrite already published content. This push-triggered run is a test: publication/release email is blocked for push events. Generated recovery state is written to the production Supabase database.
 Edition date: 2026-12-10.
