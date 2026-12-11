@@ -76,9 +76,26 @@ def validate_full_edition(items, edition_date=None):
     unexpected = {section: count for section, count in actual.items() if section not in expected or count > expected[section]}
     if unexpected:
         raise RuntimeError("Ismeretlen vagy túl sok rovat-elem: %s." % unexpected)
+    # Both AGORA blocks are mandatory for every publication mode. This is
+    # stricter than the general <=3 failed-section tolerance and cannot be
+    # bypassed by the partial-edition allowance.
+    if "agora" in missing:
+        write_github_output(
+            missing_sections=";".join(missing),
+            missing_section_names="; ".join(missing),
+            edition_completion="%s/%s" % (len(items), total),
+            failed_section_count=len(missing),
+            publication_blocker="mandatory_agora_missing",
+            publication_mode="blocked",
+        )
+        raise RuntimeError(
+            "A publikálási kapu blokkolta a kiadást: kötelező AGORA-tartalom hiányzik "
+            "(MAGYAR AGORA és WORLD AGORA egyaránt szükséges); hibák=%s." % missing
+        )
     if len(missing) > 3:
         write_github_output(missing_sections=";".join(missing), missing_section_names="; ".join(missing),
-                            edition_completion="%s/%s" % (len(items), total), failed_section_count=len(missing))
+                            edition_completion="%s/%s" % (len(items), total), failed_section_count=len(missing),
+                            publication_mode="blocked")
         raise RuntimeError("A publikálási kapu blokkolta a kiadást: %s hibás rovat (maximum 3); hibák=%s." % (len(missing), missing))
     logger.info("Publikálási kapu: %s/%s tétel; %s hibás logikai rovat.", len(items), total, len(missing))
     write_github_output(missing_sections=";".join(missing),
