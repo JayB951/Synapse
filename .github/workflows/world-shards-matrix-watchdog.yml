@@ -8,6 +8,11 @@ on:
     # Retry every 10 minutes from 06:05 through 06:55 Budapest time, in both UTC offsets.
     - cron: "5,15,25,35,45,55 4 * * *"
     - cron: "5,15,25,35,45,55 5 * * *"
+  workflow_run:
+    workflows:
+      - "WORLD SHARDS - Daily Automatic Edition"
+    types:
+      - completed
   workflow_dispatch:
     inputs:
       test_mode:
@@ -49,7 +54,7 @@ jobs:
   report:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: write
@@ -58,7 +63,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 06:05–06:55 Europe/Budapest WatchDog időzóna-kapu
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_run'
         id: gate
         env:
           SCHEDULE_CRON: ${{ github.event.schedule }}
@@ -72,7 +77,7 @@ jobs:
 
       - name: WatchDog napi jelentés
         id: report
-        if: (github.event_name == 'workflow_dispatch' && inputs.test_mode == true) || (github.event_name == 'schedule' && steps.gate.outputs.run == 'true')
+        if: (github.event_name == 'workflow_dispatch' && inputs.test_mode == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && steps.gate.outputs.run == 'true')
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -93,7 +98,7 @@ jobs:
         if: steps.report.outcome == 'success' && steps.report.outputs.sent == 'true' && steps.report.outputs.date != ''
         uses: actions/upload-artifact@v4
         with:
-          name: world-shards-watchdog-sent-${{ steps.report.outputs.date }}
+          name: ${{ steps.report.outputs.receipt_name }}
           path: watchdog-report-receipt.txt
           if-no-files-found: error
           retention-days: 90
