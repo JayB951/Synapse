@@ -620,63 +620,80 @@ def make_language_record(manifest):
 
 
 def make_cisa_record(manifest, recent_fingerprints=None):
+    """Generate and independently review up to three complete CISA question candidates."""
     domain = choose_domain(manifest["edition_date"])
-    recent_fingerprints = recent_fingerprints or set()
-    question = None
-    fingerprint = None
-    last_generation_error = None
-    set_usage_context(section_code="cisa_daily_challenge", edition_date=manifest["edition_date"], operation="cisa_question_generation")
-    for variation in range(2):
-        try:
-            candidate = generate_cisa_question(domain, manifest["edition_date"], variation)
-            candidate_fingerprint = question_fingerprint(candidate["scenario"] + candidate["question"])
-            if candidate_fingerprint not in recent_fingerprints:
-                question, fingerprint = candidate, candidate_fingerprint
-                break
-            LOG.warning("CISA challenge duplicate detected; generating variation %s.", variation + 1)
-        except Exception as exc:
-            last_generation_error = str(exc)
-            LOG.warning("CISA question attempt %s rejected: %s", variation + 1, exc)
-    if question is None:
-        raise RuntimeError("Két CISA kérdésgenerálási próbálkozás után sem született elfogadható kérdés: %s" % (last_generation_error or "ismeretlen QA-hiba"))
-    set_usage_context(section_code="cisa_daily_challenge", edition_date=manifest["edition_date"], operation="cisa_independent_review")
-    review = independently_review_question(question, domain)
-    options = question["options"]
-    body = (
-        "AUDITHELYZET\n%s\n\nKÉRDÉS\n%s\n\n"
-        "VÁLASZLEHETŐSÉGEK\nA) %s\nB) %s\nC) %s\nD) %s\n\n"
-        "HELYES VÁLASZ ÉS INDOKLÁS\n%s) %s\n\n%s\n\nFÜGGETLEN SZAKMAI ELLENŐRZÉS\n%s"
-    ) % (
-        question["scenario"], question["question"],
-        options["A"], options["B"], options["C"], options["D"],
-        question["answer"], options[question["answer"]],
-        question["rationale"], review["reason"],
-    )
-    return {
-        "section_code": "cisa_daily_challenge",
-        "title": question["title"],
-        "summary": "Témakör: " + question["topic"] + ". A feladat egy eredeti, gyakorlati audithelyzet megoldása.",
+    recent_fingerprints = set(recent_fingerprints or ())
+    attempted_fingerprints = set()
+    attempt_errors = []
 
-        "body": body,
-        "source_name": "WORLD SHARDS – eredeti CISA gyakorlókérdés",
-        "source_url": "https://www.isaca.org/credentialing/cisa/cisa-exam-content-outline",
-        "source_language": "hu",
-        "status": "candidate",
-        "relevance_score": 100,
-        "metadata": {
-            "edition_date": manifest["edition_date"],
-            "cisa_domain": domain,
-            "cisa_domain_name": CISA_DOMAIN_NAMES[domain],
-            "cisa_domain_weight": CISA_DOMAIN_WEIGHTS[domain],
-            "cisa_topic": question["topic"],
-            "cisa_options": options,
-            "cisa_answer": question["answer"],
-            "cisa_rationale": question["rationale"],
-            "cisa_independent_review": review,
-            "question_fingerprint": fingerprint,
-            "preedited_record": True,
-        },
-    }
+    for attempt in range(1, 4):
+        try:
+            set_usage_context(
+                section_code="cisa_daily_challenge",
+                edition_date=manifest["edition_date"],
+                operation="cisa_question_generation_attempt_%s" % attempt,
+            )
+            question = generate_cisa_question(domain, manifest["edition_date"], attempt - 1)
+            fingerprint = question_fingerprint(question["scenario"] + question["question"])
+            if fingerprint in recent_fingerprints or fingerprint in attempted_fingerprints:
+                message = "Ismétlődő CISA-kérdés (fingerprint: %s)." % fingerprint[:12]
+                attempt_errors.append("próba %s: %s" % (attempt, message))
+                LOG.warning("CISA challenge attempt %s rejected: %s", attempt, message)
+                continue
+            attempted_fingerprints.add(fingerprint)
+
+            set_usage_context(
+                section_code="cisa_daily_challenge",
+                edition_date=manifest["edition_date"],
+                operation="cisa_independent_review_attempt_%s" % attempt,
+            )
+            review = independently_review_question(question, domain)
+            options = question["options"]
+            body = (
+                "AUDITHELYZET\n%s\n\nKÉRDÉS\n%s\n\n"
+                "VÁLASZLEHETŐSÉGEK\nA) %s\nB) %s\nC) %s\nD) %s\n\n"
+                "HELYES VÁLASZ ÉS INDOKLÁS\n%s) %s\n\n%s\n\nFÜGGETLEN SZAKMAI ELLENŐRZÉS\n%s"
+            ) % (
+                question["scenario"], question["question"],
+                options["A"], options["B"], options["C"], options["D"],
+                question["answer"], options[question["answer"]],
+                question["rationale"], review["reason"],
+            )
+            return {
+                "section_code": "cisa_daily_challenge",
+                "title": question["title"],
+                "summary": "Témakör: " + question["topic"] + ". A feladat egy eredeti, gyakorlati audithelyzet megoldása.",
+                "body": body,
+                "source_name": "WORLD SHARDS – eredeti CISA gyakorlókérdés",
+                "source_url": "https://www.isaca.org/credentialing/cisa/cisa-exam-content-outline",
+                "source_language": "hu",
+                "status": "candidate",
+                "relevance_score": 100,
+                "metadata": {
+                    "edition_date": manifest["edition_date"],
+                    "cisa_domain": domain,
+                    "cisa_domain_name": CISA_DOMAIN_NAMES[domain],
+                    "cisa_domain_weight": CISA_DOMAIN_WEIGHTS[domain],
+                    "cisa_topic": question["topic"],
+                    "cisa_options": options,
+                    "cisa_answer": question["answer"],
+                    "cisa_rationale": question["rationale"],
+                    "cisa_independent_review": review,
+                    "question_fingerprint": fingerprint,
+                    "preedited_record": True,
+                },
+            }
+        except Exception as exc:
+            attempt_errors.append("próba %s: %s" % (attempt, exc))
+            LOG.warning(
+                "CISA teljes generálási/ellenőrzési kör %s/3 sikertelen: %s",
+                attempt, exc, exc_info=True,
+            )
+
+    raise RuntimeError(
+        "Három teljes CISA generálási és független QA-próbálkozás után sem született "
+        "elfogadható kérdés: %s" % " | ".join(attempt_errors or ["ismeretlen hiba"])
+    )
 
 
 def main():
