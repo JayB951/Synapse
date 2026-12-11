@@ -1,10 +1,10 @@
 export default {
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(triggerWatchdog(env));
+    ctx.waitUntil(triggerWatchdog(env, controller.scheduledTime));
   },
 };
 
-async function triggerWatchdog(env) {
+async function triggerWatchdog(env, scheduledTime) {
   if (!env.GITHUB_TOKEN) throw new Error("Missing GITHUB_TOKEN secret");
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Budapest",
@@ -35,6 +35,7 @@ async function triggerWatchdog(env) {
         client_payload: {
           source: "cloudflare-cron",
           local_time: `${values.hour}:${values.minute}`,
+          scheduled_at: new Date(scheduledTime).toISOString(),
         },
       }),
     },
