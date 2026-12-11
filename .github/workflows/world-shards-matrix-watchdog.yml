@@ -8,6 +8,9 @@ on:
     # Retry every 10 minutes from 06:05 through 06:55 Budapest time, in both UTC offsets.
     - cron: "5,15,25,35,45,55 4 * * *"
     - cron: "5,15,25,35,45,55 5 * * *"
+  repository_dispatch:
+    types:
+      - world-shards-watchdog-tick
   workflow_run:
     workflows:
       - "WORLD SHARDS - Daily Automatic Edition"
@@ -63,11 +66,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 06:05–06:55 Europe/Budapest WatchDog időzóna-kapu
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_run'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_run' || (github.event_name == 'repository_dispatch' && github.event.action == 'world-shards-watchdog-tick')
         id: gate
         env:
           SCHEDULE_CRON: ${{ github.event.schedule }}
           EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
         run: python publication_timing.py watchdog --github-output "$GITHUB_OUTPUT"
 
       - name: Python beállítása
@@ -77,7 +81,7 @@ jobs:
 
       - name: WatchDog napi jelentés
         id: report
-        if: (github.event_name == 'workflow_dispatch' && inputs.test_mode == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && steps.gate.outputs.run == 'true')
+        if: (github.event_name == 'workflow_dispatch' && inputs.test_mode == true) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run' || (github.event_name == 'repository_dispatch' && github.event.action == 'world-shards-watchdog-tick')) && steps.gate.outputs.run == 'true')
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -89,6 +93,7 @@ jobs:
           NOTIFY_EMAIL: ${{ secrets.WORLD_SHARDS_NOTIFY_EMAIL }}
           WATCHDOG_TEST_MODE: ${{ inputs.test_mode }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: |
           python -m py_compile watchdog_report.py
           python -m unittest test_watchdog_report.py -v
