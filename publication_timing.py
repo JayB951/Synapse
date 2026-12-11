@@ -90,12 +90,14 @@ def publication_release_allowed(
     )
 
 
-def watchdog_report_allowed(event_name: str, schedule: str, now: datetime) -> bool:
+def watchdog_report_allowed(event_name: str, schedule: str, now: datetime, event_action: str = "") -> bool:
     """Allow scheduled deadline checks and completed daily runs after 06:05 local time."""
     local = now.astimezone(TIMEZONE)
     local_minutes = local.hour * 60 + local.minute
     if event_name == "workflow_run":
         return local_minutes >= 6 * 60 + 5
+    if event_name == "repository_dispatch":
+        return event_action == "world-shards-watchdog-tick" and local_minutes in (6 * 60 + 5, 6 * 60 + 15)
     fields = _cron_fields(schedule)
     if fields is None or event_name != "schedule":
         return False
@@ -128,7 +130,7 @@ def main() -> None:
             edition_date=os.environ.get("EDITION_DATE"),
         )
         if args.mode == "publication"
-        else watchdog_report_allowed(event_name, schedule, now)
+        else watchdog_report_allowed(event_name, schedule, now, os.environ.get("EVENT_ACTION", ""))
     )
     if args.github_output:
         write_github_outputs(args.github_output, args.mode, allowed, now)

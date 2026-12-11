@@ -18,6 +18,8 @@ class AutomationWorkflowContractTests(unittest.TestCase):
         self.assertIn('"publikáció" in x.lower()', report)
         self.assertIn('"kiadás e-mailben" in x.lower()', report)
         self.assertIn("workflow_run:", workflow)
+        self.assertIn("repository_dispatch:", workflow)
+        self.assertIn("world-shards-watchdog-tick", workflow)
         self.assertIn('WORLD SHARDS - Daily Automatic Edition', workflow)
         self.assertIn('event_name == "workflow_run"', report)
         self.assertIn("steps.gate.outputs.run == 'true'", workflow)

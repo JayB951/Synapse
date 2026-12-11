@@ -99,6 +99,12 @@ class PublicationTimingTests(unittest.TestCase):
         self.assertFalse(watchdog_report_allowed("workflow_run", "", summer_before))
         self.assertTrue(watchdog_report_allowed("workflow_run", "", summer_deadline))
 
+    def test_cloudflare_watchdog_dispatch_is_allowed_only_at_local_deadlines(self):
+        self.assertTrue(watchdog_report_allowed("repository_dispatch", "", datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc), "world-shards-watchdog-tick"))
+        self.assertTrue(watchdog_report_allowed("repository_dispatch", "", datetime(2026, 1, 15, 5, 15, tzinfo=timezone.utc), "world-shards-watchdog-tick"))
+        self.assertFalse(watchdog_report_allowed("repository_dispatch", "", datetime(2026, 1, 15, 5, 10, tzinfo=timezone.utc), "world-shards-watchdog-tick"))
+        self.assertFalse(watchdog_report_allowed("repository_dispatch", "", datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc), "other-event"))
+
     def test_only_same_day_watchdog_recovery_can_open_publication_gate(self):
         now = datetime(2026, 1, 15, 5, 10, tzinfo=timezone.utc)
         self.assertTrue(publication_release_allowed(
