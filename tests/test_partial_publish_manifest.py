@@ -71,6 +71,7 @@ class PartialPublicationManifestTests(unittest.TestCase):
     def test_manual_dispatch_edge_function_is_versioned_in_repository_config(self):
         root = Path(__file__).resolve().parents[1]
         dispatch = root / "supabase/functions/manual-edition-dispatch/index.ts"
+        partial = root / "supabase/functions/manual-partial-publish/index.ts"
         config = (root / "supabase/config.toml").read_text(encoding="utf-8")
 
         self.assertTrue(dispatch.is_file())
