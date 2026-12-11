@@ -114,5 +114,49 @@ class UnsolvedCollectorTests(unittest.TestCase):
         }))
 
 
+
+    def test_edition_selection_uses_the_same_collector_evidence_contract(self):
+        import edition_builder
+        accepted = {
+            "title": "Mary Celeste",
+            "summary": "The Mary Celeste was discovered abandoned at sea.",
+            "body": (
+                "The crew was missing, and the cause of the disappearance remains a mystery. "
+                "Investigators examined the vessel and its cargo, but the evidence remains "
+                "inconclusive about why the crew left. Several explanations have been proposed, "
+                "but none has been established as definitive in the historical record. "
+                "The ship was seaworthy and provisions remained aboard."
+            ),
+            "metadata": {},
+        }
+        rejected = {
+            "title": "History of Israel",
+            "summary": "A broad historical overview.",
+            "body": (
+                "The origin of ancient Israel remains unknown to some scholars, but this article "
+                "is a broad historical overview rather than one specific unresolved case. "
+            ) * 4,
+            "metadata": {},
+        }
+        self.assertTrue(edition_builder.is_usable_unsolved_candidate(accepted))
+        self.assertFalse(edition_builder.is_usable_unsolved_candidate(rejected))
+
+    def test_editorial_gate_rejects_source_without_explicit_unsolved_evidence(self):
+        from world_shards.section_handlers import unsolved
+        from world_shards.quality_policy import QualityGateError
+
+        source = {
+            "title": "Mary Celeste",
+            "summary": "A historical sailing ship discovered in the Atlantic Ocean.",
+            "body": "The vessel was found in 1872 with cargo and provisions aboard. " * 8,
+        }
+        generated = {
+            "title": "The Mary Celeste mystery",
+            "summary": "A ship was found abandoned.",
+            "body": "The Mary Celeste was discovered abandoned. What happened to the crew?",
+        }
+        with self.assertRaises(QualityGateError):
+            unsolved.validate(source, generated, logger=__import__("logging").getLogger("test"), allow_format_deviation=True)
+
 if __name__ == "__main__":
     unittest.main()
