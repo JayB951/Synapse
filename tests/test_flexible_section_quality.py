@@ -94,6 +94,35 @@ class FlexibleReviewPromptTests(unittest.TestCase):
         self.assertEqual(verdict["severity"], "MID")
 
 
+    def test_groq_fallback_receives_explicit_complete_json_contract(self):
+        fields = edition_processor.editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS["vs"]
+        verdict = {
+            **{field: True for field in fields},
+            "severity": "MID",
+            "reason": "Mindkét félnek van érdemi taktikai lehetősége.",
+        }
+        with (
+            patch.object(
+                edition_processor.editorial_quality, "call_gemini",
+                side_effect=RuntimeError("primary reviewer unavailable"),
+            ),
+            patch("groq_text.configured", return_value=True),
+            patch("groq_text.quota_exhausted", return_value=False),
+            patch("groq_text.generate_json", return_value=verdict) as groq,
+        ):
+            result = edition_processor.editorial_quality.review_flexible_section(
+                "vs",
+                {"metadata": {"fighter_a": "A", "fighter_b": "B", "arena": "Tesztaréna"}},
+                {"title": "A kontra B", "summary": "Nyitott párharc.", "body": "A két fél taktikát vált."},
+            )
+        self.assertEqual(result["severity"], "MID")
+        prompt = groq.call_args.kwargs["system_prompt"] + groq.call_args.args[0]
+        for field in fields:
+            self.assertIn(field, prompt)
+        self.assertIn('"required"', prompt)
+        self.assertIn('"severity"', prompt)
+        self.assertIn('"additionalProperties":false', prompt)
+
 class FlexibleSecondGenerationTests(unittest.TestCase):
     def _verdict(self, severity):
         fields = edition_processor.editorial_quality.FLEXIBLE_SECTION_REVIEW_FIELDS["what_if"]

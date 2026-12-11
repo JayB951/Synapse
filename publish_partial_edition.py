@@ -23,6 +23,20 @@ def validate_ready_positions(ready, expected_total):
         raise RuntimeError("A részleges kiadásban ismétlődő kiadási pozíció szerepel.")
     return positions
 
+def validate_mandatory_agora(ready):
+    """Manual emergency publication must also contain both completed AGORA blocks."""
+    notes = [item.get("editor_note") for item in ready]
+    missing = [
+        note for note in ("MAGYAR AGORA", "WORLD AGORA")
+        if notes.count(note) != 1
+    ]
+    if missing:
+        raise RuntimeError(
+            "A kézi részleges publikációt blokkolja a kötelező AGORA-kapu; "
+            "hiányzó vagy duplikált blokkok: " + ", ".join(missing)
+        )
+
+
 
 def output(**values):
     path = os.getenv("GITHUB_OUTPUT")
@@ -83,6 +97,7 @@ def main():
         raise RuntimeError("Nincs egyetlen teljesen feldolgozott rovat sem; vészpublikálás nem lehetséges.")
     if len(ready) >= expected_total:
         raise RuntimeError("A kiadás teljes; a normál automatikus publikációs útvonalat kell használni.")
+    validate_mandatory_agora(ready)
     valid_positions = validate_ready_positions(ready, expected_total)
     ids = [item["content_item_id"] for item in ready]
     if len(ids) != len(set(ids)):
