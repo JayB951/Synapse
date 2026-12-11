@@ -91,7 +91,11 @@ def publication_release_allowed(
 
 
 def watchdog_report_allowed(event_name: str, schedule: str, now: datetime) -> bool:
-    """Allow 06:05–06:55 retry events later on the same local date."""
+    """Allow scheduled deadline checks and completed daily runs after 06:05 local time."""
+    local = now.astimezone(TIMEZONE)
+    local_minutes = local.hour * 60 + local.minute
+    if event_name == "workflow_run":
+        return local_minutes >= 6 * 60 + 5
     fields = _cron_fields(schedule)
     if fields is None or event_name != "schedule":
         return False
