@@ -848,3 +848,7 @@ A hátralévő tokenkeret továbbra is „nem lekérdezhető”, ha a provider A
 **Bizonyító tesztkövetelmények:** hiányos bírálat után csak a bírálat ismétlődjön; a hiányos Groq-bírálat se nyissa ki a kaput; a már elfogadott tartalom mentési hibája ne indítson új generálást; AGORA esetén az egyik hibás mező javítása ne írja át az elfogadott másik mezőt; azonos szolgáltató nem végezheti a javítást és annak független hitelesítését.
 
 **Korlát:** ez a fejlesztési ág nem hajt végre production adatbázis-módosítást, Edge Function telepítést, kiadvány-publikálást vagy e-mailküldést.
+
+### 15.11 2026-12-11 – AGORA provider-séma helyreállítása
+
+A véleménygenerálás fogyasztott mezője a `position`, ezért a régi `sections[].draft_text` sémát el kell távolítani. A Gemini, Cloudflare Workers AI és Groq ugyanazt a műveletspecifikus JSON-sémát kapja meg. Minden válasz kötelező mezőit és beágyazott JSON-típusait a feldolgozás előtt validálni kell. A hiányos, de szintaktikailag érvényes JSON nem elfogadható. A már Groq által megkísérelt műveletre nem indulhat újabb Groq-hívás. A javítás nem lazítja az AGORA tartalmi kapuit, és nem tesz publikálhatóvá helyi determinisztikus vélemény- vagy vita-pótlást.
