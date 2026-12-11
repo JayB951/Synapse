@@ -79,8 +79,8 @@ class PartialPublicationManifestTests(unittest.TestCase):
         self.assertIn("[functions.manual-partial-publish]", config)
         self.assertIn('verify_jwt = false', config)
         self.assertIn("shard_manual_dispatches", dispatch.read_text(encoding="utf-8"))
-        self.assertIn("missingAgora.length === 0", partial)
-        self.assertIn("missingAgora", partial)
+        self.assertIn("missingAgora.length === 0", partial.read_text(encoding="utf-8"))
+        self.assertIn("missingAgora", partial.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
