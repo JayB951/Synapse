@@ -100,10 +100,26 @@ class PublicationTimingTests(unittest.TestCase):
         self.assertTrue(watchdog_report_allowed("workflow_run", "", summer_deadline))
 
     def test_cloudflare_watchdog_dispatch_is_allowed_only_at_local_deadlines(self):
-        self.assertTrue(watchdog_report_allowed("repository_dispatch", "", datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc), "world-shards-watchdog-tick"))
-        self.assertTrue(watchdog_report_allowed("repository_dispatch", "", datetime(2026, 1, 15, 5, 15, tzinfo=timezone.utc), "world-shards-watchdog-tick"))
-        self.assertFalse(watchdog_report_allowed("repository_dispatch", "", datetime(2026, 1, 15, 5, 10, tzinfo=timezone.utc), "world-shards-watchdog-tick"))
-        self.assertFalse(watchdog_report_allowed("repository_dispatch", "", datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc), "other-event"))
+        self.assertTrue(watchdog_report_allowed(
+            "repository_dispatch", "", datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc),
+            "world-shards-watchdog-tick", "2026-01-15T05:05:00+00:00"
+        ))
+        self.assertTrue(watchdog_report_allowed(
+            "repository_dispatch", "", datetime(2026, 1, 15, 5, 15, tzinfo=timezone.utc),
+            "world-shards-watchdog-tick", "2026-01-15T05:15:00+00:00"
+        ))
+        self.assertFalse(watchdog_report_allowed(
+            "repository_dispatch", "", datetime(2026, 1, 15, 5, 10, tzinfo=timezone.utc),
+            "world-shards-watchdog-tick", "2026-01-15T05:10:00+00:00"
+        ))
+        self.assertFalse(watchdog_report_allowed(
+            "repository_dispatch", "", datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc),
+            "other-event", "2026-01-15T05:05:00+00:00"
+        ))
+        self.assertTrue(watchdog_report_allowed(
+            "repository_dispatch", "", datetime(2026, 7, 15, 4, 8, tzinfo=timezone.utc),
+            "world-shards-watchdog-tick", "2026-07-15T04:05:00+00:00"
+        ))
 
     def test_cloudflare_dispatch_uses_original_scheduled_time_when_runner_starts_late(self):
         scheduled = "2026-01-15T05:05:00+00:00"
