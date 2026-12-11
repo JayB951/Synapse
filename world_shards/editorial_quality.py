@@ -1169,16 +1169,53 @@ def _review_flexible_section_with_fallback(prompt, section_code, fields, schema)
             "severity exactly NON, MINOR, MID, HIGH, or CRITICAL, and a concise evidence-based reason. "
             "Never omit fields, use null, or return Markdown."
         )
+        # Groq does not receive Gemini's responseSchema. Repeat the complete
+        # machine-readable contract explicitly in both the system and user prompts.
+        response_contract = {
+            "type": "object",
+            "properties": {
+                **{field: {"type": "boolean"} for field in fields},
+                "severity": {
+                    "type": "string",
+                    "enum": ["NON", "MINOR", "MID", "HIGH", "CRITICAL"],
+                },
+                "reason": {"type": "string", "minLength": 1},
+            },
+            "required": [*fields, "severity", "reason"],
+            "additionalProperties": False,
+        }
+        contract_json = json.dumps(response_contract, ensure_ascii=False, separators=(",", ":"))
+        compact_system = (
+            compact_system
+            + " Required JSON contract (all fields mandatory): "
+            + contract_json
+        )
         compact_prompt = (
             prompt[:7000]
-            + "\n\nA tartalom teljes vizsgálatához használd a fenti szöveget. "
-              "Minden logikai mezőt külön értékelj. A válasz kizárólag a teljes JSON-objektum legyen."
+            + "\n\nKÖTELEZŐ VÁLASZ-SZERZŐDÉS – minden mezőt adj vissza:"
+            + "\n" + contract_json
+            + "\nMinden felsorolt logikai mező értéke kizárólag true vagy false lehet. "
+              "A severity csak NON, MINOR, MID, HIGH vagy CRITICAL lehet. "
+              "A reason nem lehet üres. Egyetlen mezőt se hagyj el; ne adj null értéket. "
+              "A válasz kizárólag a teljes JSON-objektum legyen."
         )
-        verdict = generate_json(
-            compact_prompt, system_prompt=compact_system,
-            max_tokens=1100, temperature=0.1, timeout=90,
-        )
-        verdict = _validate_flexible_review(verdict, fields, section_code)
+        raw_fallback = None
+        try:
+            verdict = generate_json(
+                compact_prompt, system_prompt=compact_system,
+                max_tokens=1400, temperature=0.1, timeout=90,
+            )
+            verdict = _validate_flexible_review(verdict, fields, section_code)
+        except Exception as validation_error:
+            raw_fallback = verdict if "verdict" in locals() else None
+            logger.error(
+                "%s: a Groq bírálat szerződésellenőrzése sikertelen; "
+                "hiba=%s; nyers válasz=%s",
+                section_code, validation_error,
+                json.dumps(raw_fallback, ensure_ascii=False, default=str)[:3000]
+                if raw_fallback is not None else "<nincs dekódolt válasz>",
+            )
+            raise
         logger.warning(
             "%s: a Groq sikeresen helyreállította a hiányos AI-bírálatot; a tartalom nem lett újragenerálva.",
             section_code,
