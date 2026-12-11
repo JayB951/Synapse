@@ -815,8 +815,8 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
     event_name = os.environ.get("GITHUB_EVENT_NAME", "")
     run=find_run()
     date=(datetime.fromisoformat((run.get("run_started_at") or run.get("created_at")).replace("Z","+00:00")).astimezone(TZ).date().isoformat() if run else datetime.now(TZ).date().isoformat())
-    if event_name == "workflow_run" and not watchdog_report_allowed(
-        event_name, "", datetime.now(TZ)
+    if event_name in ("workflow_run", "repository_dispatch") and not watchdog_report_allowed(
+        event_name, "", datetime.now(TZ), os.environ.get("GITHUB_EVENT_ACTION", "")
     ):
         print("A napi workflow befejeződött, de a 06:05-ös helyi határidő még nem telt le; a jelentést az időzített WatchDog készíti el.")
         return
@@ -833,7 +833,7 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
             and run.get("conclusion") in ("failure", "cancelled", "timed_out", "startup_failure")
         )
     ) if run else True
-    if not test_mode and event_name == "schedule" and needs_recovery and not has_report_receipt(date):
+    if not test_mode and event_name in ("schedule", "repository_dispatch") and needs_recovery and not has_report_receipt(date):
         try:
             recovery_dispatched = dispatch_daily_recovery(date)
             if recovery_dispatched:
