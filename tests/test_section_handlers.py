@@ -66,7 +66,20 @@ class SectionHandlerTests(unittest.TestCase):
             "open: what happened to the expedition, and why did it disappear?"
         )
         unsolved.validate(
-            {"title": "Missing expedition"},
+            {
+                "title": "Missing expedition",
+                "summary": "The expedition disappeared, and its fate remains unknown.",
+                "body": (
+                    "The case remains unresolved because investigators never established "
+                    "what happened to the missing expedition. Several witnesses described "
+                    "different events, and the surviving records do not resolve those "
+                    "contradictions. The available evidence supports more than one account, "
+                    "but none can be confirmed. Researchers continue to examine the records "
+                    "and the physical evidence, comparing testimony with the few surviving "
+                    "documents and checking whether later accounts introduced assumptions "
+                    "that cannot be verified."
+                ),
+            },
             {"title": "The missing expedition", "body": body},
             logging.getLogger("test"),
         )
@@ -74,7 +87,20 @@ class SectionHandlerTests(unittest.TestCase):
     def test_unsolved_gate_rejects_missing_open_question(self):
         with self.assertRaises(QualityGateError):
             unsolved.validate(
-                {"title": "Missing expedition"},
+                {
+                    "title": "Missing expedition",
+                    "summary": "The expedition disappeared, and its fate remains unknown.",
+                    "body": (
+                        "The case remains unresolved because investigators never established "
+                        "what happened to the missing expedition. Several witnesses described "
+                        "different events, and the surviving records do not resolve those "
+                        "contradictions. The available evidence supports more than one account, "
+                        "but none can be confirmed. Researchers continue to examine the records "
+                        "and the physical evidence, comparing testimony with the few surviving "
+                        "documents and checking whether later accounts introduced assumptions "
+                        "that cannot be verified."
+                    ),
+                },
                 {"title": "The missing expedition", "body": "A short summary."},
                 logging.getLogger("test"),
             )
