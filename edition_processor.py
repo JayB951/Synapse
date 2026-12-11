@@ -2032,31 +2032,26 @@ def process_item(supabase, item):
 
 
 def is_usable_unsolved_candidate(candidate):
-    """Reject abstract proof problems and broad topics before spending an AI generation."""
-    title = " ".join(str(candidate.get("title") or "").casefold().split())
-    body = str(candidate.get("body") or "")
-    metadata = candidate.get("metadata") or {}
-    search_query = str(metadata.get("search_query") or "").casefold()
-    if len(body.strip()) < 250:
-        return False
+    """Use the same named-case/evidence rule as the collector and edition builder."""
+    from shards_collector_m14 import unsolved_candidate_rejection_reason
 
-    abstract_math_terms = (
-        "navier", "millennium prize", "riemann hypothesis", "p vs np",
-        "yang-mills", "hodge conjecture", "birch and swinnerton-dyer",
-        "existence and smoothness", "existence and mass gap",
-        "modern physics", "theory of everything",
+    extract = "\\n".join(
+        str(candidate.get(field) or "")
+        for field in ("summary", "body")
+        if str(candidate.get(field) or "").strip()
     )
-    if any(term in title for term in abstract_math_terms):
+    rejection = unsolved_candidate_rejection_reason({
+        "title": str(candidate.get("title") or ""),
+        "extract": extract,
+    })
+    if rejection:
+        logger.info(
+            "Unsolved processor rejected candidate (%s): %s",
+            rejection,
+            candidate.get("title") or "<cím nélkül>",
+        )
         return False
-    if search_query == "unsolved problems in physics":
-        return False
-
-    rejected_titles = {
-        "unexplained phenomena", "unidentified flying object",
-        "the unexplained files", "unsolved history", "mystery film",
-        "mystery fiction", "millennium prize problems",
-    }
-    return title not in rejected_titles and not title.startswith("list of ")
+    return True
 
 
 def select_unsolved_candidate_with_ai(supabase, edition_id, edition_item_id):
