@@ -126,3 +126,7 @@ A javítás csak PR-ágon fut; merge előtt a teljes AGORA és Reliability Regre
 - tests/ AGORA-tesztjei – szerkesztői, szemantikai, export- és szolgáltatói kiesési regressziók.
 
 A kanonikus termék- és működési szabályokat a WORLD_SHARDS_CURRENT_SPEC.md tartalmazza. E dokumentum változásakor a két dokumentumot együtt kell frissíteni; ellentmondás esetén a kanonikus specifikáció az irányadó.
+
+### 2026-12-11 – Egységes provider JSON-szerződés
+
+A véleménygenerálás tényleges fogyasztott mezője a `position`; a régi `sections[].draft_text` válaszséma nem használható. A Gemini, Cloudflare Workers AI és Groq ugyanazt a műveletspecifikus JSON-sémát kapja meg, és a válasz a következő feldolgozási lépés előtt kötelező mezőkre és beágyazott típusokra validálódik. A szintaktikailag helyes, de hiányos JSON hibás válasz. Ha a Groq már megpróbálta az adott műveletet, ugyanarra a hibás válaszra nem indul második Groq-kérés. A provider-válasz hibája nem jogosít fel helyi vélemény- vagy vita-pótlás publikálására.
