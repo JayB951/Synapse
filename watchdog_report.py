@@ -4,6 +4,7 @@ from edition_schedule import edition_manifest
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
+from publication_timing import watchdog_report_allowed
 
 TZ = ZoneInfo("Europe/Budapest")
 REPO = os.environ["GITHUB_REPOSITORY"]
@@ -145,14 +146,24 @@ def dispatch_daily_recovery(edition_date):
     return True
 
 
-def has_report_receipt(date):
-    """Check the durable GitHub Actions artifact receipt shared by both triggers."""
-    name = "world-shards-watchdog-sent-" + date
+def has_report_receipt(date, receipt_key="scheduled"):
+    """Check durable receipts; a later workflow completion may update an earlier deadline alert."""
+    prefix = "world-shards-watchdog-sent-" + str(date)
     artifacts = get(API + "/actions/artifacts?per_page=100").get("artifacts", [])
-    return any(
-        item.get("name") == name and not item.get("expired", False)
+    live_names = {
+        str(item.get("name") or "")
         for item in artifacts
-    )
+        if not item.get("expired", False)
+    }
+    if receipt_key == "scheduled":
+        # Preserve compatibility with legacy date-only receipts. Any completed-run
+        # receipt also proves that the scheduled report would now be redundant.
+        return (
+            prefix in live_names
+            or prefix + "-scheduled" in live_names
+            or any(name.startswith(prefix + "-") for name in live_names)
+        )
+    return prefix + "-" + str(receipt_key) in live_names
 
 def run_jobs(run):
     if not run: return []
@@ -785,23 +796,29 @@ def send(subject,plain,body):
         except Exception as e: errors.append(mode+":"+type(e).__name__)
     raise RuntimeError("WatchDog e-mailküldés sikertelen: "+";".join(errors))
 
-def write_delivery_receipt(date, receipt_path="watchdog-report-receipt.txt", output_path=None):
-    """Persist SMTP acceptance and expose valid line-oriented GitHub Actions outputs."""
+def write_delivery_receipt(date, receipt_path="watchdog-report-receipt.txt", output_path=None, receipt_key="scheduled"):
+    """Persist SMTP acceptance with a per-run idempotency key and valid GitHub outputs."""
+    receipt_name = "world-shards-watchdog-sent-" + str(date) + "-" + str(receipt_key)
     with open(receipt_path, "w", encoding="utf-8") as receipt:
         receipt.write(date + "\n")
+        receipt.write(str(receipt_key) + "\n")
     output_path = output_path if output_path is not None else os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as handle:
             handle.write("sent=true\n")
             handle.write("date=" + date + "\n")
+            handle.write("receipt_key=" + str(receipt_key) + "\n")
+            handle.write("receipt_name=" + receipt_name + "\n")
 
 def main():  # Keep the integration smoke-test path explicit and auditable.
     test_mode=os.environ.get("WATCHDOG_TEST_MODE","false").lower()=="true"
     event_name = os.environ.get("GITHUB_EVENT_NAME", "")
     run=find_run()
     date=(datetime.fromisoformat((run.get("run_started_at") or run.get("created_at")).replace("Z","+00:00")).astimezone(TZ).date().isoformat() if run else datetime.now(TZ).date().isoformat())
-    if event_name == "workflow_run":
-        print("A workflow_run esemény nem küldhet WatchDog-jelentést; a végső ellenőrzés kizárólag az időzített WatchDogból fut.")
+    if event_name == "workflow_run" and not watchdog_report_allowed(
+        event_name, "", datetime.now(TZ)
+    ):
+        print("A napi workflow befejeződött, de a 06:05-ös helyi határidő még nem telt le; a jelentést az időzített WatchDog készíti el.")
         return
     if event_name == "workflow_dispatch" and not test_mode:
         print("Kézi indítás csak TESZT módban engedélyezett; éles jelentés kizárólag az időzített WatchDogból küldhető.")
@@ -825,8 +842,12 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
         except Exception as recovery_error:
             print("WATCHDOG_DAILY_RECOVERY_DISPATCH_FAILED " + type(recovery_error).__name__ + ": " + str(recovery_error)[:300])
             recovery_error_text = type(recovery_error).__name__ + ": " + str(recovery_error)[:300]
-    if not test_mode and has_report_receipt(date):
-        print("A napi WatchDog-jelentéshez már létezik tartós kézbesítési nyugta; ismétlés kihagyva.")
+    receipt_key = (
+        str(run.get("id")) if event_name == "workflow_run" and run
+        else "scheduled"
+    )
+    if not test_mode and has_report_receipt(date, receipt_key):
+        print("Ehhez a napi WatchDog-eseményhez már létezik tartós kézbesítési nyugta; ismétlés kihagyva.")
         return
     # Report the latest run as it actually stands; a missing run triggers a bounded same-day recovery request.
     jobs=run_jobs(run)
@@ -852,6 +873,6 @@ def main():  # Keep the integration smoke-test path explicit and auditable.
     if test_mode:
         print("WatchDog tesztlevél elküldve; napi kézbesítési nyugta nem készült.")
         return
-    write_delivery_receipt(date)
+    write_delivery_receipt(date, receipt_key=receipt_key)
 
 if __name__=="__main__": main()
