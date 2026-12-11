@@ -89,6 +89,16 @@ class PublicationTimingTests(unittest.TestCase):
         self.assertFalse(watchdog_report_allowed("schedule", "5 4 * * *", now))
         self.assertFalse(watchdog_report_allowed("workflow_dispatch", "5 5 * * *", now))
 
+    def test_workflow_run_completion_report_is_blocked_before_0605_and_allowed_after(self):
+        before = datetime(2026, 1, 15, 5, 4, tzinfo=timezone.utc)
+        at_deadline = datetime(2026, 1, 15, 5, 5, tzinfo=timezone.utc)
+        summer_before = datetime(2026, 7, 15, 4, 4, tzinfo=timezone.utc)
+        summer_deadline = datetime(2026, 7, 15, 4, 5, tzinfo=timezone.utc)
+        self.assertFalse(watchdog_report_allowed("workflow_run", "", before))
+        self.assertTrue(watchdog_report_allowed("workflow_run", "", at_deadline))
+        self.assertFalse(watchdog_report_allowed("workflow_run", "", summer_before))
+        self.assertTrue(watchdog_report_allowed("workflow_run", "", summer_deadline))
+
     def test_only_same_day_watchdog_recovery_can_open_publication_gate(self):
         now = datetime(2026, 1, 15, 5, 10, tzinfo=timezone.utc)
         self.assertTrue(publication_release_allowed(
