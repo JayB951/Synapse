@@ -51,6 +51,7 @@ Deno.serve(async (req: Request) => {
     if (editionError) throw editionError;
 
     let completedCount = 0;
+    let missingAgora = ["MAGYAR AGORA", "WORLD AGORA"];
     const expectedCount = Number(edition?.metadata?.planned_item_count || 0);
     if (edition?.status === "draft") {
       const { data: rows, error: itemsError } = await supabase
@@ -58,13 +59,17 @@ Deno.serve(async (req: Request) => {
         .select("id,section_code,editor_note,position,processing_status,display_title,display_summary,display_body,content_item_id")
         .eq("edition_id", edition.id);
       if (itemsError) throw itemsError;
-      completedCount = (rows || []).filter(row =>
+      const readyRows = (rows || []).filter(row =>
         row.processing_status === "completed" &&
         !!String(row.display_title || "").trim() &&
         !!String(row.display_summary || "").trim() &&
         !!String(row.display_body || "").trim() &&
         !!row.content_item_id
-      ).length;
+      );
+      completedCount = readyRows.length;
+      missingAgora = ["MAGYAR AGORA", "WORLD AGORA"].filter(note =>
+        readyRows.filter(row => row.editor_note === note).length !== 1
+      );
     }
 
     const providers = {
@@ -80,11 +85,12 @@ Deno.serve(async (req: Request) => {
     if (requestError) throw requestError;
 
     const eligible = allExhausted && edition?.status === "draft" &&
+      missingAgora.length === 0 &&
       expectedCount > 0 && completedCount > 0 && completedCount < expectedCount &&
       !["requested", "processing", "published"].includes(requestRow?.status || "");
     return {
       date, providers, allProvidersExhausted: allExhausted,
-      completedCount, expectedCount,
+      completedCount, expectedCount, missingAgora,
       editionStatus: edition?.status || "missing",
       requestStatus: requestRow?.status || null,
       eligible,
@@ -100,7 +106,9 @@ Deno.serve(async (req: Request) => {
         ...state,
         error: !state.allProvidersExhausted
           ? "A kézi részleges publikálás csak mindhárom AI-szolgáltató kvótakimerülése után érhető el."
-          : "Nincs kézi vészpublikálásra alkalmas, még nem publikált részleges kiadás.",
+          : state.missingAgora.length
+            ? "A kézi részleges publikálás csak a magyar és a nemzetközi AGORA elkészülte után érhető el."
+            : "Nincs kézi vészpublikálásra alkalmas, még nem publikált részleges kiadás.",
       }, 409);
     }
     if (!githubToken) return json({ error: "Hiányzik a szerveroldali GitHub Actions token." }, 503);
