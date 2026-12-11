@@ -852,3 +852,7 @@ A hátralévő tokenkeret továbbra is „nem lekérdezhető”, ha a provider A
 ### 15.11 2026-12-11 – AGORA provider-séma helyreállítása
 
 A véleménygenerálás fogyasztott mezője a `position`, ezért a régi `sections[].draft_text` sémát el kell távolítani. A Gemini, Cloudflare Workers AI és Groq ugyanazt a műveletspecifikus JSON-sémát kapja meg. Minden válasz kötelező mezőit és beágyazott JSON-típusait a feldolgozás előtt validálni kell. A hiányos, de szintaktikailag érvényes JSON nem elfogadható. A már Groq által megkísérelt műveletre nem indulhat újabb Groq-hívás. A javítás nem lazítja az AGORA tartalmi kapuit, és nem tesz publikálhatóvá helyi determinisztikus vélemény- vagy vita-pótlást.
+
+### 15.12 2026-12-11 – Unsolved egységes bizonyítékalapú kapu
+
+A gyűjtő, a kiadvány-összeállító és a szerkesztői minőségkapu ugyanazt a `unsolved_candidate_rejection_reason` szabályt használja. A konkrét eset azonosítása és az explicit, a forráskivonatban szereplő megoldatlansági bizonyíték kötelező; a generált szövegben szereplő kérdőjel önmagában nem elegendő. A kizárás okkódja naplózandó, hogy a jelölthiány megkülönböztethető legyen a hálózati hibától, az URL-duplikációtól és az adatbázisban már létező rekordtól. A tartalmi bizonyítékkapu nem lazítható.
