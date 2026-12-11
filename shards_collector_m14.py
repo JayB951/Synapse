@@ -183,6 +183,8 @@ UNSOLVED_EVIDENCE_PATTERNS = (
     r"\bthe question of .{3,100} remains open\b",
     r"\bhas never been identified\b",
     r"\bdisappeared without a trace\b",
+    r"\bdisappeared from radar\b",
+    r"\baircraft .{0,80}(?:missing|disappeared)\b",
     r"\bopen problem in (?:mathematics|physics|science)\b",
 )
 

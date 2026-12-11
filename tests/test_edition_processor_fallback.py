@@ -158,7 +158,18 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
 
     def test_unsolved_relaxes_only_length_and_paragraph_gates_on_second_generation(self):
         from world_shards.section_handlers.unsolved import validate
-        source = {"title": "Mary Celeste"}
+        source = {
+            "title": "Mary Celeste",
+            "summary": "The Mary Celeste was found abandoned, with its crew missing.",
+            "body": (
+                "The ship was found abandoned in the Atlantic Ocean in 1872. The fate of "
+                "the crew remains unknown, and no accepted explanation establishes why "
+                "they left the vessel. Food and personal belongings remained aboard, "
+                "and the ship was still seaworthy. Historians have examined several "
+                "possible explanations, but the available evidence does not establish "
+                "what happened to the crew."
+            ),
+        }
         generated = {
             "title": "Mary Celeste",
             "summary": "A legénység eltűnésének rejtélye.",
@@ -182,8 +193,18 @@ class EditionProcessorSectionFallbackTests(unittest.TestCase):
         }
         with self.assertRaises(edition_processor.QualityGateError):
             validate(
-                {"title": "Mary Celeste"}, generated,
-                edition_processor.logger, allow_format_deviation=True,
+                {
+                    "title": "Mary Celeste",
+                    "summary": "The crew of the Mary Celeste disappeared.",
+                    "body": (
+                        "The ship was found abandoned in 1872. The fate of the crew remains "
+                        "unknown, and no accepted explanation establishes why they left. "
+                        "Food and personal belongings remained aboard. The historical "
+                        "evidence leaves several theories open, but none provides a final "
+                        "answer. The ship's condition and the circumstances remain disputed."
+                    ),
+                },
+                generated, edition_processor.logger, allow_format_deviation=True,
             )
 
     def test_unsolved_repair_can_override_groq_model(self):

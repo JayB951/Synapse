@@ -49,7 +49,11 @@ def test_unsolved_builder_rejects_broad_overviews_and_requires_open_case_evidenc
         "summary": "The abandoned ship's crew disappeared.",
         "body": (
             "The fate of the crew remains unknown. The cause of the disappearance "
-            "remains a mystery, and no definitive explanation has been accepted."
+            "remains a mystery, and no definitive explanation has been accepted. "
+            "Investigators examined the vessel, its cargo, the weather and the "
+            "remaining provisions. Several explanations have been proposed over "
+            "time, but none has been established as the accepted account of why "
+            "the crew left the ship. The historical evidence remains inconclusive."
         ),
         "metadata": {"search_query": "direct-case-or-seed-list:unsolved-historical-mysteries"},
     })
