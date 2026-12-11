@@ -81,26 +81,33 @@ class PublishEditionSafetyTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "4 hibás rovat"):
             publish_edition.validate_full_edition(items, "2026-12-08")
 
-    def test_missing_agora_column_counts_as_one_failed_section(self):
-        items = self._full_edition_items()
+    def test_publication_gate_blocks_when_world_agora_is_missing_even_within_partial_allowance(self):
         items = [
             {**item, "editor_note": "Automatikusan kiválasztva."}
             if item["editor_note"] == "WORLD AGORA" else item
-            for item in items
+            for item in self._full_edition_items()
         ]
         missing = publish_edition.missing_logical_sections(items, "2026-12-08")
         self.assertEqual(missing, {"agora": 1})
-        publish_edition.validate_full_edition(items, "2026-12-08")
+        with self.assertRaisesRegex(RuntimeError, "kötelező AGORA-tartalom hiányzik"):
+            publish_edition.validate_full_edition(items, "2026-12-08")
 
-    def test_both_missing_agora_columns_still_count_as_one_failed_section(self):
+    def test_publication_gate_blocks_when_both_agora_blocks_are_missing(self):
         items = [
             item for item in self._full_edition_items()
             if item["editor_note"] not in {"MAGYAR AGORA", "WORLD AGORA"}
         ]
-        # Keep the fixture date explicit: the default now follows the
-        # current Budapest date and would change the expected odd/even roster.
         missing = publish_edition.missing_logical_sections(items, "2026-12-08")
         self.assertEqual(missing, {"agora": 1})
+        with self.assertRaisesRegex(RuntimeError, "kötelező AGORA-tartalom hiányzik"):
+            publish_edition.validate_full_edition(items, "2026-12-08")
+
+    def test_three_non_agora_failures_remain_publishable_when_both_agora_blocks_exist(self):
+        failed = {"unsolved", "art_of_the_day", "music_of_the_day"}
+        items = [
+            item for item in self._full_edition_items()
+            if item["section_code"] not in failed
+        ]
         publish_edition.validate_full_edition(items, "2026-12-08")
 
     def test_builder_accepts_manifest_defined_seventeen_item_composition(self):
