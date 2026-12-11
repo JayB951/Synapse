@@ -1115,7 +1115,8 @@ def simulate_historical_figure(event, profile, client):
         profile.get("name") or "történelmi személy",
     )
     if (not valid and client and hasattr(client, "_generate_groq_json")
-            and not str(getattr(client, "last_used_model", "")).startswith("groq:")):
+            and not str(getattr(client, "last_used_model", "")).startswith("groq:")
+            and not str(getattr(client, "last_attempted_model", "")).startswith("groq:")):
         LOGGER.warning(
             "AGORA %s: az elsődleges szolgáltató üres/hibás véleményt adott; "
             "közvetlen Groq failover indul.",
@@ -1341,7 +1342,9 @@ def _assign_distinct_provocative_questions(event, briefs, profiles, client):
             ]
         except Exception as exc:
             LOGGER.warning("AGORA: különböző provokatív kérdések generálása nem sikerült: %s", exc)
-            if hasattr(client, "_generate_groq_json"):
+            if (hasattr(client, "_generate_groq_json")
+                    and not str(getattr(client, "last_attempted_model", "")).startswith("groq:")
+                    and not str(getattr(client, "last_used_model", "")).startswith("groq:")):
                 try:
                     result = client._generate_groq_json(system, payload)
                     questions = [
