@@ -90,14 +90,31 @@ def publication_release_allowed(
     )
 
 
-def watchdog_report_allowed(event_name: str, schedule: str, now: datetime, event_action: str = "") -> bool:
-    """Allow scheduled deadline checks and completed daily runs after 06:05 local time."""
+def watchdog_report_allowed(
+    event_name: str, schedule: str, now: datetime, event_action: str = "",
+    dispatch_scheduled_at: str = "",
+) -> bool:
+    """Allow dispatches based on their original scheduled instant, not runner start time."""
     local = now.astimezone(TIMEZONE)
     local_minutes = local.hour * 60 + local.minute
     if event_name == "workflow_run":
         return local_minutes >= 6 * 60 + 5
     if event_name == "repository_dispatch":
-        return event_action == "world-shards-watchdog-tick" and local_minutes in (6 * 60 + 5, 6 * 60 + 15)
+        if event_action != "world-shards-watchdog-tick" or not dispatch_scheduled_at:
+            return False
+        try:
+            scheduled = datetime.fromisoformat(dispatch_scheduled_at.replace("Z", "+00:00"))
+            if scheduled.tzinfo is None:
+                return False
+            scheduled_local = scheduled.astimezone(TIMEZONE)
+        except (TypeError, ValueError):
+            return False
+        scheduled_minutes = scheduled_local.hour * 60 + scheduled_local.minute
+        return (
+            scheduled_local.date() == local.date()
+            and scheduled_minutes in (6 * 60 + 5, 6 * 60 + 15)
+            and now >= scheduled
+        )
     fields = _cron_fields(schedule)
     if fields is None or event_name != "schedule":
         return False
@@ -123,6 +140,17 @@ def main() -> None:
     now = datetime.now(TIMEZONE)
     event_name = os.environ.get("EVENT_NAME", "")
     schedule = os.environ.get("SCHEDULE_CRON", "")
+    dispatch_scheduled_at = ""
+    if event_name == "repository_dispatch":
+        event_path = os.environ.get("GITHUB_EVENT_PATH", "")
+        if event_path:
+            import json
+            try:
+                with open(event_path, encoding="utf-8") as event_file:
+                    event_payload = json.load(event_file)
+                dispatch_scheduled_at = str(event_payload.get("client_payload", {}).get("scheduled_at", ""))
+            except (OSError, ValueError, TypeError):
+                dispatch_scheduled_at = ""
     allowed = (
         publication_release_allowed(
             event_name, schedule, now,
@@ -130,7 +158,9 @@ def main() -> None:
             edition_date=os.environ.get("EDITION_DATE"),
         )
         if args.mode == "publication"
-        else watchdog_report_allowed(event_name, schedule, now, os.environ.get("EVENT_ACTION", ""))
+        else watchdog_report_allowed(
+            event_name, schedule, now, os.environ.get("EVENT_ACTION", ""), dispatch_scheduled_at
+        )
     )
     if args.github_output:
         write_github_outputs(args.github_output, args.mode, allowed, now)
