@@ -18,8 +18,11 @@ class WatchDogReportTests(unittest.TestCase):
             receipt = Path(directory) / "receipt.txt"
             output = Path(directory) / "github-output.txt"
             watchdog_report.write_delivery_receipt("2026-12-10", str(receipt), str(output))
-            self.assertEqual(receipt.read_text(encoding="utf-8").splitlines(), ["2026-12-10"])
-            self.assertEqual(output.read_text(encoding="utf-8").splitlines(), ["sent=true", "date=2026-12-10"])
+            self.assertEqual(receipt.read_text(encoding="utf-8").splitlines(), ["2026-12-10", "scheduled"])
+            self.assertEqual(output.read_text(encoding="utf-8").splitlines(), [
+                "sent=true", "date=2026-12-10", "receipt_key=scheduled",
+                "receipt_name=world-shards-watchdog-sent-2026-12-10-scheduled",
+            ])
             self.assertNotIn("\\n", output.read_text(encoding="utf-8"))
 
     def test_success_and_section_token_totals(self):
@@ -111,15 +114,35 @@ class WatchDogReportTests(unittest.TestCase):
                 watchdog_report.main()
         send_report.assert_called_once()
 
-    def test_workflow_run_event_never_sends_early_watchdog_report(self):
+    def test_workflow_run_event_never_sends_before_0605(self):
         run = {"id": 123, "status": "completed", "run_started_at": "2026-12-08T05:00:00Z"}
         with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_run", "WATCHDOG_TEST_MODE": "false"}):
             with patch.object(watchdog_report, "find_run", return_value=run), \
+                 patch.object(watchdog_report, "watchdog_report_allowed", return_value=False), \
                  patch.object(watchdog_report, "has_report_receipt") as receipt_check, \
                  patch.object(watchdog_report, "send") as send_report:
                 watchdog_report.main()
         receipt_check.assert_not_called()
         send_report.assert_not_called()
+
+    def test_workflow_run_completion_sends_a_per_run_final_report(self):
+        run = {"id": 123, "status": "completed", "conclusion": "failure",
+               "run_started_at": "2026-12-08T05:00:00Z"}
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_run", "WATCHDOG_TEST_MODE": "false"}):
+            with patch.object(watchdog_report, "find_run", return_value=run), \
+                 patch.object(watchdog_report, "watchdog_report_allowed", return_value=True), \
+                 patch.object(watchdog_report, "has_report_receipt", return_value=False) as receipt_check, \
+                 patch.object(watchdog_report, "run_jobs", return_value=[]), \
+                 patch.object(watchdog_report, "logs_for", return_value=""), \
+                 patch.object(watchdog_report, "related_diagnostic_workflow_logs", return_value=""), \
+                 patch.object(watchdog_report, "telemetry", return_value=([], None, None)), \
+                 patch.object(watchdog_report, "build", return_value=("SIKERTELEN", "plain", "html")), \
+                 patch.object(watchdog_report, "send") as send_report, \
+                 patch.object(watchdog_report, "write_delivery_receipt") as receipt:
+                watchdog_report.main()
+        receipt_check.assert_called_once_with("2026-12-08", "123")
+        send_report.assert_called_once()
+        receipt.assert_called_once_with("2026-12-08", receipt_key="123")
 
     def test_manual_production_watchdog_is_blocked(self):
         run = {"id": 123, "status": "completed", "run_started_at": "2026-12-08T05:00:00Z"}
@@ -147,10 +170,20 @@ class WatchDogReportTests(unittest.TestCase):
     def test_expired_receipt_does_not_suppress_daily_report(self):
         with patch.object(watchdog_report, "get", return_value={
             "artifacts": [
-                {"name": "world-shards-watchdog-sent-2026-12-08", "expired": True},
+                {"name": "world-shards-watchdog-sent-2026-12-08-scheduled", "expired": True},
             ]
         }):
             self.assertFalse(watchdog_report.has_report_receipt("2026-12-08"))
+
+    def test_completed_run_receipt_suppresses_later_scheduled_duplicate(self):
+        with patch.object(watchdog_report, "get", return_value={
+            "artifacts": [
+                {"name": "world-shards-watchdog-sent-2026-12-08-123", "expired": False},
+            ]
+        }):
+            self.assertTrue(watchdog_report.has_report_receipt("2026-12-08", "scheduled"))
+            self.assertTrue(watchdog_report.has_report_receipt("2026-12-08", "123"))
+            self.assertFalse(watchdog_report.has_report_receipt("2026-12-08", "456"))
 
     def test_quota_detail_is_rendered_in_watchdog(self):
         quota = {
