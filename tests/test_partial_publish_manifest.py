@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 from edition_schedule import expected_item_count
-from publish_partial_edition import validate_ready_positions
+from publish_partial_edition import validate_ready_positions, validate_mandatory_agora
 
 
 class PartialPublicationManifestTests(unittest.TestCase):
@@ -21,6 +21,28 @@ class PartialPublicationManifestTests(unittest.TestCase):
     def test_rejects_duplicate_positions(self):
         with self.assertRaisesRegex(RuntimeError, "ismétlődő kiadási pozíció"):
             validate_ready_positions([{"position": 4}, {"position": 4}], 17)
+
+    def test_manual_partial_publication_requires_both_agora_blocks(self):
+        ready = [
+            {"editor_note": "MAGYAR AGORA"},
+            {"editor_note": "WORLD AGORA"},
+            {"editor_note": "Automatikusan kiválasztva."},
+        ]
+        self.assertIsNone(validate_mandatory_agora(ready))
+
+    def test_manual_partial_publication_blocks_if_either_agora_block_is_missing(self):
+        ready = [{"editor_note": "MAGYAR AGORA"}]
+        with self.assertRaisesRegex(RuntimeError, "kötelező AGORA-kapu"):
+            validate_mandatory_agora(ready)
+
+    def test_manual_partial_publication_blocks_duplicate_agora_blocks(self):
+        ready = [
+            {"editor_note": "MAGYAR AGORA"},
+            {"editor_note": "MAGYAR AGORA"},
+            {"editor_note": "WORLD AGORA"},
+        ]
+        with self.assertRaisesRegex(RuntimeError, "kötelező AGORA-kapu"):
+            validate_mandatory_agora(ready)
 
 
     def test_edge_functions_consume_manifest_snapshot_not_hardcoded_daily_counts(self):
@@ -57,6 +79,8 @@ class PartialPublicationManifestTests(unittest.TestCase):
         self.assertIn("[functions.manual-partial-publish]", config)
         self.assertIn('verify_jwt = false', config)
         self.assertIn("shard_manual_dispatches", dispatch.read_text(encoding="utf-8"))
+        self.assertIn("missingAgora.length === 0", partial)
+        self.assertIn("missingAgora", partial)
 
 
 if __name__ == "__main__":
