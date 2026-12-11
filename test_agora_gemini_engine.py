@@ -195,7 +195,8 @@ class TwoVoiceAgoraTests(unittest.TestCase):
 
     def test_does_not_repeat_groq_when_provider_chain_already_used_groq(self):
         class AlreadyGroqClient:
-            last_used_model = "groq:openai/gpt-oss-120b"
+            last_used_model = None
+            last_attempted_model = "groq:openai/gpt-oss-120b"
             groq_calls = 0
             def generate_json(self, *args, **kwargs):
                 return {"position": "", "provocative_question": ""}
