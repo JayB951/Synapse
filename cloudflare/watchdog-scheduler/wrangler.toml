@@ -1,0 +1,6 @@
+name = "world-shards-watchdog-timer"
+main = "src/index.js"
+compatibility_date = "2026-12-11"
+
+[triggers]
+crons = ["*/5 * * * *"]
