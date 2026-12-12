@@ -39,6 +39,22 @@ class TopicStudioWorkerTests(unittest.TestCase):
         self.assertIn("ne indíts új keresést", prompt)
         self.assertIn("Photographer", prompt)
 
+
+    def test_section_specific_prompts_keep_team_up_and_cisa_rules(self):
+        team = build_prompt("team_up", {
+            "title":"TEAM UP: Middle-earth","summary":"Build a team",
+            "source_payload":{"team_up":{"characters":[{"name":"Aragorn"}],"team_size":5,"token_budget":10}},
+            "topic_metadata":{},
+        })
+        self.assertIn("Pontosan 15",team)
+        self.assertIn("legfeljebb 10 zsetonból",team)
+        cisa = build_prompt("cisa_daily_challenge", {
+            "title":"Access review","summary":"Privileged access review",
+            "source_payload":{},"topic_metadata":{},
+        })
+        self.assertIn("A–D válaszokat",cisa)
+        self.assertIn("egy legjobb választ",cisa)
+
     def test_json_parser_accepts_plain_json(self):
         parsed = parse_json('{"title":"Cím","summary":"Rövid","body":"Szöveg"}')
         self.assertEqual(parsed["title"], "Cím")
