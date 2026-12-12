@@ -409,7 +409,7 @@ def mark_cloudflare_quota_exhausted(detail=""):
     try: CLOUDFLARE_QUOTA_MARKER.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     except OSError as error: LOGGER.warning("Cloudflare kvótajelző nem menthető: %s", error)
 
-def provider_available(provider, model=None):
+def provider_available(provider, model=None, section=None):
     # Gemini 429 blocks both Gemini tiers for this Budapest-local edition day.
     # The quota marker still distinguishes per-minute limits from daily exhaustion.
     if provider in ("gemini_primary", "gemini_secondary"):
@@ -417,19 +417,19 @@ def provider_available(provider, model=None):
         if gemini_unavailable():
             if gemini_quota_exhausted(): return False, "A Gemini napi kvótája kimerült."
             return False, "A Gemini HTTP 429 miatt a mai kiadásban letiltva."
-        budget = provider_budget_status("gemini")
+        budget = provider_budget_status("gemini", section_code=section or _ACTIVE_SECTION)
         if not budget["allowed"]: return False, budget["reason"]
         return True, ""
     if provider == "cloudflare":
         if not (os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()): return False, "Cloudflare tartalék hitelesítése hiányzik."
         if cloudflare_quota_exhausted(): return False, "Cloudflare napi ingyenes kerete már kimerült."
-        budget = provider_budget_status("cloudflare")
+        budget = provider_budget_status("cloudflare", section_code=section or _ACTIVE_SECTION)
         if not budget["allowed"]: return False, budget["reason"]
         return True, ""
     if provider == "groq":
         if not groq_configured(): return False, "Groq nincs konfigurálva."
         if groq_quota_exhausted(): return False, "A Groq napi kvótája kimerült."
-        budget = provider_budget_status("groq")
+        budget = provider_budget_status("groq", section_code=section or _ACTIVE_SECTION)
         if not budget["allowed"]: return False, budget["reason"]
         return True, ""
     return False, f"Ismeretlen AI-szolgáltató: {provider}"
