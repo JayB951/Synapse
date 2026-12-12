@@ -329,7 +329,7 @@ class GeminiClient:
                     request_started_at = time.monotonic()
                     response = self.session.post(
                         url,
-                        params={"key": self.api_key},
+                        headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"},
                         json=body,
                         timeout=TIMEOUT_SECONDS,
                     )
