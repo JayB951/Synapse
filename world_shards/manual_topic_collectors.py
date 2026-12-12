@@ -125,7 +125,23 @@ def _wikipedia(section, limit):
                                   item.get("pageid"), {"search_query":query},
                                   {"page_id":item.get("pageid"),"search_snippet":_clean(item.get("snippet"))}))
             if len(results) >= limit:
-                return results
+                break
+        if len(results) >= limit:
+            break
+    page_ids=[str(row["source_id"]) for row in results if row.get("source_id")]
+    if page_ids:
+        try:
+            extracts=_get(WIKI,{"action":"query","format":"json","pageids":"|".join(page_ids),
+                                "prop":"extracts","explaintext":1,"exsectionformat":"plain"})
+            pages=(extracts.get("query") or {}).get("pages") or {}
+            for row in results:
+                page=pages.get(str(row["source_id"])) or {}
+                extract=_clean(page.get("extract"))[:9000]
+                if extract:
+                    row["summary"]=extract[:1800]
+                    row["source_payload"]["page_extract"]=extract
+        except (requests.RequestException, ValueError, KeyError):
+            pass
     return results
 
 
@@ -175,10 +191,19 @@ def _research(limit):
         authors=[(a.get("author") or {}).get("display_name") for a in work.get("authorships",[])[:8]]
         primary=work.get("primary_location") or {}
         source_name=((primary.get("source") or {}).get("display_name") or "OpenAlex")
-        results.append(_topic(title, work.get("publication_year") and ("Megjelenés éve: "+str(work["publication_year"])) or "",
-            source_name,url,work.get("id"),{"doi":doi,"publication_year":work.get("publication_year"),
+        inverted=work.get("abstract_inverted_index") or {}
+        abstract=""
+        if isinstance(inverted,dict):
+            positions={}
+            for word,indices in inverted.items():
+                for position in indices or []:
+                    positions[int(position)]=word
+            abstract=" ".join(positions[index] for index in sorted(positions))
+        summary=abstract[:1800] or ("Megjelenés éve: "+str(work["publication_year"]) if work.get("publication_year") else "")
+        results.append(_topic(title,summary,source_name,url,work.get("id"),
+            {"doi":doi,"publication_year":work.get("publication_year"),
             "publication_type":work.get("type"),"journal":source_name,"authors":[x for x in authors if x]},
-            {"openalex_id":work.get("id"),"abstract_inverted_index":work.get("abstract_inverted_index")}))
+            {"openalex_id":work.get("id"),"abstract":abstract[:9000]}))
     return results
 
 
