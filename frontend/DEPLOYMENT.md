@@ -17,7 +17,7 @@ Only the publishable/anon key belongs in this browser file. Never put a Supabase
 2. Confirm the new tables, RLS policies, public-safe views, and service-role-only quota reservation RPCs.
 3. Configure the `manual-topic-studio` Edge Function secrets and deploy the function.
 4. Configure the GitHub Actions secrets used by `.github/workflows/world-shards-topic-studio.yml`: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `GROQ_API_KEY`.
-5. Configure the Edge Function's GitHub dispatch token with the required repository Actions read/dispatch permissions.
+5. Configure Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `GITHUB_ACTIONS_TOKEN`. The GitHub token needs repository Actions read and workflow-dispatch permissions. Optional Edge Function environment values: `GITHUB_REPOSITORY` (defaults to `JayB951/Synapse`) and `GITHUB_WORKFLOW_REF` (defaults to `main`; use the feature branch for staging).
 6. Create `frontend/config.js` for the target Supabase project and deploy the static frontend.
 7. Run controlled end-to-end checks for topic collection, article generation, quality review, immutable revision, human approval and internal library publication.
 
