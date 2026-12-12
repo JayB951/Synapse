@@ -212,7 +212,7 @@ begin
     into v_agora_used
     from public.shard_ai_usage_daily_summary
    where provider = p_provider and edition_date = p_edition_date
-     and section_code like 'agora\_%' escape '\';
+     and left(section_code, 6) = 'agora_';
 
   select coalesce(sum(coalesce(total_tokens,0) + coalesce(unknown_usage_calls,0) * p_unknown_usage_reserve),0)
     into v_research_used
@@ -224,13 +224,13 @@ begin
     into v_general_used
     from public.shard_ai_usage_daily_summary
    where provider = p_provider and edition_date = p_edition_date
-     and section_code not like 'agora\_%' escape '\'
+     and left(section_code, 6) <> 'agora_'
      and section_code <> 'research_frontier';
 
   select
-    v_agora_used + coalesce(sum(reserved_tokens) filter (where section_code like 'agora\_%' escape '\'),0),
+    v_agora_used + coalesce(sum(reserved_tokens) filter (where left(section_code, 6) = 'agora_'),0),
     v_research_used + coalesce(sum(reserved_tokens) filter (where section_code = 'research_frontier'),0),
-    v_general_used + coalesce(sum(reserved_tokens) filter (where section_code not like 'agora\_%' escape '\' and section_code <> 'research_frontier'),0)
+    v_general_used + coalesce(sum(reserved_tokens) filter (where left(section_code, 6) <> 'agora_' and section_code <> 'research_frontier'),0)
   into v_agora_used, v_research_used, v_general_used
   from public.shard_ai_budget_reservations
   where provider = p_provider and edition_date = p_edition_date
@@ -238,7 +238,7 @@ begin
     and operation_id <> p_operation_id;
 
   v_total_used := v_agora_used + v_research_used + v_general_used;
-  if p_section_code like 'agora\_%' escape '\' then
+  if p_left(section_code, 6) = 'agora_' then
     v_bucket := 'agora';
     v_bucket_used := v_agora_used;
     v_share := p_agora_share;
