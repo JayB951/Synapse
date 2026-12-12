@@ -174,6 +174,7 @@ def generate_article(operation):
         "status":"draft"
     },"return=representation") or []
     if not inserted: raise RuntimeError("A generált cikk mentése sikertelen.")
+    rest("PATCH","shard_topics",{"id":"eq."+topic_id},{"status":"used","updated_at":datetime.now(timezone.utc).isoformat()})
     mark_last_usage_outcome("article_generated_pending_quality")
     return {"article_id":inserted[0]["id"],"version":version,
             "quality_status":"pending","provider":context.get("provider"),
