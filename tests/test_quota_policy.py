@@ -72,5 +72,32 @@ class QuotaPolicyTests(unittest.TestCase):
             configured_budget("gemini")
 
 
+    @patch.dict(os.environ, {"WS_GEMINI_DAILY_TOKEN_BUDGET":"1000"}, clear=True)
+    @patch("world_shards.quota_policy.requests.post")
+    def test_atomic_reservation_calls_service_rpc(self, post):
+        from world_shards.quota_policy import reserve_provider_budget
+        os.environ["SUPABASE_URL"]="https://example.supabase.co"
+        os.environ["SUPABASE_SERVICE_ROLE_KEY"]="test-secret"
+        response=post.return_value
+        response.json.return_value={"allowed":True,"remaining":500}
+        response.raise_for_status.return_value=None
+        result=reserve_provider_budget("gemini","agora_hungary","00000000-0000-4000-8000-000000000001",500)
+        self.assertTrue(result["allowed"])
+        self.assertTrue(post.call_args.args[0].endswith("/rpc/reserve_shard_ai_budget"))
+        self.assertEqual(post.call_args.kwargs["json"]["p_requested_tokens"],500)
+
+    @patch.dict(os.environ, {"WS_GEMINI_DAILY_TOKEN_BUDGET":"1000"}, clear=True)
+    @patch("world_shards.quota_policy.requests.post")
+    def test_release_uses_provider_and_operation_id(self, post):
+        from world_shards.quota_policy import release_provider_budget
+        os.environ["SUPABASE_URL"]="https://example.supabase.co"
+        os.environ["SUPABASE_SERVICE_ROLE_KEY"]="test-secret"
+        response=post.return_value
+        response.json.return_value=True
+        response.raise_for_status.return_value=None
+        self.assertTrue(release_provider_budget("gemini","00000000-0000-4000-8000-000000000001"))
+        self.assertTrue(post.call_args.args[0].endswith("/rpc/release_shard_ai_budget_reservation"))
+
+
 if __name__ == "__main__":
     unittest.main()
