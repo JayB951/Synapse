@@ -90,7 +90,7 @@ class ManualTopicCollectorsTests(unittest.TestCase):
                     "LicenseShortName":{"value":"CC BY-SA 4.0"},
                     "LicenseUrl":{"value":"https://creativecommons.org/licenses/by-sa/4.0/"},
                     "ImageDescription":{"value":"Example artwork"}}}
-            ]}}}
+            ]}}}}
         rows=collect_section_topics("art_of_the_day",1)
         image=rows[0]["attribution"]["image"]
         self.assertTrue(image["image_reusable"])
