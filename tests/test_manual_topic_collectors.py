@@ -79,6 +79,38 @@ class ManualTopicCollectorsTests(unittest.TestCase):
         self.assertEqual(rows[0]["title"],"Example b")
         self.assertIn("Example%20b",rows[0]["source_url"])
 
+
+    @patch("world_shards.manual_topic_collectors._get")
+    def test_commons_art_preserves_license_attribution(self, get):
+        get.return_value={"query":{"pages":{"1":{
+            "pageid":1,"title":"File:Example artwork.jpg",
+            "imageinfo":[{"descriptionurl":"https://commons.wikimedia.org/wiki/File:Example_artwork.jpg",
+                "thumburl":"https://upload.wikimedia.org/example.jpg",
+                "extmetadata":{"Artist":{"value":"Example Artist"},
+                    "LicenseShortName":{"value":"CC BY-SA 4.0"},
+                    "LicenseUrl":{"value":"https://creativecommons.org/licenses/by-sa/4.0/"},
+                    "ImageDescription":{"value":"Example artwork"}}}
+            ]}}}
+        rows=collect_section_topics("art_of_the_day",1)
+        image=rows[0]["attribution"]["image"]
+        self.assertTrue(image["image_reusable"])
+        self.assertEqual(image["author"],"Example Artist")
+        self.assertEqual(image["license"],"CC BY-SA 4.0")
+
+    @patch("agora_rss_collector.fetch_feed")
+    def test_agora_scopes_use_only_matching_source_registry(self, fetch_feed):
+        fetch_feed.side_effect=lambda source: [{
+            "title":"News event","summary":"A verified source excerpt.",
+            "source_name":source["name"],"url":"https://publisher.example/article",
+            "candidate_id":source["code"]+":1","published_at":"2026-12-12T10:00:00+00:00",
+            "language":source["language"],"source_code":source["code"],
+        }]
+        hu=collect_section_topics("agora_hungary",2)
+        world=collect_section_topics("agora_world",2)
+        self.assertTrue(all(row["topic_metadata"]["scope"]=="hungary" for row in hu))
+        self.assertTrue(all(row["topic_metadata"]["scope"]=="international" for row in world))
+        self.assertTrue(all(row["source_url"].startswith("https://") for row in hu+world))
+
     def test_topic_deduplication_is_stable(self):
         first=_topic("A cím","Leírás","Forrás","https://example.org/a","source-1")
         second=_topic("Másik cím","Másik leírás","Forrás","https://example.org/b","source-1")
