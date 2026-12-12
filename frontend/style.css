@@ -487,3 +487,16 @@
 @media(max-width:760px){.list-heading-tools{width:100%;justify-content:flex-end}.compact-search{width:100%;min-width:0}}
 
 .reader-article-image{display:block;width:100%;max-height:420px;object-fit:contain;background:rgba(10,15,22,.55);margin:18px 0;border:1px solid var(--line)}
+
+.reader-actions{display:flex;flex-wrap:wrap;gap:9px;margin:22px 0 10px}
+.reader-actions button{min-height:40px}
+.review-note-label{display:block;margin:20px 0 7px;font:600 10px Manrope,sans-serif;color:var(--muted)}
+#reader-review-note{width:100%;min-height:62px;background:rgba(16,23,34,.7);border:1px solid var(--line);color:var(--text);padding:10px;font:12px 'DM Mono',monospace}
+.reader-publish-note{font:10px/1.6 'DM Mono',monospace;color:var(--muted);margin:8px 0 0}
+.studio-editor{width:min(900px,calc(100vw - 28px));max-height:92vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);padding:24px}
+.studio-editor::backdrop{background:rgba(0,0,0,.78);backdrop-filter:blur(4px)}
+.studio-editor label{display:block;margin:16px 0 7px;font:600 10px Manrope,sans-serif;color:var(--muted)}
+.studio-editor input,.studio-editor textarea{width:100%;background:rgba(16,23,34,.8);border:1px solid var(--line);color:var(--text);padding:12px;font:13px/1.6 'DM Mono',monospace;resize:vertical}
+.studio-editor textarea#editor-body{min-height:320px}
+.article-lifecycle-state{font:9px 'DM Mono',monospace;color:var(--muted);border:1px solid var(--line);padding:4px 6px}
+@media(max-width:700px){.reader-actions{flex-direction:column}.reader-actions button{width:100%}.studio-editor{padding:16px}}
