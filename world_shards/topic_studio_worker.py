@@ -212,7 +212,7 @@ def generate_article(operation):
     providers=[(provider,models[provider]) for provider in provider_order_for_section(section)]
     failures=[]; generated=None
     for provider,model in providers:
-        available,reason=provider_available(provider,model)
+        available,reason=provider_available(provider,model,section=section)
         if not available:
             failures.append(provider+": "+reason); continue
         set_active_provider(provider,model,section=section)
