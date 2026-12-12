@@ -65,7 +65,7 @@ jobs:
       - name: Type-check manual Supabase Edge Function
         run: deno check --no-lock supabase/functions/manual-topic-studio/index.ts
       - name: Compile new Python modules
-        run: python -m compileall -q world_shards ai_usage_telemetry.py
+        run: python -m compileall -q world_shards ai_usage_telemetry.py agora_gemini_engine.py world_explorer_space_collector.py
       - name: Run manual Topic Studio tests
         run: |
           python -m unittest discover -s tests -p 'test_manual_roster.py' -v
