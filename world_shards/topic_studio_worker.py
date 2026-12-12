@@ -126,16 +126,18 @@ def collect(operation):
 
 def generate_article(operation):
     from world_shards.ai_gateway import DEFAULT_GEMINI_SCHEMA,get_active_context,generate_active_text,provider_available,set_active_provider
+    from world_shards.model_policy import provider_order_for_section
     section=operation["section_code"]; topic_id=operation["topic_id"]
     rows=rest("GET","shard_topics",{"id":"eq."+topic_id,"section_code":"eq."+section,"select":"*","limit":"1"}) or []
     if not rows: raise RuntimeError("A kiválasztott témarekord nem található.")
     topic=rows[0]; prompt=build_prompt(section,topic)
-    providers=[
-      ("gemini_primary",os.getenv("GEMINI_MODEL","gemini-3.8-flash")),
-      ("gemini_secondary",os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite")),
-      ("cloudflare",os.getenv("CLOUDFLARE_TEXT_MODEL","@cf/meta/llama-3.3-70b-instruct-fp8-fast")),
-      ("groq",os.getenv("GROQ_MODEL","openai/gpt-oss-120b")),
-    ]
+    models={
+      "gemini_primary":os.getenv("GEMINI_MODEL","gemini-3.8-flash"),
+      "gemini_secondary":os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite"),
+      "cloudflare":os.getenv("CLOUDFLARE_TEXT_MODEL","@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+      "groq":os.getenv("GROQ_MODEL","openai/gpt-oss-120b"),
+    }
+    providers=[(provider,models[provider]) for provider in provider_order_for_section(section)]
     failures=[]; generated=None
     for provider,model in providers:
         available,reason=provider_available(provider,model)
