@@ -1,0 +1,80 @@
+name: World Shards – Manual Topic Studio operation
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation_id:
+        description: Durable shard_content_operations ID
+        required: true
+        type: string
+      action:
+        description: Explicit manual operation
+        required: true
+        type: choice
+        options: [collect_topics, generate_article, quality_check]
+      section_code:
+        description: Canonical section code
+        required: true
+        type: string
+      count:
+        description: Collection quantity (dinosaurs only, 1–10)
+        required: false
+        default: "5"
+        type: string
+      topic_id:
+        description: Existing topic ID for article generation
+        required: false
+        type: string
+      article_id:
+        description: Existing article ID for a separate quality check
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: topic-studio-${{ inputs.operation_id }}
+  cancel-in-progress: false
+
+jobs:
+  execute-manual-operation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --no-cache-dir -r requirements.txt
+      - name: Execute the selected operation only
+        env:
+          OPERATION_ID: ${{ inputs.operation_id }}
+          OPERATION_ACTION: ${{ inputs.action }}
+          SECTION_CODE: ${{ inputs.section_code }}
+          COLLECTION_COUNT: ${{ inputs.count }}
+          TOPIC_ID: ${{ inputs.topic_id }}
+          ARTICLE_ID: ${{ inputs.article_id }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
+          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite' }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_TEXT_MODEL: ${{ vars.CLOUDFLARE_TEXT_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL || 'openai/gpt-oss-120b' }}
+          WS_GEMINI_DAILY_TOKEN_BUDGET: ${{ vars.WS_GEMINI_DAILY_TOKEN_BUDGET || '0' }}
+          WS_CLOUDFLARE_DAILY_TOKEN_BUDGET: ${{ vars.WS_CLOUDFLARE_DAILY_TOKEN_BUDGET || '0' }}
+          WS_GROQ_DAILY_TOKEN_BUDGET: ${{ vars.WS_GROQ_DAILY_TOKEN_BUDGET || '0' }}
+          WS_UNKNOWN_USAGE_TOKEN_RESERVE: ${{ vars.WS_UNKNOWN_USAGE_TOKEN_RESERVE || '1500' }}
+          WS_AGORA_DAILY_TOKEN_SHARE: ${{ vars.WS_AGORA_DAILY_TOKEN_SHARE || '0.35' }}
+          WS_RESEARCH_DAILY_TOKEN_SHARE: ${{ vars.WS_RESEARCH_DAILY_TOKEN_SHARE || '0.25' }}
+          WS_AGORA_PROTECTED_FLOOR_SHARE: ${{ vars.WS_AGORA_PROTECTED_FLOOR_SHARE || '0.15' }}
+          WS_RESEARCH_PROTECTED_FLOOR_SHARE: ${{ vars.WS_RESEARCH_PROTECTED_FLOOR_SHARE || '0.08' }}
+        run: python world_shards/topic_studio_worker.py

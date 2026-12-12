@@ -1,0 +1,15 @@
+# Local frontend configuration (contains project-specific public endpoint/key)
+frontend/config.js
+
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+
+# Python runtime artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local test and telemetry artifacts
+world_shards_ai_usage_fallback.jsonl

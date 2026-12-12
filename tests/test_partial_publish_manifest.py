@@ -44,17 +44,23 @@ class PartialPublicationManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "kötelező AGORA-kapu"):
             validate_mandatory_agora(ready)
 
+    def test_daily_edition_contract_is_archived_not_current(self):
+        root = Path(__file__).resolve().parents[1]
+        current_spec = (root / "WORLD_SHARDS_CURRENT_SPEC.md").read_text(encoding="utf-8")
+        archive = (root / "WORLD_SHARDS_DAILY_EDITION_ARCHIVE.md").read_text(encoding="utf-8")
 
-    def test_edge_functions_consume_manifest_snapshot_not_hardcoded_daily_counts(self):
+        self.assertIn("fully manual", current_spec.lower())
+        self.assertNotIn("metadata.edition_manifest", current_spec)
+        self.assertIn("metadata.edition_manifest", archive)
+        self.assertIn("planned_item_count", archive)
+
+    def test_legacy_edge_functions_consume_manifest_snapshot_not_hardcoded_daily_counts(self):
         root = Path(__file__).resolve().parents[1]
         partial = (root / "supabase/functions/manual-partial-publish/index.ts").read_text(encoding="utf-8")
         recovery = (root / "supabase/functions/manual-section-recovery/index.ts").read_text(encoding="utf-8")
         builder = (root / "edition_builder.py").read_text(encoding="utf-8")
         frontend = (root / "frontend/app.js").read_text(encoding="utf-8")
-        spec = (root / "WORLD_SHARDS_CURRENT_SPEC.md").read_text(encoding="utf-8")
 
-        self.assertIn('metadata.edition_manifest', spec)
-        self.assertIn("planned_item_count", spec)
         self.assertIn("items.length", frontend)
         self.assertNotRegex(frontend, r"planned_item_count\s*\|\|\s*\d+")
         self.assertIn('Number(edition?.metadata?.planned_item_count || 0)', partial)
@@ -78,7 +84,7 @@ class PartialPublicationManifestTests(unittest.TestCase):
         self.assertIn("[functions.manual-edition-dispatch]", config)
         self.assertIn("[functions.manual-section-recovery]", config)
         self.assertIn("[functions.manual-partial-publish]", config)
-        self.assertIn('verify_jwt = false', config)
+        self.assertIn("verify_jwt = false", config)
         self.assertIn("shard_manual_dispatches", dispatch.read_text(encoding="utf-8"))
         self.assertIn("missingAgora.length === 0", partial.read_text(encoding="utf-8"))
         self.assertIn("missingAgora", partial.read_text(encoding="utf-8"))

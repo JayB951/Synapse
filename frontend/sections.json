@@ -1,0 +1,178 @@
+[
+  {
+    "code": "agora_hungary",
+    "name": "Magyar AGORA",
+    "group": "AGORA",
+    "description": "Magyar közélet, történelmi vitapartnerrel",
+    "collector": "agora_hungary",
+    "quality_policy": "agora"
+  },
+  {
+    "code": "agora_world",
+    "name": "Világ AGORA",
+    "group": "AGORA",
+    "description": "Nemzetközi közélet, történelmi vitapartnerrel",
+    "collector": "agora_world",
+    "quality_policy": "agora"
+  },
+  {
+    "code": "research_frontier",
+    "name": "Research Frontier",
+    "group": "TUDOMÁNY",
+    "description": "Kutatások és tudományos felismerések",
+    "collector": "research_frontier",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "art_of_the_day",
+    "name": "Art of the Day",
+    "group": "KULTÚRA",
+    "description": "Műalkotások és alkotók",
+    "collector": "art_of_the_day",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "what_if",
+    "name": "What If",
+    "group": "ÖTLETEK",
+    "description": "Filmes alternatív történetek",
+    "collector": "what_if",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "vs",
+    "name": "VS",
+    "group": "ÖTLETEK",
+    "description": "Kiegyensúlyozott összehasonlítások",
+    "collector": "vs",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "music_of_the_day",
+    "name": "Music of the Day",
+    "group": "KULTÚRA",
+    "description": "Előadók, dalok és zenei háttér",
+    "collector": "music_of_the_day",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "world_explorer_places",
+    "name": "World Explorer · Helyek",
+    "group": "WORLD EXPLORER",
+    "description": "Helyszínek és kultúrák",
+    "collector": "world_explorer_places",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "world_explorer_life",
+    "name": "World Explorer · Élővilág",
+    "group": "WORLD EXPLORER",
+    "description": "Fajok és élőlények",
+    "collector": "world_explorer_life",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "world_explorer_exoplanets",
+    "name": "World Explorer · Exobolygók",
+    "group": "WORLD EXPLORER",
+    "description": "Megerősített exobolygók",
+    "collector": "world_explorer_exoplanets",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "world_explorer_dinosaurs",
+    "name": "World Explorer · Dinoszauruszok",
+    "group": "WORLD EXPLORER",
+    "description": "Dinoszaurusz-témák a RESTasaurus API-ból",
+    "collector": "restasaurus",
+    "quality_policy": "science"
+  },
+  {
+    "code": "the_thinker",
+    "name": "The Thinker",
+    "group": "GONDOLATOK",
+    "description": "Filozófia és eszmék",
+    "collector": "the_thinker",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "fundamentals",
+    "name": "Alapok",
+    "group": "TANULÁS",
+    "description": "Közérthető alapozó magyarázatok",
+    "collector": "fundamentals",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "battlefield",
+    "name": "Battlefield",
+    "group": "TÖRTÉNELEM",
+    "description": "Valós történelmi ütközetek elemzése",
+    "collector": "battlefield",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "unsolved",
+    "name": "Unsolved",
+    "group": "GONDOLATOK",
+    "description": "Megfejtetlen rejtélyek",
+    "collector": "unsolved",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "language_of_the_day",
+    "name": "Language of the Day",
+    "group": "KULTÚRA",
+    "description": "Nyelvek és nyelvi felfedezések",
+    "collector": "language_of_the_day",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "cisa_daily_challenge",
+    "name": "CISA Challenge",
+    "group": "TANULÁS",
+    "description": "IT audit gyakorlóhelyzetek",
+    "collector": "cisa_daily_challenge",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "monster_hunt",
+    "name": "Napi szörnyvadászat",
+    "group": "JÁTÉK",
+    "description": "Harcos · Mágus · Tolvaj",
+    "collector": "monster_hunt",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "captain_bridge",
+    "name": "Kapitány a hídon",
+    "group": "JÁTÉK",
+    "description": "Sci-fi parancsnoki döntések",
+    "collector": "captain_bridge",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "team_up",
+    "name": "Team UP",
+    "group": "JÁTÉK",
+    "description": "Csapatépítés fikciós univerzumokban",
+    "collector": "team_up",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "closing_comic",
+    "name": "Képregény",
+    "group": "KULTÚRA",
+    "description": "Képregények és képkockaötletek",
+    "collector": "closing_comic",
+    "quality_policy": "standard"
+  },
+  {
+    "code": "closing_joke",
+    "name": "Vicc",
+    "group": "KULTÚRA",
+    "description": "Rövid, eredeti humor",
+    "collector": "closing_joke",
+    "quality_policy": "standard"
+  }
+]
