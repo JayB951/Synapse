@@ -107,12 +107,18 @@
   function renderTopics() {
     const list = $("#topic-list");
     list.replaceChildren();
+    const needle = ($("#topic-search")?.value || "").trim().toLocaleLowerCase("hu");
+    const visibleTopics = topics.filter((topic) => [topic.title, topic.summary, topic.source_name].join(" ").toLocaleLowerCase("hu").includes(needle));
     $("#topic-count").textContent = topics.length + " TÉMA";
     if (!topics.length) {
       list.append(el("p", "empty-state", "Ebben a rovatban még nincs téma. Rögzíts egyet kézzel, vagy indítsd el a támogatott gyűjtőt."));
       return;
     }
-    topics.forEach((topic) => {
+    if (!visibleTopics.length) {
+      list.append(el("p", "empty-state", "Nincs a keresésnek megfelelő téma."));
+      return;
+    }
+    visibleTopics.forEach((topic) => {
       const card = el("article", "topic-card");
       const top = el("div", "topic-card-top");
       top.append(el("span", "topic-state", String(topic.status || "candidate").toUpperCase()));
@@ -228,7 +234,7 @@
     operations.forEach((operation) => {
       const row = el("div", "operation-row");
       const info = el("div", "operation-row-info");
-      const action = operation.operation_type === "collect_topics" ? "TÉMAGYŰJTÉS" : "CIKKGENERÁLÁS";
+      const action = operation.operation_type === "collect_topics" ? "TÉMAGYŰJTÉS" : (operation.operation_type === "quality_check" ? "MINŐSÉGELLENŐRZÉS" : "CIKKGENERÁLÁS");
       info.append(el("strong", "", action + " · " + (sections.find((s) => s[0] === operation.section_code)?.[1] || operation.section_code)));
       info.append(el("span", "operation-time", new Date(operation.created_at).toLocaleString("hu-HU")));
       row.append(info);
@@ -324,6 +330,7 @@
   }
 
   $("#section-search").addEventListener("input", (event) => renderSections(event.target.value));
+  $("#topic-search").addEventListener("input", renderTopics);
   $("#collect-button").addEventListener("click", startCollection);
   $("#manual-topic-form").addEventListener("submit", saveManualTopic);
   $("#refresh-button").addEventListener("click", refreshData);
