@@ -20,6 +20,8 @@ World Shards is a manually operated topic discovery, topic library and article p
 
 There is no scheduled topic collection, scheduled AI generation, daily edition assembly, automatic email delivery, automatic publication or scheduled WatchDog. Loading the frontend must never start collection or generation.
 
+**Transition status:** this is the approved target operating model, not yet the live production state. The legacy scheduled edition and WatchDog workflows remain unchanged on `main` while the replacement is being built and validated. They will be disabled only after the manual Topic Studio is deployed, accepted and able to replace their required functions. The feature branch does not claim that production automation has already been stopped.
+
 A section is a permanent content category, not a daily slot. Any section can contain any number of topics and articles. One collection may return multiple topics (e.g. 10 dinosaurs). Multiple article versions may be created from a topic. Existing topics and approved articles must never be overwritten by a retry.
 
 ## 2. Canonical source of truth
