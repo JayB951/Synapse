@@ -173,7 +173,7 @@ def generate_article(operation):
         "quality_report":quality,"status":"ready_for_review" if quality["status"] in ("passed","needs_review") else "quality_failed"
     },"return=representation") or []
     if not inserted: raise RuntimeError("A generált cikk mentése sikertelen.")
-    mark_last_usage_outcome("article_generated")
+    mark_last_usage_outcome("accepted_needs_review" if quality["status"]=="needs_review" else ("accepted_quality_passed" if quality["status"]=="passed" else "rejected_quality_failed"))
     return {"article_id":inserted[0]["id"],"version":version,"quality":quality,
             "provider":context.get("provider"),"model":context.get("model"),"fallbacks":failures}
 
