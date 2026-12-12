@@ -156,10 +156,17 @@
       card.append(el("p", "article-version-summary", article.summary));
       const meta = [article.provider, article.model].filter(Boolean).join(" · ");
       if (meta) card.append(el("p", "article-model-meta", meta));
+      const actions = el("div", "article-card-actions");
       const open = el("button", "studio-secondary-button", "CIKK MEGNYITÁSA");
       open.type = "button";
       open.addEventListener("click", () => openArticle(article));
-      card.append(open);
+      actions.append(open);
+      const quality = el("button", "studio-secondary-button", "MINŐSÉGKAPU FUTTATÁSA");
+      quality.type = "button";
+      quality.disabled = busy;
+      quality.addEventListener("click", () => startQualityCheck(article));
+      actions.append(quality);
+      card.append(actions);
       list.append(card);
     });
   }
@@ -278,10 +285,21 @@
     finally { busy = false; selectBusy(); }
   }
 
+  async function startQualityCheck(article) {
+    if (busy) return;
+    busy = true; selectBusy();
+    try {
+      const result = await invoke({ action: "quality_check", section_code: selectedCode, article_id: article.id });
+      status("Minőségellenőrzés elindult", "A kiválasztott cikk külön ellenőrzése. Művelet: " + result.operation_id, "QUALITY · QUEUED");
+      await refreshData();
+    } catch (error) { status("A minőségellenőrzés nem indult el", error.message, "QUALITY · ERROR"); }
+    finally { busy = false; selectBusy(); }
+  }
+
   function selectBusy() {
     $("#collect-button").disabled = busy || selectedCode !== "world_explorer_dinosaurs";
     $("#refresh-button").disabled = busy;
-    document.querySelectorAll(".topic-card-actions button").forEach((button) => button.disabled = busy);
+    document.querySelectorAll(".topic-card-actions button, .article-card-actions button").forEach((button) => button.disabled = busy);
     $("#manual-topic-form").querySelector("button").disabled = busy;
   }
 
