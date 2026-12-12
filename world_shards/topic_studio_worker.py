@@ -225,7 +225,7 @@ def select_topic_image_url(section_code, topic):
     attribution=topic.get("attribution") or {}
     image=attribution.get("image") or {}
     if section_code=="world_explorer_dinosaurs" and attribution.get("image_reusable") is True:
-        candidate=image.get("source_url")
+        candidate=image.get("display_url")
     elif section_code=="art_of_the_day" and image.get("image_reusable") is True:
         payload=topic.get("source_payload") or {}
         candidate=payload.get("image_url") or (topic.get("topic_metadata") or {}).get("image_url")
