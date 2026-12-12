@@ -180,6 +180,16 @@
   function openArticle(article) {
     $("#reader-meta").textContent = "VERZIÓ " + article.version + " · " + (article.quality_status || "pending");
     $("#reader-title").textContent = article.title || "";
+    const imageBox = $("#reader-image");
+    imageBox.replaceChildren();
+    if (article.image_url && /^https:\/\//i.test(article.image_url)) {
+      const image = el("img", "reader-article-image");
+      image.src = article.image_url;
+      image.alt = article.title || "World Shards illusztráció";
+      image.loading = "lazy";
+      image.referrerPolicy = "no-referrer";
+      imageBox.append(image);
+    }
     $("#reader-summary").textContent = article.summary || "";
     $("#reader-body").textContent = article.body || "";
     const attribution = $("#reader-attribution");
