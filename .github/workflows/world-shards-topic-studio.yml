@@ -69,4 +69,8 @@ jobs:
           CLOUDFLARE_TEXT_MODEL: ${{ vars.CLOUDFLARE_TEXT_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL: ${{ vars.GROQ_MODEL || 'openai/gpt-oss-120b' }}
+          WS_GEMINI_DAILY_TOKEN_BUDGET: ${{ vars.WS_GEMINI_DAILY_TOKEN_BUDGET || '0' }}
+          WS_CLOUDFLARE_DAILY_TOKEN_BUDGET: ${{ vars.WS_CLOUDFLARE_DAILY_TOKEN_BUDGET || '0' }}
+          WS_GROQ_DAILY_TOKEN_BUDGET: ${{ vars.WS_GROQ_DAILY_TOKEN_BUDGET || '0' }}
+          WS_UNKNOWN_USAGE_TOKEN_RESERVE: ${{ vars.WS_UNKNOWN_USAGE_TOKEN_RESERVE || '1500' }}
         run: python world_shards/topic_studio_worker.py
