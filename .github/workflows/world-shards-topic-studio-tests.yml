@@ -8,6 +8,8 @@ on:
       - "world_shards/restasaurus_collector.py"
       - "world_shards/topic_studio_worker.py"
       - "world_shards/model_policy.py"
+      - "frontend/index.html"
+      - "frontend/style.css"
       - "frontend/topic-studio.js"
       - "frontend/sections.json"
       - "supabase/functions/manual-topic-studio/index.ts"
