@@ -6,7 +6,7 @@ on:
     paths:
       - "world_shards/roster.py"
       - "world_shards/restasaurus_collector.py"
-      - "world_shards/topic_studio_worker.py"
+      - "world_shards/topic_studio_worker.py world_shards/model_policy.py"
       - "frontend/topic-studio.js"
       - "supabase/functions/manual-topic-studio/index.ts"
       - "supabase/migrations/20261212130000_manual_topic_studio.sql"
@@ -37,4 +37,4 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_manual_roster.py' -v
           python -m unittest discover -s tests -p 'test_restasaurus_collector.py' -v
-          python -m unittest discover -s tests -p 'test_topic_studio_worker.py' -v
+          python -m unittest discover -s tests -p 'test_topic_studio_worker.py' -v\n          python -m unittest discover -s tests -p 'test_topic_studio_model_policy.py' -v
