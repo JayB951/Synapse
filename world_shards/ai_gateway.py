@@ -13,6 +13,7 @@ import requests
 
 from ai_usage_telemetry import record_usage
 from world_shards.provider_errors import is_cloudflare_daily_quota_exhausted
+from world_shards.quota_policy import provider_budget_status
 
 LOGGER = logging.getLogger("world-shards-ai-gateway")
 CLOUDFLARE_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
@@ -416,14 +417,20 @@ def provider_available(provider, model=None):
         if gemini_unavailable():
             if gemini_quota_exhausted(): return False, "A Gemini napi kvótája kimerült."
             return False, "A Gemini HTTP 429 miatt a mai kiadásban letiltva."
+        budget = provider_budget_status("gemini")
+        if not budget["allowed"]: return False, budget["reason"]
         return True, ""
     if provider == "cloudflare":
         if not (os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()): return False, "Cloudflare tartalék hitelesítése hiányzik."
         if cloudflare_quota_exhausted(): return False, "Cloudflare napi ingyenes kerete már kimerült."
+        budget = provider_budget_status("cloudflare")
+        if not budget["allowed"]: return False, budget["reason"]
         return True, ""
     if provider == "groq":
         if not groq_configured(): return False, "Groq nincs konfigurálva."
         if groq_quota_exhausted(): return False, "A Groq napi kvótája kimerült."
+        budget = provider_budget_status("groq")
+        if not budget["allowed"]: return False, budget["reason"]
         return True, ""
     return False, f"Ismeretlen AI-szolgáltató: {provider}"
 
