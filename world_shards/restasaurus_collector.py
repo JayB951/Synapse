@@ -74,7 +74,7 @@ def normalize_dinosaur(record, collected_at=None):
         "title": name,
         "summary": _text(record.get("description"))[:1200],
         "source_name": "RESTasaurus / Wikipedia",
-        "source_url": source["url"] or "https://vikiru.github.io/restasaurus/",
+        "source_url": source["url"],
         "source_id": str(source_id),
         "deduplication_key": f"restasaurus:dinosaur:{source_id}",
         "status": "candidate",
