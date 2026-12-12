@@ -91,6 +91,71 @@ def _bucket_usage(usage):
     }
 
 
+
+def reserve_provider_budget(provider, section_code, operation_id, requested_tokens):
+    """Atomically reserve provider headroom; only used when a local cap is configured."""
+    budget = configured_budget(provider)
+    if budget is None:
+        return {"configured": False, "allowed": True}
+    base = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+           or os.getenv("SUPABASE_SECRET_KEY", "").strip())
+    if not base or not key:
+        raise RuntimeError("Az AI-keret atomikus foglalásához hiányzik a Supabase kapcsolat.")
+    payload = {
+        "p_provider": str(provider),
+        "p_edition_date": datetime.now(TZ).date().isoformat(),
+        "p_section_code": str(section_code),
+        "p_operation_id": str(operation_id),
+        "p_requested_tokens": max(1, int(requested_tokens)),
+        "p_daily_budget": budget,
+        "p_agora_share": _share("WS_AGORA_DAILY_TOKEN_SHARE", 0.35),
+        "p_research_share": _share("WS_RESEARCH_DAILY_TOKEN_SHARE", 0.25),
+        "p_agora_floor": _share("WS_AGORA_PROTECTED_FLOOR_SHARE", 0.15),
+        "p_research_floor": _share("WS_RESEARCH_PROTECTED_FLOOR_SHARE", 0.08),
+        "p_unknown_usage_reserve": max(0, int(os.getenv("WS_UNKNOWN_USAGE_TOKEN_RESERVE", "1500"))),
+    }
+    response = requests.post(
+        base + "/rest/v1/rpc/reserve_shard_ai_budget",
+        headers={"apikey": key, "Authorization": "Bearer " + key,
+                 "Content-Type": "application/json", "Accept": "application/json"},
+        json=payload, timeout=10,
+    )
+    response.raise_for_status()
+    result = response.json()
+    if isinstance(result, list) and result:
+        result = result[0]
+    if not isinstance(result, dict):
+        raise RuntimeError("Az AI-keretfoglalás érvénytelen választ adott.")
+    return {"configured": True, **result}
+
+
+def release_provider_budget(provider, operation_id):
+    """Release only after the provider usage event exists; otherwise let TTL expire."""
+    budget = configured_budget(provider)
+    if budget is None:
+        return False
+    base = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+           or os.getenv("SUPABASE_SECRET_KEY", "").strip())
+    if not base or not key:
+        LOGGER.warning("Az AI-keretfoglalás nem oldható fel: hiányzik a Supabase kapcsolat.")
+        return False
+    try:
+        response = requests.post(
+            base + "/rest/v1/rpc/release_shard_ai_budget_reservation",
+            headers={"apikey": key, "Authorization": "Bearer " + key,
+                     "Content-Type": "application/json", "Accept": "application/json"},
+            json={"p_provider": str(provider), "p_operation_id": str(operation_id)},
+            timeout=8,
+        )
+        response.raise_for_status()
+        return bool(response.json())
+    except Exception as error:
+        LOGGER.warning("AI-keretfoglalás feloldása sikertelen (%s): %s", provider, error)
+        return False
+
+
 def provider_budget_status(provider, section_code=None, minimum_required=0):
     """Return shared-pool headroom; only priority floors are protected."""
     budget = configured_budget(provider)
