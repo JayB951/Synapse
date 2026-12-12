@@ -12,7 +12,7 @@ def sample_record(identifier=12, name="Stegosaurus"):
         "classificationInfo": {"clade": ["Dinosauria"]},
         "image": {
             "title": "Stegosaurus skeleton", "author": "Museum photographer",
-            "authorURL": "https://example.org/author", "imageURL": "https://example.org/image.jpg",
+            "authorURL": "https://example.org/author", "imageURL": "https://commons.wikimedia.org/wiki/File:Stegosaurus_skeleton.jpg",
             "license": "CC BY-SA 4.0", "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
         },
         "source": {
@@ -42,6 +42,10 @@ class RestasaurusCollectorTests(unittest.TestCase):
         self.assertEqual(topic["deduplication_key"], "restasaurus:dinosaur:12")
         self.assertTrue(topic["attribution"]["image_reusable"])
         self.assertEqual(topic["attribution"]["image"]["license"], "CC BY-SA 4.0")
+        self.assertEqual(
+            topic["attribution"]["image"]["display_url"],
+            "https://commons.wikimedia.org/wiki/Special:FilePath/File:Stegosaurus_skeleton.jpg",
+        )
         session.get.assert_called_once()
         self.assertEqual(session.get.call_args.args[0].endswith("/dinosaurs/random/1"), True)
         self.assertGreaterEqual(session.get.call_args.kwargs["timeout"][1], 60)
