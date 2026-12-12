@@ -92,13 +92,20 @@ drop policy if exists "Public can read article library" on public.shard_articles
 create policy "Public can read article library" on public.shard_articles
   for select to anon, authenticated using (true);
 
+-- Operation payloads and error details can contain internal diagnostics. Keep
+-- the base table private and expose only a safe status projection to the UI.
+revoke all on public.shard_content_operations from anon, authenticated;
 drop policy if exists "Public can read content operation status" on public.shard_content_operations;
-create policy "Public can read content operation status" on public.shard_content_operations
-  for select to anon, authenticated using (true);
+
+create or replace view public.shard_content_operation_status
+with (security_invoker = true) as
+select id, operation_type, section_code, topic_id, article_id, status,
+       started_at, completed_at, created_at, updated_at
+from public.shard_content_operations;
 
 grant select on public.shard_topics to anon, authenticated;
 grant select on public.shard_articles to anon, authenticated;
-grant select on public.shard_content_operations to anon, authenticated;
+grant select on public.shard_content_operation_status to anon, authenticated;
 grant all on public.shard_topics to service_role;
 grant all on public.shard_articles to service_role;
 grant all on public.shard_content_operations to service_role;
