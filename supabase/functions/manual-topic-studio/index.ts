@@ -112,7 +112,7 @@ Deno.serve(async (req: Request) => {
       const raw=String(variables.get(name) ?? "").trim();
       if (!raw) return fallback;
       const parsed=Number(raw);
-      return Number.isFinite(parsed) ? parsed : fallback;
+      return Number.isFinite(parsed) ? parsed : Number.NaN;
     };
     const budgets = {
       gemini:numberVar("WS_GEMINI_DAILY_TOKEN_BUDGET",0),
@@ -121,8 +121,11 @@ Deno.serve(async (req: Request) => {
     };
     const agoraShare=numberVar("WS_AGORA_DAILY_TOKEN_SHARE",0.35);
     const researchShare=numberVar("WS_RESEARCH_DAILY_TOKEN_SHARE",0.25);
-    const unknownReserve=Math.max(0,numberVar("WS_UNKNOWN_USAGE_TOKEN_RESERVE",1500));
-    if (agoraShare<0 || researchShare<0 || agoraShare+researchShare>=1) {
+    const unknownReserve=numberVar("WS_UNKNOWN_USAGE_TOKEN_RESERVE",1500);
+    if (!Object.values(budgets).every((value)=>Number.isInteger(value) && value>=0) ||
+        !Number.isInteger(unknownReserve) || unknownReserve<0 ||
+        !Number.isFinite(agoraShare) || !Number.isFinite(researchShare) ||
+        agoraShare<0 || researchShare<0 || agoraShare+researchShare>=1) {
       return json({error:"Érvénytelen rovatonkénti tokenkeret-megosztás."},500);
     }
     const localDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Budapest",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
