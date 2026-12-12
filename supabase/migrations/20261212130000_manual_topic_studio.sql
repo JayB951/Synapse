@@ -113,3 +113,19 @@ grant all on public.shard_content_operations to service_role;
 comment on table public.shard_topics is 'Manually collected, section-scoped source topics. Does not represent a daily edition.';
 comment on table public.shard_articles is 'Versioned articles generated manually from saved topics.';
 comment on table public.shard_content_operations is 'Durable state for explicitly requested topic collection and article operations.';
+
+-- Public-safe, aggregated AI usage only. Never expose raw telemetry rows,
+-- operation IDs, error details, prompts or generated content to the browser.
+create or replace view public.shard_ai_usage_public_summary
+with (security_invoker = false) as
+select edition_date, section_code, provider, model,
+       count(*)::bigint as api_calls,
+       coalesce(sum(input_tokens), 0)::bigint as input_tokens,
+       coalesce(sum(output_tokens), 0)::bigint as output_tokens,
+       coalesce(sum(total_tokens), 0)::bigint as total_tokens,
+       count(*) filter (where total_tokens is null)::bigint as unknown_usage_calls,
+       count(*) filter (where total_tokens is not null and tokens_estimated)::bigint as estimated_calls
+from public.shard_ai_usage_events
+group by edition_date, section_code, provider, model;
+
+grant select on public.shard_ai_usage_public_summary to anon, authenticated;
