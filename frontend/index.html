@@ -106,6 +106,24 @@
   <dialog class="studio-reader" id="studio-reader">
     <div class="reader-top"><span class="eyebrow" id="reader-meta">WORLD SHARDS</span><button class="reader-close" id="reader-close" type="button" aria-label="Bezárás">×</button></div>
     <h2 id="reader-title"></h2><div id="reader-image"></div><p class="reader-summary" id="reader-summary"></p><div id="reader-body" class="reader-body"></div><div id="reader-attribution" class="reader-attribution"></div>
+    <label class="review-note-label" for="reader-review-note">Szerkesztői megjegyzés (jóváhagyáshoz / elutasításhoz)</label>
+    <textarea id="reader-review-note" rows="2" maxlength="1000" placeholder="Opcionális megjegyzés…"></textarea>
+    <div class="reader-actions">
+      <button id="reader-edit" class="studio-secondary-button" type="button">ÚJ VERZIÓ SZERKESZTÉSE</button>
+      <button id="reader-approve" class="studio-primary-button" type="button" hidden>JÓVÁHAGYÁS</button>
+      <button id="reader-reject" class="studio-secondary-button" type="button" hidden>ELUTASÍTÁS</button>
+      <button id="reader-publish" class="studio-primary-button" type="button" hidden>PUBLIKÁLÁS A TÁRBAN</button>
+    </div>
+    <p class="reader-publish-note">A „Publikálás a tárban” csak a Topic Studio állapotát módosítja; nem küld e-mailt és nem tesz közzé külső weboldalon.</p>
+  </dialog>
+  <dialog class="studio-editor" id="article-editor">
+    <form id="article-editor-form">
+      <div class="reader-top"><span class="eyebrow">ÚJ CIKKVERZIÓ</span><button class="reader-close" id="editor-close" type="button" aria-label="Bezárás">×</button></div>
+      <label for="editor-title">Cím</label><input id="editor-title" name="title" maxlength="240" required>
+      <label for="editor-summary">Összefoglaló</label><textarea id="editor-summary" name="summary" rows="3" maxlength="5000" required></textarea>
+      <label for="editor-body">Cikk</label><textarea id="editor-body" name="body" rows="18" maxlength="30000" required></textarea>
+      <div class="reader-actions"><button class="studio-primary-button" type="submit">ÚJ VERZIÓ MENTÉSE</button></div>
+    </form>
   </dialog>
   <footer class="site-footer"><a class="wordmark footer-brand" href="#"><span class="mark">W<span>·</span>S</span><span class="wordmark-name">WORLD <b>SHARDS</b></span></a><span>THE WORLD, IN FRAGMENTS. UNDERSTOOD TOGETHER.</span><span>© <span id="year"></span> WORLD SHARDS</span></footer>
 </body>
