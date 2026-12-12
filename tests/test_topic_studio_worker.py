@@ -80,12 +80,12 @@ class TopicStudioWorkerTests(unittest.TestCase):
         topic = {
             "attribution": {
                 "image_reusable": True,
-                "image": {"source_url": "https://upload.wikimedia.org/dino.jpg"},
+                "image": {"display_url": "https://commons.wikimedia.org/wiki/Special:FilePath/dino.jpg"},
             },
         }
         self.assertEqual(
             select_topic_image_url("world_explorer_dinosaurs", topic),
-            "https://upload.wikimedia.org/dino.jpg",
+            "https://commons.wikimedia.org/wiki/Special:FilePath/dino.jpg",
         )
 
     def test_image_url_must_be_https(self):
