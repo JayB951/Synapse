@@ -11,6 +11,7 @@
   let articles = [];
   let operations = [];
   let usageRows = [];
+  let quotaRows = [];
   let currentArticle = null;
   let busy = false;
   let refreshInFlight = false;
@@ -276,6 +277,31 @@
     finally { busy=false; selectBusy(); }
   }
 
+  function renderQuota() {
+    const list=$("#quota-list");
+    list.replaceChildren();
+    if(!quotaRows.length) {
+      list.append(el("p","empty-state","A keretadatok most nem érhetők el. A tokenfelhasználás ettől még látható."));
+      return;
+    }
+    const number=(value)=>Number(value||0).toLocaleString("hu-HU");
+    quotaRows.forEach((row)=>{
+      const card=el("div","quota-row");
+      const heading=el("div","quota-row-heading");
+      heading.append(el("strong","",String(row.provider||"").toUpperCase()));
+      heading.append(el("span","quota-share",Math.round(Number(row.share||0)*100)+"% részesedés"));
+      card.append(heading);
+      if(row.configured) {
+        card.append(el("p","quota-values",number(row.used)+" / "+number(row.section_budget)+" token felhasználva"));
+        card.append(el("p","quota-remaining",number(row.remaining)+" token maradt a rovatcsoport keretéből"));
+      } else {
+        card.append(el("p","quota-values","Nincs alkalmazásszintű keret beállítva."));
+        card.append(el("p","quota-remaining","A szolgáltató saját ingyenes kvótája érvényes."));
+      }
+      list.append(card);
+    });
+  }
+
   function renderUsage() {
     const list = $("#usage-list");
     list.replaceChildren();
@@ -348,7 +374,11 @@
       articles = articleRows || [];
       operations = operationRows || [];
       usageRows = usage || [];
-      renderTopics(); renderArticles(); renderOperations(); renderUsage();
+      try {
+        const quota=await invoke({action:"quota_status",section_code:selectedCode});
+        quotaRows=quota.providers || [];
+      } catch(error) { quotaRows=[]; }
+      renderTopics(); renderArticles(); renderOperations(); renderUsage(); renderQuota();
       status("Topic Studio csatlakoztatva", "A kiválasztott rovat témái és cikkei betöltődtek.", "MANUAL MODE · READY");
     } catch (error) {
       status("A tématár nem érhető el", error.message, "SUPABASE · ERROR");
