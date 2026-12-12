@@ -11,7 +11,7 @@ on:
         description: Explicit manual operation
         required: true
         type: choice
-        options: [collect_topics, generate_article]
+        options: [collect_topics, generate_article, quality_check]
       section_code:
         description: Canonical section code
         required: true
