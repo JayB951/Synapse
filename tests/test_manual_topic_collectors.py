@@ -1,0 +1,89 @@
+import unittest
+from unittest.mock import patch, Mock
+
+from world_shards.manual_topic_collectors import collect_section_topics, _topic
+
+
+class ManualTopicCollectorsTests(unittest.TestCase):
+    def test_quantity_is_bounded(self):
+        for value in (0, 11, -1):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                collect_section_topics("team_up", value)
+
+    def test_creative_sections_are_manual_and_zero_ai(self):
+        sections = ("what_if", "vs", "monster_hunt", "captain_bridge",
+                    "team_up", "closing_comic", "closing_joke", "cisa_daily_challenge")
+        for section in sections:
+            with self.subTest(section=section):
+                rows = collect_section_topics(section, 2)
+                self.assertEqual(len(rows), 2)
+                self.assertTrue(all(row["title"] and row["deduplication_key"] for row in rows))
+                self.assertTrue(all(row["status"] == "candidate" for row in rows))
+
+    @patch("world_shards.manual_topic_collectors._get")
+    def test_wikipedia_sections_normalize_publisher_urls(self, get):
+        get.return_value = {"query":{"search":[
+            {"title":"A történelmi hely","pageid":101,"snippet":"Egy <b>fontos</b> hely."},
+            {"title":"Egy másik téma","pageid":102,"snippet":"Leírás."},
+        ]}}
+        for section in ("world_explorer_places","the_thinker","fundamentals",
+                        "battlefield","unsolved","language_of_the_day"):
+            with self.subTest(section=section):
+                rows = collect_section_topics(section, 2)
+                self.assertEqual(len(rows), 2)
+                self.assertTrue(rows[0]["source_url"].startswith("https://en.wikipedia.org/wiki/"))
+                self.assertNotIn("<b>", rows[0]["summary"])
+
+    @patch("world_shards.manual_topic_collectors._get")
+    def test_openalex_normalization(self, get):
+        get.return_value = {"results":[{
+            "title":"New scientific result","doi":"https://doi.org/10.1000/example",
+            "publication_year":2026,"type":"article","id":"W123",
+            "primary_location":{"landing_page_url":"https://journal.example/article",
+                "source":{"display_name":"Example Journal"}},
+            "authorships":[{"author":{"display_name":"Ada Lovelace"}}],
+            "abstract_inverted_index":{"Research":[0],"advances":[1]},
+        }]}
+        rows = collect_section_topics("research_frontier",1)
+        self.assertEqual(rows[0]["source_url"],"https://doi.org/10.1000/example")
+        self.assertEqual(rows[0]["topic_metadata"]["authors"],["Ada Lovelace"])
+
+    @patch("world_shards.manual_topic_collectors._get")
+    def test_music_catalogue_normalization(self, get):
+        get.return_value = {"results":[{
+            "trackName":"Example Song","artistName":"Example Artist",
+            "trackViewUrl":"https://music.apple.com/hu/song/example/123",
+            "trackId":123,"primaryGenreName":"Rock","releaseDate":"2024-01-01",
+            "collectionName":"Album",
+        }]}
+        rows = collect_section_topics("music_of_the_day",1)
+        self.assertEqual(rows[0]["topic_metadata"]["artist_name"],"Example Artist")
+        self.assertTrue(rows[0]["source_url"].startswith("https://music.apple.com/"))
+
+    @patch("world_shards.manual_topic_collectors._get")
+    def test_gbif_normalization(self, get):
+        get.return_value = {"results":[{"key":1234,"scientificName":"Testus species",
+            "canonicalName":"Testus species","vernacularName":"Teszt faj","rank":"SPECIES"}]}
+        rows = collect_section_topics("world_explorer_life",1)
+        self.assertEqual(rows[0]["topic_metadata"]["taxon_key"],1234)
+        self.assertIn("/species/1234",rows[0]["source_url"])
+
+    @patch("world_shards.manual_topic_collectors.requests.get")
+    def test_nasa_archive_normalization(self, get):
+        response=Mock()
+        response.json.return_value=[{"pl_name":"Example b","hostname":"Example","disc_year":2025,
+            "discoverymethod":"Transit","pl_rade":1.2,"pl_bmasse":None,"pl_orbper":12.5,"pl_eqt":300}]
+        response.raise_for_status.return_value=None
+        get.return_value=response
+        rows=collect_section_topics("world_explorer_exoplanets",1)
+        self.assertEqual(rows[0]["title"],"Example b")
+        self.assertIn("Example%20b",rows[0]["source_url"])
+
+    def test_topic_deduplication_is_stable(self):
+        first=_topic("A cím","Leírás","Forrás","https://example.org/a","source-1")
+        second=_topic("Másik cím","Másik leírás","Forrás","https://example.org/b","source-1")
+        self.assertEqual(first["deduplication_key"],second["deduplication_key"])
+
+
+if __name__ == "__main__":
+    unittest.main()
