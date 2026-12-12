@@ -135,7 +135,7 @@ Policy:
 - Do not require per-section token limits. Use one shared daily budget per provider with soft baseline shares (AGORA 35%, Research Frontier 25%, all other sections 40%). These are planning shares, not hard caps.
 - Allow sections to borrow unused capacity dynamically while preserving a configurable priority floor (default 15% for AGORA and 8% for Research Frontier). AGORA may use the full remaining provider pool; Research Frontier may borrow beyond its baseline while preserving the AGORA floor; other sections may borrow beyond their baseline while preserving both priority floors.
 - The budget guard fails closed if a positive local cap is configured but usage telemetry cannot be read. If no verified local cap is configured, the vendor-native quota/circuit breaker remains authoritative.
-- Concurrent provider calls still require atomic reservation before production acceptance; a preflight usage check alone is not a concurrency-safe reservation.
+- Reserve estimated prompt plus completion headroom atomically in the database before every provider attempt. Reservations are serialized per provider/day, released only after the usage event is recorded, and expire after 15 minutes if a worker crashes or telemetry cannot confirm the attempt.
 
 ## 7. Frontend contract
 
