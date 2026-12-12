@@ -29,5 +29,6 @@ jobs:
       - name: Compile new modules
         run: python -m py_compile world_shards/roster.py world_shards/restasaurus_collector.py
       - name: Run manual catalogue and RESTasaurus tests
-        run: python -m unittest discover -s tests -p 'test_manual_roster.py' -v
+        run: |
+          python -m unittest discover -s tests -p 'test_manual_roster.py' -v
           python -m unittest discover -s tests -p 'test_restasaurus_collector.py' -v
