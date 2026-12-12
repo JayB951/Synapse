@@ -6,13 +6,17 @@ on:
     paths:
       - "world_shards/roster.py"
       - "world_shards/restasaurus_collector.py"
-      - "world_shards/topic_studio_worker.py world_shards/model_policy.py"
+      - "world_shards/topic_studio_worker.py"
+      - "world_shards/model_policy.py"
       - "frontend/topic-studio.js"
+      - "frontend/sections.json"
       - "supabase/functions/manual-topic-studio/index.ts"
       - "supabase/migrations/20261212130000_manual_topic_studio.sql"
-      - "tests/test_topic_studio_worker.py"
+      - "supabase/config.toml"
       - "tests/test_manual_roster.py"
       - "tests/test_restasaurus_collector.py"
+      - "tests/test_topic_studio_worker.py"
+      - "tests/test_topic_studio_model_policy.py"
       - ".github/workflows/world-shards-topic-studio-tests.yml"
   workflow_dispatch:
 
@@ -32,9 +36,12 @@ jobs:
       - name: Install runtime dependencies
         run: python -m pip install --no-cache-dir requests
       - name: Compile new modules
-        run: python -m py_compile world_shards/roster.py world_shards/restasaurus_collector.py world_shards/topic_studio_worker.py
-      - name: Run manual catalogue and RESTasaurus tests
+        run: |
+          python -m py_compile world_shards/roster.py world_shards/restasaurus_collector.py
+          python -m py_compile world_shards/topic_studio_worker.py world_shards/model_policy.py
+      - name: Run manual catalogue, collector, worker and model policy tests
         run: |
           python -m unittest discover -s tests -p 'test_manual_roster.py' -v
           python -m unittest discover -s tests -p 'test_restasaurus_collector.py' -v
-          python -m unittest discover -s tests -p 'test_topic_studio_worker.py' -v\n          python -m unittest discover -s tests -p 'test_topic_studio_model_policy.py' -v
+          python -m unittest discover -s tests -p 'test_topic_studio_worker.py' -v
+          python -m unittest discover -s tests -p 'test_topic_studio_model_policy.py' -v
