@@ -194,8 +194,10 @@ def _art(limit):
         file_url=info.get("descriptionurl")
         image_url=info.get("thumburl") or info.get("url")
         if not title or not file_url: continue
-        attribution={"image":{"source_url":image_url,"author":val("Artist"),"license":val("LicenseShortName"),
-                              "license_url":val("LicenseUrl"),"attribution_required":True}}
+        author=val("Artist"); license_name=val("LicenseShortName"); license_url=val("LicenseUrl")
+        attribution={"image":{"source_url":image_url,"author":author,"license":license_name,
+                              "license_url":license_url,"attribution_required":True,
+                              "image_reusable":bool(image_url and image_url.startswith("https://") and author and license_name and license_url.startswith("https://"))}}
         results.append(_topic(title, val("ImageDescription") or val("ObjectName") or "Kiemelt kép a Wikimedia Commons gyűjteményéből.",
             "Wikimedia Commons",file_url,page.get("pageid"),{"image_url":image_url,"artist":val("Artist"),
             "license":val("LicenseShortName"),"license_url":val("LicenseUrl")},{"commons_page_id":page.get("pageid")},attribution))
@@ -242,7 +244,7 @@ def _exoplanets(limit):
     for row in rows.json():
         name=row.get("pl_name")
         if not name: continue
-        url="https://exoplanetarchive.ipac.caltech.edu/overview/"+quote(name.replace(" ","%20"))
+        url="https://exoplanetarchive.ipac.caltech.edu/overview/"+quote(name, safe="")
         results.append(_topic(name,"Gazdacsillag: "+str(row.get("hostname") or "ismeretlen")+
             "; felfedezés: "+str(row.get("disc_year") or "ismeretlen"),
             "NASA Exoplanet Archive",url,name,{"host_star":row.get("hostname"),"discovery_method":row.get("discoverymethod"),
