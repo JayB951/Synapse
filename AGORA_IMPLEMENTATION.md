@@ -13,7 +13,7 @@ They have separate topic collection operations, topic records, article records, 
 
 ## Topic collection
 
-The user manually starts collection for one AGORA section. The collector selects one distinct, verifiable news event for that section and stores it as a topic with one primary source URL, publisher, publication date and source excerpt/metadata. Exactly one source is required and exactly one source is displayed in the resulting article. The former two-source verification rule is retired.
+The user manually starts collection for one AGORA section. The collector reads only the matching Hungarian or international RSS source registry and stores each candidate as a separate topic with one primary source URL, publisher, publication date and source excerpt/metadata. It retains source diversity while ranking recent items; the later article is still grounded in exactly one selected topic/source. Exactly one source is required and exactly one source is displayed in the resulting article. The former two-source verification rule is retired.
 
 No collection occurs on page load or on a schedule. Topic collection does not generate an article.
 
@@ -31,7 +31,7 @@ The Hungarian and international tracks use their own scope-specific source selec
 
 ## Quality gates
 
-AGORA retains the strictest section quality policy. The gate must independently validate:
+AGORA retains the strictest section quality policy. The current Topic Studio checklist deliberately returns `needs_review` and requires a human editor; it does not claim that a deterministic script can prove historical accuracy or debate logic. The gate/reviewer must validate:
 - selected event belongs to the correct AGORA scope;
 - one primary source exists and the same one is displayed;
 - both historical personas are distinct and correctly identified;
@@ -51,6 +51,10 @@ The former daily schedule, two-block AGORA edition assembly, shared `research_fr
 ## Current implementation status (feature branch)
 
 The first Topic Studio worker can generate a draft from a saved AGORA topic and uses a separate AGORA provider order. The current deterministic quality check deliberately returns `needs_review` for every AGORA article; it does not claim to verify persona identity, historical dates or debate logic automatically. No AGORA news collector is wired into the new topic table yet, so AGORA topics must currently be entered manually. These limitations are intentional and must be closed before AGORA can be treated as production-ready.
+
+## Topic Studio integration status
+
+The manual RSS collector is now connected to `agora_hungary` and `agora_world`. Collection is a separate manual operation, saves candidate topics and makes no AI calls. The current article worker generates a draft from a selected saved topic; the deterministic quality check leaves AGORA in `needs_review` for human verification. The older `agora_pipeline.py` remains historical/legacy code and is not invoked by Topic Studio.
 
 ## Migration and deployment
 
