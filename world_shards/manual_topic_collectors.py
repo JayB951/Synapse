@@ -16,6 +16,13 @@ from urllib.parse import quote, urlparse
 import requests
 
 ROOT_HEADERS = {"User-Agent": "WorldShardsTopicStudio/1.0 (https://github.com/JayB951/Synapse)"}
+
+MANUAL_COLLECTOR_SECTIONS = frozenset({
+    "agora_hungary","agora_world","research_frontier","art_of_the_day","what_if","vs",
+    "music_of_the_day","world_explorer_places","world_explorer_life","world_explorer_exoplanets",
+    "the_thinker","fundamentals","battlefield","unsolved","language_of_the_day",
+    "cisa_daily_challenge","monster_hunt","captain_bridge","team_up","closing_comic","closing_joke",
+})
 TIMEOUT = (10, 45)
 WIKI = "https://en.wikipedia.org/w/api.php"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
