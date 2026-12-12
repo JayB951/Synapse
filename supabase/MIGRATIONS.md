@@ -60,6 +60,7 @@ New source migration:
 - Adds `shard_topics`, versioned `shard_articles`, and durable `shard_content_operations`.
 - Exposes topic/article data as read-only to the public frontend.
 - Keeps operation payloads private and exposes only the safe `shard_content_operation_status` projection.
+- Exposes a second aggregate-only `shard_ai_usage_public_summary` view for per-section provider/model token diagnostics; raw AI telemetry rows, operation IDs and error details remain private.
 - Grants writes only to the server-side service role.
 
 **Not deployed:** this migration is committed to the feature branch only. It has not been applied to the live Supabase project. Do not apply it until the PR is reviewed, the live schema and RLS are checked, and the product owner explicitly approves production migration.
