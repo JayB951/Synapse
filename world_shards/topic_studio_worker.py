@@ -219,6 +219,22 @@ def collect(operation):
     return {"collected_count":len(topics),"saved_count":len(saved),
             "duplicate_count":max(0,len(topics)-len(saved)),"section":get_section(section)["name"]}
 
+
+def select_topic_image_url(section_code, topic):
+    """Return only a source-attributed HTTPS image URL for supported image sections."""
+    attribution=topic.get("attribution") or {}
+    image=attribution.get("image") or {}
+    if section_code=="world_explorer_dinosaurs" and attribution.get("image_reusable") is True:
+        candidate=image.get("source_url")
+    elif section_code=="art_of_the_day" and image.get("image_reusable") is True:
+        payload=topic.get("source_payload") or {}
+        candidate=payload.get("image_url") or (topic.get("topic_metadata") or {}).get("image_url")
+    else:
+        return None
+    candidate=str(candidate or "").strip()
+    return candidate if candidate.startswith("https://") else None
+
+
 def generate_article(operation):
     from world_shards.ai_gateway import DEFAULT_GEMINI_SCHEMA,get_active_context,generate_active_text,provider_available,set_active_provider
     from world_shards.model_policy import provider_order_for_section
@@ -269,12 +285,7 @@ def generate_article(operation):
     context=get_active_context()
     versions=rest("GET","shard_articles",{"topic_id":"eq."+topic_id,"select":"version","order":"version.desc","limit":"1"}) or []
     version=int(versions[0]["version"])+1 if versions else 1
-    attribution=topic.get("attribution") or {}; image=attribution.get("image") or {}
-    image_url=None
-    if section=="world_explorer_dinosaurs" and attribution.get("image_reusable") is True:
-        image_url=image.get("source_url")
-    elif section=="art_of_the_day" and image.get("image_reusable") is True:
-        image_url=(topic.get("topic_metadata") or {}).get("image_url")
+    image_url=select_topic_image_url(section,topic)
     source={"source_name":topic.get("source_name"),"source_url":topic.get("source_url"),
             "source_id":topic.get("source_id"),"attribution":attribution,
             "license_notice":attribution.get("text_license_notice")}
