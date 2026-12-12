@@ -269,12 +269,12 @@
   }
 
   async function startCollection() {
-    if (busy || selectedCode !== "world_explorer_dinosaurs") return;
+    if (busy) return;
     busy = true; selectBusy();
     try {
       const count = Number($("#collection-count").value);
       const result = await invoke({ action: "collect_topics", section_code: selectedCode, count });
-      status("Dinoszaurusz-témagyűjtés elindult", "Műveletazonosító: " + result.operation_id, "COLLECTION · QUEUED");
+      status("A rovat témagyűjtése elindult", "Műveletazonosító: " + result.operation_id, "COLLECTION · QUEUED");
       await refreshData();
     } catch (error) { status("A témagyűjtés nem indult el", error.message, "COLLECTION · ERROR"); }
     finally { busy = false; selectBusy(); }
