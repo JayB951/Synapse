@@ -70,11 +70,34 @@ def parse_json(raw):
     if not isinstance(data,dict): raise ValueError("Az AI-válasz nem objektum.")
     return data
 
+SECTION_INSTRUCTIONS = {
+ "research_frontier":"Mutasd be a kutatási kérdést, módszert, eredményt és korlátokat. Az absztrakt állításait ne terjeszd ki; jelezd, ha a forrás csak előzetes eredmény.",
+ "art_of_the_day":"Azonosítsd a művet, alkotót, korszakot, technikát és kulturális hátteret. Ne találj ki művészettörténeti adatot. A kép szerzőjét és licencét a forrás szerint tüntesd fel.",
+ "what_if":"Felismerhető, 1990–2026 közötti film kiindulópontjából indulj. Ne változtass meg több alapfeltételt egyszerre; mutass be hihető következményláncot, ne abszurd paródiát.",
+ "vs":"A két szereplő megadott változatát és korlátait tartsd külön. Hasonlítsd össze az erősségeket, gyengeségeket és a helyzet szerepét. Ne hirdess győztest, a lezárás maradjon nyitott.",
+ "music_of_the_day":"Tényközpontú zenei portrét írj: előadó, dal, megjelenés, műfaj és ellenőrizhető előadói háttér. Ne legyen szerkesztőségi önfényezés vagy üres ajánlófrázis.",
+ "world_explorer_places":"Ne általános útleírást írj: azonosítsd a konkrét helyet, földrajzi környezetét, történetét és egyedi sajátosságait.",
+ "world_explorer_life":"A tudományos nevet, rendszertani besorolást, élőhelyet és ökológiai szerepet forrás alapján mutasd be. Egy megfigyelési rekordból ne következtess teljes populációméretre.",
+ "world_explorer_exoplanets":"A csillagot, felfedezési módszert és mért paramétereket különítsd el. A lakhatóságot vagy élet jelenlétét ne állítsd bizonyíték nélkül; a bizonytalanságokat nevezd meg.",
+ "world_explorer_dinosaurs":"Mutasd be a földtörténeti korszakot, rendszertant, táplálkozást és mozgást. Különítsd el a bizonyított adatot a rekonstrukciótól.",
+ "the_thinker":"Fogalmazz meg egy pontos filozófiai kérdést, majd adj erős érvet és valódi ellenérvet. Ne adj leegyszerűsítő, egyetlen helyes választ.",
+ "fundamentals":"A fogalmat lépésenként, közérthetően magyarázd el. Adj konkrét példát és jelezd a gyakori félreértést.",
+ "battlefield":"Valós ütközetet elemezz: történelmi háttér, célok, résztvevők, döntések, fordulópontok és következmények. Ne dramatizálj kitalált jelenetekkel.",
+ "unsolved":"Különítsd el a dokumentált tényeket, a bizonyítékokat, a hipotéziseket és az ismeretlen pontokat. Ne állítsd be a spekulációt tényként.",
+ "language_of_the_day":"Adj konkrét nyelvi példákat, kiejtést vagy átírást, eredetet és nyelvtani/nyelvtörténeti magyarázatot.",
+ "cisa_daily_challenge":"A törzs tartalmazzon egy CISA-szintű audithelyzetet, A–D válaszokat, egy legjobb választ és részletes indoklást. Ne legyen két egyformán védhető helyes válasz; a kimenetet embernek ellenőriznie kell.",
+ "monster_hunt":"Tartsd meg a Harcos, Mágus és Tolvaj osztályt, a dobásokat és támadási szabályokat. A játékmechanika ne mondjon ellent a mentett táblázatnak.",
+ "captain_bridge":"A helyzet első döntési pontja két hihető lehetőséget hagyjon nyitva. Ne dönts a kapitány helyett; a fordulat ne feltételezze, hogy az olvasó már választott.",
+ "team_up":"Pontosan 15, egyetlen univerzumból és folytonosságból származó karaktert mutass be. A feladat öt karakter kiválasztása legfeljebb 10 zsetonból; ne adj meg ajánlott csapatot vagy megoldást.",
+ "closing_comic":"Rövid, eredeti, vizuálisan elképzelhető képregényforgatókönyvet írj világos képkockákkal és csattanóval.",
+ "closing_joke":"Rövid, természetes magyar viccet írj; a poén legyen érthető, ne magyarázd túl."
+}
+
 def build_prompt(section_code, topic):
     agora=section_code in ("agora_hungary","agora_world")
     source_payload=json.dumps(topic.get("source_payload") or {},ensure_ascii=False,default=str)[:12000]
     metadata=json.dumps(topic.get("topic_metadata") or {},ensure_ascii=False,default=str)[:4000]
-    special=""
+    special=SECTION_INSTRUCTIONS.get(section_code,"")
     if agora:
         special="""
 AGORA: Pontosan KÉT történelmi személy legyen vitapartner. Mindkettőnél add meg a teljes nevet és a születési/halálozási évet, ha ismert. Legyen két elkülönülő álláspont, logikailag következetes vita és egy provokatív kérdés. A párbeszéd gondolatkísérlet, ne tulajdoníts dokumentálatlan szó szerinti idézetet. Pontosan EGY forrást használj és ugyanazt jelenítsd meg. Ne találj ki tényt.
