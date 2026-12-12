@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "world_shards/**"
+      - "ai_usage_telemetry.py"
+      - "agora_gemini_engine.py"
+      - "world_explorer_space_collector.py"
       - "frontend/index.html"
       - "frontend/style.css"
       - "frontend/topic-studio.js"
@@ -17,6 +20,7 @@ on:
       - "tests/test_topic_studio_worker.py"
       - "tests/test_topic_studio_model_policy.py"
       - "tests/test_quota_policy.py"
+      - "tests/test_ai_usage_telemetry_redaction.py"
       - "tests/sql/**"
       - ".github/workflows/world-shards-topic-studio-tests.yml"
   workflow_dispatch:
@@ -69,6 +73,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_topic_studio_worker.py' -v
           python -m unittest discover -s tests -p 'test_topic_studio_model_policy.py' -v
           python -m unittest discover -s tests -p 'test_quota_policy.py' -v
+          python -m unittest discover -s tests -p 'test_ai_usage_telemetry_redaction.py' -v
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Create the pre-existing World Shards usage schema
