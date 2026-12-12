@@ -82,7 +82,7 @@ def _section_bucket(section_code):
     return "general"
 
 
-def provider_budget_status(provider, section_code=None):
+def provider_budget_status(provider, section_code=None, minimum_required=0):
     """Return budget status for a provider and protected section allocation."""
     budget=configured_budget(provider)
     if budget is None:
@@ -112,6 +112,9 @@ def provider_budget_status(provider, section_code=None):
                  if not section.startswith("agora_") and section!="research_frontier")
     section_budget=int(budget*share)
     remaining=max(0,section_budget-used)
+    required=max(0,int(minimum_required or 0))
+    allowed=remaining>0 and remaining>=required
+    reason="" if allowed else (f"A {bucket} rovatcsoport napi kerete kimerült ({used}/{section_budget} token)." if remaining<=0 else f"A fennmaradó keret ({remaining} token) kisebb a következő kérés becsült igényénél ({required} token).")
     return {"configured":True,"budget":budget,"section_budget":section_budget,"used":used,
-            "remaining":remaining,"allowed":remaining>0,"bucket":bucket,"share":share,
-            "reason":"" if remaining>0 else f"A {bucket} rovatcsoport napi kerete kimerült ({used}/{section_budget} token)."}
+            "remaining":remaining,"minimum_required":required,"allowed":allowed,"bucket":bucket,"share":share,
+            "reason":reason}
