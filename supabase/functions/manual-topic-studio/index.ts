@@ -146,13 +146,13 @@ Deno.serve(async (req: Request) => {
       const totalUsed=agoraUsed+researchUsed+generalUsed;
       const bucketUsed=bucket==="agora" ? agoraUsed : (bucket==="research" ? researchUsed : generalUsed);
       const share=bucket==="agora" ? agoraShare : (bucket==="research" ? researchShare : 1-agoraShare-researchShare);
-      const totalRemaining=budget>0 ? Math.max(0,budget-totalUsed) : null;
-      const baseRemaining=budget>0 ? Math.max(0,Math.floor(budget*share)-bucketUsed) : null;
+      const totalRemaining=budget>0 ? Math.max(0,budget-totalUsed) : 0;
+      const baseRemaining=budget>0 ? Math.max(0,Math.floor(budget*share)-bucketUsed) : 0;
       const agoraFloorRemaining=budget>0 ? Math.max(0,Math.floor(budget*agoraFloor)-agoraUsed) : 0;
       const researchFloorRemaining=budget>0 ? Math.max(0,Math.floor(budget*researchFloor)-researchUsed) : 0;
       const protectedRemaining=bucket==="agora" ? 0 : (bucket==="research" ? agoraFloorRemaining : agoraFloorRemaining+researchFloorRemaining);
       const remaining=budget>0 ? Math.min(totalRemaining,Math.max(baseRemaining,totalRemaining-protectedRemaining)) : null;
-      return {provider,budget:budget>0?budget:null,section_budget:budget>0?totalUsed+remaining:null,
+      return {provider,budget:budget>0?budget:null,section_budget:budget>0?totalUsed+(remaining ?? 0):null,
         share,used:totalUsed,bucket_used:bucketUsed,total_remaining:totalRemaining,
         protected_reserve_remaining:protectedRemaining,remaining,configured:budget>0,
         unknown_usage_reserve:unknownReserve,reserve_usage:reserveUsage};
