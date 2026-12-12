@@ -310,7 +310,8 @@
     operations.forEach((operation) => {
       const row = el("div", "operation-row");
       const info = el("div", "operation-row-info");
-      const action = operation.operation_type === "collect_topics" ? "TÉMAGYŰJTÉS" : (operation.operation_type === "quality_check" ? "MINŐSÉGELLENŐRZÉS" : "CIKKGENERÁLÁS");
+      const labels = {collect_topics:"TÉMAGYŰJTÉS",generate_article:"CIKKGENERÁLÁS",quality_check:"MINŐSÉGELLENŐRZÉS",revise_article:"ÚJ CIKKVERZIÓ",approve_article:"JÓVÁHAGYÁS",reject_article:"ELUTASÍTÁS",publish_article:"PUBLIKÁLÁS"};
+      const action = labels[operation.operation_type] || "MŰVELET";
       info.append(el("strong", "", action + " · " + (sections.find((s) => s[0] === operation.section_code)?.[1] || operation.section_code)));
       info.append(el("span", "operation-time", new Date(operation.created_at).toLocaleString("hu-HU")));
       row.append(info);
