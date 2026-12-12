@@ -7,6 +7,7 @@ import contextvars
 import json
 import logging
 import os
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -100,6 +101,15 @@ def _database_patch(event_id, patch):
     response.raise_for_status()
 
 
+def _redact_sensitive_error(value):
+    """Remove API credentials from transport exceptions before logs/telemetry persist."""
+    text = str(value or "")
+    text = re.sub(r"([?&]key=)[^&\\s]+", r"\\1[REDACTED]", text, flags=re.IGNORECASE)
+    text = re.sub(r"(x-goog-api-key\\s*[:=]\\s*)[^\\s,;]+", r"\\1[REDACTED]", text, flags=re.IGNORECASE)
+    text = re.sub(r"\\bAIza[0-9A-Za-z_-]{20,}\\b", "[REDACTED]", text)
+    return text
+
+
 def record_usage(provider, model, *, usage=None, prompt=None, output=None,
                  status="response_received", duration_ms=None, error=None,
                  request_id=None, operation=None, section_detail=None,
@@ -141,7 +151,7 @@ def record_usage(provider, model, *, usage=None, prompt=None, output=None,
         "operation": str(operation or context["operation"]),
         "request_id": str(request_id)[:200] if request_id else None,
         "duration_ms": _integer(duration_ms),
-        "error_message": str(error)[:1000] if error else None,
+        "error_message": _redact_sensitive_error(error)[:1000] if error else None,
         "workflow_run_id": os.getenv("GITHUB_RUN_ID") or None,
         "input_characters": len(str(prompt)) if prompt is not None else None,
         "output_characters": len(str(output)) if output is not None else None,
