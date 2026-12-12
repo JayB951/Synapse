@@ -316,4 +316,6 @@ def collect_section_topics(section_code, limit=5):
     elif section_code in CREATIVE_SEEDS or section_code=="cisa_daily_challenge": rows=_creative(section_code,limit)
     else:
         raise ValueError("Ehhez a rovathoz még nincs önálló gyűjtő; használj kézi témarögzítést.")
+    for row in rows[:limit]:
+        row["deduplication_key"] = hashlib.sha256((section_code + "|" + row["deduplication_key"]).encode("utf-8")).hexdigest()
     return rows[:limit]
