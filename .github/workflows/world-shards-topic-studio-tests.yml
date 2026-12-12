@@ -44,7 +44,7 @@ jobs:
       - name: Compile new Python modules
         run: |
           python -m py_compile world_shards/roster.py world_shards/restasaurus_collector.py world_shards/manual_topic_collectors.py
-          python -m py_compile world_shards/topic_studio_worker.py world_shards/model_policy.py
+          python -m py_compile world_shards/topic_studio_worker.py world_shards/model_policy.py world_shards/quota_policy.py
       - name: Run manual catalogue, collector, worker and model policy tests
         run: |
           python -m unittest discover -s tests -p 'test_manual_roster.py' -v
