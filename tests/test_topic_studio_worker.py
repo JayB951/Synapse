@@ -1,6 +1,8 @@
 import unittest
 
-from unittest.mock import patch\n\nfrom world_shards.topic_studio_worker import GUIDANCE, build_prompt, parse_json, quality_check, run_quality_check
+from unittest.mock import patch
+
+from world_shards.topic_studio_worker import GUIDANCE, build_prompt, parse_json, quality_check, run_quality_check
 
 
 class TopicStudioWorkerTests(unittest.TestCase):
