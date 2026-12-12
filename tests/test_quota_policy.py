@@ -26,6 +26,17 @@ class QuotaPolicyTests(unittest.TestCase):
         self.assertEqual(state["remaining"],80)
         self.assertTrue(state["allowed"])
 
+    @patch.dict(os.environ, {
+        "WS_GEMINI_DAILY_TOKEN_BUDGET":"1000",
+        "WS_AGORA_DAILY_TOKEN_SHARE":"0.5",
+        "WS_RESEARCH_DAILY_TOKEN_SHARE":"0.25",
+    }, clear=True)
+    @patch("world_shards.quota_policy.daily_usage_by_section", return_value={"agora_hungary":450})
+    def test_budget_guard_requires_full_estimated_request_headroom(self, usage):
+        state=provider_budget_status("gemini","agora_hungary",minimum_required=100)
+        self.assertFalse(state["allowed"])
+        self.assertEqual(state["remaining"],50)
+
     @patch.dict(os.environ, {"WS_GROQ_DAILY_TOKEN_BUDGET":"200"}, clear=True)
     @patch("world_shards.quota_policy.daily_usage_by_section", return_value={"research_frontier":200})
     def test_exhausted_research_share_blocks_provider(self, usage):
