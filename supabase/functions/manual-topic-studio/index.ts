@@ -21,7 +21,7 @@ function json(body: Record<string, unknown>, status = 200) {
   });
 }
 
-async function dispatchWorkflow(token: string, repository: string, inputs: Record<string, string>) {
+async function dispatchWorkflow(token: string, repository: string, inputs: Record<string, string>, workflowRef: string) {
   const endpoint = `https://api.github.com/repos/${repository}/actions/workflows/world-shards-topic-studio.yml/dispatches`;
   const response = await fetch(endpoint, {
     method: "POST",
@@ -31,7 +31,7 @@ async function dispatchWorkflow(token: string, repository: string, inputs: Recor
       "X-GitHub-Api-Version": "2022-11-28",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ ref: "main", inputs }),
+    body: JSON.stringify({ ref: workflowRef, inputs }),
   });
   if (!response.ok) {
     const detail = await response.text();
@@ -48,6 +48,7 @@ Deno.serve(async (req: Request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const githubToken = Deno.env.get("GITHUB_ACTIONS_TOKEN") || "";
   const repository = Deno.env.get("GITHUB_REPOSITORY") || "JayB951/Synapse";
+  const workflowRef = Deno.env.get("GITHUB_WORKFLOW_REF") || "main";
   if (!supabaseUrl || !serviceKey) {
     return json({ error: "A Topic Studio szerveroldali kapcsolata még nincs teljesen konfigurálva." }, 503);
   }
@@ -305,7 +306,7 @@ Deno.serve(async (req: Request) => {
       count: String(count),
       topic_id: topicId || "",
       article_id: articleId || "",
-    });
+    }, workflowRef);
   } catch (error) {
     await supabase.from("shard_content_operations").update({
       status: "failed", error_message: String(error).slice(0, 1000), completed_at: new Date().toISOString(),
