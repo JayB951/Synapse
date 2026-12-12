@@ -4,98 +4,104 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090d14">
-  <meta name="description" content="WORLD SHARDS – napi válogatás a világ tudományából, kultúrájából és történeteiből.">
-  <title>WORLD SHARDS — A világ rétegei</title>
+  <meta name="description" content="WORLD SHARDS – manuális témagyűjtés és cikkműhely.">
+  <title>WORLD SHARDS — Topic Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261209-team-up">
+  <link rel="stylesheet" href="style.css?v=20261212-topic-studio">
   <script src="config.js" defer></script>
-  <script src="app.js?v=20261209-team-up" defer></script>
+  <script src="topic-studio.js?v=20261212-topic-studio" defer></script>
 </head>
-<body>
+<body class="topic-studio-page">
   <div class="page-noise" aria-hidden="true"></div>
   <header class="site-header">
     <a class="wordmark" href="#" aria-label="WORLD SHARDS főoldal">
-      <span class="mark">W<span>·</span>S</span>
-      <span class="wordmark-name">WORLD <b>SHARDS</b></span>
+      <span class="mark">W<span>·</span>S</span><span class="wordmark-name">WORLD <b>SHARDS</b></span>
     </a>
     <nav class="main-nav" aria-label="Fő navigáció">
-      <a class="active" href="#today">Mai kiadás</a>
-      <a href="#archive">Archívum</a>
-      <a href="#about">A projektről</a>
+      <a class="active" href="#sections">Rovatok</a><a href="#topic-library">Tématár</a><a href="#operations">Műveletek</a>
     </nav>
-    <div class="header-date" id="header-date">DAILY EDITION</div>
+    <div class="header-date">MANUAL TOPIC STUDIO</div>
   </header>
 
   <main>
-    <section class="hero" id="today">
-      <div class="hero-copy">
-        <div class="eyebrow"><span class="live-dot"></span> DAILY INTELLIGENCE · HUNGARIAN EDITION</div>
-        <h1>A világ több,<br>mint <em>amit látunk.</em></h1>
-        <p class="hero-intro">Tudomány, művészet, történelem, gondolatok és felfedezések — egyetlen gondosan összeállított napi kiadásban.</p>
-        <div class="hero-meta">
-          <span id="edition-date">A MAI KIADÁS</span>
-          <span class="meta-divider"></span>
-          <span id="edition-count">— TARTALOM · 14 ROVAT</span>
-        </div>
-      </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-        <div class="orb-core"><span>W</span></div>
-        <div class="orb-label label-top">KNOWLEDGE</div>
-        <div class="orb-label label-bottom">WITHOUT BORDERS</div>
-        <div class="orb-cross cross-a"></div><div class="orb-cross cross-b"></div>
-      </div>
-      <div class="hero-bottomline"><span>EXPLORE THE UNSEEN</span><span>VOL. 01 / DAILY JOURNAL</span></div>
+    <section class="studio-hero">
+      <div class="eyebrow"><span class="live-dot"></span> WORLD SHARDS · EDITORIAL WORKSPACE</div>
+      <h1>A témától a<br><em>kész cikkig.</em></h1>
+      <p class="hero-intro">Minden rovat önálló műhely. Te választod ki, mikor gyűjtünk témát, melyikből készüljön cikk, és mikor induljon új verzió.</p>
+      <div class="studio-principles"><span>MANUÁLIS TÉMÁZÁS</span><span>VERZIÓZOTT CIKKEK</span><span>NINCS AUTOMATIKUS KIADÁS</span></div>
     </section>
 
-    <section class="edition-status" aria-live="polite">
+    <section class="studio-status" aria-live="polite">
       <div class="status-mark"><span></span></div>
-      <div><strong id="edition-status-title">A napi kiadás ellenőrzése</strong><p id="edition-status-text">Kapcsolódás a tartalom-adatbázishoz…</p></div>
-      <button class="manual-dispatch-button" id="manual-dispatch-button" type="button">MAI KIADÁS INDÍTÁSA</button><button class="manual-partial-publish-button" id="manual-partial-publish-button" type="button" hidden>ELKÉSZÜLT KIADÁS KÉZI PUBLIKÁLÁSA</button><span class="status-code" id="edition-status-code">SUPABASE · READ ONLY</span>
+      <div class="studio-status-copy"><strong id="studio-status-title">Topic Studio</strong><p id="studio-status-text">Kapcsolódás a tématárhoz…</p></div>
+      <button class="studio-secondary-button" id="refresh-button" type="button">FRISSÍTÉS</button>
+      <span class="status-code" id="studio-status-code">MANUAL MODE</span>
     </section>
 
-    <section class="draft-recovery-panel" id="draft-recovery-panel" aria-live="polite" hidden>
-      <div class="draft-recovery-heading">
-        <div><div class="eyebrow">WORLD SHARDS · BIZTONSÁGI HELYREÁLLÍTÁS</div><h2>A mai kiadás <em>javítás alatt</em></h2><p>A publikálási küszöböt meghaladó hibás rovatok itt külön-külön újragenerálhatók.</p></div>
-        <span class="draft-recovery-label">MANUAL RECOVERY</span>
-      </div>
-      <div class="draft-recovery-list" id="draft-recovery-list"></div>
-    </section>
+    <section class="studio-layout" id="sections">
+      <aside class="section-sidebar">
+        <div class="section-sidebar-heading"><div class="eyebrow">CATALOGUE</div><h2>Rovatok</h2><p>Válassz önálló tartalmi műhelyt.</p></div>
+        <label class="sr-only" for="section-search">Rovat keresése</label>
+        <input id="section-search" class="studio-search" type="search" placeholder="Rovat keresése…">
+        <div id="section-list" class="section-list"></div>
+      </aside>
 
-    <section class="daily-edition" id="edition" aria-label="A napi kiadás">
-      <section class="agora-opening" id="agora-opening" aria-label="AGORA napi hírek">
-        <div class="agora-opening-heading"><div><div class="eyebrow">WORLD SHARDS · NAPI HÍRELEMZÉS</div><h2>AGORA <em>– két nézőpont</em></h2><p>Magyarország és a világ legfontosabb napi eseményei, három történelmi nézőponttal.</p></div><span class="agora-edition-label">DAILY EDITION</span></div>
-        <div class="agora-columns" id="agora-feed" aria-live="polite"><p class="agora-empty">Az AGORA-tartalmak betöltése…</p></div>
+      <section class="section-workspace">
+        <div class="workspace-heading">
+          <div><div class="eyebrow" id="selected-section-group">SECTION WORKSPACE</div><h2 id="selected-section-name">Válassz rovatot</h2><p id="selected-section-description">A kiválasztott rovat témái és cikkei itt jelennek meg.</p></div>
+          <span class="section-code" id="selected-section-code">—</span>
+        </div>
+
+        <div class="collection-panel">
+          <div class="collection-panel-copy"><div class="eyebrow">01 · TOPIC COLLECTION</div><h3>Témák gyűjtése</h3><p id="collector-description">A gyűjtés külön művelet. A témák mentése után te választod ki, melyikből készüljön cikk.</p></div>
+          <div class="collection-controls" id="collection-controls">
+            <label for="collection-count">Mennyiség</label>
+            <select id="collection-count"><option value="1">1 téma</option><option value="3">3 téma</option><option value="5" selected>5 téma</option><option value="10">10 téma</option></select>
+            <button id="collect-button" class="studio-primary-button" type="button" disabled>GYŰJTÉS INDÍTÁSA</button>
+          </div>
+        </div>
+
+        <div class="manual-topic-panel">
+          <div class="eyebrow">02 · MANUAL TOPIC ENTRY</div>
+          <h3>Téma kézi rögzítése</h3>
+          <form id="manual-topic-form" class="manual-topic-form">
+            <label for="topic-title">Téma címe</label><input id="topic-title" name="title" maxlength="240" required placeholder="Miről szóljon a cikk?">
+            <label for="topic-summary">Rövid leírás / háttér</label><textarea id="topic-summary" name="summary" rows="3" maxlength="5000" placeholder="A fontos tények, kérdés vagy kiindulópont…"></textarea>
+            <div class="manual-topic-source"><div><label for="topic-source-name">Forrás neve</label><input id="topic-source-name" name="source_name" maxlength="160" value="Kézi rögzítés"></div><div><label for="topic-source-url">Forrás URL (HTTPS)</label><input id="topic-source-url" name="source_url" type="url" placeholder="https://…"></div></div>
+            <button class="studio-secondary-button" type="submit">TÉMA MENTÉSE A TÉMATÁRBA</button>
+          </form>
+        </div>
+
+        <section class="topic-library" id="topic-library">
+          <div class="list-heading"><div><div class="eyebrow">03 · TOPIC LIBRARY</div><h3>Elérhető témák</h3></div><span id="topic-count" class="count-label">0 TÉMA</span></div>
+          <div id="topic-list" class="topic-list"><p class="empty-state">A témák betöltése…</p></div>
+        </section>
+
+        <section class="article-library">
+          <div class="list-heading"><div><div class="eyebrow">04 · ARTICLE VERSIONS</div><h3>Generált cikkek</h3></div><span id="article-count" class="count-label">0 CIKK</span></div>
+          <div id="article-list" class="article-list"><p class="empty-state">Válassz témát vagy rovatot.</p></div>
+        </section>
       </section>
-      <div class="section-nav-wrap"><label class="section-nav-label" for="section-nav">UGRÁS A ROVATRA</label><select class="section-nav-select" id="section-nav" aria-label="Rovat kiválasztása"><option value="">Válassz rovatot…</option></select></div>
-      <div class="article-feed" id="article-feed" aria-live="polite"></div>
     </section>
 
-    <section class="edition-archive" id="archive" aria-label="Korábbi kiadások">
-      <div class="archive-heading">
-        <div><div class="eyebrow">WORLD SHARDS · ARCHÍVUM</div><h2>Korábbi <em>kiadások</em></h2><p>A korábban publikált lapszámok visszakereshető gyűjteménye.</p></div>
-        <span class="archive-count" id="archive-count">— KIADÁS</span>
-      </div>
-      <div class="archive-list" id="archive-list"><p class="archive-empty">A korábbi kiadások betöltése…</p></div>
+    <section class="operation-section" id="operations">
+      <div class="list-heading"><div><div class="eyebrow">ACTIVITY LOG</div><h2>Műveleti előzmények</h2><p>A gyűjtések és generálások állapota külön követhető.</p></div><span class="count-label">LIVE STATUS</span></div>
+      <div id="operation-list" class="operation-list"><p class="empty-state">Műveleti előzmények betöltése…</p></div>
     </section>
 
-    <section class="manifesto" id="about">
-      <div class="eyebrow">A WORLD SHARDS FILOZÓFIÁJA</div>
-      <p>Nem a zajt gyűjtjük.<br><em>Az összefüggéseket keressük.</em></p>
-      <span class="manifesto-foot">SCIENCE · CULTURE · HISTORY · IDEAS</span>
+    <section class="manifesto studio-footer-note">
+      <div class="eyebrow">A WORLD SHARDS MŰKÖDÉSI ELVE</div>
+      <p>Nem fut semmi a háttérben.<br><em>Minden tartalom a te indításodra készül.</em></p>
+      <span class="manifesto-foot">COLLECT · SELECT · GENERATE · REVIEW</span>
     </section>
   </main>
 
-  <dialog class="article-reader" id="article-reader" aria-labelledby="reader-title">
-    <div class="reader-top"><span class="eyebrow" id="reader-section">WORLD SHARDS</span><button class="reader-close" type="button" aria-label="Bezárás">×</button></div>
-    <h2 id="reader-title"></h2><p class="reader-summary" id="reader-summary"></p><div id="reader-image" class="reader-image"></div><div class="reader-divider"></div><div class="reader-body" id="reader-body"></div><div class="reader-feedback" id="reader-feedback"></div><div class="reader-source" id="reader-source"></div>
+  <dialog class="studio-reader" id="studio-reader">
+    <div class="reader-top"><span class="eyebrow" id="reader-meta">WORLD SHARDS</span><button class="reader-close" id="reader-close" type="button" aria-label="Bezárás">×</button></div>
+    <h2 id="reader-title"></h2><p class="reader-summary" id="reader-summary"></p><div id="reader-body" class="reader-body"></div><div id="reader-attribution" class="reader-attribution"></div>
   </dialog>
-  <footer class="site-footer">
-    <a class="wordmark footer-brand" href="#"><span class="mark">W<span>·</span>S</span><span class="wordmark-name">WORLD <b>SHARDS</b></span></a>
-    <span>THE WORLD, IN FRAGMENTS. UNDERSTOOD TOGETHER.</span>
-    <span>© <span id="year"></span> WORLD SHARDS</span>
-  </footer>
+  <footer class="site-footer"><a class="wordmark footer-brand" href="#"><span class="mark">W<span>·</span>S</span><span class="wordmark-name">WORLD <b>SHARDS</b></span></a><span>THE WORLD, IN FRAGMENTS. UNDERSTOOD TOGETHER.</span><span>© <span id="year"></span> WORLD SHARDS</span></footer>
 </body>
 </html>
