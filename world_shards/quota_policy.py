@@ -44,6 +44,8 @@ def configured_budget(provider):
         value=int(raw)
     except ValueError as error:
         raise ValueError(f"Érvénytelen napi tokenkeret: {name}") from error
+    if value<0:
+        raise ValueError(f"A napi tokenkeret nem lehet negatív: {name}")
     return value if value>0 else None
 
 
