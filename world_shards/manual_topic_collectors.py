@@ -165,6 +165,12 @@ def _agora(section, limit):
             for item in fetch_feed(source):
                 if not item.get("published_at"):
                     continue
+                try:
+                    published=datetime.fromisoformat(item["published_at"].replace("Z","+00:00"))
+                except (TypeError,ValueError):
+                    continue
+                if published < datetime.now(timezone.utc)-__import__("datetime").timedelta(days=7):
+                    continue
                 results.append(_topic(item["title"], item.get("summary") or "", item["source_name"],
                                       item["url"], item.get("candidate_id"),
                                       {"published_at":item["published_at"],"language":item.get("language"),
