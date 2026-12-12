@@ -35,7 +35,11 @@ jobs:
           python-version: "3.12"
       - name: Install runtime dependencies
         run: python -m pip install --no-cache-dir requests
-      - name: Compile new modules
+      - name: Validate frontend JavaScript and canonical JSON catalogue
+        run: |
+          node --check frontend/topic-studio.js
+          python -m json.tool frontend/sections.json > /dev/null
+      - name: Compile new Python modules
         run: |
           python -m py_compile world_shards/roster.py world_shards/restasaurus_collector.py
           python -m py_compile world_shards/topic_studio_worker.py world_shards/model_policy.py
