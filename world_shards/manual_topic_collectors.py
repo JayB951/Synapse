@@ -280,25 +280,83 @@ def _exoplanets(limit):
 
 
 def _creative(section,limit):
-    seeds=CREATIVE_SEEDS.get(section,[])
+    today=datetime.now(timezone.utc).date().isoformat()
+    results=[]
     if section=="cisa_daily_challenge":
         return [_topic(title, "CISA/ISACA témakör: "+domain, "ISACA / CISA editorial reference", url,
                        "cisa:"+domain,{"domain":domain,"topic_type":"scenario_seed"},{"seed":title}) for title,domain,url in CISA_SEEDS[:limit]]
-    results=[]
-    for index,seed in enumerate(seeds[:limit]):
-        if section=="what_if":
-            title,film,year=seed
+    if section=="what_if":
+        from what_if_collector import FILMS
+        films=[film for film in FILMS if 1990<=int(film[1])<=2026]
+        start=datetime.now(timezone.utc).date().toordinal()%len(films)
+        for index in range(min(limit,len(films))):
+            film,year=films[(start+index)%len(films)]
+            title=f"{film} ({year}) – Mi lett volna, ha?"
             url="https://en.wikipedia.org/wiki/"+quote(film.replace(" ","_"))
-            results.append(_topic(title,film+" ("+str(year)+") — alternatív történelmi kiindulópont.", "Wikipedia film reference",url,
-                "film:"+film,{"film_title":film,"film_year":year},{"editorial_seed":title}))
-        elif section=="vs":
-            title,a,b=seed
-            results.append(_topic(title,"Összevetés: "+a+" és "+b+". A győztes nincs előre kijelölve.",
-                "World Shards szerkesztőségi témamag",None,"vs:"+str(index),{"competitors":[a,b]},{"editorial_seed":title}))
-        else:
-            title,universe=seed
-            results.append(_topic(title,universe,"World Shards szerkesztőségi témamag",None,
-                section+":"+str(index),{"universe":universe},{"editorial_seed":title}))
+            results.append(_topic(title,film+" ("+str(year)+") — alternatív történelmi kiindulópont.",
+                "Wikipedia film reference",url,"film:"+film,{"film_title":film,"film_year":year},
+                {"editorial_seed":title,"film_title":film,"film_year":year}))
+        return results
+    if section=="vs":
+        from vs_collector import DUELS
+        start=datetime.now(timezone.utc).date().toordinal()%len(DUELS)
+        for index in range(min(limit,len(DUELS))):
+            duel=DUELS[(start+index)%len(DUELS)]
+            title=f"{duel['a']} vs. {duel['b']}"
+            results.append(_topic(title,"Kiegyensúlyozott összevetés: "+duel["a"]+" és "+duel["b"]+". Nincs előre kijelölt győztes.",
+                "World Shards VS duel catalogue",None,duel["key"],
+                {"competitors":[duel["a"],duel["b"]],"continuity_a":duel.get("av"),"continuity_b":duel.get("bv")},
+                {"duel":duel}))
+        return results
+    if section=="team_up":
+        from copy import deepcopy
+        from team_up_collector import UNIVERSES,CHALLENGE_VARIANTS,TOKEN_BUDGET,TEAM_SIZE,TIER_DESCRIPTIONS,validate_payload
+        start=datetime.now(timezone.utc).date().toordinal()%len(UNIVERSES)
+        for index in range(min(limit,len(UNIVERSES))):
+            universe=deepcopy(UNIVERSES[(start+index)%len(UNIVERSES)])
+            threat=deepcopy(universe["threats"][index%len(universe["threats"])])
+            variant=deepcopy(CHALLENGE_VARIANTS[index%len(CHALLENGE_VARIANTS)])
+            characters=[{**character,"universe_id":universe["id"]} for character in universe["characters"]]
+            threat["universe_id"]=universe["id"]
+            payload={"universe":{"id":universe["id"],"franchise":universe["franchise"],
+                "label":universe["label"],"continuity":universe["continuity"]},
+                "threat":threat,"variant":variant,"challenge_id":f"manual:{universe['id']}:{threat['id']}:{variant['id']}",
+                "characters":characters,"token_budget":TOKEN_BUDGET,"team_size":TEAM_SIZE,
+                "tier_descriptions":dict(TIER_DESCRIPTIONS),"no_solution":True}
+            validate_payload(payload)
+            title=f"TEAM UP: {universe['label']} – {threat['name']}"
+            summary=f"Állíts össze öt karakterből álló csapatot {universe['label']} világából, legfeljebb 10 zsetonért."
+            results.append(_topic(title,summary,"World Shards – Team UP universe catalogue",None,
+                payload["challenge_id"],{"universe":universe["label"],"continuity":universe["continuity"],
+                "team_size":TEAM_SIZE,"token_budget":TOKEN_BUDGET,"character_count":len(characters)},
+                {"team_up":payload}))
+        return results
+    if section=="captain_bridge":
+        from captain_bridge_collector import SCENARIOS
+        start=datetime.now(timezone.utc).date().toordinal()%len(SCENARIOS)
+        for index in range(min(limit,len(SCENARIOS))):
+            scenario=SCENARIOS[(start+index)%len(SCENARIOS)]
+            title=f"{scenario['universe']}: {scenario['vessel']} – parancsnoki dilemma"
+            results.append(_topic(title,scenario["seed"],"World Shards – Captain Bridge scenario catalogue",None,
+                scenario["key"],{"universe":scenario["universe"],"vessel":scenario["vessel"],"role":scenario["role"]},
+                {"scenario":scenario}))
+        return results
+    if section=="monster_hunt":
+        from monster_hunt_collector import build_daily_game
+        monsters=("A baziliszkusz","A mocsári lidérc","A hegyi troll","A sárkányfióka","Az árnyfaló")
+        for index,name in enumerate(monsters[:limit]):
+            game=build_daily_game(today+"-"+str(index))["monster_hunt"]
+            results.append(_topic(name+" – napi szörnyvadászat",
+                "Harcos, Mágus és Tolvaj osztály: három külön dobás, támadások és nyerő kombinációk.",
+                "World Shards – Napi szörnyvadászat játékszabály",None,
+                "monster:"+today+":"+str(index),{"monster_name":name,"classes":["Harcos","Mágus","Tolvaj"]},
+                {"game":game,"monster_name":name}))
+        return results
+    seeds=CREATIVE_SEEDS.get(section,[])
+    for index,seed in enumerate(seeds[:limit]):
+        title,universe=seed
+        results.append(_topic(title,universe,"World Shards szerkesztőségi témamag",None,
+            section+":"+str(index),{"universe":universe},{"editorial_seed":title}))
     return results
 
 
