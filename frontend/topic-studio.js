@@ -15,6 +15,7 @@
   let currentArticle = null;
   let busy = false;
   let refreshInFlight = false;
+  let refreshQueued = false;
   let operationPollTimer = null;
 
   function status(title, message, code = "MANUAL MODE") {
@@ -357,8 +358,12 @@
   }
 
   async function refreshData() {
-    if (refreshInFlight) return;
+    if (refreshInFlight) {
+      refreshQueued = true;
+      return;
+    }
     refreshInFlight = true;
+    const requestedSection = selectedCode;
     if (!base || !anon) {
       status("Kapcsolati beállítás hiányzik", "A nyilvános Supabase URL vagy publishable key nincs konfigurálva.", "CONFIG ERROR");
       refreshInFlight = false;
@@ -366,17 +371,21 @@
     }
     try {
       const [topicRows, articleRows, operationRows, usage] = await Promise.all([
-        rest("shard_topics", "select=id,section_code,title,summary,source_name,source_url,status,collected_at,topic_metadata&section_code=eq." + encodeURIComponent(selectedCode) + "&order=collected_at.desc&limit=100"),
-        rest("shard_articles", "select=id,topic_id,section_code,version,title,summary,body,image_url,source_attribution,provider,model,quality_status,quality_report,human_review_status,human_reviewed_at,human_review_note,status,published_at,created_at&section_code=eq." + encodeURIComponent(selectedCode) + "&order=created_at.desc&limit=100"),
+        rest("shard_topics", "select=id,section_code,title,summary,source_name,source_url,status,collected_at,topic_metadata&section_code=eq." + encodeURIComponent(requestedSection) + "&order=collected_at.desc&limit=100"),
+        rest("shard_articles", "select=id,topic_id,section_code,version,title,summary,body,image_url,source_attribution,provider,model,quality_status,quality_report,human_review_status,human_reviewed_at,human_review_note,status,published_at,created_at&section_code=eq." + encodeURIComponent(requestedSection) + "&order=created_at.desc&limit=100"),
         rest("shard_content_operation_status", "select=id,operation_type,section_code,topic_id,article_id,status,started_at,completed_at,created_at,updated_at&order=created_at.desc&limit=15"),
-        rest("shard_ai_usage_public_summary", "select=edition_date,section_code,provider,model,api_calls,input_tokens,output_tokens,total_tokens,unknown_usage_calls,estimated_calls&section_code=eq." + encodeURIComponent(selectedCode) + "&order=edition_date.desc&limit=10")
+        rest("shard_ai_usage_public_summary", "select=edition_date,section_code,provider,model,api_calls,input_tokens,output_tokens,total_tokens,unknown_usage_calls,estimated_calls&section_code=eq." + encodeURIComponent(requestedSection) + "&order=edition_date.desc&limit=10")
       ]);
+      if (requestedSection !== selectedCode) {
+        refreshQueued = true;
+        return;
+      }
       topics = topicRows || [];
       articles = articleRows || [];
       operations = operationRows || [];
       usageRows = usage || [];
       try {
-        const quota=await invoke({action:"quota_status",section_code:selectedCode});
+        const quota=await invoke({action:"quota_status",section_code:requestedSection});
         quotaRows=quota.providers || [];
       } catch(error) { quotaRows=[]; }
       renderTopics(); renderArticles(); renderOperations(); renderUsage(); renderQuota();
@@ -387,7 +396,12 @@
       $("#article-list").replaceChildren(el("p", "empty-state", "A cikklista nem olvasható."));
     } finally {
       refreshInFlight = false;
-      scheduleOperationPoll();
+      if (refreshQueued) {
+        refreshQueued = false;
+        void refreshData();
+      } else {
+        scheduleOperationPoll();
+      }
     }
   }
 
