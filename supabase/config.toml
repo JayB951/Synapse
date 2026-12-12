@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.manual-section-recovery]
 verify_jwt = false
+
+[functions.manual-topic-studio]
+verify_jwt = false
