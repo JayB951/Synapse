@@ -50,7 +50,7 @@ The former daily schedule, two-block AGORA edition assembly, shared `research_fr
 
 ## Current implementation status (feature branch)
 
-The first Topic Studio worker can generate a draft from a saved AGORA topic and uses a separate AGORA provider order. The current deterministic quality check deliberately returns `needs_review` for every AGORA article; it does not claim to verify persona identity, historical dates or debate logic automatically. No AGORA news collector is wired into the new topic table yet, so AGORA topics must currently be entered manually. These limitations are intentional and must be closed before AGORA can be treated as production-ready.
+The Topic Studio worker can generate a draft from a saved AGORA topic and uses a separate AGORA provider order. The manual RSS collector is wired to both AGORA sections and stores candidates as independent topics. The current deterministic quality check deliberately returns `needs_review` for every AGORA article; it does not claim to verify persona identity, historical dates or debate logic automatically. Human editorial review is therefore mandatory before approval/publication. Live RSS/API smoke tests and end-to-end generation against the deployed Edge Function remain outstanding before AGORA can be treated as production-ready.
 
 ## Topic Studio integration status
 
