@@ -19,6 +19,13 @@ class ManualTopicCollectorsTests(unittest.TestCase):
                 self.assertEqual(len(rows), 2)
                 self.assertTrue(all(row["title"] and row["deduplication_key"] for row in rows))
                 self.assertTrue(all(row["status"] == "candidate" for row in rows))
+                if section == "team_up":
+                    payload=rows[0]["source_payload"]["team_up"]
+                    self.assertEqual(len(payload["characters"]),15)
+                    self.assertEqual(payload["team_size"],5)
+                    self.assertEqual(payload["token_budget"],10)
+                if section == "monster_hunt":
+                    self.assertEqual(set(rows[0]["topic_metadata"]["classes"]),{"Harcos","Mágus","Tolvaj"})
 
     @patch("world_shards.manual_topic_collectors._get")
     def test_wikipedia_sections_normalize_publisher_urls(self, get):
