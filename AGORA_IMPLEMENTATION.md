@@ -48,6 +48,10 @@ Store gate version, each check, pass/fail, reason, provider/model, token usage a
 
 The former daily schedule, two-block AGORA edition assembly, shared `research_frontier` storage convention, date-based persona selection and daily WatchDog assumptions are historical only. New AGORA records must use their own section codes. Existing historical records remain untouched and may be displayed in archive views.
 
+## Current implementation status (feature branch)
+
+The first Topic Studio worker can generate a draft from a saved AGORA topic and uses a separate AGORA provider order. The current deterministic quality check deliberately returns `needs_review` for every AGORA article; it does not claim to verify persona identity, historical dates or debate logic automatically. No AGORA news collector is wired into the new topic table yet, so AGORA topics must currently be entered manually. These limitations are intentional and must be closed before AGORA can be treated as production-ready.
+
 ## Migration and deployment
 
 This document does not authorize production database changes or Edge Function deployment. Schema migration and backend dispatch changes require a reviewed PR and separate production approval.
