@@ -125,6 +125,16 @@ class ManualTopicCollectorsTests(unittest.TestCase):
         self.assertTrue(all(row["topic_metadata"]["scope"]=="international" for row in world))
         self.assertTrue(all(row["source_url"].startswith("https://") for row in hu+world))
 
+
+    @patch("agora_rss_collector.fetch_feed")
+    def test_agora_discards_stale_rss_candidates(self, fetch_feed):
+        fetch_feed.return_value=[{
+            "title":"Régi hír","summary":"Régi kivonat","source_name":"Régi forrás",
+            "url":"https://publisher.example/old","candidate_id":"old:1",
+            "published_at":"2020-01-01T00:00:00+00:00","language":"hu","source_code":"old",
+        }]
+        self.assertEqual(collect_section_topics("agora_hungary",3),[])
+
     def test_topic_deduplication_is_stable(self):
         first=_topic("A cím","Leírás","Forrás","https://example.org/a","source-1")
         second=_topic("Másik cím","Másik leírás","Forrás","https://example.org/b","source-1")
