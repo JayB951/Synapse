@@ -292,7 +292,7 @@
       heading.append(el("span","quota-share",Math.round(Number(row.share||0)*100)+"% részesedés"));
       card.append(heading);
       if(row.configured) {
-        card.append(el("p","quota-values",number(row.used)+" / "+number(row.section_budget)+" token felhasználva"));
+        card.append(el("p","quota-values",number(row.used)+" / "+number(row.section_budget)+" token a rovatkeretből · teljes keret: "+number(row.budget)));
         card.append(el("p","quota-remaining",number(row.remaining)+" token maradt a rovatcsoport keretéből"));
       } else {
         card.append(el("p","quota-values","Nincs alkalmazásszintű keret beállítva."));
