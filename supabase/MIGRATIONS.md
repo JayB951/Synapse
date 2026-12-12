@@ -50,3 +50,18 @@ The two repository files are later source artifacts for logical changes that alr
 2. Map each existing standalone SQL setup file to the live objects it created or modified.
 3. Rebuild the historical migration chain only from verifiable records, or keep it explicitly unbaselined.
 4. Test a restore into a disposable/staging Supabase project before any production migration workflow is enabled.
+
+## Manual Topic Studio – forward schema (2026-12-12)
+
+The product contract has moved from daily editions to the fully manual Topic Studio. The canonical contract is `WORLD_SHARDS_CURRENT_SPEC.md`; the previous daily-edition specification is preserved in `WORLD_SHARDS_DAILY_EDITION_ARCHIVE.md`.
+
+New source migration:
+- `20261212130000_manual_topic_studio.sql`
+- Adds `shard_topics`, versioned `shard_articles`, and durable `shard_content_operations`.
+- Exposes topic/article data as read-only to the public frontend.
+- Keeps operation payloads private and exposes only the safe `shard_content_operation_status` projection.
+- Grants writes only to the server-side service role.
+
+**Not deployed:** this migration is committed to the feature branch only. It has not been applied to the live Supabase project. Do not apply it until the PR is reviewed, the live schema and RLS are checked, and the product owner explicitly approves production migration.
+
+The schema is a foundation, not a complete deployed workflow. Frontend authentication/authorization and server-side operation dispatch must be completed before enabling public manual collection or AI generation. In particular, never expose a GitHub Actions token, Supabase service-role key or provider key in browser code.
