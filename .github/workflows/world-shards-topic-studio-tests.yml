@@ -43,7 +43,7 @@ jobs:
           python -m json.tool frontend/sections.json > /dev/null
       - name: Compile new Python modules
         run: |
-          python -m py_compile world_shards/roster.py world_shards/restasaurus_collector.py
+          python -m py_compile world_shards/roster.py world_shards/restasaurus_collector.py world_shards/manual_topic_collectors.py
           python -m py_compile world_shards/topic_studio_worker.py world_shards/model_policy.py
       - name: Run manual catalogue, collector, worker and model policy tests
         run: |
