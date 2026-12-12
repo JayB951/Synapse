@@ -121,30 +121,41 @@ Deno.serve(async (req: Request) => {
     };
     const agoraShare=numberVar("WS_AGORA_DAILY_TOKEN_SHARE",0.35);
     const researchShare=numberVar("WS_RESEARCH_DAILY_TOKEN_SHARE",0.25);
+    const agoraFloor=numberVar("WS_AGORA_PROTECTED_FLOOR_SHARE",0.15);
+    const researchFloor=numberVar("WS_RESEARCH_PROTECTED_FLOOR_SHARE",0.08);
     const unknownReserve=numberVar("WS_UNKNOWN_USAGE_TOKEN_RESERVE",1500);
     if (!Object.values(budgets).every((value)=>Number.isInteger(value) && value>=0) ||
         !Number.isInteger(unknownReserve) || unknownReserve<0 ||
-        !Number.isFinite(agoraShare) || !Number.isFinite(researchShare) ||
-        agoraShare<0 || researchShare<0 || agoraShare+researchShare>=1) {
-      return json({error:"Érvénytelen rovatonkénti tokenkeret-megosztás."},500);
+        ![agoraShare,researchShare,agoraFloor,researchFloor].every((value)=>Number.isFinite(value) && value>=0 && value<1) ||
+        agoraShare+researchShare>=1 || agoraFloor+researchFloor>=1) {
+      return json({error:"Érvénytelen dinamikus tokenkeret-beállítás."},500);
     }
     const localDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Budapest",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     const {data:usageRows,error:usageError}=await supabase.from("shard_ai_usage_daily_summary")
       .select("provider,section_code,total_tokens,unknown_usage_calls").eq("edition_date",localDate);
     if (usageError) return json({error:"A napi AI-tokenfelhasználás nem olvasható."},503);
     const bucket=sectionCode.startsWith("agora_") ? "agora" : (sectionCode==="research_frontier" ? "research" : "general");
-    const share=bucket==="agora" ? agoraShare : (bucket==="research" ? researchShare : 1-agoraShare-researchShare);
     const providers=["gemini","cloudflare","groq"].map((provider)=>{
       const budget=budgets[provider as keyof typeof budgets];
-      const used=(usageRows || []).filter((row)=>row.provider===provider && (
-        bucket==="agora" ? String(row.section_code).startsWith("agora_") :
-        bucket==="research" ? row.section_code==="research_frontier" :
-        !String(row.section_code).startsWith("agora_") && row.section_code!=="research_frontier"
-      )).reduce((sum,row)=>sum+Number(row.total_tokens || 0)+Number(row.unknown_usage_calls || 0)*unknownReserve,0);
-      const sectionBudget=budget>0 ? Math.floor(budget*share) : null;
-      const remaining=sectionBudget===null ? null : Math.max(0,sectionBudget-used);
-      return {provider,budget:budget>0?budget:null,section_budget:sectionBudget,share,used,
-        remaining,configured:budget>0,unknown_usage_reserve:unknownReserve};
+      const rows=(usageRows || []).filter((row)=>row.provider===provider);
+      const reserveUsage=rows.reduce((sum,row)=>sum+Number(row.unknown_usage_calls || 0)*unknownReserve,0);
+      const tokens=(row:any)=>Number(row.total_tokens || 0)+Number(row.unknown_usage_calls || 0)*unknownReserve;
+      const agoraUsed=rows.filter((row)=>String(row.section_code).startsWith("agora_")).reduce((sum,row)=>sum+tokens(row),0);
+      const researchUsed=rows.filter((row)=>row.section_code==="research_frontier").reduce((sum,row)=>sum+tokens(row),0);
+      const generalUsed=rows.filter((row)=>!String(row.section_code).startsWith("agora_") && row.section_code!=="research_frontier").reduce((sum,row)=>sum+tokens(row),0);
+      const totalUsed=agoraUsed+researchUsed+generalUsed;
+      const bucketUsed=bucket==="agora" ? agoraUsed : (bucket==="research" ? researchUsed : generalUsed);
+      const share=bucket==="agora" ? agoraShare : (bucket==="research" ? researchShare : 1-agoraShare-researchShare);
+      const totalRemaining=budget>0 ? Math.max(0,budget-totalUsed) : null;
+      const baseRemaining=budget>0 ? Math.max(0,Math.floor(budget*share)-bucketUsed) : null;
+      const agoraFloorRemaining=budget>0 ? Math.max(0,Math.floor(budget*agoraFloor)-agoraUsed) : 0;
+      const researchFloorRemaining=budget>0 ? Math.max(0,Math.floor(budget*researchFloor)-researchUsed) : 0;
+      const protectedRemaining=bucket==="agora" ? 0 : (bucket==="research" ? agoraFloorRemaining : agoraFloorRemaining+researchFloorRemaining);
+      const remaining=budget>0 ? Math.min(totalRemaining,Math.max(baseRemaining,totalRemaining-protectedRemaining)) : null;
+      return {provider,budget:budget>0?budget:null,section_budget:budget>0?totalUsed+remaining:null,
+        share,used:totalUsed,bucket_used:bucketUsed,total_remaining:totalRemaining,
+        protected_reserve_remaining:protectedRemaining,remaining,configured:budget>0,
+        unknown_usage_reserve:unknownReserve,reserve_usage:reserveUsage};
     });
     return json({ok:true,edition_date:localDate,section_code:sectionCode,bucket,providers});
   }
