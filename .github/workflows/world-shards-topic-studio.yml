@@ -75,4 +75,6 @@ jobs:
           WS_UNKNOWN_USAGE_TOKEN_RESERVE: ${{ vars.WS_UNKNOWN_USAGE_TOKEN_RESERVE || '1500' }}
           WS_AGORA_DAILY_TOKEN_SHARE: ${{ vars.WS_AGORA_DAILY_TOKEN_SHARE || '0.35' }}
           WS_RESEARCH_DAILY_TOKEN_SHARE: ${{ vars.WS_RESEARCH_DAILY_TOKEN_SHARE || '0.25' }}
+          WS_AGORA_PROTECTED_FLOOR_SHARE: ${{ vars.WS_AGORA_PROTECTED_FLOOR_SHARE || '0.15' }}
+          WS_RESEARCH_PROTECTED_FLOOR_SHARE: ${{ vars.WS_RESEARCH_PROTECTED_FLOOR_SHARE || '0.08' }}
         run: python world_shards/topic_studio_worker.py
