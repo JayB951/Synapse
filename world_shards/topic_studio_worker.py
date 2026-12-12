@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from world_shards.restasaurus_collector import collect_dinosaur_topics
+from world_shards.manual_topic_collectors import collect_section_topics
 from world_shards.roster import get_section
 
 BASE = os.getenv("SUPABASE_URL", "").rstrip("/")
@@ -100,7 +101,8 @@ def quality_check(section_code, article, topic):
     if not article["summary"]: blocking.append("Hiányzik az összefoglaló.")
     minimum=350 if section_code in ("closing_comic","closing_joke") else 700
     if len(article["body"])<minimum: blocking.append("A cikk törzse túl rövid.")
-    if not str(topic.get("source_url") or "").strip(): blocking.append("Nincs rögzített forrás URL.")
+    source_optional = section_code in {"vs","monster_hunt","captain_bridge","team_up","closing_comic","closing_joke"}
+    if not source_optional and not str(topic.get("source_url") or "").strip(): blocking.append("Nincs rögzített forrás URL.")
     if section_code in ("agora_hungary","agora_world"):
         body=article["body"].lower()
         if "provokatív" not in body: review.append("A provokatív kérdés meglétét szerkesztőnek kell ellenőriznie.")
@@ -115,10 +117,11 @@ def quality_check(section_code, article, topic):
 
 def collect(operation):
     section=operation["section_code"]
-    if section!="world_explorer_dinosaurs":
-        raise RuntimeError("Ehhez a rovathoz még nincs automatikus gyűjtő; használj kézi témarögzítést.")
     count=int((operation.get("request_payload") or {}).get("count") or os.getenv("COLLECTION_COUNT","5"))
-    topics=collect_dinosaur_topics(count)
+    if section=="world_explorer_dinosaurs":
+        topics=collect_dinosaur_topics(count)
+    else:
+        topics=collect_section_topics(section,count)
     saved=rest("POST","shard_topics",{"on_conflict":"deduplication_key"},topics,
                "resolution=ignore-duplicates,return=representation") or []
     return {"collected_count":len(topics),"saved_count":len(saved),
