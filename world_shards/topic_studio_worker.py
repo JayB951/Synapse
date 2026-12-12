@@ -157,7 +157,7 @@ def generate_article(operation):
     article={"title":str(generated.get("title") or "").strip(),
              "summary":str(generated.get("summary") or "").strip(),
              "body":str(generated.get("body") or "").strip()}
-    quality=quality_check(section,article,topic); context=get_active_context()
+    context=get_active_context()
     versions=rest("GET","shard_articles",{"topic_id":"eq."+topic_id,"select":"version","order":"version.desc","limit":"1"}) or []
     version=int(versions[0]["version"])+1 if versions else 1
     attribution=topic.get("attribution") or {}; image=attribution.get("image") or {}
@@ -169,13 +169,31 @@ def generate_article(operation):
         "topic_id":topic_id,"section_code":section,"version":version,**article,
         "image_url":image_url,"source_attribution":source,
         "provider":context.get("provider"),"model":context.get("model"),
-        "generation_operation_id":operation["id"],"quality_status":quality["status"],
-        "quality_report":quality,"status":"ready_for_review" if quality["status"] in ("passed","needs_review") else "quality_failed"
+        "generation_operation_id":operation["id"],"quality_status":"pending",
+        "quality_report":{"status":"pending","message":"A minőségellenőrzés külön, kézi műveletként indítható."},
+        "status":"draft"
     },"return=representation") or []
     if not inserted: raise RuntimeError("A generált cikk mentése sikertelen.")
-    mark_last_usage_outcome("accepted_needs_review" if quality["status"]=="needs_review" else ("accepted_quality_passed" if quality["status"]=="passed" else "rejected_quality_failed"))
-    return {"article_id":inserted[0]["id"],"version":version,"quality":quality,
-            "provider":context.get("provider"),"model":context.get("model"),"fallbacks":failures}
+    mark_last_usage_outcome("article_generated_pending_quality")
+    return {"article_id":inserted[0]["id"],"version":version,
+            "quality_status":"pending","provider":context.get("provider"),
+            "model":context.get("model"),"fallbacks":failures}
+
+
+def run_quality_check(operation):
+    article_id=operation.get("article_id")
+    rows=rest("GET","shard_articles",{"id":"eq."+str(article_id),"section_code":"eq."+operation["section_code"],"select":"*","limit":"1"}) or []
+    if not rows: raise RuntimeError("A minőségellenőrzéshez kiválasztott cikk nem található.")
+    article=rows[0]
+    topics=rest("GET","shard_topics",{"id":"eq."+article["topic_id"],"select":"*","limit":"1"}) or []
+    if not topics: raise RuntimeError("A cikkhez tartozó témarekord nem található.")
+    report=quality_check(operation["section_code"],article,topics[0])
+    status="quality_failed" if report["status"]=="failed" else "ready_for_review"
+    rest("PATCH","shard_articles",{"id":"eq."+article_id},{
+        "quality_status":report["status"],"quality_report":report,"status":status,
+        "updated_at":datetime.now(timezone.utc).isoformat()
+    })
+    return {"article_id":article_id,"quality":report,"article_status":status}
 
 def run():
     operation_id=os.getenv("OPERATION_ID","").strip()
@@ -187,10 +205,12 @@ def run():
     if op["section_code"]!=os.getenv("SECTION_CODE","") or op["operation_type"]!=os.getenv("OPERATION_ACTION",""):
         raise RuntimeError("A workflow bemenete nem egyezik a mentett műveleti rekorddal.")
     if os.getenv("TOPIC_ID"): op["topic_id"]=os.getenv("TOPIC_ID")
+    if os.getenv("ARTICLE_ID"): op["article_id"]=os.getenv("ARTICLE_ID")
     update_operation(operation_id,status="running",started_at=datetime.now(timezone.utc).isoformat())
     try:
         if op["operation_type"]=="collect_topics": result=collect(op)
         elif op["operation_type"]=="generate_article": result=generate_article(op)
+        elif op["operation_type"]=="quality_check": result=run_quality_check(op)
         else: raise RuntimeError("Nem támogatott művelettípus.")
         update_operation(operation_id,status="succeeded",result_payload=result,
                          completed_at=datetime.now(timezone.utc).isoformat(),error_message=None)
