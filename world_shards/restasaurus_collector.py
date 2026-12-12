@@ -6,6 +6,7 @@ provider and never generates articles. Persist returned topics separately.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from urllib.parse import quote, unquote, urlsplit
 import requests
 
 BASE_URL = "https://restasaurus.onrender.com/api/v1"
@@ -19,6 +20,24 @@ def _text(value):
     return str(value).strip() if value is not None else ""
 
 
+def _commons_direct_image_url(source_url):
+    """Convert a documented Wikimedia File page URL into its direct file redirect."""
+    value = _text(source_url)
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme != "https" or parsed.netloc.lower() not in ("commons.wikimedia.org", "www.wikimedia.org"):
+            return None
+        prefix = "/wiki/File:"
+        if not parsed.path.startswith(prefix):
+            return None
+        filename = unquote(parsed.path[len("/wiki/"):]).strip()
+        if not filename or "/" in filename:
+            return None
+        return "https://commons.wikimedia.org/wiki/Special:FilePath/" + quote(filename, safe=":")
+    except (TypeError, ValueError):
+        return None
+
+
 def _image_attribution(image):
     image = image if isinstance(image, dict) else {}
     return {
@@ -27,6 +46,7 @@ def _image_attribution(image):
         "author": _text(image.get("author")),
         "author_url": _text(image.get("authorURL")),
         "source_url": _text(image.get("imageURL")),
+        "display_url": _commons_direct_image_url(image.get("imageURL")),
         "license": _text(image.get("license")),
         "license_url": _text(image.get("licenseURL")),
         "date_created": image.get("dateCreated"),
