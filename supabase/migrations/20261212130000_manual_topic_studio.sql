@@ -41,6 +41,10 @@ create table if not exists public.shard_articles (
   quality_status text not null default 'pending'
     check (quality_status in ('pending','passed','failed','needs_review')),
   quality_report jsonb not null default '{}'::jsonb,
+  human_review_status text not null default 'pending'
+    check (human_review_status in ('pending','approved','rejected')),
+  human_reviewed_at timestamptz,
+  human_review_note text,
   status text not null default 'draft'
     check (status in ('draft','generating','quality_failed','ready_for_review','approved','published','archived')),
   created_at timestamptz not null default now(),
@@ -57,7 +61,7 @@ create index if not exists shard_articles_section_status_idx
 create table if not exists public.shard_content_operations (
   id uuid primary key default gen_random_uuid(),
   operation_type text not null
-    check (operation_type in ('collect_topics','generate_article','quality_check','regenerate_article','publish_article')),
+    check (operation_type in ('collect_topics','generate_article','quality_check','regenerate_article','revise_article','approve_article','reject_article','publish_article')),
   section_code text not null,
   topic_id uuid references public.shard_topics(id) on delete set null,
   article_id uuid references public.shard_articles(id) on delete set null,
