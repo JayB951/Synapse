@@ -149,7 +149,7 @@ Retire the daily-edition status, daily recovery, partial emergency publication, 
 
 ## 8. Backend, security and operations
 
-Long-running collection/generation runs server-side. The browser must never receive GitHub tokens, Supabase service-role keys or AI keys. Frontend requests go through an authenticated server-side endpoint that validates the section, operation and quantity, creates a durable operation record and dispatches a runner.
+Long-running collection/generation runs server-side. The browser must never receive GitHub tokens, Supabase service-role keys or AI keys. No separate Supabase Auth login or owner-only allowlist is required for the Topic Studio; retain the existing application access model. The server-side operation endpoint validates the section, operation and quantity, creates a durable operation record and dispatches a runner. Keep provider credentials exclusively on the server.
 
 Operations use `queued`, `running`, `succeeded`, `failed`, `cancelled` states and idempotency keys. A retry applies only to the selected operation. RLS is required for all new tables; service role credentials stay server-side.
 
