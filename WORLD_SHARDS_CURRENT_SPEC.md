@@ -155,7 +155,13 @@ Operations use `queued`, `running`, `succeeded`, `failed`, `cancelled` states an
 
 Production Supabase migrations and Edge Function deployment require separate explicit approval. A merged PR is not evidence that production schema/functions were deployed.
 
-## 9. Retirement of daily edition automation
+## 9. Current implementation boundary
+
+The feature branch contains the Topic Studio interface, shared 22-section catalogue, manual topic entry, durable operation dispatch, manual-only GitHub Actions worker, RESTasaurus dinosaur collector and an initial generic article-generation worker. At this stage, RESTasaurus is the only external topic collector connected to the new topic library; other sections can accept manually entered topics. Article generation has section guidance and free-provider ordering, but complete section-specific collectors, advanced quality gates, provider quota reservation and the full review/approval/publishing workflow remain follow-up implementation work. AGORA output is always marked `needs_review` by the current deterministic gate and must not be auto-approved.
+
+This feature branch is not deployed. The database migration, Edge Function and frontend are not live until separately approved and deployed.
+
+## 10. Retirement of daily edition automation
 
 The following are no longer active product workflows:
 - scheduled collection/generation in `.github/workflows/world-shards-daily.yml`;
@@ -167,7 +173,7 @@ The following are no longer active product workflows:
 
 Disable or convert these workflows to manual-only after the new topic studio is implemented and tested. Do not delete historical content, editions, feedback or usage telemetry. Individual article publication remains a separate explicit user action.
 
-## 10. Acceptance tests
+## 11. Acceptance tests
 
 1. No scheduled trigger starts topic collection, article generation or publication.
 2. Frontend load causes no source/API/AI calls.
@@ -183,7 +189,7 @@ Disable or convert these workflows to manual-only after the new topic studio is 
 12. Historical content remains intact.
 13. Full tests run without production credentials.
 
-## 11. Delivery and release sequence
+## 12. Delivery and release sequence
 
 Implement on a feature branch and submit a PR:
 1. Canonical contract, shared section catalogue and database schema.
