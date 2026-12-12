@@ -48,7 +48,7 @@ Deno.serve(async (req: Request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const githubToken = Deno.env.get("GITHUB_ACTIONS_TOKEN") || "";
   const repository = Deno.env.get("GITHUB_REPOSITORY") || "JayB951/Synapse";
-  if (!supabaseUrl || !serviceKey || !githubToken) {
+  if (!supabaseUrl || !serviceKey) {
     return json({ error: "A Topic Studio szerveroldali kapcsolata még nincs teljesen konfigurálva." }, 503);
   }
 
@@ -227,6 +227,13 @@ Deno.serve(async (req: Request) => {
   if (insertError) {
     console.error("Topic Studio operation insert failed:", insertError);
     return json({ error: "A művelet sorba állítása nem sikerült." }, 500);
+  }
+
+  if (!githubToken) {
+    await supabase.from("shard_content_operations").update({
+      status: "failed", error_message: "A GitHub Actions token nincs konfigurálva.", completed_at: new Date().toISOString(),
+    }).eq("id", operationId);
+    return json({ error: "A GitHub Actions token nincs konfigurálva." }, 503);
   }
 
   try {
