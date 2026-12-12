@@ -235,7 +235,9 @@ def generate_article(operation):
     providers=[(provider,models[provider]) for provider in provider_order_for_section(section)]
     failures=[]; generated=None
     for provider,model in providers:
-        available,reason=provider_available(provider,model,section=section)
+        completion_reserve=1800 if provider=="groq" else 4096
+        estimated_request_tokens=(len(prompt)+3)//4+completion_reserve
+        available,reason=provider_available(provider,model,section=section,estimated_tokens=estimated_request_tokens)
         if not available:
             failures.append(provider+": "+reason); continue
         set_active_provider(provider,model,section=section)
