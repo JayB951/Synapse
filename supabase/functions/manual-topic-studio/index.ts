@@ -64,6 +64,19 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  async function recordAudit(operationType: string, articleId: string, topicId: string) {
+    const operationId = crypto.randomUUID();
+    const { error } = await supabase.from("shard_content_operations").insert({
+      id: operationId, operation_type: operationType, section_code: sectionCode,
+      topic_id: topicId, article_id: articleId, status: "succeeded",
+      idempotency_key: `topic-studio:${operationId}`,
+      request_payload: { action: operationType, section_code: sectionCode },
+      result_payload: { article_id: articleId },
+      started_at: new Date().toISOString(), completed_at: new Date().toISOString(),
+    });
+    if (error) console.error("Topic Studio audit insert failed:", error);
+  }
+
   if (action === "create_topic") {
     const title = String(payload.title || "").trim().slice(0, 240);
     const summary = String(payload.summary || "").trim().slice(0, 5000);
@@ -84,6 +97,84 @@ Deno.serve(async (req: Request) => {
       return json({ error: "A téma mentése nem sikerült." }, 500);
     }
     return json({ ok: true, topic: data }, 201);
+  }
+
+  const lifecycleActions = new Set(["revise_article","approve_article","reject_article","publish_article"]);
+  if (lifecycleActions.has(action)) {
+    const articleId = String(payload.article_id || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(articleId)) {
+      return json({ error: "Érvénytelen cikkazonosító." }, 400);
+    }
+    const { data: current, error: lookupError } = await supabase.from("shard_articles")
+      .select("*").eq("id", articleId).eq("section_code", sectionCode).maybeSingle();
+    if (lookupError || !current) return json({ error: "A cikk nem található ebben a rovatban." }, 404);
+
+    if (action === "revise_article") {
+      const title = String(payload.title || "").trim().slice(0,240);
+      const summary = String(payload.summary || "").trim().slice(0,5000);
+      const body = String(payload.body || "").trim().slice(0,30000);
+      if (!title || !summary || !body) return json({ error: "A cím, összefoglaló és cikk törzse kötelező." }, 400);
+      const { data: latest, error: versionError } = await supabase.from("shard_articles")
+        .select("version").eq("topic_id", current.topic_id).order("version", { ascending: false }).limit(1);
+      if (versionError) return json({ error: "A cikkverzió lekérdezése nem sikerült." }, 500);
+      const version = Number(latest?.[0]?.version || current.version) + 1;
+      const { data: revised, error: reviseError } = await supabase.from("shard_articles").insert({
+        topic_id: current.topic_id, section_code: sectionCode, version, title, summary, body,
+        image_url: current.image_url, source_attribution: current.source_attribution || {},
+        provider: current.provider, model: current.model, generation_operation_id: null,
+        quality_status: "pending", quality_report: { status: "pending", note: "Emberi szerkesztés; a minőségkaput újra kell futtatni." },
+        human_review_status: "pending", status: "draft",
+      }).select("id,topic_id,section_code,version,title,summary,body,image_url,quality_status,human_review_status,status,created_at").single();
+      if (reviseError || !revised) {
+        console.error("Topic Studio revision failed:", reviseError);
+        return json({ error: "Az új cikkverzió mentése nem sikerült." }, 500);
+      }
+      await recordAudit(action, revised.id, current.topic_id);
+      return json({ ok: true, article: revised, message: "Az új cikkverzió elmentve; a minőségellenőrzést újra kell futtatni." }, 201);
+    }
+
+    if (action === "approve_article") {
+      if (current.status !== "ready_for_review" || !["passed","needs_review"].includes(current.quality_status)) {
+        return json({ error: "Csak lefuttatott minőségkapun átesett, szerkesztői ellenőrzésre váró cikk hagyható jóvá." }, 409);
+      }
+      const note = String(payload.review_note || "").trim().slice(0,1000);
+      const now = new Date().toISOString();
+      const { error } = await supabase.from("shard_articles").update({
+        status: "approved", human_review_status: "approved", human_reviewed_at: now,
+        human_review_note: note || null, updated_at: now,
+      }).eq("id", articleId);
+      if (error) return json({ error: "A cikk jóváhagyása nem sikerült." }, 500);
+      await recordAudit(action, articleId, current.topic_id);
+      return json({ ok: true, status: "approved", message: "A cikk szerkesztőileg jóváhagyva." });
+    }
+
+    if (action === "reject_article") {
+      if (current.status !== "ready_for_review") {
+        return json({ error: "Elutasítani csak ellenőrzésre váró cikket lehet." }, 409);
+      }
+      const note = String(payload.review_note || "").trim().slice(0,1000);
+      const now = new Date().toISOString();
+      const { error } = await supabase.from("shard_articles").update({
+        status: "draft", human_review_status: "rejected", human_reviewed_at: now,
+        human_review_note: note || null, updated_at: now,
+      }).eq("id", articleId);
+      if (error) return json({ error: "A cikk elutasítását nem sikerült menteni." }, 500);
+      await recordAudit(action, articleId, current.topic_id);
+      return json({ ok: true, status: "draft", message: "A cikk elutasítva; szerkeszthető vagy újragenerálható." });
+    }
+
+    if (action === "publish_article") {
+      if (current.status !== "approved" || current.human_review_status !== "approved") {
+        return json({ error: "Publikálni csak ember által jóváhagyott cikket lehet." }, 409);
+      }
+      const now = new Date().toISOString();
+      const { error } = await supabase.from("shard_articles").update({
+        status: "published", published_at: now, updated_at: now,
+      }).eq("id", articleId);
+      if (error) return json({ error: "A cikk publikálási állapotát nem sikerült menteni." }, 500);
+      await recordAudit(action, articleId, current.topic_id);
+      return json({ ok: true, status: "published", message: "A cikk publikáltnak jelölve a Topic Studio tartalomtárában." });
+    }
   }
 
   if (action !== "collect_topics" && action !== "generate_article" && action !== "quality_check") {
