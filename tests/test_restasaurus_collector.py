@@ -60,6 +60,14 @@ class RestasaurusCollectorTests(unittest.TestCase):
         session.get.return_value = response
         self.assertEqual(len(collect_dinosaur_topics(2, session=session)), 1)
 
+
+    def test_missing_article_source_url_is_not_replaced_with_api_documentation(self):
+        record = sample_record()
+        record["source"]["wikipediaURL"] = ""
+        topic = normalize_dinosaur(record)
+        self.assertEqual(topic["source_url"], "")
+        self.assertEqual(topic["source_name"], "RESTasaurus / Wikipedia")
+
     def test_collector_does_not_generate_article_or_call_ai(self):
         session = Mock()
         response = Mock()
