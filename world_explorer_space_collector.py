@@ -328,7 +328,7 @@ def generate_editorial(kind, facts):
         try:
             response = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{active_model}:generateContent",
-                params={"key": api_key}, json=payload, headers=HEADERS, timeout=90,
+                json=payload, headers={**HEADERS, "x-goog-api-key": api_key, "Content-Type": "application/json"}, timeout=90,
             )
             if response.status_code == 429:
                 detail = (response.text or "")[:1200]
