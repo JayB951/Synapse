@@ -121,7 +121,7 @@ Deno.serve(async (req: Request) => {
       const { data: revised, error: reviseError } = await supabase.from("shard_articles").insert({
         topic_id: current.topic_id, section_code: sectionCode, version, title, summary, body,
         image_url: current.image_url, source_attribution: current.source_attribution || {},
-        provider: current.provider, model: current.model, generation_operation_id: null,
+        provider: "manual_edit", model: null, generation_operation_id: null,
         quality_status: "pending", quality_report: { status: "pending", note: "Emberi szerkesztés; a minőségkaput újra kell futtatni." },
         human_review_status: "pending", status: "draft",
       }).select("id,topic_id,section_code,version,title,summary,body,image_url,quality_status,human_review_status,status,created_at").single();
