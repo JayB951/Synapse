@@ -289,14 +289,15 @@
       const card=el("div","quota-row");
       const heading=el("div","quota-row-heading");
       heading.append(el("strong","",String(row.provider||"").toUpperCase()));
-      heading.append(el("span","quota-share",Math.round(Number(row.share||0)*100)+"% részesedés"));
+      heading.append(el("span","quota-share",Math.round(Number(row.share||0)*100)+"% alaprészesedés"));
       card.append(heading);
       if(row.configured) {
-        card.append(el("p","quota-values",number(row.used)+" / "+number(row.section_budget)+" token a rovatkeretből · teljes keret: "+number(row.budget)));
-        card.append(el("p","quota-remaining",number(row.remaining)+" token maradt a rovatcsoport keretéből"));
+        card.append(el("p","quota-values","Teljes napi felhasználás: "+number(row.used)+" / "+number(row.budget)+" token"));
+        card.append(el("p","quota-remaining","Ehhez a rovatcsoporthoz most elérhető: "+number(row.remaining)+" token · védett tartalék: "+number(row.protected_reserve_remaining)));
+        card.append(el("p","quota-hint","A rovatok közös keretet használnak; az alaprészesedés nem kemény limit, a fel nem használt keret átjárható."));
       } else {
         card.append(el("p","quota-values","Nincs alkalmazásszintű keret beállítva."));
-        card.append(el("p","quota-remaining","A szolgáltató saját ingyenes kvótája érvényes."));
+        card.append(el("p","quota-remaining","A szolgáltató saját ingyenes kvótája érvényes; a rovatok között nincs mesterséges tokenlimit."));
       }
       list.append(card);
     });
