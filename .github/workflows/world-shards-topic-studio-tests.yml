@@ -4,21 +4,19 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "world_shards/roster.py"
-      - "world_shards/restasaurus_collector.py"
-      - "world_shards/topic_studio_worker.py"
-      - "world_shards/model_policy.py"
+      - "world_shards/**"
       - "frontend/index.html"
       - "frontend/style.css"
       - "frontend/topic-studio.js"
       - "frontend/sections.json"
       - "supabase/functions/manual-topic-studio/index.ts"
       - "supabase/migrations/20261212130000_manual_topic_studio.sql"
-      - "supabase/config.toml"
       - "tests/test_manual_roster.py"
       - "tests/test_restasaurus_collector.py"
+      - "tests/test_manual_topic_collectors.py"
       - "tests/test_topic_studio_worker.py"
       - "tests/test_topic_studio_model_policy.py"
+      - "tests/test_quota_policy.py"
       - ".github/workflows/world-shards-topic-studio-tests.yml"
   workflow_dispatch:
 
@@ -35,19 +33,25 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: Install runtime dependencies
         run: python -m pip install --no-cache-dir requests
       - name: Validate frontend JavaScript and canonical JSON catalogue
         run: |
           node --check frontend/topic-studio.js
           python -m json.tool frontend/sections.json > /dev/null
+      - name: Type-check manual Supabase Edge Function
+        run: deno check --no-lock supabase/functions/manual-topic-studio/index.ts
       - name: Compile new Python modules
-        run: |
-          python -m py_compile world_shards/roster.py world_shards/restasaurus_collector.py world_shards/manual_topic_collectors.py
-          python -m py_compile world_shards/topic_studio_worker.py world_shards/model_policy.py world_shards/quota_policy.py
-      - name: Run manual catalogue, collector, worker and model policy tests
+        run: python -m compileall -q world_shards ai_usage_telemetry.py
+      - name: Run manual Topic Studio tests
         run: |
           python -m unittest discover -s tests -p 'test_manual_roster.py' -v
           python -m unittest discover -s tests -p 'test_restasaurus_collector.py' -v
+          python -m unittest discover -s tests -p 'test_manual_topic_collectors.py' -v
           python -m unittest discover -s tests -p 'test_topic_studio_worker.py' -v
           python -m unittest discover -s tests -p 'test_topic_studio_model_policy.py' -v
+          python -m unittest discover -s tests -p 'test_quota_policy.py' -v
