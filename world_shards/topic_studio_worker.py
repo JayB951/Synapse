@@ -95,25 +95,91 @@ Készíts pontos, természetes magyar cikket. Kizárólag a mentett téma és fo
 {{"title":"...","summary":"...","body":"..."}}"""
 
 def quality_check(section_code, article, topic):
-    blocking=[]
-    review=[]
-    if not article["title"]: blocking.append("Hiányzik a cím.")
-    if not article["summary"]: blocking.append("Hiányzik az összefoglaló.")
+    blocking=[]; review=[]
+    title=str(article.get("title") or "").strip()
+    summary=str(article.get("summary") or "").strip()
+    body=str(article.get("body") or "").strip()
+    combined=(title+" "+summary+" "+body).casefold()
+    metadata=topic.get("topic_metadata") or {}
+    attribution=topic.get("attribution") or {}
+    if not title: blocking.append("Hiányzik a cím.")
+    if not summary: blocking.append("Hiányzik az összefoglaló.")
     minimum=350 if section_code in ("closing_comic","closing_joke") else 700
-    if len(article["body"])<minimum: blocking.append("A cikk törzse túl rövid.")
-    source_optional = section_code in {"vs","monster_hunt","captain_bridge","team_up","closing_comic","closing_joke"}
-    if not source_optional and not str(topic.get("source_url") or "").strip(): blocking.append("Nincs rögzített forrás URL.")
+    if len(body)<minimum: blocking.append("A cikk törzse túl rövid.")
+    source_optional={"vs","monster_hunt","captain_bridge","team_up","closing_comic","closing_joke"}
+    source_url=str(topic.get("source_url") or "").strip()
+    if section_code not in source_optional and not source_url:
+        blocking.append("Nincs rögzített forrás URL.")
+
     if section_code in ("agora_hungary","agora_world"):
-        body=article["body"].lower()
-        if "provokatív" not in body: review.append("A provokatív kérdés meglétét szerkesztőnek kell ellenőriznie.")
-        if "szület" not in body: review.append("A történelmi személyek életrajzi adatainak meglétét ellenőrizni kell.")
-        # AGORA argument consistency, historical accuracy and persona attribution
-        # are not safely machine-verifiable by this deterministic gate alone.
-        review.append("Kötelező emberi AGORA-ellenőrzés: pontosan két történelmi személy, évszámok, álláspontok és logikai következetesség.")
+        if "provokatív" not in combined: review.append("Ellenőrizd, hogy valóban szerepel-e egy egyértelmű provokatív kérdés.")
+        if "szület" not in combined: review.append("Ellenőrizd a két történelmi személy életrajzi évszámait.")
+        review.append("Kötelező emberi AGORA-ellenőrzés: pontosan két történelmi személy, külön álláspontok, egyedi kérdés, következetes vita és egyetlen azonosított forrás.")
+    elif section_code=="research_frontier":
+        if not metadata.get("doi") and not metadata.get("publication_year"): review.append("Ellenőrizd a publikáció bibliográfiai adatait.")
+        if len(str((topic.get("source_payload") or {}).get("abstract") or ""))<100: review.append("A mentett absztrakt rövid vagy hiányzik; ellenőrizd az eredeti publikációt.")
+        review.append("Ellenőrizd a módszert, eredményt, korlátokat és azt, hogy az összefoglaló nem állít-e többet a kutatásnál.")
+    elif section_code=="art_of_the_day":
+        image=(attribution.get("image") or {})
+        if not image.get("author") or not image.get("license"): review.append("A kép szerzője vagy licence hiányos; képet csak ellenőrzött licenccel használj.")
+        review.append("Ellenőrizd az alkotó, korszak, technika és műértelmezés tényszerűségét.")
+    elif section_code=="what_if":
+        film=str(metadata.get("film_title") or "").casefold()
+        if film and film not in combined: blocking.append("Az eredeti film nem azonosítható a cikkben.")
+        if len(body.split())<250: review.append("Ellenőrizd, hogy a WHAT IF történet elég részletes és következetes-e.")
+    elif section_code=="vs":
+        competitors=metadata.get("competitors") or []
+        missing=[name for name in competitors if str(name).casefold() not in combined]
+        if missing: blocking.append("Hiányzik az összevetés egyik szereplője: "+", ".join(missing))
+        review.append("Ellenőrizd, hogy mindkét fél azonos mélységben szerepel-e, és nincs-e előre kihirdetett győztes.")
+    elif section_code=="music_of_the_day":
+        artist=str(metadata.get("artist_name") or "").casefold()
+        track=str(metadata.get("track_name") or "").casefold()
+        if artist and artist not in combined: blocking.append("A kiválasztott előadó nem szerepel a cikkben.")
+        if track and track not in combined: blocking.append("A kiválasztott zeneszám nem szerepel a cikkben.")
+        review.append("Ellenőrizd a dátumot, műfajt és az előadói háttér tényeit.")
+    elif section_code=="world_explorer_places":
+        tokens=[x.casefold() for x in title.split() if len(x)>3]
+        if tokens and not any(token in combined for token in tokens): blocking.append("A konkrét helyszín nem azonosítható a cikkben.")
+        review.append("Ellenőrizd a földrajzi adatokat és a helyszínhez kötött állításokat.")
+    elif section_code=="world_explorer_life":
+        name=str(metadata.get("scientific_name") or "").casefold()
+        if name and name not in combined: blocking.append("A tudományos fajnév hiányzik a cikkből.")
+        review.append("Ellenőrizd a rendszertani besorolást, élőhelyet és ökológiai állításokat.")
+    elif section_code=="world_explorer_exoplanets":
+        if title.casefold() not in combined: blocking.append("Az exobolygó neve hiányzik a cikkből.")
+        review.append("Ellenőrizd a NASA-adatokkal a csillagot, pályát és a mérési bizonytalanságokat.")
+    elif section_code=="world_explorer_dinosaurs":
+        if title.casefold() not in combined: blocking.append("A dinoszaurusz neve hiányzik a cikkből.")
+        if not metadata.get("temporal_range"): review.append("Ellenőrizd a földtörténeti korszakot.")
+        if not metadata.get("diet"): review.append("Ellenőrizd a táplálkozásra vonatkozó forrásadatot.")
+        review.append("Ellenőrizd a rendszertani besorolást és a RESTasaurus/Wikipedia forrásadatokat.")
+    elif section_code=="battlefield":
+        review.append("Ellenőrizd az ütközet dátumát, helyszínét, résztvevőit, döntéseit és következményeit történeti források alapján.")
+    elif section_code=="unsolved":
+        if not any(term in combined for term in ("nem ismert","nem bizonyított","hipotézis","bizonytalan","megoldatlan")):
+            review.append("Ellenőrizd, hogy világosan elválasztja-e a dokumentált tényeket a hipotézisektől.")
+    elif section_code=="language_of_the_day":
+        if not any(mark in body for mark in ("„","«","példa","például")): review.append("Ellenőrizd, hogy szerepelnek-e konkrét nyelvi példák.")
+    elif section_code=="cisa_daily_challenge":
+        review.append("Kötelező szakmai ellenőrzés: kérdés, négy válaszlehetőség, egyértelmű legjobb válasz, indoklás és ISACA/CISA megfelelőség.")
+    elif section_code=="fundamentals":
+        review.append("Ellenőrizd a fogalmi pontosságot, a lépésenkénti magyarázatot és a példát.")
+    elif section_code=="the_thinker":
+        review.append("Ellenőrizd, hogy az érvek és ellenérvek valóban ütköznek-e, és a filozófiai fogalmak pontosak-e.")
+    elif section_code=="monster_hunt":
+        review.append("Ellenőrizd, hogy a szörny képességei, gyengeségei és játékszabályai belsőleg következetesek-e.")
+    elif section_code=="captain_bridge":
+        review.append("Ellenőrizd, hogy a parancsnoki döntésnek több valós trade-offja és nem előre eldöntött megoldása van-e.")
+    elif section_code=="team_up":
+        review.append("Ellenőrizd az univerzum egységét, a karakterek költségét és a csapatépítési szabályokat.")
+    elif section_code in ("closing_comic","closing_joke"):
+        review.append("Szerkesztői ellenőrzés: eredetiség, érthetőség és megfelelő hossz.")
     status="failed" if blocking else ("needs_review" if review else "passed")
     return {"status":status,"issues":blocking+review,"blocking_issues":blocking,
-            "review_issues":review,"body_length":len(article["body"]),
-            "source_present":bool(topic.get("source_url"))}
+            "review_issues":review,"body_length":len(body),"source_present":bool(source_url),
+            "section_checks":len(review)+len(blocking)}
+
 
 def collect(operation):
     section=operation["section_code"]
