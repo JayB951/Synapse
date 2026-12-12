@@ -1,6 +1,6 @@
 import unittest
 
-from world_shards.topic_studio_worker import GUIDANCE, build_prompt, parse_json, quality_check
+from unittest.mock import patch\n\nfrom world_shards.topic_studio_worker import GUIDANCE, build_prompt, parse_json, quality_check, run_quality_check
 
 
 class TopicStudioWorkerTests(unittest.TestCase):
@@ -46,6 +46,39 @@ class TopicStudioWorkerTests(unittest.TestCase):
         article = {"title": "Cím", "summary": "Összefoglaló", "body": "x" * 800}
         result = quality_check("research_frontier", article, topic)
         self.assertEqual(result["status"], "passed")
+
+
+    @patch("world_shards.topic_studio_worker.rest")
+    def test_quality_check_is_a_separate_manual_operation(self, rest_mock):
+        article = {
+            "id": "article-1", "topic_id": "topic-1", "title": "Cím",
+            "summary": "Összefoglaló", "body": "x" * 800,
+        }
+        topic = {"source_url": "https://example.org/source"}
+        rest_mock.side_effect = [[article], [topic], None]
+        result = run_quality_check({
+            "article_id": "article-1",
+            "section_code": "research_frontier",
+        })
+        self.assertEqual(result["quality"]["status"], "passed")
+        self.assertEqual(result["article_status"], "ready_for_review")
+        self.assertEqual(rest_mock.call_args_list[-1].args[:2], ("PATCH", "shard_articles"))
+
+    @patch("world_shards.topic_studio_worker.rest")
+    def test_manual_agora_quality_check_keeps_article_in_human_review(self, rest_mock):
+        article = {
+            "id": "article-2", "topic_id": "topic-2", "title": "AGORA",
+            "summary": "Összefoglaló",
+            "body": ("A születési adatok ismertek. Provokatív kérdés: miért? " * 30),
+        }
+        topic = {"source_url": "https://example.org/source"}
+        rest_mock.side_effect = [[article], [topic], None]
+        result = run_quality_check({
+            "article_id": "article-2",
+            "section_code": "agora_hungary",
+        })
+        self.assertEqual(result["quality"]["status"], "needs_review")
+        self.assertEqual(result["article_status"], "ready_for_review")
 
     def test_agora_is_never_auto_approved_by_basic_deterministic_gate(self):
         topic = {"source_url": "https://example.org/source"}
