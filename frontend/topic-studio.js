@@ -330,7 +330,7 @@
   }
 
   function selectBusy() {
-    $("#collect-button").disabled = busy || selectedCode !== "world_explorer_dinosaurs";
+    $("#collect-button").disabled = busy;
     $("#refresh-button").disabled = busy;
     document.querySelectorAll(".topic-card-actions button, .article-card-actions button").forEach((button) => button.disabled = busy);
     $("#manual-topic-form").querySelector("button").disabled = busy;
