@@ -238,7 +238,7 @@ begin
     and operation_id <> p_operation_id;
 
   v_total_used := v_agora_used + v_research_used + v_general_used;
-  if p_left(section_code, 6) = 'agora_' then
+  if left(p_section_code, 6) = 'agora_' then
     v_bucket := 'agora';
     v_bucket_used := v_agora_used;
     v_share := p_agora_share;
