@@ -254,7 +254,7 @@ def generate_article(operation):
     providers=[(provider,models[provider]) for provider in provider_order_for_section(section)]
     failures=[]; generated=None
     for provider,model in providers:
-        completion_reserve=1800 if provider=="groq" else 4096
+        completion_reserve=4096  # Reserve the full max_output_tokens for every provider.
         estimated_request_tokens=(len(prompt)+3)//4+completion_reserve
         available,reason=provider_available(provider,model,section=section,estimated_tokens=estimated_request_tokens)
         if not available:
