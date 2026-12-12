@@ -12,6 +12,8 @@
   let operations = [];
   let usageRows = [];
   let busy = false;
+  let refreshInFlight = false;
+  let operationPollTimer = null;
 
   function status(title, message, code = "MANUAL MODE") {
     $("#studio-status-title").textContent = title;
@@ -253,9 +255,21 @@
     });
   }
 
+  function scheduleOperationPoll() {
+    const pending = operations.some((operation) => operation.status === "queued" || operation.status === "running");
+    if (!pending || operationPollTimer) return;
+    operationPollTimer = window.setTimeout(async () => {
+      operationPollTimer = null;
+      await refreshData();
+    }, 5000);
+  }
+
   async function refreshData() {
+    if (refreshInFlight) return;
+    refreshInFlight = true;
     if (!base || !anon) {
       status("Kapcsolati beállítás hiányzik", "A nyilvános Supabase URL vagy publishable key nincs konfigurálva.", "CONFIG ERROR");
+      refreshInFlight = false;
       return;
     }
     try {
@@ -275,6 +289,9 @@
       status("A tématár nem érhető el", error.message, "SUPABASE · ERROR");
       $("#topic-list").replaceChildren(el("p", "empty-state", "A tématár nem olvasható. Ellenőrizd, hogy a Topic Studio adatbázis-migráció telepítve van-e."));
       $("#article-list").replaceChildren(el("p", "empty-state", "A cikklista nem olvasható."));
+    } finally {
+      refreshInFlight = false;
+      scheduleOperationPoll();
     }
   }
 
