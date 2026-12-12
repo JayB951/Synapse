@@ -99,6 +99,53 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, topic: data }, 201);
   }
 
+  if (action === "quota_status") {
+    if (!githubToken) return json({ error: "A napi kvóták lekérdezéséhez hiányzik a GitHub token." }, 503);
+    const variablesResponse = await fetch(`https://api.github.com/repos/${repository}/actions/variables?per_page=100`, {
+      headers: { "Accept":"application/vnd.github+json", "Authorization":`Bearer ${githubToken}`,
+        "X-GitHub-Api-Version":"2022-11-28" },
+    });
+    if (!variablesResponse.ok) return json({ error:"A repository kvótabeállításai nem olvashatók." },503);
+    const variablePayload = await variablesResponse.json();
+    const variables = new Map((variablePayload.variables || []).map((item: {name:string,value:string}) => [item.name,item.value]));
+    const numberVar = (name:string, fallback:number) => {
+      const raw=String(variables.get(name) ?? "").trim();
+      if (!raw) return fallback;
+      const parsed=Number(raw);
+      return Number.isFinite(parsed) ? parsed : fallback;
+    };
+    const budgets = {
+      gemini:numberVar("WS_GEMINI_DAILY_TOKEN_BUDGET",0),
+      cloudflare:numberVar("WS_CLOUDFLARE_DAILY_TOKEN_BUDGET",0),
+      groq:numberVar("WS_GROQ_DAILY_TOKEN_BUDGET",0),
+    };
+    const agoraShare=numberVar("WS_AGORA_DAILY_TOKEN_SHARE",0.35);
+    const researchShare=numberVar("WS_RESEARCH_DAILY_TOKEN_SHARE",0.25);
+    const unknownReserve=Math.max(0,numberVar("WS_UNKNOWN_USAGE_TOKEN_RESERVE",1500));
+    if (agoraShare<0 || researchShare<0 || agoraShare+researchShare>=1) {
+      return json({error:"Érvénytelen rovatonkénti tokenkeret-megosztás."},500);
+    }
+    const localDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Budapest",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+    const {data:usageRows,error:usageError}=await supabase.from("shard_ai_usage_daily_summary")
+      .select("provider,section_code,total_tokens,unknown_usage_calls").eq("edition_date",localDate);
+    if (usageError) return json({error:"A napi AI-tokenfelhasználás nem olvasható."},503);
+    const bucket=sectionCode.startsWith("agora_") ? "agora" : (sectionCode==="research_frontier" ? "research" : "general");
+    const share=bucket==="agora" ? agoraShare : (bucket==="research" ? researchShare : 1-agoraShare-researchShare);
+    const providers=["gemini","cloudflare","groq"].map((provider)=>{
+      const budget=budgets[provider as keyof typeof budgets];
+      const used=(usageRows || []).filter((row)=>row.provider===provider && (
+        bucket==="agora" ? String(row.section_code).startsWith("agora_") :
+        bucket==="research" ? row.section_code==="research_frontier" :
+        !String(row.section_code).startsWith("agora_") && row.section_code!=="research_frontier"
+      )).reduce((sum,row)=>sum+Number(row.total_tokens || 0)+Number(row.unknown_usage_calls || 0)*unknownReserve,0);
+      const sectionBudget=budget>0 ? Math.floor(budget*share) : null;
+      const remaining=sectionBudget===null ? null : Math.max(0,sectionBudget-used);
+      return {provider,budget:budget>0?budget:null,section_budget:sectionBudget,share,used,
+        remaining,configured:budget>0,unknown_usage_reserve:unknownReserve};
+    });
+    return json({ok:true,edition_date:localDate,section_code:sectionCode,bucket,providers});
+  }
+
   const lifecycleActions = new Set(["revise_article","approve_article","reject_article","publish_article"]);
   if (lifecycleActions.has(action)) {
     const articleId = String(payload.article_id || "").trim();
