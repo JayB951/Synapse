@@ -1,10 +1,16 @@
 import unittest
 from unittest.mock import patch, Mock
 
-from world_shards.manual_topic_collectors import collect_section_topics, _topic
+from world_shards.manual_topic_collectors import collect_section_topics, _topic, MANUAL_COLLECTOR_SECTIONS
 
 
 class ManualTopicCollectorsTests(unittest.TestCase):
+
+    def test_all_non_dinosaur_roster_sections_have_manual_collectors(self):
+        from world_shards.roster import SECTIONS
+        expected={section["code"] for section in SECTIONS}-{"world_explorer_dinosaurs"}
+        self.assertEqual(MANUAL_COLLECTOR_SECTIONS,expected)
+
     def test_quantity_is_bounded(self):
         for value in (0, 11, -1):
             with self.subTest(value=value), self.assertRaises(ValueError):
