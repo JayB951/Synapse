@@ -1,0 +1,45 @@
+name: World Shards – Topic Studio PostgreSQL migration tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261212130000_manual_topic_studio.sql"
+      - "tests/sql/**"
+      - ".github/workflows/world-shards-topic-studio-sql-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migration-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: topic-studio-test
+          POSTGRES_DB: topic_studio_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d topic_studio_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create the pre-existing World Shards usage schema
+        env:
+          PGPASSWORD: topic-studio-test
+        run: psql -h localhost -U postgres -d topic_studio_test -v ON_ERROR_STOP=1 -f tests/sql/manual_topic_studio_fixture.sql
+      - name: Execute the complete Topic Studio migration on PostgreSQL 17
+        env:
+          PGPASSWORD: topic-studio-test
+        run: psql -h localhost -U postgres -d topic_studio_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261212130000_manual_topic_studio.sql
+      - name: Verify RLS, grants, safe views and atomic quota reservation behavior
+        env:
+          PGPASSWORD: topic-studio-test
+        run: psql -h localhost -U postgres -d topic_studio_test -v ON_ERROR_STOP=1 -f tests/sql/test_manual_topic_studio_migration.sql
