@@ -1,0 +1,317 @@
+(() => {
+  const sections = [
+    ["agora_hungary","Magyar AGORA","AGORA","Magyar közélet, történelmi vitapartnerrel"],
+    ["agora_world","Világ AGORA","AGORA","Nemzetközi közélet, történelmi vitapartnerrel"],
+    ["research_frontier","Research Frontier","TUDOMÁNY","Kutatások és tudományos felismerések"],
+    ["art_of_the_day","Art of the Day","KULTÚRA","Műalkotások és alkotók"],
+    ["what_if","What If","ÖTLETEK","Filmes alternatív történetek"],
+    ["vs","VS","ÖTLETEK","Kiegyensúlyozott összehasonlítások"],
+    ["music_of_the_day","Music of the Day","KULTÚRA","Előadók, dalok és zenei háttér"],
+    ["world_explorer_places","World Explorer · Helyek","WORLD EXPLORER","Helyszínek és kultúrák"],
+    ["world_explorer_life","World Explorer · Élővilág","WORLD EXPLORER","Fajok és élőlények"],
+    ["world_explorer_exoplanets","World Explorer · Exobolygók","WORLD EXPLORER","Megerősített exobolygók"],
+    ["world_explorer_dinosaurs","World Explorer · Dinoszauruszok","WORLD EXPLORER","Dinoszaurusz-témák a RESTasaurus API-ból"],
+    ["the_thinker","The Thinker","GONDOLATOK","Filozófia és eszmék"],
+    ["fundamentals","Alapok","TANULÁS","Közérthető alapozó magyarázatok"],
+    ["battlefield","Battlefield","TÖRTÉNELEM","Valós történelmi ütközetek elemzése"],
+    ["unsolved","Unsolved","GONDOLATOK","Megfejtetlen rejtélyek"],
+    ["language_of_the_day","Language of the Day","KULTÚRA","Nyelvek és nyelvi felfedezések"],
+    ["cisa_daily_challenge","CISA Challenge","TANULÁS","IT audit gyakorlóhelyzetek"],
+    ["monster_hunt","Napi szörnyvadászat","JÁTÉK","Harcos · Mágus · Tolvaj"],
+    ["captain_bridge","Kapitány a hídon","JÁTÉK","Sci-fi parancsnoki döntések"],
+    ["team_up","Team UP","JÁTÉK","Csapatépítés fikciós univerzumokban"],
+    ["closing_comic","Képregény","KULTÚRA","Képregények és képkockaötletek"],
+    ["closing_joke","Vicc","KULTÚRA","Rövid, eredeti humor"]
+  ];
+
+  const $ = (selector) => document.querySelector(selector);
+  const config = window.WORLD_SHARDS_CONFIG || {};
+  const base = String(config.supabaseUrl || "").replace(/\/$/, "");
+  const anon = config.supabaseAnonKey || "";
+  const endpoint = base + "/functions/v1/manual-topic-studio";
+  let selectedCode = "agora_hungary";
+  let topics = [];
+  let articles = [];
+  let operations = [];
+  let busy = false;
+
+  function status(title, message, code = "MANUAL MODE") {
+    $("#studio-status-title").textContent = title;
+    $("#studio-status-text").textContent = message;
+    $("#studio-status-code").textContent = code;
+  }
+
+  function headers(json = false) {
+    const value = { apikey: anon, Authorization: "Bearer " + anon, Accept: "application/json" };
+    if (json) value["Content-Type"] = "application/json";
+    return value;
+  }
+
+  async function rest(table, query) {
+    const response = await fetch(base + "/rest/v1/" + table + "?" + query, {
+      headers: headers(), cache: "no-store"
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error("Supabase " + table + " HTTP " + response.status + ": " + detail.slice(0, 250));
+    }
+    return response.json();
+  }
+
+  async function invoke(payload) {
+    const response = await fetch(endpoint, {
+      method: "POST", headers: headers(true), body: JSON.stringify(payload), cache: "no-store"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "A művelet nem indítható (HTTP " + response.status + ").");
+    return result;
+  }
+
+  function el(tag, className, value) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (value !== undefined && value !== null) node.textContent = String(value);
+    return node;
+  }
+
+  function safeLink(url, label) {
+    if (!url) return null;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:") return null;
+      const link = el("a", "topic-source-link", label || parsed.hostname);
+      link.href = parsed.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      return link;
+    } catch (_) { return null; }
+  }
+
+  function renderSections(filter = "") {
+    const list = $("#section-list");
+    list.replaceChildren();
+    const needle = filter.trim().toLocaleLowerCase("hu");
+    let lastGroup = "";
+    sections.filter((section) => section[1].toLocaleLowerCase("hu").includes(needle) ||
+      section[2].toLocaleLowerCase("hu").includes(needle)).forEach((section) => {
+      if (section[2] !== lastGroup) {
+        list.append(el("div", "section-group-label", section[2]));
+        lastGroup = section[2];
+      }
+      const button = el("button", "section-choice" + (section[0] === selectedCode ? " active" : ""));
+      button.type = "button";
+      button.dataset.code = section[0];
+      button.append(el("span", "section-choice-name", section[1]));
+      button.append(el("span", "section-choice-arrow", "↗"));
+      button.addEventListener("click", () => selectSection(section[0]));
+      list.append(button);
+    });
+  }
+
+  function selectSection(code) {
+    selectedCode = code;
+    const section = sections.find((item) => item[0] === code);
+    if (!section) return;
+    $("#selected-section-group").textContent = section[2];
+    $("#selected-section-name").textContent = section[1];
+    $("#selected-section-description").textContent = section[3];
+    $("#selected-section-code").textContent = code;
+    const dinosaur = code === "world_explorer_dinosaurs";
+    $("#collect-button").disabled = busy || !dinosaur;
+    $("#collect-button").textContent = dinosaur ? "DINÓTÉMÁK GYŰJTÉSE" : "GYŰJTŐ HAMAROSAN";
+    $("#collector-description").textContent = dinosaur
+      ? "RESTasaurus: 1–10 különálló dinoszaurusz-téma. A gyűjtés nem generál cikket."
+      : "Ehhez a rovathoz a külső gyűjtő még nincs bekötve. Kézi témát már most is rögzíthetsz, abból cikket generálhatsz.";
+    renderSections($("#section-search").value);
+    refreshData();
+  }
+
+  function renderTopics() {
+    const list = $("#topic-list");
+    list.replaceChildren();
+    $("#topic-count").textContent = topics.length + " TÉMA";
+    if (!topics.length) {
+      list.append(el("p", "empty-state", "Ebben a rovatban még nincs téma. Rögzíts egyet kézzel, vagy indítsd el a támogatott gyűjtőt."));
+      return;
+    }
+    topics.forEach((topic) => {
+      const card = el("article", "topic-card");
+      const top = el("div", "topic-card-top");
+      top.append(el("span", "topic-state", String(topic.status || "candidate").toUpperCase()));
+      top.append(el("span", "topic-date", topic.collected_at ? new Date(topic.collected_at).toLocaleString("hu-HU") : ""));
+      card.append(top);
+      card.append(el("h4", "topic-card-title", topic.title));
+      if (topic.summary) card.append(el("p", "topic-card-summary", topic.summary));
+      const source = safeLink(topic.source_url, topic.source_name || "Forrás megnyitása");
+      if (source) card.append(source);
+      if (topic.topic_metadata && Object.keys(topic.topic_metadata).length) {
+        const metadata = topic.topic_metadata;
+        const facts = [metadata.temporal_range, metadata.diet, metadata.locomotion_type].filter(Boolean).join(" · ");
+        if (facts) card.append(el("p", "topic-facts", facts));
+      }
+      const actions = el("div", "topic-card-actions");
+      const generate = el("button", "studio-primary-button", "CIKK GENERÁLÁSA");
+      generate.type = "button";
+      generate.disabled = busy;
+      generate.addEventListener("click", () => startGeneration(topic));
+      actions.append(generate);
+      card.append(actions);
+      list.append(card);
+    });
+  }
+
+  function renderArticles() {
+    const list = $("#article-list");
+    list.replaceChildren();
+    $("#article-count").textContent = articles.length + " CIKK";
+    if (!articles.length) {
+      list.append(el("p", "empty-state", "Még nincs generált cikk ehhez a rovathoz."));
+      return;
+    }
+    articles.forEach((article) => {
+      const card = el("article", "article-version-card");
+      const top = el("div", "article-version-top");
+      top.append(el("span", "article-version-number", "VERZIÓ " + article.version));
+      top.append(el("span", "quality-state " + (article.quality_status || "pending"), String(article.quality_status || "pending").replaceAll("_", " ").toUpperCase()));
+      card.append(top);
+      card.append(el("h4", "article-version-title", article.title));
+      card.append(el("p", "article-version-summary", article.summary));
+      const meta = [article.provider, article.model].filter(Boolean).join(" · ");
+      if (meta) card.append(el("p", "article-model-meta", meta));
+      const open = el("button", "studio-secondary-button", "CIKK MEGNYITÁSA");
+      open.type = "button";
+      open.addEventListener("click", () => openArticle(article));
+      card.append(open);
+      list.append(card);
+    });
+  }
+
+  function openArticle(article) {
+    $("#reader-meta").textContent = "VERZIÓ " + article.version + " · " + (article.quality_status || "pending");
+    $("#reader-title").textContent = article.title || "";
+    $("#reader-summary").textContent = article.summary || "";
+    $("#reader-body").textContent = article.body || "";
+    const attribution = $("#reader-attribution");
+    attribution.replaceChildren();
+    const source = article.source_attribution || {};
+    attribution.append(el("strong", "", source.source_name || "Forrásadat"));
+    const link = safeLink(source.source_url, source.source_url || "Forrás");
+    if (link) attribution.append(link);
+    const imageInfo = source.attribution && source.attribution.image;
+    if (imageInfo) {
+      attribution.append(el("p", "", "Kép szerzője: " + (imageInfo.author || "nincs megadva") +
+        " · Licenc: " + (imageInfo.license || "nincs megadva")));
+    }
+    const report = article.quality_report || {};
+    if (Array.isArray(report.issues) && report.issues.length) {
+      attribution.append(el("p", "quality-issues", "Minőségkapu: " + report.issues.join(" ")));
+    }
+    $("#studio-reader").showModal();
+  }
+
+  function renderOperations() {
+    const list = $("#operation-list");
+    list.replaceChildren();
+    if (!operations.length) {
+      list.append(el("p", "empty-state", "Még nem indult művelet."));
+      return;
+    }
+    operations.forEach((operation) => {
+      const row = el("div", "operation-row");
+      const info = el("div", "operation-row-info");
+      const action = operation.operation_type === "collect_topics" ? "TÉMAGYŰJTÉS" : "CIKKGENERÁLÁS";
+      info.append(el("strong", "", action + " · " + (sections.find((s) => s[0] === operation.section_code)?.[1] || operation.section_code)));
+      info.append(el("span", "operation-time", new Date(operation.created_at).toLocaleString("hu-HU")));
+      row.append(info);
+      row.append(el("span", "operation-state " + operation.status, String(operation.status).toUpperCase()));
+      list.append(row);
+    });
+  }
+
+  async function refreshData() {
+    if (!base || !anon) {
+      status("Kapcsolati beállítás hiányzik", "A nyilvános Supabase URL vagy publishable key nincs konfigurálva.", "CONFIG ERROR");
+      return;
+    }
+    try {
+      const [topicRows, articleRows, operationRows] = await Promise.all([
+        rest("shard_topics", "select=id,section_code,title,summary,source_name,source_url,status,collected_at,topic_metadata&section_code=eq." + encodeURIComponent(selectedCode) + "&order=collected_at.desc&limit=100"),
+        rest("shard_articles", "select=id,topic_id,section_code,version,title,summary,body,source_attribution,provider,model,quality_status,quality_report,status,created_at&section_code=eq." + encodeURIComponent(selectedCode) + "&order=created_at.desc&limit=100"),
+        rest("shard_content_operation_status", "select=id,operation_type,section_code,topic_id,article_id,status,started_at,completed_at,created_at,updated_at&order=created_at.desc&limit=15")
+      ]);
+      topics = topicRows || [];
+      articles = articleRows || [];
+      operations = operationRows || [];
+      renderTopics(); renderArticles(); renderOperations();
+      status("Topic Studio csatlakoztatva", "A kiválasztott rovat témái és cikkei betöltődtek.", "MANUAL MODE · READY");
+    } catch (error) {
+      status("A tématár nem érhető el", error.message, "SUPABASE · ERROR");
+      $("#topic-list").replaceChildren(el("p", "empty-state", "A tématár nem olvasható. Ellenőrizd, hogy a Topic Studio adatbázis-migráció telepítve van-e."));
+      $("#article-list").replaceChildren(el("p", "empty-state", "A cikklista nem olvasható."));
+    }
+  }
+
+  async function startCollection() {
+    if (busy || selectedCode !== "world_explorer_dinosaurs") return;
+    busy = true; selectBusy();
+    try {
+      const count = Number($("#collection-count").value);
+      const result = await invoke({ action: "collect_topics", section_code: selectedCode, count });
+      status("Dinoszaurusz-témagyűjtés elindult", "Műveletazonosító: " + result.operation_id, "COLLECTION · QUEUED");
+      await refreshData();
+    } catch (error) { status("A témagyűjtés nem indult el", error.message, "COLLECTION · ERROR"); }
+    finally { busy = false; selectBusy(); }
+  }
+
+  async function startGeneration(topic) {
+    if (busy) return;
+    busy = true; selectBusy();
+    try {
+      const result = await invoke({ action: "generate_article", section_code: selectedCode, topic_id: topic.id });
+      status("Cikkgenerálás elindult", "A kiválasztott téma feldolgozása. Művelet: " + result.operation_id, "GENERATION · QUEUED");
+      await refreshData();
+    } catch (error) { status("A cikkgenerálás nem indult el", error.message, "GENERATION · ERROR"); }
+    finally { busy = false; selectBusy(); }
+  }
+
+  function selectBusy() {
+    $("#collect-button").disabled = busy || selectedCode !== "world_explorer_dinosaurs";
+    $("#refresh-button").disabled = busy;
+    document.querySelectorAll(".topic-card-actions button").forEach((button) => button.disabled = busy);
+    $("#manual-topic-form").querySelector("button").disabled = busy;
+  }
+
+  async function saveManualTopic(event) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form).entries());
+    busy = true; selectBusy();
+    try {
+      const result = await invoke({
+        action: "create_topic", section_code: selectedCode,
+        title: values.title, summary: values.summary,
+        source_name: values.source_name, source_url: values.source_url
+      });
+      form.reset();
+      form.querySelector('[name="source_name"]').value = "Kézi rögzítés";
+      status("A téma elmentve", "A tématár új eleme: " + result.topic.title, "TOPIC · SAVED");
+      await refreshData();
+    } catch (error) { status("A téma mentése nem sikerült", error.message, "TOPIC · ERROR"); }
+    finally { busy = false; selectBusy(); }
+  }
+
+  $("#section-search").addEventListener("input", (event) => renderSections(event.target.value));
+  $("#collect-button").addEventListener("click", startCollection);
+  $("#manual-topic-form").addEventListener("submit", saveManualTopic);
+  $("#refresh-button").addEventListener("click", refreshData);
+  $("#reader-close").addEventListener("click", () => $("#studio-reader").close());
+  $("#studio-reader").addEventListener("click", (event) => {
+    if (event.target === $("#studio-reader")) $("#studio-reader").close();
+  });
+  $("#year").textContent = new Date().getFullYear();
+  renderSections();
+  selectSection(selectedCode);
+  // Polling observes operation state only; it never starts a content operation.
+  window.setInterval(refreshData, 20000);
+})();
