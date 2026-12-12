@@ -1,0 +1,193 @@
+"""Manual-only worker for World Shards Topic Studio."""
+import json, os, re, sys, traceback
+from datetime import datetime, timezone
+from pathlib import Path
+import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from world_shards.restasaurus_collector import collect_dinosaur_topics
+from world_shards.roster import get_section
+
+BASE = os.getenv("SUPABASE_URL", "").rstrip("/")
+KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip() or os.getenv("SUPABASE_SECRET_KEY", "").strip()
+TIMEOUT = (10, 90)
+
+GUIDANCE = {
+ "agora_hungary":"Magyar közélet; kiegyensúlyozott elemzés két történelmi vitapartnerrel.",
+ "agora_world":"Nemzetközi közélet; globális összefüggések és két történelmi vitapartner.",
+ "research_frontier":"Tudományos kutatás: kérdés, módszer, eredmény, korlátok, jelentőség.",
+ "art_of_the_day":"Művészeti bemutató: alkotó, korszak, technika, értelmezés, kulturális jelentőség.",
+ "what_if":"Felismerhető filmre épülő következetes alternatív történet.",
+ "vs":"Kiegyensúlyozott összevetés; ne hirdess előre győztest.",
+ "music_of_the_day":"Tényszerű zenei portré: előadó, dal, dátum, műfaj, háttér.",
+ "world_explorer_places":"Helyszín és kultúra: földrajz, történelem, helyi sajátosságok.",
+ "world_explorer_life":"Élőlény: rendszertan, élőhely, életmód, ökológiai szerep.",
+ "world_explorer_exoplanets":"Exobolygó: csillag, pálya, fizikai jellemzők, mérési bizonytalanság.",
+ "world_explorer_dinosaurs":"Dinoszaurusz: földtörténeti kor, rendszertan, testfelépítés, táplálkozás.",
+ "the_thinker":"Filozófiai gondolatkísérlet: kérdés, érvek, ellenérvek, mai relevancia.",
+ "fundamentals":"Közérthető, pontos alapozó magyarázat lépésenként és példával.",
+ "battlefield":"Valós történelmi ütközet: háttér, célok, döntések, fordulópontok, következmények.",
+ "unsolved":"Megfejtetlen rejtély: dokumentált tények, hipotézisek, bizonytalanságok.",
+ "language_of_the_day":"Nyelvi ismeretterjesztés: eredet, nyelvtan, hangtan, példák.",
+ "cisa_daily_challenge":"CISA-szintű IT audit szituáció: kockázat, bizonyíték, döntési kérdés.",
+ "monster_hunt":"Fantasy szörnyprofil: eredet, képességek, gyengeség, taktika.",
+ "captain_bridge":"Interaktív sci-fi parancsnoki döntési helyzet több trade-off-fal.",
+ "team_up":"Egyetlen fikciós univerzum csapatkihívása; ne keverd a folytonosságokat.",
+ "closing_comic":"Rövid, eredeti képregényötlet vagy képkockánkénti forgatókönyv.",
+ "closing_joke":"Rövid, érthető, eredeti magyar vicc."
+}
+
+def headers(prefer=None):
+    if not BASE or not KEY:
+        raise RuntimeError("Hiányzik a szerveroldali Supabase URL vagy secret key.")
+    h={"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json"}
+    if prefer: h["Prefer"]=prefer
+    return h
+
+def rest(method, table, params=None, payload=None, prefer=None):
+    r=requests.request(method, BASE+"/rest/v1/"+table, headers=headers(prefer),
+                       params=params, json=payload, timeout=TIMEOUT)
+    if r.status_code >= 400:
+        raise RuntimeError("Supabase "+method+" "+table+" HTTP "+str(r.status_code)+": "+r.text[:1000])
+    return r.json() if r.content else None
+
+def update_operation(operation_id, **fields):
+    fields["updated_at"]=datetime.now(timezone.utc).isoformat()
+    rest("PATCH","shard_content_operations",{"id":"eq."+operation_id},fields)
+
+def parse_json(raw):
+    value=str(raw or "").strip()
+    value=re.sub(r"^\x60{3}(?:json)?\s*","",value,flags=re.I)
+    value=re.sub(r"\s*\x60{3}$","",value)
+    try: data=json.loads(value)
+    except ValueError:
+        start,end=value.find("{"),value.rfind("}")
+        if start<0 or end<=start: raise ValueError("Az AI-válasz nem tartalmaz JSON objektumot.")
+        data=json.loads(value[start:end+1])
+    if not isinstance(data,dict): raise ValueError("Az AI-válasz nem objektum.")
+    return data
+
+def build_prompt(section_code, topic):
+    agora=section_code in ("agora_hungary","agora_world")
+    source_payload=json.dumps(topic.get("source_payload") or {},ensure_ascii=False,default=str)[:12000]
+    metadata=json.dumps(topic.get("topic_metadata") or {},ensure_ascii=False,default=str)[:4000]
+    special=""
+    if agora:
+        special="""
+AGORA: Pontosan KÉT történelmi személy legyen vitapartner. Mindkettőnél add meg a teljes nevet és a születési/halálozási évet, ha ismert. Legyen két elkülönülő álláspont, logikailag következetes vita és egy provokatív kérdés. A párbeszéd gondolatkísérlet, ne tulajdoníts dokumentálatlan szó szerinti idézetet. Pontosan EGY forrást használj és ugyanazt jelenítsd meg. Ne találj ki tényt.
+"""
+    if section_code=="world_explorer_dinosaurs":
+        image=(topic.get("attribution") or {}).get("image") or {}
+        special += "\nDÍNÓ KÉP: csak image_reusable=true esetén használd. Szerző: "+str(image.get("author",""))+"; licenc: "+str(image.get("license",""))+"; licenc URL: "+str(image.get("license_url",""))
+    return f"""Te a World Shards magyar nyelvű szerkesztője vagy.
+ROVAT: {get_section(section_code)['name']} ({section_code})
+ROVATELVÁRÁS: {GUIDANCE[section_code]}
+TÉMA: {topic.get('title','')}
+ÖSSZEFOGLALÓ: {topic.get('summary','')}
+FORRÁS: {topic.get('source_name') or 'Kézi rögzítés'} – {topic.get('source_url') or ''}
+METAADATOK: {metadata}
+NYERS FORRÁSADAT: {source_payload}
+{special}
+Készíts pontos, természetes magyar cikket. Kizárólag a mentett téma és forrás adataira támaszkodj; ne indíts új keresést, ne gyűjts új témát, ne hallucinálj konkrét adatot. A cím legyen konkrét, az összefoglaló 1–3 mondat, a törzs legalább öt érdemi bekezdés (rövid kreatív rovat kivétel). A forrás neve és URL-je maradjon meg. Ne jeleníts meg promptot vagy belső utasítást. Kizárólag egyetlen JSON objektumot adj vissza, Markdown keret nélkül:
+{{"title":"...","summary":"...","body":"..."}}"""
+
+def quality_check(section_code, article, topic):
+    issues=[]
+    if not article["title"]: issues.append("Hiányzik a cím.")
+    if not article["summary"]: issues.append("Hiányzik az összefoglaló.")
+    minimum=350 if section_code in ("closing_comic","closing_joke") else 700
+    if len(article["body"])<minimum: issues.append("A cikk törzse túl rövid.")
+    if not str(topic.get("source_url") or "").strip(): issues.append("Nincs rögzített forrás URL.")
+    if section_code in ("agora_hungary","agora_world"):
+        body=article["body"].lower()
+        if "provokatív" not in body: issues.append("Hiányzik a provokatív kérdés ellenőrzése.")
+        if "szület" not in body: issues.append("Hiányoznak az életrajzi adatok ellenőrzése.")
+    return {"status":"passed" if not issues else "needs_review","issues":issues,
+            "body_length":len(article["body"]),"source_present":bool(topic.get("source_url"))}
+
+def collect(operation):
+    section=operation["section_code"]
+    if section!="world_explorer_dinosaurs":
+        raise RuntimeError("Ehhez a rovathoz még nincs automatikus gyűjtő; használj kézi témarögzítést.")
+    count=int((operation.get("request_payload") or {}).get("count") or os.getenv("COLLECTION_COUNT","5"))
+    topics=collect_dinosaur_topics(count)
+    saved=rest("POST","shard_topics",{"on_conflict":"deduplication_key"},topics,
+               "resolution=ignore-duplicates,return=representation") or []
+    return {"collected_count":len(topics),"saved_count":len(saved),
+            "duplicate_count":max(0,len(topics)-len(saved)),"section":get_section(section)["name"]}
+
+def generate_article(operation):
+    from world_shards.ai_gateway import DEFAULT_GEMINI_SCHEMA,get_active_context,generate_active_text,provider_available,set_active_provider
+    section=operation["section_code"]; topic_id=operation["topic_id"]
+    rows=rest("GET","shard_topics",{"id":"eq."+topic_id,"section_code":"eq."+section,"select":"*","limit":"1"}) or []
+    if not rows: raise RuntimeError("A kiválasztott témarekord nem található.")
+    topic=rows[0]; prompt=build_prompt(section,topic)
+    providers=[
+      ("gemini_primary",os.getenv("GEMINI_MODEL","gemini-3.8-flash")),
+      ("gemini_secondary",os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite")),
+      ("cloudflare",os.getenv("CLOUDFLARE_TEXT_MODEL","@cf/meta/llama-3.3-70b-instruct-fp8-fast")),
+      ("groq",os.getenv("GROQ_MODEL","openai/gpt-oss-120b")),
+    ]
+    failures=[]; generated=None
+    for provider,model in providers:
+        available,reason=provider_available(provider,model)
+        if not available:
+            failures.append(provider+": "+reason); continue
+        set_active_provider(provider,model,section=section)
+        try:
+            raw=generate_active_text(prompt,response_schema=DEFAULT_GEMINI_SCHEMA,
+                                     max_output_tokens=4096,model_override=model)
+            generated=parse_json(raw); break
+        except Exception as error:
+            failures.append(provider+"/"+model+": "+str(error))
+    if generated is None:
+        raise RuntimeError("Egyik engedélyezett ingyenes AI-szolgáltató sem adott használható választ. "+" | ".join(failures))
+    article={"title":str(generated.get("title") or "").strip(),
+             "summary":str(generated.get("summary") or "").strip(),
+             "body":str(generated.get("body") or "").strip()}
+    quality=quality_check(section,article,topic); context=get_active_context()
+    versions=rest("GET","shard_articles",{"topic_id":"eq."+topic_id,"select":"version","order":"version.desc","limit":"1"}) or []
+    version=int(versions[0]["version"])+1 if versions else 1
+    attribution=topic.get("attribution") or {}; image=attribution.get("image") or {}
+    image_url=image.get("source_url") if section=="world_explorer_dinosaurs" and attribution.get("image_reusable") is True else None
+    source={"source_name":topic.get("source_name"),"source_url":topic.get("source_url"),
+            "source_id":topic.get("source_id"),"attribution":attribution,
+            "license_notice":attribution.get("text_license_notice")}
+    inserted=rest("POST","shard_articles",None,{
+        "topic_id":topic_id,"section_code":section,"version":version,**article,
+        "image_url":image_url,"source_attribution":source,
+        "provider":context.get("provider"),"model":context.get("model"),
+        "generation_operation_id":operation["id"],"quality_status":quality["status"],
+        "quality_report":quality,"status":"ready_for_review" if quality["status"]=="passed" else "quality_failed"
+    },"return=representation") or []
+    if not inserted: raise RuntimeError("A generált cikk mentése sikertelen.")
+    return {"article_id":inserted[0]["id"],"version":version,"quality":quality,
+            "provider":context.get("provider"),"model":context.get("model"),"fallbacks":failures}
+
+def run():
+    operation_id=os.getenv("OPERATION_ID","").strip()
+    if not operation_id: raise RuntimeError("Hiányzik az OPERATION_ID.")
+    rows=rest("GET","shard_content_operations",{"id":"eq."+operation_id,"select":"*","limit":"1"}) or []
+    if not rows: raise RuntimeError("A műveleti rekord nem található.")
+    op=rows[0]
+    if op["status"] in ("succeeded","cancelled"): return
+    if op["section_code"]!=os.getenv("SECTION_CODE","") or op["operation_type"]!=os.getenv("OPERATION_ACTION",""):
+        raise RuntimeError("A workflow bemenete nem egyezik a mentett műveleti rekorddal.")
+    if os.getenv("TOPIC_ID"): op["topic_id"]=os.getenv("TOPIC_ID")
+    update_operation(operation_id,status="running",started_at=datetime.now(timezone.utc).isoformat())
+    try:
+        if op["operation_type"]=="collect_topics": result=collect(op)
+        elif op["operation_type"]=="generate_article": result=generate_article(op)
+        else: raise RuntimeError("Nem támogatott művelettípus.")
+        update_operation(operation_id,status="succeeded",result_payload=result,
+                         completed_at=datetime.now(timezone.utc).isoformat(),error_message=None)
+        print(json.dumps(result,ensure_ascii=False))
+    except Exception as error:
+        update_operation(operation_id,status="failed",error_message=str(error)[:4000],
+                         result_payload={"traceback":traceback.format_exc()[-8000:]},
+                         completed_at=datetime.now(timezone.utc).isoformat())
+        raise
+
+if __name__=="__main__": run()
