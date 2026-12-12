@@ -11,6 +11,7 @@
   let articles = [];
   let operations = [];
   let usageRows = [];
+  let currentArticle = null;
   let busy = false;
   let refreshInFlight = false;
   let operationPollTimer = null;
@@ -159,6 +160,7 @@
       const top = el("div", "article-version-top");
       top.append(el("span", "article-version-number", "VERZIÓ " + article.version));
       top.append(el("span", "quality-state " + (article.quality_status || "pending"), String(article.quality_status || "pending").replaceAll("_", " ").toUpperCase()));
+      top.append(el("span", "article-lifecycle-state", String(article.status || "draft").replaceAll("_", " ").toUpperCase()));
       card.append(top);
       card.append(el("h4", "article-version-title", article.title));
       card.append(el("p", "article-version-summary", article.summary));
@@ -180,7 +182,8 @@
   }
 
   function openArticle(article) {
-    $("#reader-meta").textContent = "VERZIÓ " + article.version + " · " + (article.quality_status || "pending");
+    currentArticle = article;
+    $("#reader-meta").textContent = "VERZIÓ " + article.version + " · " + (article.quality_status || "pending") + " · " + (article.status || "draft");
     $("#reader-title").textContent = article.title || "";
     const imageBox = $("#reader-image");
     imageBox.replaceChildren();
@@ -205,11 +208,72 @@
       attribution.append(el("p", "", "Kép szerzője: " + (imageInfo.author || "nincs megadva") +
         " · Licenc: " + (imageInfo.license || "nincs megadva")));
     }
+    $("#reader-review-note").value = article.human_review_note || "";
+    $("#reader-approve").hidden = article.status !== "ready_for_review";
+    $("#reader-reject").hidden = article.status !== "ready_for_review";
+    $("#reader-publish").hidden = article.status !== "approved";
+    $("#reader-edit").hidden = article.status === "published";
     const report = article.quality_report || {};
     if (Array.isArray(report.issues) && report.issues.length) {
       attribution.append(el("p", "quality-issues", "Minőségkapu: " + report.issues.join(" ")));
     }
     $("#studio-reader").showModal();
+  }
+
+  function editCurrentArticle() {
+    if (!currentArticle) return;
+    $("#editor-title").value = currentArticle.title || "";
+    $("#editor-summary").value = currentArticle.summary || "";
+    $("#editor-body").value = currentArticle.body || "";
+    $("#article-editor").showModal();
+  }
+
+  async function submitArticleRevision(event) {
+    event.preventDefault();
+    if (busy || !currentArticle) return;
+    const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+    busy = true; selectBusy();
+    try {
+      const result = await invoke({
+        action:"revise_article", section_code:selectedCode, article_id:currentArticle.id,
+        title:values.title, summary:values.summary, body:values.body,
+      });
+      $("#article-editor").close();
+      status("Új cikkverzió mentve", "Verzió: "+result.article.version+". Futtasd újra a minőségkaput.", "REVISION · SAVED");
+      await refreshData();
+      const saved=articles.find((item)=>item.id===result.article.id);
+      if(saved) openArticle(saved);
+    } catch(error) { status("A cikkverzió mentése nem sikerült",error.message,"REVISION · ERROR"); }
+    finally { busy=false; selectBusy(); }
+  }
+
+  async function reviewArticle(action) {
+    if (busy || !currentArticle) return;
+    busy=true; selectBusy();
+    try {
+      const result=await invoke({
+        action, section_code:selectedCode, article_id:currentArticle.id,
+        review_note:$("#reader-review-note").value,
+      });
+      status(result.message || "A szerkesztői döntés elmentve.", "", "REVIEW · SAVED");
+      await refreshData();
+      const updated=articles.find((item)=>item.id===currentArticle.id);
+      if(updated) openArticle(updated);
+    } catch(error) { status("A szerkesztői döntés nem sikerült",error.message,"REVIEW · ERROR"); }
+    finally { busy=false; selectBusy(); }
+  }
+
+  async function publishArticle() {
+    if (busy || !currentArticle) return;
+    busy=true; selectBusy();
+    try {
+      const result=await invoke({action:"publish_article",section_code:selectedCode,article_id:currentArticle.id});
+      status(result.message || "A cikk publikáltnak jelölve a tárban.", "", "PUBLISHED · SAVED");
+      await refreshData();
+      const updated=articles.find((item)=>item.id===currentArticle.id);
+      if(updated) openArticle(updated);
+    } catch(error) { status("A publikálási állapot mentése nem sikerült",error.message,"PUBLISH · ERROR"); }
+    finally { busy=false; selectBusy(); }
   }
 
   function renderUsage() {
@@ -275,7 +339,7 @@
     try {
       const [topicRows, articleRows, operationRows, usage] = await Promise.all([
         rest("shard_topics", "select=id,section_code,title,summary,source_name,source_url,status,collected_at,topic_metadata&section_code=eq." + encodeURIComponent(selectedCode) + "&order=collected_at.desc&limit=100"),
-        rest("shard_articles", "select=id,topic_id,section_code,version,title,summary,body,image_url,source_attribution,provider,model,quality_status,quality_report,status,created_at&section_code=eq." + encodeURIComponent(selectedCode) + "&order=created_at.desc&limit=100"),
+        rest("shard_articles", "select=id,topic_id,section_code,version,title,summary,body,image_url,source_attribution,provider,model,quality_status,quality_report,human_review_status,human_reviewed_at,human_review_note,status,published_at,created_at&section_code=eq." + encodeURIComponent(selectedCode) + "&order=created_at.desc&limit=100"),
         rest("shard_content_operation_status", "select=id,operation_type,section_code,topic_id,article_id,status,started_at,completed_at,created_at,updated_at&order=created_at.desc&limit=15"),
         rest("shard_ai_usage_public_summary", "select=edition_date,section_code,provider,model,api_calls,input_tokens,output_tokens,total_tokens,unknown_usage_calls,estimated_calls&section_code=eq." + encodeURIComponent(selectedCode) + "&order=edition_date.desc&limit=10")
       ]);
@@ -332,7 +396,8 @@
   function selectBusy() {
     $("#collect-button").disabled = busy;
     $("#refresh-button").disabled = busy;
-    document.querySelectorAll(".topic-card-actions button, .article-card-actions button").forEach((button) => button.disabled = busy);
+    document.querySelectorAll(".topic-card-actions button, .article-card-actions button, .reader-actions button").forEach((button) => button.disabled = busy);
+    $("#article-editor-form").querySelector("button[type=submit]").disabled = busy;
     $("#manual-topic-form").querySelector("button").disabled = busy;
   }
 
@@ -362,6 +427,12 @@
   $("#manual-topic-form").addEventListener("submit", saveManualTopic);
   $("#refresh-button").addEventListener("click", refreshData);
   $("#reader-close").addEventListener("click", () => $("#studio-reader").close());
+  $("#reader-edit").addEventListener("click", editCurrentArticle);
+  $("#reader-approve").addEventListener("click", () => reviewArticle("approve_article"));
+  $("#reader-reject").addEventListener("click", () => reviewArticle("reject_article"));
+  $("#reader-publish").addEventListener("click", publishArticle);
+  $("#article-editor-form").addEventListener("submit", submitArticleRevision);
+  $("#editor-close").addEventListener("click", () => $("#article-editor").close());
   $("#studio-reader").addEventListener("click", (event) => {
     if (event.target === $("#studio-reader")) $("#studio-reader").close();
   });
