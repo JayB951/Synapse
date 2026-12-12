@@ -500,3 +500,12 @@
 .studio-editor textarea#editor-body{min-height:320px}
 .article-lifecycle-state{font:9px 'DM Mono',monospace;color:var(--muted);border:1px solid var(--line);padding:4px 6px}
 @media(max-width:700px){.reader-actions{flex-direction:column}.reader-actions button{width:100%}.studio-editor{padding:16px}}
+
+.quota-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.quota-row{border:1px solid var(--line);background:rgba(16,23,34,.55);padding:13px;min-width:0}
+.quota-row-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.quota-row-heading strong{font:600 10px Manrope,sans-serif}
+.quota-share{font:9px 'DM Mono',monospace;color:var(--muted)}
+.quota-values{font:10px 'DM Mono',monospace;color:var(--text);margin:11px 0 4px}
+.quota-remaining{font:10px 'DM Mono',monospace;color:var(--gold);margin:0;line-height:1.5}
+@media(max-width:900px){.quota-list{grid-template-columns:1fr}}
