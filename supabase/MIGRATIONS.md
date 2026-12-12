@@ -58,6 +58,7 @@ The product contract has moved from daily editions to the fully manual Topic Stu
 New source migration:
 - `20261212130000_manual_topic_studio.sql`
 - Adds `shard_topics`, versioned `shard_articles` with human-review state/notes, and durable `shard_content_operations` for collection, generation, quality checks, revision, approval, rejection and publication.
+- Adds the private `shard_ai_budget_reservations` table and service-role-only `reserve_shard_ai_budget` / `release_shard_ai_budget_reservation` RPCs. Reservations serialize on provider plus Budapest-local day, count active reservations alongside measured usage, release only after the usage event is present, and expire after 15 minutes.
 - Exposes topic/article data as read-only to the public frontend.
 - Keeps operation payloads private and exposes only the safe `shard_content_operation_status` projection.
 - Exposes a second aggregate-only `shard_ai_usage_public_summary` view for per-section provider/model token diagnostics; raw AI telemetry rows, operation IDs and error details remain private. The Edge Function reads repository Actions variables server-side to show configured provider budgets and remaining section allocations.
