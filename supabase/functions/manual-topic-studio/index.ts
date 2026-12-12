@@ -86,7 +86,7 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, topic: data }, 201);
   }
 
-  if (action !== "collect_topics" && action !== "generate_article") {
+  if (action !== "collect_topics" && action !== "generate_article" && action !== "quality_check") {
     return json({ error: "Ismeretlen művelet." }, 400);
   }
 
@@ -103,6 +103,7 @@ Deno.serve(async (req: Request) => {
   }
 
   let topicId: string | null = null;
+  let articleId: string | null = null;
   if (action === "generate_article") {
     topicId = String(payload.topic_id || "").trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(topicId)) {
@@ -115,12 +116,26 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  if (action === "quality_check") {
+    articleId = String(payload.article_id || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(articleId)) {
+      return json({ error: "Érvénytelen cikkazonosító." }, 400);
+    }
+    const { data: article, error } = await supabase.from("shard_articles")
+      .select("id,topic_id,section_code").eq("id", articleId).maybeSingle();
+    if (error || !article || article.section_code !== sectionCode) {
+      return json({ error: "A kiválasztott cikk nem található ebben a rovatban." }, 404);
+    }
+    topicId = article.topic_id;
+  }
+
   const operationId = crypto.randomUUID();
   const { error: insertError } = await supabase.from("shard_content_operations").insert({
     id: operationId,
     operation_type: action,
     section_code: sectionCode,
     topic_id: topicId,
+    article_id: articleId,
     status: "queued",
     idempotency_key: `topic-studio:${operationId}`,
     request_payload: { action, section_code: sectionCode, count: action === "collect_topics" ? count : undefined },
@@ -137,6 +152,7 @@ Deno.serve(async (req: Request) => {
       section_code: sectionCode,
       count: String(count),
       topic_id: topicId || "",
+      article_id: articleId || "",
     });
   } catch (error) {
     await supabase.from("shard_content_operations").update({
@@ -149,6 +165,6 @@ Deno.serve(async (req: Request) => {
     ok: true,
     operation_id: operationId,
     status: "queued",
-    message: action === "collect_topics" ? "A témagyűjtés elindult." : "A cikkgenerálás elindult.",
+    message: action === "collect_topics" ? "A témagyűjtés elindult." : (action === "quality_check" ? "A minőségellenőrzés elindult." : "A cikkgenerálás elindult."),
   }, 202);
 });
