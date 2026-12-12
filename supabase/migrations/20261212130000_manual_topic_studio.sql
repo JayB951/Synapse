@@ -133,3 +133,194 @@ from public.shard_ai_usage_events
 group by edition_date, section_code, provider, model;
 
 grant select on public.shard_ai_usage_public_summary to anon, authenticated;
+
+
+-- Atomic cross-run AI budget reservations. This closes the race between two
+-- manually started workflows that both read the same remaining quota.
+create table if not exists public.shard_ai_budget_reservations (
+  id uuid primary key default gen_random_uuid(),
+  operation_id uuid not null,
+  provider text not null,
+  edition_date date not null,
+  section_code text not null,
+  reserved_tokens integer not null check (reserved_tokens > 0),
+  status text not null default 'active' check (status in ('active','released','expired')),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '15 minutes'),
+  released_at timestamptz,
+  unique (operation_id, provider)
+);
+
+create index if not exists shard_ai_budget_reservations_active_idx
+  on public.shard_ai_budget_reservations (provider, edition_date, expires_at)
+  where status = 'active';
+
+alter table public.shard_ai_budget_reservations enable row level security;
+revoke all on public.shard_ai_budget_reservations from anon, authenticated;
+grant all on public.shard_ai_budget_reservations to service_role;
+
+create or replace function public.reserve_shard_ai_budget(
+  p_provider text,
+  p_edition_date date,
+  p_section_code text,
+  p_operation_id uuid,
+  p_requested_tokens integer,
+  p_daily_budget integer,
+  p_agora_share numeric default 0.35,
+  p_research_share numeric default 0.25,
+  p_agora_floor numeric default 0.15,
+  p_research_floor numeric default 0.08,
+  p_unknown_usage_reserve integer default 1500
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_bucket text;
+  v_agora_used bigint := 0;
+  v_research_used bigint := 0;
+  v_general_used bigint := 0;
+  v_total_used bigint := 0;
+  v_bucket_used bigint := 0;
+  v_share numeric;
+  v_base_remaining bigint;
+  v_total_remaining bigint;
+  v_agora_floor_remaining bigint;
+  v_research_floor_remaining bigint;
+  v_protected bigint;
+  v_accessible bigint;
+begin
+  if p_provider not in ('gemini','cloudflare','groq')
+     or p_requested_tokens <= 0 or p_daily_budget <= 0
+     or p_agora_share < 0 or p_research_share < 0
+     or p_agora_share + p_research_share >= 1
+     or p_agora_floor < 0 or p_research_floor < 0
+     or p_agora_floor + p_research_floor >= 1
+     or p_unknown_usage_reserve < 0 then
+    raise exception 'Invalid AI budget reservation arguments';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext(p_provider || ':' || p_edition_date::text));
+
+  update public.shard_ai_budget_reservations
+     set status = 'expired'
+   where provider = p_provider and edition_date = p_edition_date
+     and status = 'active' and expires_at <= now();
+
+  select coalesce(sum(coalesce(total_tokens,0) + coalesce(unknown_usage_calls,0) * p_unknown_usage_reserve),0)
+    into v_agora_used
+    from public.shard_ai_usage_daily_summary
+   where provider = p_provider and edition_date = p_edition_date
+     and section_code like 'agora\_%' escape '\';
+
+  select coalesce(sum(coalesce(total_tokens,0) + coalesce(unknown_usage_calls,0) * p_unknown_usage_reserve),0)
+    into v_research_used
+    from public.shard_ai_usage_daily_summary
+   where provider = p_provider and edition_date = p_edition_date
+     and section_code = 'research_frontier';
+
+  select coalesce(sum(coalesce(total_tokens,0) + coalesce(unknown_usage_calls,0) * p_unknown_usage_reserve),0)
+    into v_general_used
+    from public.shard_ai_usage_daily_summary
+   where provider = p_provider and edition_date = p_edition_date
+     and section_code not like 'agora\_%' escape '\'
+     and section_code <> 'research_frontier';
+
+  select
+    v_agora_used + coalesce(sum(reserved_tokens) filter (where section_code like 'agora\_%' escape '\'),0),
+    v_research_used + coalesce(sum(reserved_tokens) filter (where section_code = 'research_frontier'),0),
+    v_general_used + coalesce(sum(reserved_tokens) filter (where section_code not like 'agora\_%' escape '\' and section_code <> 'research_frontier'),0)
+  into v_agora_used, v_research_used, v_general_used
+  from public.shard_ai_budget_reservations
+  where provider = p_provider and edition_date = p_edition_date
+    and status = 'active' and expires_at > now()
+    and operation_id <> p_operation_id;
+
+  v_total_used := v_agora_used + v_research_used + v_general_used;
+  if p_section_code like 'agora\_%' escape '\' then
+    v_bucket := 'agora';
+    v_bucket_used := v_agora_used;
+    v_share := p_agora_share;
+    v_protected := 0;
+  elsif p_section_code = 'research_frontier' then
+    v_bucket := 'research';
+    v_bucket_used := v_research_used;
+    v_share := p_research_share;
+    v_protected := greatest(0, floor(p_daily_budget * p_agora_floor) - v_agora_used);
+  else
+    v_bucket := 'general';
+    v_bucket_used := v_general_used;
+    v_share := 1 - p_agora_share - p_research_share;
+    v_protected := greatest(0, floor(p_daily_budget * p_agora_floor) - v_agora_used)
+                 + greatest(0, floor(p_daily_budget * p_research_floor) - v_research_used);
+  end if;
+
+  v_total_remaining := greatest(0, p_daily_budget - v_total_used);
+  v_base_remaining := greatest(0, floor(p_daily_budget * v_share) - v_bucket_used);
+  v_accessible := least(v_total_remaining, greatest(v_base_remaining, v_total_remaining - v_protected));
+
+  if v_accessible < p_requested_tokens then
+    return jsonb_build_object(
+      'allowed', false, 'bucket', v_bucket, 'remaining', v_accessible,
+      'total_remaining', v_total_remaining, 'protected_reserve_remaining', v_protected,
+      'reason', 'A közös szolgáltatói keretből jelenleg nem áll rendelkezésre elegendő szabad kapacitás.'
+    );
+  end if;
+
+  insert into public.shard_ai_budget_reservations
+    (operation_id, provider, edition_date, section_code, reserved_tokens, status, expires_at)
+  values
+    (p_operation_id, p_provider, p_edition_date, p_section_code, p_requested_tokens, 'active', now() + interval '15 minutes')
+  on conflict (operation_id, provider) do update
+    set edition_date = excluded.edition_date,
+        section_code = excluded.section_code,
+        reserved_tokens = excluded.reserved_tokens,
+        status = 'active',
+        created_at = now(),
+        expires_at = now() + interval '15 minutes',
+        released_at = null;
+
+  return jsonb_build_object(
+    'allowed', true, 'bucket', v_bucket, 'remaining', v_accessible - p_requested_tokens,
+    'total_remaining', v_total_remaining, 'reserved_tokens', p_requested_tokens,
+    'protected_reserve_remaining', v_protected
+  );
+end;
+$$;
+
+create or replace function public.release_shard_ai_budget_reservation(
+  p_provider text,
+  p_operation_id uuid
+) returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_released integer;
+begin
+  -- Keep the reservation until telemetry confirms that the provider attempt
+  -- was recorded. A missing telemetry write expires safely after 15 minutes.
+  update public.shard_ai_budget_reservations r
+     set status = 'released', released_at = now()
+   where r.provider = p_provider
+     and r.operation_id = p_operation_id
+     and r.status = 'active'
+     and exists (
+       select 1 from public.shard_ai_usage_events e
+        where e.provider = p_provider
+          and e.operation = 'manual_article_generation:' || p_operation_id::text
+          and e.created_at >= r.created_at
+     );
+  get diagnostics v_released = row_count;
+  return v_released > 0;
+end;
+$$;
+
+revoke all on function public.reserve_shard_ai_budget(text,date,text,uuid,integer,integer,numeric,numeric,numeric,numeric,integer) from public, anon, authenticated;
+revoke all on function public.release_shard_ai_budget_reservation(text,uuid) from public, anon, authenticated;
+grant execute on function public.reserve_shard_ai_budget(text,date,text,uuid,integer,integer,numeric,numeric,numeric,numeric,integer) to service_role;
+grant execute on function public.release_shard_ai_budget_reservation(text,uuid) to service_role;
+
+comment on table public.shard_ai_budget_reservations is 'Atomic short-lived reservations against a shared daily free-provider budget; service-role only.';
