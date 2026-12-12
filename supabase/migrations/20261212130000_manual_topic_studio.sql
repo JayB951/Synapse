@@ -98,7 +98,7 @@ revoke all on public.shard_content_operations from anon, authenticated;
 drop policy if exists "Public can read content operation status" on public.shard_content_operations;
 
 create or replace view public.shard_content_operation_status
-with (security_invoker = true) as
+with (security_invoker = false) as
 select id, operation_type, section_code, topic_id, article_id, status,
        started_at, completed_at, created_at, updated_at
 from public.shard_content_operations;
