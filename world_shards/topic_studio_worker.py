@@ -101,6 +101,7 @@ def quality_check(section_code, article, topic):
     body=str(article.get("body") or "").strip()
     combined=(title+" "+summary+" "+body).casefold()
     metadata=topic.get("topic_metadata") or {}
+    topic_title=str(topic.get("title") or "").strip()
     attribution=topic.get("attribution") or {}
     if not title: blocking.append("Hiányzik a cím.")
     if not summary: blocking.append("Hiányzik az összefoglaló.")
@@ -139,7 +140,7 @@ def quality_check(section_code, article, topic):
         if track and track not in combined: blocking.append("A kiválasztott zeneszám nem szerepel a cikkben.")
         review.append("Ellenőrizd a dátumot, műfajt és az előadói háttér tényeit.")
     elif section_code=="world_explorer_places":
-        tokens=[x.casefold() for x in title.split() if len(x)>3]
+        tokens=[x.casefold() for x in topic_title.split() if len(x)>3]
         if tokens and not any(token in combined for token in tokens): blocking.append("A konkrét helyszín nem azonosítható a cikkben.")
         review.append("Ellenőrizd a földrajzi adatokat és a helyszínhez kötött állításokat.")
     elif section_code=="world_explorer_life":
@@ -147,10 +148,10 @@ def quality_check(section_code, article, topic):
         if name and name not in combined: blocking.append("A tudományos fajnév hiányzik a cikkből.")
         review.append("Ellenőrizd a rendszertani besorolást, élőhelyet és ökológiai állításokat.")
     elif section_code=="world_explorer_exoplanets":
-        if title.casefold() not in combined: blocking.append("Az exobolygó neve hiányzik a cikkből.")
+        if topic_title and topic_title.casefold() not in combined: blocking.append("Az exobolygó neve hiányzik a cikkből.")
         review.append("Ellenőrizd a NASA-adatokkal a csillagot, pályát és a mérési bizonytalanságokat.")
     elif section_code=="world_explorer_dinosaurs":
-        if title.casefold() not in combined: blocking.append("A dinoszaurusz neve hiányzik a cikkből.")
+        if topic_title and topic_title.casefold() not in combined: blocking.append("A dinoszaurusz neve hiányzik a cikkből.")
         if not metadata.get("temporal_range"): review.append("Ellenőrizd a földtörténeti korszakot.")
         if not metadata.get("diet"): review.append("Ellenőrizd a táplálkozásra vonatkozó forrásadatot.")
         review.append("Ellenőrizd a rendszertani besorolást és a RESTasaurus/Wikipedia forrásadatokat.")
