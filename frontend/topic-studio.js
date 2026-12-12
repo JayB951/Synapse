@@ -1,28 +1,5 @@
 (() => {
-  const sections = [
-    ["agora_hungary","Magyar AGORA","AGORA","Magyar közélet, történelmi vitapartnerrel"],
-    ["agora_world","Világ AGORA","AGORA","Nemzetközi közélet, történelmi vitapartnerrel"],
-    ["research_frontier","Research Frontier","TUDOMÁNY","Kutatások és tudományos felismerések"],
-    ["art_of_the_day","Art of the Day","KULTÚRA","Műalkotások és alkotók"],
-    ["what_if","What If","ÖTLETEK","Filmes alternatív történetek"],
-    ["vs","VS","ÖTLETEK","Kiegyensúlyozott összehasonlítások"],
-    ["music_of_the_day","Music of the Day","KULTÚRA","Előadók, dalok és zenei háttér"],
-    ["world_explorer_places","World Explorer · Helyek","WORLD EXPLORER","Helyszínek és kultúrák"],
-    ["world_explorer_life","World Explorer · Élővilág","WORLD EXPLORER","Fajok és élőlények"],
-    ["world_explorer_exoplanets","World Explorer · Exobolygók","WORLD EXPLORER","Megerősített exobolygók"],
-    ["world_explorer_dinosaurs","World Explorer · Dinoszauruszok","WORLD EXPLORER","Dinoszaurusz-témák a RESTasaurus API-ból"],
-    ["the_thinker","The Thinker","GONDOLATOK","Filozófia és eszmék"],
-    ["fundamentals","Alapok","TANULÁS","Közérthető alapozó magyarázatok"],
-    ["battlefield","Battlefield","TÖRTÉNELEM","Valós történelmi ütközetek elemzése"],
-    ["unsolved","Unsolved","GONDOLATOK","Megfejtetlen rejtélyek"],
-    ["language_of_the_day","Language of the Day","KULTÚRA","Nyelvek és nyelvi felfedezések"],
-    ["cisa_daily_challenge","CISA Challenge","TANULÁS","IT audit gyakorlóhelyzetek"],
-    ["monster_hunt","Napi szörnyvadászat","JÁTÉK","Harcos · Mágus · Tolvaj"],
-    ["captain_bridge","Kapitány a hídon","JÁTÉK","Sci-fi parancsnoki döntések"],
-    ["team_up","Team UP","JÁTÉK","Csapatépítés fikciós univerzumokban"],
-    ["closing_comic","Képregény","KULTÚRA","Képregények és képkockaötletek"],
-    ["closing_joke","Vicc","KULTÚRA","Rövid, eredeti humor"]
-  ];
+  let sections = [];
 
   const $ = (selector) => document.querySelector(selector);
   const config = window.WORLD_SHARDS_CONFIG || {};
@@ -310,8 +287,18 @@
     if (event.target === $("#studio-reader")) $("#studio-reader").close();
   });
   $("#year").textContent = new Date().getFullYear();
-  renderSections();
-  selectSection(selectedCode);
+  async function loadCatalogue() {
+    const response = await fetch("sections.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("A rovatkatalógus nem tölthető be.");
+    const catalogue = await response.json();
+    sections = catalogue.map((item) => [item.code, item.name, item.group, item.description]);
+    if (!sections.length) throw new Error("A rovatkatalógus üres.");
+    if (!sections.some((item) => item[0] === selectedCode)) selectedCode = sections[0][0];
+    renderSections();
+    selectSection(selectedCode);
+  }
+
+  loadCatalogue().catch((error) => status("A rovatkatalógus nem érhető el", error.message, "CATALOGUE · ERROR"));
   // Polling observes operation state only; it never starts a content operation.
-  window.setInterval(refreshData, 20000);
+  window.setInterval(() => { if (sections.length) refreshData(); }, 20000);
 })();
