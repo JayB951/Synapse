@@ -33,6 +33,11 @@ BEGIN
   IF NOT has_function_privilege('service_role','public.reserve_shard_ai_budget(text,date,text,uuid,integer,integer,numeric,numeric,numeric,numeric,integer)','EXECUTE') THEN
     RAISE EXCEPTION 'service_role cannot execute quota reservation RPC';
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND p.proname IN ('reserve_shard_ai_budget','release_shard_ai_budget_reservation')
+      AND NOT coalesce(array_to_string(p.proconfig, ','), '') LIKE '%search_path=""%'
+  ) THEN RAISE EXCEPTION 'quota RPC must pin an empty search_path'; END IF;
 
   v := public.reserve_shard_ai_budget(
     'gemini', current_date, 'what_if', v_first, 7000, 10000,
