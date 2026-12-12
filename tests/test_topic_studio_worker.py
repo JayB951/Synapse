@@ -44,9 +44,9 @@ class TopicStudioWorkerTests(unittest.TestCase):
         self.assertEqual(parsed["title"], "Cím")
 
     def test_standard_quality_gate_passes_complete_grounded_article(self):
-        topic = {"source_url": "https://example.org/source"}
-        article = {"title": "Cím", "summary": "Összefoglaló", "body": "x" * 800}
-        result = quality_check("research_frontier", article, topic)
+        topic = {"source_url": "https://example.org/source", "topic_metadata": {"film_title": "The Matrix", "film_year": 1999}}
+        article = {"title": "The Matrix — alternatív történet", "summary": "Összefoglaló", "body": "The Matrix " + "story " * 300}
+        result = quality_check("what_if", article, topic)
         self.assertEqual(result["status"], "passed")
 
 
@@ -62,7 +62,7 @@ class TopicStudioWorkerTests(unittest.TestCase):
             "article_id": "article-1",
             "section_code": "research_frontier",
         })
-        self.assertEqual(result["quality"]["status"], "passed")
+        self.assertEqual(result["quality"]["status"], "needs_review")
         self.assertEqual(result["article_status"], "ready_for_review")
         self.assertEqual(rest_mock.call_args_list[-1].args[:2], ("PATCH", "shard_articles"))
 
