@@ -174,7 +174,7 @@ create or replace function public.reserve_shard_ai_budget(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_bucket text;
@@ -295,7 +295,7 @@ create or replace function public.release_shard_ai_budget_reservation(
 ) returns boolean
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_released integer;
