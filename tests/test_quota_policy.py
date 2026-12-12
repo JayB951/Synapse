@@ -40,6 +40,11 @@ class QuotaPolicyTests(unittest.TestCase):
         self.assertFalse(state["allowed"])
         self.assertIsNone(state["used"])
 
+    @patch.dict(os.environ, {"WS_GEMINI_DAILY_TOKEN_BUDGET":"-1"}, clear=True)
+    def test_negative_budget_configuration_is_rejected(self):
+        with self.assertRaises(ValueError):
+            configured_budget("gemini")
+
     @patch.dict(os.environ, {"WS_GEMINI_DAILY_TOKEN_BUDGET":"not-a-number"}, clear=True)
     def test_invalid_budget_configuration_is_rejected(self):
         with self.assertRaises(ValueError):
