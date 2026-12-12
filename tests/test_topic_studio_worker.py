@@ -2,7 +2,7 @@ import unittest
 
 from unittest.mock import patch
 
-from world_shards.topic_studio_worker import GUIDANCE, build_prompt, parse_json, quality_check, run_quality_check
+from world_shards.topic_studio_worker import GUIDANCE, build_prompt, parse_json, quality_check, run_quality_check, select_topic_image_url
 
 
 class TopicStudioWorkerTests(unittest.TestCase):
@@ -54,6 +54,46 @@ class TopicStudioWorkerTests(unittest.TestCase):
         })
         self.assertIn("A–D válaszokat",cisa)
         self.assertIn("egy legjobb választ",cisa)
+
+    def test_art_image_uses_saved_source_payload_url_when_license_is_reusable(self):
+        topic = {
+            "source_payload": {"image_url": "https://upload.wikimedia.org/example.jpg"},
+            "topic_metadata": {"commons_page_id": 123},
+            "attribution": {"image": {
+                "image_reusable": True, "author": "Artist", "license": "CC BY-SA 4.0",
+                "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+            }},
+        }
+        self.assertEqual(
+            select_topic_image_url("art_of_the_day", topic),
+            "https://upload.wikimedia.org/example.jpg",
+        )
+
+    def test_art_image_is_not_reused_without_reusable_license(self):
+        topic = {
+            "source_payload": {"image_url": "https://upload.wikimedia.org/example.jpg"},
+            "attribution": {"image": {"image_reusable": False}},
+        }
+        self.assertIsNone(select_topic_image_url("art_of_the_day", topic))
+
+    def test_dinosaur_image_requires_explicit_reusable_flag(self):
+        topic = {
+            "attribution": {
+                "image_reusable": True,
+                "image": {"source_url": "https://upload.wikimedia.org/dino.jpg"},
+            },
+        }
+        self.assertEqual(
+            select_topic_image_url("world_explorer_dinosaurs", topic),
+            "https://upload.wikimedia.org/dino.jpg",
+        )
+
+    def test_image_url_must_be_https(self):
+        topic = {
+            "source_payload": {"image_url": "http://example.org/image.jpg"},
+            "attribution": {"image": {"image_reusable": True}},
+        }
+        self.assertIsNone(select_topic_image_url("art_of_the_day", topic))
 
     def test_json_parser_accepts_plain_json(self):
         parsed = parse_json('{"title":"Cím","summary":"Rövid","body":"Szöveg"}')
