@@ -66,6 +66,14 @@ class TopicStudioWorkerTests(unittest.TestCase):
         self.assertEqual(result["status"], "passed")
 
 
+
+    def test_short_original_joke_is_not_rejected_for_article_length(self):
+        topic={"source_url":None,"topic_metadata":{}}
+        article={"title":"Runtime-vicc","summary":"Rövid poén.","body":"A programozó sétálni ment: kellett egy kis runtime."}
+        result=quality_check("closing_joke",article,topic)
+        self.assertEqual(result["status"],"needs_review")
+        self.assertFalse(result["blocking_issues"])
+
     @patch("world_shards.topic_studio_worker.rest")
     def test_quality_check_is_a_separate_manual_operation(self, rest_mock):
         article = {
