@@ -90,16 +90,9 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Ismeretlen művelet." }, 400);
   }
 
-  if (action === "collect_topics" && sectionCode !== "world_explorer_dinosaurs") {
-    return json({
-      error: "Ehhez a rovathoz még nincs bekötve automatikus forrásgyűjtő. Témát addig kézzel tudsz felvenni.",
-      code: "COLLECTOR_NOT_CONFIGURED",
-    }, 501);
-  }
-
   const count = Number(payload.count ?? 5);
   if (action === "collect_topics" && (!Number.isInteger(count) || count < 1 || count > 10)) {
-    return json({ error: "A dinoszauruszok száma 1 és 10 közötti egész szám lehet." }, 400);
+    return json({ error: "A témák száma 1 és 10 közötti egész szám lehet." }, 400);
   }
 
   let topicId: string | null = null;
@@ -165,6 +158,6 @@ Deno.serve(async (req: Request) => {
     ok: true,
     operation_id: operationId,
     status: "queued",
-    message: action === "collect_topics" ? "A témagyűjtés elindult." : (action === "quality_check" ? "A minőségellenőrzés elindult." : "A cikkgenerálás elindult."),
+    message: action === "collect_topics" ? "A rovat témagyűjtése elindult." : (action === "quality_check" ? "A minőségellenőrzés elindult." : "A cikkgenerálás elindult."),
   }, 202);
 });
