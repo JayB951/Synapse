@@ -10,7 +10,7 @@ import html
 import json
 import re
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote, urlparse
 import requests
@@ -169,7 +169,7 @@ def _agora(section, limit):
                     published=datetime.fromisoformat(item["published_at"].replace("Z","+00:00"))
                 except (TypeError,ValueError):
                     continue
-                if published < datetime.now(timezone.utc)-__import__("datetime").timedelta(days=7):
+                if published < datetime.now(timezone.utc)-timedelta(days=7):
                     continue
                 results.append(_topic(item["title"], item.get("summary") or "", item["source_name"],
                                       item["url"], item.get("candidate_id"),
