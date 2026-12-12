@@ -94,18 +94,24 @@ Készíts pontos, természetes magyar cikket. Kizárólag a mentett téma és fo
 {{"title":"...","summary":"...","body":"..."}}"""
 
 def quality_check(section_code, article, topic):
-    issues=[]
-    if not article["title"]: issues.append("Hiányzik a cím.")
-    if not article["summary"]: issues.append("Hiányzik az összefoglaló.")
+    blocking=[]
+    review=[]
+    if not article["title"]: blocking.append("Hiányzik a cím.")
+    if not article["summary"]: blocking.append("Hiányzik az összefoglaló.")
     minimum=350 if section_code in ("closing_comic","closing_joke") else 700
-    if len(article["body"])<minimum: issues.append("A cikk törzse túl rövid.")
-    if not str(topic.get("source_url") or "").strip(): issues.append("Nincs rögzített forrás URL.")
+    if len(article["body"])<minimum: blocking.append("A cikk törzse túl rövid.")
+    if not str(topic.get("source_url") or "").strip(): blocking.append("Nincs rögzített forrás URL.")
     if section_code in ("agora_hungary","agora_world"):
         body=article["body"].lower()
-        if "provokatív" not in body: issues.append("Hiányzik a provokatív kérdés ellenőrzése.")
-        if "szület" not in body: issues.append("Hiányoznak az életrajzi adatok ellenőrzése.")
-    return {"status":"passed" if not issues else "needs_review","issues":issues,
-            "body_length":len(article["body"]),"source_present":bool(topic.get("source_url"))}
+        if "provokatív" not in body: review.append("A provokatív kérdés meglétét szerkesztőnek kell ellenőriznie.")
+        if "szület" not in body: review.append("A történelmi személyek életrajzi adatainak meglétét ellenőrizni kell.")
+        # AGORA argument consistency, historical accuracy and persona attribution
+        # are not safely machine-verifiable by this deterministic gate alone.
+        review.append("Kötelező emberi AGORA-ellenőrzés: pontosan két történelmi személy, évszámok, álláspontok és logikai következetesség.")
+    status="failed" if blocking else ("needs_review" if review else "passed")
+    return {"status":status,"issues":blocking+review,"blocking_issues":blocking,
+            "review_issues":review,"body_length":len(article["body"]),
+            "source_present":bool(topic.get("source_url"))}
 
 def collect(operation):
     section=operation["section_code"]
@@ -160,7 +166,7 @@ def generate_article(operation):
         "image_url":image_url,"source_attribution":source,
         "provider":context.get("provider"),"model":context.get("model"),
         "generation_operation_id":operation["id"],"quality_status":quality["status"],
-        "quality_report":quality,"status":"ready_for_review" if quality["status"]=="passed" else "quality_failed"
+        "quality_report":quality,"status":"ready_for_review" if quality["status"] in ("passed","needs_review") else "quality_failed"
     },"return=representation") or []
     if not inserted: raise RuntimeError("A generált cikk mentése sikertelen.")
     return {"article_id":inserted[0]["id"],"version":version,"quality":quality,
