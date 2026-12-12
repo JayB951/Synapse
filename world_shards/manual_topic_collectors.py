@@ -382,5 +382,6 @@ def collect_section_topics(section_code, limit=5):
     else:
         raise ValueError("Ehhez a rovathoz még nincs önálló gyűjtő; használj kézi témarögzítést.")
     for row in rows[:limit]:
+        row["section_code"] = section_code
         row["deduplication_key"] = hashlib.sha256((section_code + "|" + row["deduplication_key"]).encode("utf-8")).hexdigest()
     return rows[:limit]
