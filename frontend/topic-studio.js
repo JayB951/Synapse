@@ -95,11 +95,11 @@
     $("#selected-section-description").textContent = section[3];
     $("#selected-section-code").textContent = code;
     const dinosaur = code === "world_explorer_dinosaurs";
-    $("#collect-button").disabled = busy || !dinosaur;
-    $("#collect-button").textContent = dinosaur ? "DINÓTÉMÁK GYŰJTÉSE" : "GYŰJTŐ HAMAROSAN";
+    $("#collect-button").disabled = busy;
+    $("#collect-button").textContent = dinosaur ? "DINÓTÉMÁK GYŰJTÉSE" : "TÉMÁK GYŰJTÉSE";
     $("#collector-description").textContent = dinosaur
-      ? "RESTasaurus: 1–10 különálló dinoszaurusz-téma. A gyűjtés nem generál cikket."
-      : "Ehhez a rovathoz a külső gyűjtő még nincs bekötve. Kézi témát már most is rögzíthetsz, abból cikket generálhatsz.";
+      ? "RESTasaurus: 1–10 különálló dinoszaurusz-téma, képadatokkal és licencinformációkkal. A gyűjtés nem generál cikket."
+      : "Kézi forrásgyűjtés a kiválasztott rovat saját forrásaiból. A gyűjtés csak témákat ment, cikket nem generál.";
     renderSections($("#section-search").value);
     refreshData();
   }
