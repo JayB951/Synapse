@@ -222,6 +222,7 @@ def collect(operation):
 def generate_article(operation):
     from world_shards.ai_gateway import DEFAULT_GEMINI_SCHEMA,get_active_context,generate_active_text,provider_available,set_active_provider
     from world_shards.model_policy import provider_order_for_section
+    from world_shards.quota_policy import configured_budget, reserve_provider_budget, release_provider_budget
     from ai_usage_telemetry import set_usage_context, mark_last_usage_outcome
     section=operation["section_code"]; topic_id=operation["topic_id"]
     rows=rest("GET","shard_topics",{"id":"eq."+topic_id,"section_code":"eq."+section,"select":"*","limit":"1"}) or []
@@ -242,13 +243,24 @@ def generate_article(operation):
         available,reason=provider_available(provider,model,section=section,estimated_tokens=estimated_request_tokens)
         if not available:
             failures.append(provider+": "+reason); continue
-        set_active_provider(provider,model,section=section)
+        reservation=None
         try:
+            budget_provider="gemini" if provider in ("gemini_primary","gemini_secondary") else provider
+            if configured_budget(budget_provider) is not None:
+                reservation=reserve_provider_budget(budget_provider,section,operation["id"],estimated_request_tokens)
+                if not reservation.get("allowed"):
+                    failures.append(provider+": "+str(reservation.get("reason") or "A közös napi AI-keretből nem foglalható elegendő kapacitás."))
+                    continue
+            set_active_provider(provider,model,section=section)
             raw=generate_active_text(prompt,response_schema=DEFAULT_GEMINI_SCHEMA,
                                      max_output_tokens=4096,model_override=model)
-            generated=parse_json(raw); break
+            generated=parse_json(raw)
+            break
         except Exception as error:
             failures.append(provider+"/"+model+": "+str(error))
+        finally:
+            if reservation and reservation.get("allowed"):
+                release_provider_budget(budget_provider,operation["id"])
     if generated is None:
         raise RuntimeError("Egyik engedélyezett ingyenes AI-szolgáltató sem adott használható választ. "+" | ".join(failures))
     article={"title":str(generated.get("title") or "").strip(),
