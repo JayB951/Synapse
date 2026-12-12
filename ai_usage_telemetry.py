@@ -104,11 +104,10 @@ def _database_patch(event_id, patch):
 def _redact_sensitive_error(value):
     """Remove API credentials from transport exceptions before logs/telemetry persist."""
     text = str(value or "")
-    text = re.sub(r"([?&]key=)[^&\\s]+", r"\\1[REDACTED]", text, flags=re.IGNORECASE)
-    text = re.sub(r"(x-goog-api-key\\s*[:=]\\s*)[^\\s,;]+", r"\\1[REDACTED]", text, flags=re.IGNORECASE)
-    text = re.sub(r"\\bAIza[0-9A-Za-z_-]{20,}\\b", "[REDACTED]", text)
+    text = re.sub(r"([?&]key=)[^&\s]+", r"\1[REDACTED]", text, flags=re.IGNORECASE)
+    text = re.sub(r"(x-goog-api-key\s*[:=]\s*)[^\s,;]+", r"\1[REDACTED]", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bAIza[0-9A-Za-z_-]{20,}\b", "[REDACTED]", text)
     return text
-
 
 def record_usage(provider, model, *, usage=None, prompt=None, output=None,
                  status="response_received", duration_ms=None, error=None,
