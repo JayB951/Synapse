@@ -127,10 +127,12 @@ def collect(operation):
 def generate_article(operation):
     from world_shards.ai_gateway import DEFAULT_GEMINI_SCHEMA,get_active_context,generate_active_text,provider_available,set_active_provider
     from world_shards.model_policy import provider_order_for_section
+    from ai_usage_telemetry import set_usage_context, mark_last_usage_outcome
     section=operation["section_code"]; topic_id=operation["topic_id"]
     rows=rest("GET","shard_topics",{"id":"eq."+topic_id,"section_code":"eq."+section,"select":"*","limit":"1"}) or []
     if not rows: raise RuntimeError("A kiválasztott témarekord nem található.")
     topic=rows[0]; prompt=build_prompt(section,topic)
+    set_usage_context(section_code=section, operation="manual_article_generation:" + str(operation["id"]), section_detail=section)
     models={
       "gemini_primary":os.getenv("GEMINI_MODEL","gemini-3.8-flash"),
       "gemini_secondary":os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite"),
@@ -171,6 +173,7 @@ def generate_article(operation):
         "quality_report":quality,"status":"ready_for_review" if quality["status"] in ("passed","needs_review") else "quality_failed"
     },"return=representation") or []
     if not inserted: raise RuntimeError("A generált cikk mentése sikertelen.")
+    mark_last_usage_outcome("article_generated")
     return {"article_id":inserted[0]["id"],"version":version,"quality":quality,
             "provider":context.get("provider"),"model":context.get("model"),"fallbacks":failures}
 
