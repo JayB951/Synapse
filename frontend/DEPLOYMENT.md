@@ -11,6 +11,16 @@ The page loads `config.js` from the same directory. It is intentionally not comm
 
 Only the publishable/anon key belongs in this browser file. Never put a Supabase service-role/secret key, GitHub token, Gemini API key, Cloudflare token or Groq key in frontend assets. Those credentials belong only in Supabase Edge Function secrets or GitHub Actions secrets.
 
+## Local visual preview
+
+From the repository root, create `frontend/config.js` by copying `frontend/config.example.js` and setting the public Supabase URL and publishable/anon key, then run:
+
+```bash
+python -m http.server 8000 --directory frontend
+```
+
+Open `http://localhost:8000`. The frontend can be inspected without deployment, but data loading and buttons that call the backend will not work until the Topic Studio migration and Edge Function exist in the target Supabase environment. The current production Supabase project does not have those objects; use a separate staging project for an end-to-end click test.
+
 ## Required backend setup order
 
 1. Review and apply `supabase/migrations/20261212130000_manual_topic_studio.sql` in a disposable/staging database first.
