@@ -212,6 +212,8 @@ def collect(operation):
         topics=collect_dinosaur_topics(count)
     else:
         topics=collect_section_topics(section,count)
+    if not topics:
+        raise RuntimeError("A kiválasztott rovat gyűjtője nem talált menthető témát. Ellenőrizd a forrásokat vagy próbáld újra később.")
     saved=rest("POST","shard_topics",{"on_conflict":"deduplication_key"},topics,
                "resolution=ignore-duplicates,return=representation") or []
     return {"collected_count":len(topics),"saved_count":len(saved),
