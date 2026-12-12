@@ -1,0 +1,63 @@
+import unittest
+
+from world_shards.topic_studio_worker import GUIDANCE, build_prompt, parse_json, quality_check
+
+
+class TopicStudioWorkerTests(unittest.TestCase):
+    def test_guidance_covers_every_canonical_section(self):
+        from world_shards.roster import SECTIONS
+        self.assertEqual(set(GUIDANCE), {section["code"] for section in SECTIONS})
+
+    def test_agora_prompt_requires_two_personas_one_source_and_coherent_debate(self):
+        topic = {
+            "title": "A magyar reformkor",
+            "summary": "Politikai és társadalmi változások.",
+            "source_name": "Encyclopaedia",
+            "source_url": "https://example.org/reformkor",
+            "source_payload": {"fact": "source-grounded fact"},
+            "topic_metadata": {},
+        }
+        prompt = build_prompt("agora_hungary", topic)
+        self.assertIn("Pontosan KÉT történelmi személy", prompt)
+        self.assertIn("Pontosan EGY forrást", prompt)
+        self.assertIn("logikailag következetes", prompt)
+
+    def test_dinosaur_prompt_uses_saved_payload_without_recollection(self):
+        topic = {
+            "title": "Tyrannosaurus",
+            "summary": "Késő kréta ragadozó.",
+            "source_name": "RESTasaurus / Wikipedia",
+            "source_url": "https://en.wikipedia.org/wiki/Tyrannosaurus",
+            "source_payload": {"temporalRange": "Late Cretaceous"},
+            "topic_metadata": {"diet": "carnivore"},
+            "attribution": {"image": {"author": "Photographer", "license": "CC BY-SA 4.0"}},
+        }
+        prompt = build_prompt("world_explorer_dinosaurs", topic)
+        self.assertIn("Late Cretaceous", prompt)
+        self.assertIn("ne indíts új keresést", prompt)
+        self.assertIn("Photographer", prompt)
+
+    def test_json_parser_accepts_plain_json(self):
+        parsed = parse_json('{"title":"Cím","summary":"Rövid","body":"Szöveg"}')
+        self.assertEqual(parsed["title"], "Cím")
+
+    def test_standard_quality_gate_passes_complete_grounded_article(self):
+        topic = {"source_url": "https://example.org/source"}
+        article = {"title": "Cím", "summary": "Összefoglaló", "body": "x" * 800}
+        result = quality_check("research_frontier", article, topic)
+        self.assertEqual(result["status"], "passed")
+
+    def test_agora_is_never_auto_approved_by_basic_deterministic_gate(self):
+        topic = {"source_url": "https://example.org/source"}
+        article = {
+            "title": "Történelmi vita",
+            "summary": "Összefoglaló",
+            "body": ("A születési adatok ismertek. Provokatív kérdés: miért? " * 30),
+        }
+        result = quality_check("agora_hungary", article, topic)
+        self.assertEqual(result["status"], "needs_review")
+        self.assertTrue(any("emberi AGORA-ellenőrzés" in issue for issue in result["issues"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
