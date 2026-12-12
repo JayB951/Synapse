@@ -128,7 +128,7 @@ def quality_check(section_code, article, topic):
     attribution=topic.get("attribution") or {}
     if not title: blocking.append("Hiányzik a cím.")
     if not summary: blocking.append("Hiányzik az összefoglaló.")
-    minimum=350 if section_code in ("closing_comic","closing_joke") else 700
+    minimum={"closing_joke":40,"closing_comic":250,"music_of_the_day":180,"captain_bridge":500,"vs":500}.get(section_code,700)
     if len(body)<minimum: blocking.append("A cikk törzse túl rövid.")
     source_optional={"vs","monster_hunt","captain_bridge","team_up","closing_comic","closing_joke"}
     source_url=str(topic.get("source_url") or "").strip()
