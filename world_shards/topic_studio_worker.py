@@ -231,7 +231,11 @@ def generate_article(operation):
     versions=rest("GET","shard_articles",{"topic_id":"eq."+topic_id,"select":"version","order":"version.desc","limit":"1"}) or []
     version=int(versions[0]["version"])+1 if versions else 1
     attribution=topic.get("attribution") or {}; image=attribution.get("image") or {}
-    image_url=image.get("source_url") if section=="world_explorer_dinosaurs" and attribution.get("image_reusable") is True else None
+    image_url=None
+    if section=="world_explorer_dinosaurs" and attribution.get("image_reusable") is True:
+        image_url=image.get("source_url")
+    elif section=="art_of_the_day" and image.get("image_reusable") is True:
+        image_url=(topic.get("topic_metadata") or {}).get("image_url")
     source={"source_name":topic.get("source_name"),"source_url":topic.get("source_url"),
             "source_id":topic.get("source_id"),"attribution":attribution,
             "license_notice":attribution.get("text_license_notice")}
