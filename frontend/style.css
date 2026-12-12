@@ -478,3 +478,6 @@
 .usage-tokens{font:12px 'DM Mono',monospace;color:var(--gold);margin:12px 0 5px}
 .usage-meta{margin:0;line-height:1.6}
 @media(max-width:760px){.usage-list{grid-template-columns:1fr}}
+
+.article-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:12px}
+.article-card-actions .studio-secondary-button{margin-top:0}
