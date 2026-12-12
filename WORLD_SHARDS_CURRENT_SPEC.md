@@ -136,7 +136,7 @@ Policy:
 ## 7. Frontend contract
 
 The primary frontend is a section catalogue. Opening a section shows:
-- manual topic collection controls;
+- manual topic collection controls (currently RESTasaurus dinosaurs; other section-specific collectors are added incrementally);
 - topic list, search, source and status;
 - topic details and **Cikk generálása** action;
 - article versions and quality results;
@@ -186,11 +186,11 @@ Disable or convert these workflows to manual-only after the new topic studio is 
 ## 11. Delivery and release sequence
 
 Implement on a feature branch and submit a PR:
-1. Canonical contract, section catalogue and database schema.
-2. Durable operation API and manual topic collectors.
-3. Section-aware AI generation, quality and quota telemetry.
-4. Frontend topic studio.
-5. Retire daily automation and update all secondary documentation.
+1. Canonical contract, shared section catalogue and database schema.
+2. Durable operation API, RESTasaurus collector and manual topic entry.
+3. Initial section-aware AI generation and quality review; complete provider budgeting and the remaining collectors incrementally.
+4. Frontend Topic Studio with topic library, article versions and operation history.
+5. Retire daily automation and update all secondary documentation only after replacement acceptance.
 6. Run unit, integration, workflow-contract and frontend tests.
 
 No production database migration, Edge Function deployment, main-branch schedule change or live generation is performed without separate explicit approval.
