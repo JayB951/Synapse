@@ -25,6 +25,10 @@ on:
         description: Existing topic ID for article generation
         required: false
         type: string
+      article_id:
+        description: Existing article ID for a separate quality check
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -53,6 +57,7 @@ jobs:
           SECTION_CODE: ${{ inputs.section_code }}
           COLLECTION_COUNT: ${{ inputs.count }}
           TOPIC_ID: ${{ inputs.topic_id }}
+          ARTICLE_ID: ${{ inputs.article_id }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
