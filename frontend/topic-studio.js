@@ -275,7 +275,7 @@
     try {
       const [topicRows, articleRows, operationRows, usage] = await Promise.all([
         rest("shard_topics", "select=id,section_code,title,summary,source_name,source_url,status,collected_at,topic_metadata&section_code=eq." + encodeURIComponent(selectedCode) + "&order=collected_at.desc&limit=100"),
-        rest("shard_articles", "select=id,topic_id,section_code,version,title,summary,body,source_attribution,provider,model,quality_status,quality_report,status,created_at&section_code=eq." + encodeURIComponent(selectedCode) + "&order=created_at.desc&limit=100"),
+        rest("shard_articles", "select=id,topic_id,section_code,version,title,summary,body,image_url,source_attribution,provider,model,quality_status,quality_report,status,created_at&section_code=eq." + encodeURIComponent(selectedCode) + "&order=created_at.desc&limit=100"),
         rest("shard_content_operation_status", "select=id,operation_type,section_code,topic_id,article_id,status,started_at,completed_at,created_at,updated_at&order=created_at.desc&limit=15"),
         rest("shard_ai_usage_public_summary", "select=edition_date,section_code,provider,model,api_calls,input_tokens,output_tokens,total_tokens,unknown_usage_calls,estimated_calls&section_code=eq." + encodeURIComponent(selectedCode) + "&order=edition_date.desc&limit=10")
       ]);
