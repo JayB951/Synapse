@@ -10,6 +10,7 @@
   let topics = [];
   let articles = [];
   let operations = [];
+  let usageRows = [];
   let busy = false;
 
   function status(title, message, code = "MANUAL MODE") {
@@ -186,6 +187,30 @@
     $("#studio-reader").showModal();
   }
 
+  function renderUsage() {
+    const list = $("#usage-list");
+    list.replaceChildren();
+    const calls = usageRows.reduce((total, row) => total + Number(row.api_calls || 0), 0);
+    $("#usage-count").textContent = calls + " HÍVÁS";
+    if (!usageRows.length) {
+      list.append(el("p", "empty-state", "Ehhez a rovathoz még nincs rögzített AI-használat."));
+      return;
+    }
+    const number = (value) => Number(value || 0).toLocaleString("hu-HU");
+    usageRows.forEach((row) => {
+      const card = el("div", "usage-row");
+      const heading = el("div", "usage-row-heading");
+      heading.append(el("strong", "", String(row.provider || "").toUpperCase() + " · " + (row.model || "")));
+      heading.append(el("span", "usage-date", row.edition_date || ""));
+      card.append(heading);
+      card.append(el("p", "usage-tokens", number(row.total_tokens) + " token összesen · " +
+        number(row.input_tokens) + " be · " + number(row.output_tokens) + " ki"));
+      card.append(el("p", "usage-meta", number(row.api_calls) + " API-hívás · " +
+        number(row.estimated_calls) + " becsült · " + number(row.unknown_usage_calls) + " ismeretlen"));
+      list.append(card);
+    });
+  }
+
   function renderOperations() {
     const list = $("#operation-list");
     list.replaceChildren();
@@ -211,15 +236,17 @@
       return;
     }
     try {
-      const [topicRows, articleRows, operationRows] = await Promise.all([
+      const [topicRows, articleRows, operationRows, usage] = await Promise.all([
         rest("shard_topics", "select=id,section_code,title,summary,source_name,source_url,status,collected_at,topic_metadata&section_code=eq." + encodeURIComponent(selectedCode) + "&order=collected_at.desc&limit=100"),
         rest("shard_articles", "select=id,topic_id,section_code,version,title,summary,body,source_attribution,provider,model,quality_status,quality_report,status,created_at&section_code=eq." + encodeURIComponent(selectedCode) + "&order=created_at.desc&limit=100"),
-        rest("shard_content_operation_status", "select=id,operation_type,section_code,topic_id,article_id,status,started_at,completed_at,created_at,updated_at&order=created_at.desc&limit=15")
+        rest("shard_content_operation_status", "select=id,operation_type,section_code,topic_id,article_id,status,started_at,completed_at,created_at,updated_at&order=created_at.desc&limit=15"),
+        rest("shard_ai_usage_public_summary", "select=edition_date,section_code,provider,model,api_calls,input_tokens,output_tokens,total_tokens,unknown_usage_calls,estimated_calls&section_code=eq." + encodeURIComponent(selectedCode) + "&order=edition_date.desc&limit=10")
       ]);
       topics = topicRows || [];
       articles = articleRows || [];
       operations = operationRows || [];
-      renderTopics(); renderArticles(); renderOperations();
+      usageRows = usage || [];
+      renderTopics(); renderArticles(); renderOperations(); renderUsage();
       status("Topic Studio csatlakoztatva", "A kiválasztott rovat témái és cikkei betöltődtek.", "MANUAL MODE · READY");
     } catch (error) {
       status("A tématár nem érhető el", error.message, "SUPABASE · ERROR");
