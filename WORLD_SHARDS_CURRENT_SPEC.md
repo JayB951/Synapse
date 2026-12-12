@@ -185,21 +185,21 @@ Disable or convert these workflows to manual-only after the new topic studio is 
 6. Generating from a saved dinosaur topic does not call RESTasaurus again.
 7. Multiple topics/articles per section and multiple article versions are supported; manual edits create a new version and preserve the original.
 8. An article cannot be marked published before a human approval; rejection and approval are recorded with timestamp/note. Topic Studio publication state does not trigger external email or website delivery.
-8. Hungarian and World AGORA are separate section codes, lists and quality policies.
-9. Failed generation does not delete a topic or approved article.
-10. AI usage is traceable by section, provider, model and operation.
-11. Legacy daily schedules cannot run after retirement.
-12. Historical content remains intact.
-13. Full tests run without production credentials.
+9. Hungarian and World AGORA are separate section codes, lists and quality policies.
+10. Failed generation does not delete a topic or approved article.
+11. AI usage is traceable by section, provider, model and operation.
+12. Legacy daily schedules cannot run after retirement.
+13. Historical content remains intact.
+14. Full tests run without production credentials.
 
 ## 12. Delivery and release sequence
 
 Implement on a feature branch and submit a PR:
-1. Canonical contract, shared section catalogue and database schema.
-2. Durable operation API, RESTasaurus collector and manual topic entry.
-3. Initial section-aware AI generation and quality review; complete provider budgeting and the remaining collectors incrementally.
-4. Frontend Topic Studio with topic library, article versions and operation history.
-5. Retire daily automation and update all secondary documentation only after replacement acceptance.
-6. Run unit, integration, workflow-contract and frontend tests.
+1. Canonical contract, shared 22-section catalogue and forward-only database schema.
+2. Manual source collectors for every section, including RESTasaurus dinosaurs.
+3. Durable manual operations, section-aware AI routing, cross-run free-provider budgets and section-specific quality checks.
+4. Topic Studio frontend with manual topic entry/search, article versions, editor, human approval/rejection and library publication state.
+5. Validate external source behavior and run full integration checks in a disposable/staging environment.
+6. Retire daily automation only after the manual replacement is deployed and accepted.
 
 No production database migration, Edge Function deployment, main-branch schedule change or live generation is performed without separate explicit approval.
