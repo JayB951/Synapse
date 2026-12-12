@@ -23,6 +23,7 @@ class ManualTopicCollectorsTests(unittest.TestCase):
             with self.subTest(section=section):
                 rows = collect_section_topics(section, 2)
                 self.assertEqual(len(rows), 2)
+                self.assertTrue(all(row["section_code"] == section for row in rows))
                 self.assertTrue(all(row["title"] and row["deduplication_key"] for row in rows))
                 self.assertTrue(all(row["status"] == "candidate" for row in rows))
                 if section == "team_up":
