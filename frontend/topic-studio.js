@@ -391,9 +391,13 @@
       renderTopics(); renderArticles(); renderOperations(); renderUsage(); renderQuota();
       status("Topic Studio csatlakoztatva", "A kiválasztott rovat témái és cikkei betöltődtek.", "MANUAL MODE · READY");
     } catch (error) {
-      status("A tématár nem érhető el", error.message, "SUPABASE · ERROR");
-      $("#topic-list").replaceChildren(el("p", "empty-state", "A tématár nem olvasható. Ellenőrizd, hogy a Topic Studio adatbázis-migráció telepítve van-e."));
-      $("#article-list").replaceChildren(el("p", "empty-state", "A cikklista nem olvasható."));
+      if (requestedSection !== selectedCode) {
+        refreshQueued = true;
+      } else {
+        status("A tématár nem érhető el", error.message, "SUPABASE · ERROR");
+        $("#topic-list").replaceChildren(el("p", "empty-state", "A tématár nem olvasható. Ellenőrizd, hogy a Topic Studio adatbázis-migráció telepítve van-e."));
+        $("#article-list").replaceChildren(el("p", "empty-state", "A cikklista nem olvasható."));
+      }
     } finally {
       refreshInFlight = false;
       if (refreshQueued) {
